@@ -1,0 +1,84 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const acorn=require('acorn');
+const {makeEnvironment,properties}=require('./ae-mock.cjs');
+const modules=['utils','textCatalog','textStudio','textAnimation','textPresets'];
+function environment(){const env=makeEnvironment();for(const name of modules)vm.runInContext(fs.readFileSync('src/core/'+name+'.jsx','utf8'),env.context);return env;}
+function options(env,id){const c=env.context;const p=c.tasFindPreset(id);const o=c.tasDefaults();for(const k in p.defaults)o[k]=p.defaults[k];o.preset=id;o.mode=p.modes[0];return o;}
+function expressions(env){for(const comp of env.items)for(const layer of comp._layers)for(const p of properties(layer.groups))if(p.expression){acorn.parse(p.expression,{ecmaVersion:3});new vm.Script(p.expression);}}
+test('bundle and all runtime modules are ES3',()=>{acorn.parse(fs.readFileSync('dist/BokaChoda.jsx','utf8'),{ecmaVersion:3});});
+test('catalog has 20 unique renderers, valid defaults and search/favorites',()=>{const e=environment(),c=e.context;const catalog=c.tasCatalog();assert.equal(catalog.length,20);assert.equal(new Set(catalog.map(p=>p.id)).size,20);for(const p of catalog){assert.equal(typeof c.tasRenderers()[p.id],'function');assert(c.tasValidate(options(e,p.id),e.project.activeItem));}assert(c.tasFilterPresets('glyph','All','All').length>0);c.tasFavoriteAction('bounce');assert.equal(c.tasFilterPresets('','All','Favorites')[0].id,'bounce');});
+for(const id of ['typewriter','decoder','tracking','mask','split','bounce','cascade','slot','wiggle','ransom','glitch','wave','neon','wipe','scatter','sphere','ink','aurora','evaporate','marquee'])test('build native preset: '+id,()=>{const e=environment(),c=e.context,o=options(e,id);const result=c.tasApply(o,'apply');assert(result,e.alerts.join('\n'));assert.equal(e.begins,e.ends);assert(e.project.activeItem.numLayers>=1);assert(properties(e.project.activeItem.layer(1).groups).some(p=>p.expression||p.numKeys));expressions(e);});
+test('frames convert at 24/30/60 fps and invalid timing creates nothing',()=>{for(const fps of [24,30,60]){const e=environment(),c=e.context,comp=e.project.activeItem;comp.frameRate=fps;comp.frameDuration=1/fps;const o=options(e,'bounce');o.units='Frames';o.duration=12;assert.equal(c.tasValidate(o,comp).seconds,12/fps);o.duration='bad';assert.equal(c.tasApply(o,'apply'),null);assert.equal(comp.numLayers,0);}});
+test('all segmentation modes build and preserve multiline punctuation',()=>{for(const mode of ['Characters','Words','Lines','Paragraphs','Whole layer']){const e=environment(),o=options(e,'bounce');o.mode=mode;o.text='Hello,  world!\nSecond line.\n\nThird paragraph.';assert(e.context.tasApply(o,'apply'));const layer=e.project.activeItem.layer(1);assert.equal(e.context.tasSource(layer).value.text,'Hello,  world!\rSecond line.\r\rThird paragraph.');expressions(e);}});
+test('duplicate workflow preserves original formatting, keys, expressions and labels',()=>{const e=environment(),c=e.context,comp=e.project.activeItem,layer=comp.layers.addText('Keep me');layer.label=12;c.tasSource(layer).value.font='MyFont';layer.property('ADBE Transform Group').property('ADBE Position').setValueAtTime(0,[10,20,0]);const o=options(e,'bounce');o.target='Selected text';assert(c.tasApply(o,'apply'));assert.equal(comp.numLayers,2);assert.equal(c.tasSource(layer).value.font,'MyFont');assert.equal(layer.label,12);assert.equal(c.tasAnimators(layer).numProperties,0);assert.equal(layer.property('ADBE Transform Group').property('ADBE Position').numKeys,1);});
+test('failed selected-layer mutation rolls back resources and Source Text expression',()=>{const e=environment(),c=e.context,comp=e.project.activeItem,layer=comp.layers.addText('Original');const source=c.tasSource(layer);source.expression='value';source.expressionEnabled=true;e.failOn='ADBE Text Expressible Selector';const o=options(e,'decoder');o.target='Selected text';o.duplicate=false;o.replace=true;assert.equal(c.tasApply(o,'apply'),null);assert.equal(source.expression,'value');assert.equal(c.tasEffects(layer).numProperties,0);assert.equal(c.tasAnimators(layer).numProperties,0);assert.equal(comp.numLayers,1);assert.equal(layer.comment,'');});
+test('new-layer failures remove all generated resources',()=>{const e=environment();e.failOn='ADBE Text Position 3D';assert.equal(e.context.tasApply(options(e,'scatter'),'apply'),null);assert.equal(e.project.activeItem.numLayers,0);assert.equal(e.items.length,1);});
+test('preview is isolated, replaceable and removable',()=>{const e=environment(),c=e.context,working=e.project.activeItem,o=options(e,'glitch');assert(c.tasApply(o,'preview'));assert.equal(working.numLayers,0);assert.equal(e.items.length,2);assert(c.tasApply(o,'preview'));assert.equal(e.items.length,2);c.tasClosePreview();assert.equal(e.items.length,1);assert.equal(e.project.activeItem,working);});
+test('preview without an active comp leaves only one disposable comp',()=>{const e=environment(),c=e.context;e.project.activeItem=null;const o=options(e,'bounce');o.newComp=true;assert(c.tasApply(o,'preview'));assert.equal(e.items.length,2);c.tasClosePreview();assert.equal(e.items.length,1);});
+test('missing effects use disclosed editable fallbacks',()=>{for(const [id,effect] of [['neon','ADBE Glo2'],['sphere','ADBE Spherize'],['aurora','ADBE 4ColorGradient']]){const e=environment();e.unavailable.add(effect);assert(e.context.tasApply(options(e,id),'apply'));assert(e.alerts.some(m=>/fallback|unavailable/i.test(m)));expressions(e);}});
+test('repeat clicks, locked selection and existing Source Text expressions are protected',()=>{const e=environment(),c=e.context,comp=e.project.activeItem,o=options(e,'bounce');assert(c.tasApply(o,'apply'));const count=comp.numLayers;assert.equal(c.tasApply(o,'apply'),null);assert.equal(comp.numLayers,count);const original=comp.layers.addText('Selected');for(const l of comp._layers)l.selected=l===original;o.target='Selected text';original.locked=true;assert.equal(c.tasApply(o,'apply'),null);original.locked=false;o.preset='decoder';c.tasSource(original).expression='value';c.tasSource(original).expressionEnabled=true;assert.equal(c.tasApply(o,'apply'),null);assert.equal(comp.numLayers,count+1);});
+test('favorites, settings and custom presets persist with bounded settings payloads',()=>{const e=environment(),c=e.context,o=options(e,'tracking');c.tasSaveOptions(o);assert.equal(c.tasLoadOptions().preset,'tracking');assert(c.tasSaveUserPreset('Brand',o));assert.equal(c.tasUserPresets()[0].name,'Brand');assert(c.tasFilterPresets('Brand','All','All').some(p=>!p.builtin));for(const value of Object.values(e.settings))assert(value.length<2000);});
+function evaluate(layer,prop,time,textIndex=1,textTotal=8){
+  const doc=layer.property('ADBE Text Properties').property('ADBE Text Document').value;
+  return vm.runInNewContext(prop.expression,{value:prop.valueAtTime(time),time,textIndex,textTotal,text:{sourceText:doc},effect:name=>index=>{const effect=layer.property('ADBE Effect Parade').property(name);assert(effect,'Missing expression control '+name);return effect.property(index).valueAtTime(time);}});
+}
+test('all generated expressions evaluate to finite values and decoder/slot restore exact wording',()=>{
+  for(const p of environment().context.tasCatalog()){
+    const e=environment(),o=options(e,p.id);o.text='Hello, world!';assert(e.context.tasApply(o,'apply'),p.id);
+    for(const layer of e.project.activeItem._layers)for(const prop of properties(layer.groups))if(prop.expression){
+      for(const time of [1,1.2,1.4,1.8,3]){
+        const result=evaluate(layer,prop,time);const numeric=Array.isArray(result)?result:[result];
+        for(const number of numeric)if(typeof number==='number')assert(Number.isFinite(number),p.id+' '+prop.matchName);
+      }
+    }
+    if(['decoder','slot'].includes(p.id)){const layer=e.project.activeItem.layer(1);assert.equal(evaluate(layer,e.context.tasSource(layer),3),o.text);}
+  }
+});
+test('bounce actually overshoots then reaches its exact resting scale',()=>{
+  const e=environment(),o=options(e,'bounce');assert(e.context.tasApply(o,'apply'));const layer=e.project.activeItem.layer(1);
+  const animator=e.context.tasAnimators(layer).property('BokaChoda Text / Elastic scale');
+  const amount=animator.property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
+  let overshoots=false;for(let step=0;step<=100;step++){if(evaluate(layer,amount,1+o.duration*step/100,1,1)<0)overshoots=true;}
+  assert(overshoots,'Spring never overshoots');assert.equal(evaluate(layer,amount,1+o.duration,1,1),0);
+});
+test('both-direction timing fits layer and overlapping in/out is rejected',()=>{
+  const e=environment(),c=e.context,o=options(e,'mask');o.phase='Entrance + Exit';o.endOffset=.5;assert(c.tasApply(o,'apply'));const keys=c.tasEffects(e.project.activeItem.layer(1)).property('BokaChoda Text / Progress').property(1).keys;assert.equal(keys.at(-1).time,9.5);
+  const second=environment();o.duration=6;assert.equal(second.context.tasApply(o,'apply'),null);assert.equal(second.project.activeItem.numLayers,0);
+});
+test('grid, cursor, outline, stepped, continuous and highlight variants generate valid expressions',()=>{
+  for(const [id,extra] of [['wipe',{grid:true,highlight:true,density:13}],['typewriter',{cursor:true,softReveal:true}],['neon',{outline:true}],['wiggle',{stepped:true}],['wave',{phase:'Loop',continuous:true}]]){
+    const e=environment(),o=Object.assign(options(e,id),extra);assert(e.context.tasApply(o,'apply'),e.alerts.join('\n'));expressions(e);
+    for(const layer of e.project.activeItem._layers)for(const prop of properties(layer.groups))if(prop.expression)evaluate(layer,prop,1.2);
+  }
+});
+test('complete ScriptUI panel constructs; original tabs remain and Studio cards/actions are wired',()=>{
+  const {Panel,Window,descendants}=require('./scriptui-mock.cjs');const e=environment();Object.assign(e.context,{Panel,Window,ScriptUI:{newFont:()=>({})}});
+  for(const file of ['comps','layers','keyframes'])vm.runInContext(fs.readFileSync('src/core/'+file+'.jsx','utf8'),e.context);
+  vm.runInContext(fs.readFileSync('src/ui/textStudio.jsx','utf8')+fs.readFileSync('src/ui.jsx','utf8'),e.context);
+  const panel=e.context.buildPanel(new Panel());const all=descendants(panel);
+  for(const tab of ['Comps','Layers','Keyframes','Text Studio'])assert(all.some(c=>c.type==='tab'&&c.text===tab));
+  for(const action of ['Apply Animation','Create Text','Apply In','Apply Out','Preview','Close Preview','Reset','Save as Preset'])assert.equal(typeof all.find(c=>c.type==='button'&&c.text===action).onClick,'function');
+  for(const c of all)if(['button','edittext','dropdownlist','checkbox'].includes(c.type))assert(c.helpTip,'Missing helpTip '+c.text);
+  all.find(c=>c.type==='button'&&c.text==='Apply Animation').onClick();assert(e.project.activeItem.numLayers>0,e.alerts.join('\n'));
+});
+test('cursor mode reveals actual partial text and preserves final multiline source',()=>{
+  for(const mode of ['Characters','Words','Lines','Paragraphs','Whole layer']){const e=environment(),o=options(e,'typewriter');o.cursor=true;o.mode=mode;o.text='Hello world!\nNext line.\n\nLast paragraph.';assert(e.context.tasApply(o,'apply'));const layer=e.project.activeItem.layer(1),prop=e.context.tasSource(layer);const partial=evaluate(layer,prop,1.1);assert(partial.length<o.text.length+2);assert.equal(evaluate(layer,prop,3),o.text.replace(/\n/g,'\r'));}
+});
+test('numeric UI strings persist and corrupted preferences cannot break panel startup',()=>{
+  const e=environment(),c=e.context,o=options(e,'bounce');o.duration='1.25';o.fontSize='96';c.tasSaveOptions(o);assert.equal(c.tasLoadOptions().duration,1.25);assert.equal(c.tasLoadOptions().fontSize,96);
+  c.saveSetting('tas.preset','"deleted-preset"');c.saveSetting('tas.favorites','null');assert.equal(c.tasLoadOptions().preset,'typewriter');assert.equal(c.tasFavorites().length,0);
+});
+test('optional effects that throw during creation fall back, and unavailable 3D axes fall back explicitly',()=>{
+  for(const [id,name] of [['neon','ADBE Glo2'],['sphere','ADBE Spherize'],['aurora','ADBE 4ColorGradient']]){const e=environment();e.failOn=name;assert(e.context.tasApply(options(e,id),'apply'));assert(e.alerts.some(m=>/unavailable|fallback/.test(m)));}
+  const e=environment();e.unavailable.add('ADBE Text Rotation Y');assert(e.context.tasApply(options(e,'cascade'),'apply'));assert(e.alerts.some(m=>m.includes('2D Z-rotation fallback')));
+});
+test('mask bounds are captured before animator motion changes the source rectangle',()=>{
+  const e=environment(),c=e.context,comp=e.project.activeItem,layer=comp.layers.addText('Resting');
+  layer.sourceRectAtTime=function(){return {left:0,top:c.tasAnimators(this).numProperties?1000:0,width:200,height:80};};
+  const o=options(e,'mask');o.target='Selected text';o.duplicate=false;o.softness=0;
+  assert(c.tasApply(o,'apply'));const shape=layer.property('ADBE Mask Parade').property(1).property('ADBE Mask Shape').value;
+  assert.equal(shape.vertices[0][1],-2,'Mask followed the hidden animator position rather than the resting text');
+});

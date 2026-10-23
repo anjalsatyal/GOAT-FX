@@ -1,0 +1,164 @@
+// Native property helpers reacquire indexed groups after additions (AE invalidates old handles).
+// Respect the host property's actual vector size (RGB/RGBA and 2D/3D differ).
+function tasSetValue(property, value) {
+    if (value instanceof Array) {
+        var nativeValue = property.value;
+        if (nativeValue && typeof nativeValue.length === "number") {
+            var adjusted = [];
+            var i;
+            for (i = 0; i < nativeValue.length; i++) { adjusted.push(i < value.length ? value[i] : nativeValue[i]); }
+            value = adjusted;
+        }
+    }
+    property.setValue(value);
+}
+function tasEffects(layer) { return layer.property("ADBE Effect Parade"); }
+function tasAnimators(layer) { return layer.property("ADBE Text Properties").property("ADBE Text Animators"); }
+function tasAddEffect(ctx, match, label, optional) {
+    var effects = tasEffects(ctx.layer);
+    if (!effects.canAddProperty(match)) {
+        if (optional) { return null; }
+        throw new Error("This AE installation cannot add " + match + ". No animation was committed.");
+    }
+    try {
+        var effect = effects.addProperty(match);
+        effect.name = TAS_PREFIX + label;
+        return effect.name;
+    } catch (error) { if (optional) { return null; } throw error; }
+}
+function tasEffect(ctx, name) { return tasEffects(ctx.layer).property(name); }
+function tasControl(ctx, label, value) {
+    var name = tasAddEffect(ctx, "ADBE Slider Control", label, false);
+    tasEffect(ctx, name).property("ADBE Slider Control-0001").setValue(value);
+    return name;
+}
+function tasExpression(property, expression, ctx) {
+    if (!property || !property.canSetExpression) { throw new Error("This property cannot host the required expression."); }
+    property.expression = expression;
+    property.expressionEnabled = true;
+    if (property.expressionError) { throw new Error("AE rejected a text expression: " + property.expressionError); }
+}
+function tasKeys(property, pairs, easing) {
+    var i;
+    var j;
+    for (i = 0; i < pairs.length; i++) { property.setValueAtTime(pairs[i][0], pairs[i][1]); }
+    for (i = 1; i <= property.numKeys; i++) {
+        try {
+            if (easing === "Linear") { property.setInterpolationTypeAtKey(i, KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.LINEAR); }
+            else {
+                property.setInterpolationTypeAtKey(i, KeyframeInterpolationType.BEZIER, KeyframeInterpolationType.BEZIER);
+                var v = property.keyValue(i);
+                var count = v instanceof Array ? v.length : 1;
+                if (property.propertyValueType === PropertyValueType.TwoD_SPATIAL || property.propertyValueType === PropertyValueType.ThreeD_SPATIAL) { count = 1; }
+                var ease = [];
+                for (j = 0; j < count; j++) { ease.push(new KeyframeEase(0, easing === "Snappy" ? 65 : 33.333)); }
+                property.setTemporalEaseAtKey(i, ease, ease);
+            }
+        } catch (error) { /* Created keys remain valid if optional easing is unsupported. */ }
+    }
+}
+function tasProgressExpression() { return 'Math.max(0,Math.min(1,effect(' + JSON.stringify(TAS_PREFIX + "Progress") + ')(1)/100))'; }
+function tasExpressionHeader(ctx, mode) {
+    var o = ctx.o;
+    var group = mode || o.mode;
+    var code = 'var p=' + tasProgressExpression() + ';var g=textIndex-1,n=Math.max(1,textTotal);\n';
+    if (group === "Whole layer") { code += 'g=0;n=1;\n'; }
+    if (group === "Paragraphs") {
+        code += 'var ls=text.sourceText.toString().replace(/\\r\\n/g,"\\r").replace(/\\n/g,"\\r").split("\\r"),pg=0,groups=[],prevBlank=false;\n' +
+            'for(var li=0;li<ls.length;li++){var blank=!/\\S/.test(ls[li]);if(!blank&&prevBlank){pg++;}groups.push(pg);prevBlank=blank;}g=groups[Math.min(g,groups.length-1)]||0;n=pg+1;\n';
+    }
+    if (o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom") { code += 'g=n-1-g;\n'; }
+    code += 'var spread=Math.min(0.8,' + o.stagger / o.seconds + '*Math.max(0,n-1));var delay=n>1?g/(n-1)*spread:0;' +
+        'var u=Math.max(0,Math.min(1,(p-delay)/(1-spread)));\n';
+    if (o.easing === "Smooth") { code += 'u=u*u*(3-2*u);\n'; }
+    if (o.easing === "Snappy") { code += 'u=1-Math.pow(1-u,3);\n'; }
+    code += 'var h=1-u;var I=effect(' + JSON.stringify(TAS_PREFIX + "Intensity") + ')(1)/100;var t=time-' + o.start + ';\n' +
+        'function hash(k){var x=Math.sin(k*127.1+' + o.seed + '*311.7)*43758.5453;return x-Math.floor(x);}\n';
+    return code;
+}
+function tasAnimator(ctx, label, properties, body, mode) {
+    var group = tasAnimators(ctx.layer);
+    if (!group.canAddProperty("ADBE Text Animator")) { throw new Error("Native text animators are unavailable on this layer."); }
+    var animator = group.addProperty("ADBE Text Animator");
+    animator.name = TAS_PREFIX + label;
+    var index = animator.propertyIndex;
+    var i;
+    for (i = 0; i < properties.length; i++) {
+        var props = tasAnimators(ctx.layer).property(index).property("ADBE Text Animator Properties");
+        if (!props.canAddProperty(properties[i][0])) { throw new Error("Unsupported text animator property: " + properties[i][0]); }
+        tasSetValue(props.addProperty(properties[i][0]), properties[i][1]);
+    }
+    var selectors = tasAnimators(ctx.layer).property(index).property("ADBE Text Selectors");
+    while (selectors.numProperties) { selectors.property(selectors.numProperties).remove(); }
+    if (!selectors.canAddProperty("ADBE Text Expressible Selector")) { throw new Error("Native expression selectors are unavailable in this AE version."); }
+    var selector = selectors.addProperty("ADBE Text Expressible Selector");
+    var grouping = mode || ctx.o.mode;
+    var based = grouping === "Words" ? 3 : (grouping === "Lines" || grouping === "Paragraphs" ? 4 : 1);
+    selector.property("ADBE Text Range Type2").setValue(based);
+    tasExpression(selector.property("ADBE Text Expressible Amount"), tasExpressionHeader(ctx, grouping) + body, ctx);
+    return index;
+}
+function tasOpacity(ctx, body) { return tasAnimator(ctx, "Visibility", [["ADBE Text Opacity", 0]], body || 'h*100;'); }
+function tasVector(o, amount) {
+    if (o.direction === "Left") { return [-amount, 0, 0]; }
+    if (o.direction === "Right") { return [amount, 0, 0]; }
+    if (o.direction === "Bottom") { return [0, amount, 0]; }
+    return [0, -amount, 0];
+}
+function tasTextExpression(ctx, body) {
+    var source = tasSource(ctx.layer);
+    if ((source.expression || source.numKeys > 0) && !ctx.o.replace) {
+        throw new Error("This preset needs Source Text expression access. Enable Replace touched expressions, or use a fresh text layer. Existing Source Text keys are retained underneath the expression.");
+    }
+    var easing = ctx.o.easing === "Smooth" ? 'p=p*p*(3-2*p);' : (ctx.o.easing === "Snappy" ? 'p=1-Math.pow(1-p,3);' : '');
+    tasExpression(source, 'var s=value.toString();var p=' + tasProgressExpression() + ';' + easing + '\n' + body, ctx);
+}
+function tasMask(ctx, label, vertices, feather) {
+    var masks = ctx.layer.property("ADBE Mask Parade");
+    var mask = masks.addProperty("ADBE Mask Atom");
+    mask.name = TAS_PREFIX + label;
+    mask.maskMode = MaskMode.ADD;
+    var shape = new Shape(); shape.vertices = vertices; shape.closed = true;
+    var zero = []; var i;
+    for (i = 0; i < vertices.length; i++) { zero.push([0, 0]); }
+    shape.inTangents = zero; shape.outTangents = zero;
+    mask.property("ADBE Mask Shape").setValue(shape);
+    mask.property("ADBE Mask Feather").setValue([feather, feather]);
+    return mask.propertyIndex;
+}
+function tasBounds(ctx, padding) {
+    var b = ctx.bounds || ctx.layer.sourceRectAtTime(ctx.o.start, true);
+    return {left: b.left - padding, top: b.top - padding, width: Math.max(1, b.width + padding * 2), height: Math.max(1, b.height + padding * 2)};
+}
+function tasRect(b) { return [[b.left, b.top], [b.left + b.width, b.top], [b.left + b.width, b.top + b.height], [b.left, b.top + b.height]]; }
+function tasEcho(ctx, label, color, offset, blur) {
+    var layer = ctx.layer.duplicate();
+    ctx.tx.layers.push(layer); layer.name = TAS_PREFIX + label;
+    layer.moveAfter(ctx.layer);
+    // Keep original formatting and animation; apply color through a native animator.
+    var echo = {layer: layer, comp: ctx.comp, o: ctx.o, tx: ctx.tx, bounds: ctx.bounds};
+    tasAnimator(echo, "Echo tint", [["ADBE Text Fill Color", color]], '100;', "Whole layer");
+    tasAnimator(echo, "Echo offset", [["ADBE Text Position 3D", offset]], (ctx.o.continuous || ctx.o.phase === "Loop") ? '100;' : 'h*100;', "Whole layer");
+    if (blur > 0) { tasAnimator(echo, "Halo softness", [["ADBE Text Blur", [blur, blur]]], '100;', "Whole layer"); }
+    layer.comment += "\n" + TAS_MARKER + " auxiliary";
+    applyLabel(layer, "text");
+    return layer;
+}
+function tasBuildAnimation(ctx) {
+    var o = ctx.o;
+    // Fit clipping regions to the resting text before any animator changes its bounds.
+    ctx.bounds = ctx.layer.sourceRectAtTime(o.start, true);
+    tasControl(ctx, "Intensity", o.intensity);
+    var progress = tasControl(ctx, "Progress", 0);
+    tasKeys(tasEffect(ctx, progress).property("ADBE Slider Control-0001"), tasTimingKeys(ctx.layer, o), "Linear");
+    var handlers = tasRenderers();
+    if (!handlers[o.preset]) { throw new Error("No animation renderer exists for this preset."); }
+    handlers[o.preset](ctx);
+}
+
+function tasOptionalEffect(ctx, match, label, configure) {
+    var name = tasAddEffect(ctx, match, label, true);
+    if (!name) { return false; }
+    try { configure(name); return true; }
+    catch (error) { try { tasEffect(ctx, name).remove(); } catch (cleanupError) { /* Transaction rollback still tracks additions. */ } return false; }
+}

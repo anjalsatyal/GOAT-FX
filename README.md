@@ -11,7 +11,7 @@ cd "/Users/anjalsatyal/CODE/AE PLUGIN"
 npm run build
 ```
 
-No npm dependencies are required. The build expands `src/main.jsx` includes in dependency order into `dist/BokaChoda.jsx`, inside one function scope. Commit the generated distribution alongside source changes. Node build tooling uses modern JavaScript; all shipped panel code uses ES3. The public-domain JSON2 polyfill is vendored from https://github.com/douglascrockford/JSON-js/blob/master/json2.js with its original notice; settings currently store strings and do not require JSON.
+No npm dependencies are required. The build expands `src/main.jsx` includes in dependency order into `dist/BokaChoda.jsx`, inside one function scope. Commit the generated distribution alongside source changes. Node build tooling uses modern JavaScript; all shipped panel code uses ES3. The public-domain JSON2 polyfill is vendored from https://github.com/douglascrockford/JSON-js/blob/master/json2.js with its original notice; Studio settings and user presets use the bundled JSON2 polyfill.
 
 ## Install
 
@@ -25,11 +25,11 @@ For development, use **File > Scripts > Run Script File** and select `src/main.j
 
 ## Scope and verification
 
-Step 1 supplies the scaffold; Step 2 supplies the panel shell; Step 3 supplies text, solid, null and adjustment layer creation. Comp and keyframe actions are intentionally deferred until host testing succeeds. After Effects cannot be run in the development environment, so build success is not proof of host compatibility. See the manual checklist below as features are added.
+BokaChoda includes layer creation and labels, composition presets/pre-compose/work-area tools, keyframe actions, and Text Animation Studio. After Effects cannot be run in the development environment, so build success is not proof of host compatibility. See the manual checklists below.
 
 ## Manual After Effects checklist (Steps 2–3)
 
-1. Run `npm run build`, then `bash install.sh`. Restart AE and open the panel from the Window menu. Dock it, resize it and switch among all three tabs. Layers opens by default; Comps and Keyframes show placeholders.
+1. Run `npm run build`, then `bash install.sh`. Restart AE and open the panel from the Window menu. Dock it, resize it and switch among the Comps, Layers, Keyframes and Text Studio tabs. Layers opens by default.
 2. With no active composition (select a footage item or close the composition), click each layer action. Expect a clear “Open or select a composition first” alert and no project changes or color picker.
 3. Create a composition manually, such as 1920×1080, 24 fps, 10 seconds. Enter text and click **Add Text Layer**. Expect one text layer whose visible text is centered. Try blank text: expect an explanatory alert and no added layer.
 4. Click **Add Solid**, choose a color and confirm. Expect a comp-sized solid named `Solid #RRGGBB`, and a matching small swatch on the button. Cancel the picker on a second attempt: expect no new layer and no swatch change. Restart AE and verify the swatch and initial picker color are remembered.
@@ -38,8 +38,25 @@ Step 1 supplies the scaffold; Step 2 supplies the panel shell; Step 3 supplies t
 7. Repeat with existing animated, locked and 3D layers selected. Creation actions should add new layers without changing those existing layers or their keyframes; no selection is required. Also try a vertical composition and a non-square-pixel composition.
 8. Run `src/main.jsx` through File > Scripts > Run Script File to check floating mode; resize the palette and test a creation button.
 
-Report AE version and any alert text or layout issues before Step 4 starts. These are manual host checks, not checks already executed here. The installer must also be verified against an actual macOS After Effects installation.
+Report AE version and any alert text or layout issues. These are manual host checks, not checks already executed here. The installer must also be verified against an actual macOS After Effects installation.
 
 ## Saved settings after renaming
 
 On first launch, BokaChoda copies the previous panel's solid color, animation duration, composition duration, and composition name into its own settings section. Existing BokaChoda values take priority. A persistent migration marker prevents subsequent reads of the old section after migration succeeds. The legacy section is left intact. Legacy identifiers are assembled from fragments solely for settings migration and old-file cleanup; all product branding uses BokaChoda.
+
+## Text Animation Studio
+
+Open **Text Studio** for editable text generation, a searchable 20-preset library, favorites and saved presets, timing/segmentation, typography and isolated previews. Existing tabs remain available.
+
+Read [the Studio guide](docs/TEXT_STUDIO.md) for the full preset implementation table, disclosed compatibility fallbacks, editing model and After Effects acceptance checklist. Visual output still requires host testing.
+
+Development checks:
+
+```sh
+npm ci
+npm run build
+npm run lint
+npm test
+```
+
+Acorn is a development-only ES3 parser. The shipped panel remains a single dependency-free JSX file. Tests use AE and ScriptUI mocks; they do not run After Effects.

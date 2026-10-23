@@ -5,6 +5,11 @@
     #include "core/comps.jsx"
     #include "core/layers.jsx"
     #include "core/keyframes.jsx"
+    #include "core/textCatalog.jsx"
+    #include "core/textStudio.jsx"
+    #include "core/textAnimation.jsx"
+    #include "core/textPresets.jsx"
+    #include "ui/textStudio.jsx"
     #include "ui.jsx"
     buildPanel(thisObj);
 }(this));

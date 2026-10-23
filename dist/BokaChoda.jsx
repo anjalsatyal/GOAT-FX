@@ -944,6 +944,1189 @@ function writeAnimationKeys(property, times, values) {
 }
 
 
+// Source: src/core/textCatalog.jsx
+// Data-only catalog. All renderers live in textPresets.jsx.
+var TAS_PREFIX = "BokaChoda Text / ";
+var TAS_MARKER = "[BokaChoda Text Studio v1]";
+function tasPreset(id, name, category, description, modes, tags, defaults, controls, preview, compatibility) {
+    return {id: id, name: name, category: category, description: description, modes: modes,
+        tags: tags, defaults: defaults, controls: controls, preview: preview, compatibility: compatibility || "Native editable text animators.", builtin: true};
+}
+function tasCatalog() {
+    var all = ["Characters", "Words", "Lines", "Paragraphs", "Whole layer"];
+    return [
+        tasPreset("typewriter", "Typewriter Reveal", "Clean Typography", "Crisp sequential typing with punctuation intact.", all, "Entrance Exit Minimal", {duration: 0.8, stagger: 0.025}, ["cursor", "softReveal"], "type", "Native range selector; cursor uses an editable Source Text expression. Cursor cannot preserve mixed character styling on older AE versions."),
+        tasPreset("decoder", "Decoder / Digital Scramble", "Clean Typography", "Seeded symbols resolve into the original wording.", ["Characters", "Words"], "Entrance Exit Distortion", {frequency: 18}, ["frequency", "alphabet"], "scramble", "Source Text expression leaves underlying text intact. Mixed character styling may become uniform during scrambling."),
+        tasPreset("tracking", "Tracking Expansion", "Clean Typography", "Letter spacing, a soft drift and opacity settle together.", all, "Entrance Exit Minimal", {trackingFrom: -35, trackingTo: 0}, ["trackingFrom", "trackingTo", "distance"], "tracking"),
+        tasPreset("mask", "Mask Reveal / Peek Up", "Clean Typography", "Typography rises through a fitted clipping mask.", all, "Entrance Exit Minimal", {distance: 90}, ["distance", "softness", "blur"], "mask", "Native text animator plus fitted mask. Existing masks are preserved. Effect extents can exceed text bounds."),
+        tasPreset("split", "Split Title Reveal", "Clean Typography", "Alternating sections enter from opposing sides.", ["Characters", "Words", "Lines", "Paragraphs"], "Entrance Exit", {distance: 140, sections: 2}, ["distance", "sections"], "split"),
+        tasPreset("bounce", "Elastic Pop / Bounce", "Bold Motion", "A damped scale spring settles into the original size.", all, "Entrance Exit", {overshoot: 25, damping: 5}, ["overshoot", "damping", "distance"], "bounce"),
+        tasPreset("cascade", "Cascade 3D Rotation", "Bold Motion", "Characters rotate through depth in a timed cascade.", all, "Entrance Exit 3D", {angle: 85, depth: 120, axis: "Y"}, ["axis", "angle", "depth"], "rotate", "Per-character 3D X/Y/Z when supported; explicitly reported Z-rotation fallback otherwise."),
+        tasPreset("slot", "Slot Machine Flip", "Bold Motion", "Rolling glyphs settle on the correct letters and numbers.", ["Characters", "Words"], "Entrance Exit", {frequency: 14, distance: 70}, ["frequency", "distance"], "slot", "Source Text cycling plus per-character vertical rolling. Underlying text remains editable; mixed styling may become uniform while cycling."),
+        tasPreset("wiggle", "Hand-Drawn Wiggle", "Bold Motion", "Seeded position, rotation and scale with optional stepped motion.", all, "Entrance Exit Loop", {frequency: 3, distance: 5, angle: 3, continuous: true}, ["frequency", "distance", "angle", "stepped", "continuous"], "wiggle"),
+        tasPreset("ransom", "Ransom Note / Mixed Typography", "Bold Motion", "Deterministic offset, rotation and scale collage.", ["Characters", "Words"], "Entrance Exit", {distance: 80, angle: 25}, ["distance", "angle"], "ransom", "Consistent-font mode preserves installed typography; randomized transforms provide the collage treatment without missing-font dependencies."),
+        tasPreset("glitch", "Glitch / RGB Split", "Digital Effects", "Stepped digital jitter with optional colored ghost channels.", all, "Entrance Exit Loop Distortion", {frequency: 12, distance: 24, rgb: true}, ["frequency", "distance", "rgb", "continuous"], "glitch", "RGB separation uses two editable colored text echoes, not channel extraction. No third-party plugins."),
+        tasPreset("wave", "Wavy / Turbulent Displacement", "Digital Effects", "A traveling sine deformation resolves to clean text.", all, "Entrance Exit Loop Distortion", {frequency: 2, distance: 35}, ["frequency", "distance", "continuous"], "wave", "Native per-character traveling wave; a typography deformation, not pixel-level turbulence."),
+        tasPreset("neon", "Neon Glow / Flicker", "Digital Effects", "A seeded electrical startup with a persistent glow.", ["Whole layer"], "Entrance Exit Loop", {frequency: 15, glow: 1.8, continuous: true}, ["frequency", "glow", "colorA", "outline", "continuous"], "neon", "Built-in Glow checked at runtime; missing Glow falls back to a blurred editable text halo. Outline requires a stroke on selected text; New text enables it automatically."),
+        tasPreset("wipe", "Light Wipe / Grid Reveal", "Digital Effects", "A soft directional wipe or staggered block reveal.", ["Whole layer"], "Entrance Exit Minimal", {softness: 25, grid: false, density: 8}, ["softness", "grid", "density", "highlight", "beamWidth"], "wipe", "Procedural animated masks. Optional highlight uses an editable bright text pass."),
+        tasPreset("scatter", "Particle Scatter / Reassemble", "Digital Effects", "Seeded glyph fragments scatter and reassemble.", ["Characters", "Words"], "Entrance Exit Distortion", {distance: 240, angle: 100}, ["distance", "angle", "blur"], "scatter", "Deterministic editable glyph-scatter fallback, not a particle simulation. No particle plugin required."),
+        tasPreset("sphere", "3D Sphere / Twist", "Cinematic", "Spherical distortion or a flowing typographic twist.", ["Whole layer", "Characters"], "Entrance Exit 3D Distortion", {angle: 120, distance: 55, frequency: 1}, ["angle", "distance", "frequency"], "sphere", "Built-in Spherize when available (2D spherical distortion, not a lit 3D sphere). Otherwise a clearly reported 2D glyph-twist fallback."),
+        tasPreset("ink", "Ink / Luma Matte Reveal", "Cinematic", "An organic, seeded ink edge grows across the text.", ["Whole layer"], "Entrance Exit Distortion", {softness: 12, density: 12}, ["softness", "density", "contrast"], "ink", "Asset-free procedural alpha-mask ink fallback; no external luma footage or watercolor simulation."),
+        tasPreset("aurora", "Aurora / Gradient Morph", "Cinematic", "Four-color typography with drifting gradient anchors.", ["Whole layer"], "Entrance Exit Loop", {frequency: 0.3, continuous: true}, ["colorA", "colorB", "colorC", "colorD", "frequency", "continuous"], "gradient", "Built-in 4-Color Gradient when available; native per-character color flow fallback if unavailable."),
+        tasPreset("evaporate", "Evaporate / Motion Blur Exit", "Cinematic", "Glyphs drift, soften and disperse into transparency.", all, "Entrance Exit Distortion", {phase: "Exit", distance: 110, blur: 18}, ["distance", "blur", "angle"], "evaporate"),
+        tasPreset("marquee", "Conveyor / Marquee", "Creative Loops", "Repeated editable text moves in a continuous strip.", ["Whole layer"], "Loop", {phase: "Loop", speed: 180, spacing: 60, repetitions: 3, seamless: true}, ["speed", "spacing", "repetitions", "seamless"], "marquee", "Repeats one-line text as editable copies. Multiline, parented or 3D source layers are rejected for reliable tiling; maximum 40 copies.")
+    ];
+}
+function tasFindPreset(id) {
+    var presets = tasCatalog();
+    var i;
+    for (i = 0; i < presets.length; i++) { if (presets[i].id === id) { return presets[i]; } }
+    throw new Error("Unknown text preset. Select a built-in preset again.");
+}
+function tasDefaults() {
+    return {preset: "typewriter", mode: "Characters", duration: 0.8, units: "Seconds", phase: "Entrance", direction: "Forward",
+        easing: "Smooth", stagger: 0.025, startOffset: 0, endOffset: 0, intensity: 100, seed: 1, motionBlur: true,
+        target: "New text", duplicate: true, replace: false, newComp: false, text: "Make every word move.",
+        font: "", fontSize: 80, bold: false, fill: "FFFFFF", stroke: "000000", strokeWidth: 0, tracking: 0, leading: 0,
+        alignment: "Center", anchor: "Center", box: false, boxWidth: 1000, boxHeight: 500,
+        distance: 70, angle: 25, frequency: 3, overshoot: 25, damping: 5, depth: 120, axis: "Y", sections: 2,
+        trackingFrom: -35, trackingTo: 0, softness: 12, contrast: 1, beamWidth: 60, blur: 0, cursor: false, softReveal: false,
+        alphabet: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%", stepped: false, continuous: false,
+        rgb: true, glow: 1.8, outline: false, grid: false, density: 8, highlight: false,
+        colorA: "5CE1E6", colorB: "B168FF", colorC: "FF88C2", colorD: "FFD166", speed: 180, spacing: 60, repetitions: 3, seamless: true};
+}
+function tasCopy(object) { return JSON.parse(JSON.stringify(object)); }
+function tasLoadOptions() {
+    var defaults = tasDefaults();
+    var key;
+    for (key in defaults) {
+        if (defaults.hasOwnProperty(key) && key !== "text") {
+            try {
+                var loaded = JSON.parse(loadSetting("tas." + key, JSON.stringify(defaults[key])));
+                if (typeof defaults[key] === "number" && loaded !== null && String(loaded).length && isFinite(Number(loaded))) { defaults[key] = Number(loaded); }
+                else if (typeof loaded === typeof defaults[key] && loaded !== null) { defaults[key] = loaded; }
+            } catch (error) { /* Retain default. */ }
+        }
+    }
+    try {
+        var preset = tasFindPreset(defaults.preset);
+        if (!tasContains(preset.modes, defaults.mode)) { defaults.mode = preset.modes[0]; }
+    } catch (presetError) { defaults.preset = "typewriter"; defaults.mode = "Characters"; }
+    return defaults;
+}
+function tasSaveOptions(options) {
+    var key;
+    for (key in options) { if (options.hasOwnProperty(key) && key !== "text") { saveSetting("tas." + key, JSON.stringify(options[key])); } }
+}
+function tasFavorites() {
+    try { var favorites = JSON.parse(loadSetting("tas.favorites", "[]")); return favorites instanceof Array ? favorites : []; } catch (error) { return []; }
+}
+function tasContains(list, value) { var i; for (i = 0; i < list.length; i++) { if (list[i] === value) { return true; } } return false; }
+function tasToggleFavorite(id) {
+    var favorites = tasFavorites();
+    var next = [];
+    var i;
+    for (i = 0; i < favorites.length; i++) { if (favorites[i] !== id) { next.push(favorites[i]); } }
+    if (!tasContains(favorites, id)) { next.push(id); }
+    if (!saveSetting("tas.favorites", JSON.stringify(next))) { throw new Error("Could not save favorites."); }
+}
+function tasUserPresets() {
+    var result = [];
+    var count = Number(loadSetting("tas.user.count", "0"));
+    var i;
+    for (i = 0; i < Math.min(count, 30); i++) {
+        try {
+            var json = loadSetting("tas.user." + i + ".a", "") + loadSetting("tas.user." + i + ".b", "");
+            var item = JSON.parse(json);
+            tasFindPreset(item.options.preset);
+            result.push(item);
+        } catch (error) { /* Ignore a damaged saved preset. */ }
+    }
+    return result;
+}
+function tasSaveUserPreset(name, options) {
+    return runAction("Save Text Preset", function () {
+        name = String(name).replace(/^\s+|\s+$/g, "");
+        if (!name || name.length > 60) { throw new Error("Enter a preset name of 1–60 characters."); }
+        var list = tasUserPresets();
+        if (list.length >= 30) { throw new Error("The 30 saved-preset limit is reached. Reuse an existing preset or reset the saved library in preferences."); }
+        var copy = tasCopy(options);
+        delete copy.text;
+        var encoded = JSON.stringify({name: name, options: copy});
+        if (encoded.length > 2800) { throw new Error("Preset settings are too large to save."); }
+        var key = "tas.user." + list.length;
+        if (!saveSetting(key + ".a", encoded.substr(0, 1400)) || !saveSetting(key + ".b", encoded.substr(1400)) ||
+            !saveSetting("tas.user.count", list.length + 1)) { throw new Error("Could not save the preset to preferences."); }
+        return true;
+    });
+}
+function tasFilterPresets(query, category, filter) {
+    var presets = tasCatalog();
+    var saved = tasUserPresets();
+    var favorites = tasFavorites();
+    var i;
+    for (i = 0; i < saved.length; i++) {
+        var custom = tasCopy(tasFindPreset(saved[i].options.preset));
+        custom.id = "user:" + i; custom.name = saved[i].name; custom.builtin = false; custom.options = saved[i].options;
+        presets.push(custom);
+    }
+    var result = [];
+    query = String(query).toLowerCase();
+    for (i = 0; i < presets.length; i++) {
+        var p = presets[i];
+        var searchable = (p.name + " " + p.category + " " + p.description + " " + p.tags).toLowerCase();
+        if (searchable.indexOf(query) < 0 || (category !== "All" && p.category !== category)) { continue; }
+        if (filter === "Favorites" && !tasContains(favorites, p.id)) { continue; }
+        if (filter !== "All" && filter !== "Favorites" && p.tags.indexOf(filter) < 0) { continue; }
+        p.favorite = tasContains(favorites, p.id); result.push(p);
+    }
+    return result;
+}
+function tasTextStats(text) {
+    text = String(text).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    var words = text.match(/\S+/g);
+    return {characters: text.length, words: words ? words.length : 0, lines: text.length ? text.split("\n").length : 0};
+}
+function tasFavoriteAction(id) { return runAction("Favorite Text Preset", function () { tasToggleFavorite(id); return true; }); }
+function tasChooseColor(hex) {
+    return runAction("Choose Text Color", function () {
+        tasColor(hex);
+        var chosen = $.colorPicker(parseInt(String(hex).replace(/^#/, ""), 16));
+        return chosen < 0 ? null : colorToHex(chosen).substr(1);
+    });
+}
+function tasDirections(id) {
+    if (id === "typewriter" || id === "decoder" || id === "aurora") { return ["Forward", "Reverse"]; }
+    if (id === "slot") { return ["Top", "Bottom"]; }
+    if (id === "marquee") { return ["Left", "Right", "Top", "Bottom"]; }
+    if (id === "neon" || id === "wiggle" || id === "ransom" || id === "glitch") { return ["Forward"]; }
+    if (id === "scatter" || id === "evaporate") { return ["Top", "Bottom", "Left", "Right", "Outward", "Inward"]; }
+    return ["Forward", "Reverse", "Left", "Right", "Top", "Bottom"];
+}
+
+
+// Source: src/core/textStudio.jsx
+// Studio orchestration. No ScriptUI objects belong in this module.
+var tasPreviewItem = null;
+var tasPreviewOrigin = null;
+var tasLastApply = null;
+function tasSource(layer) { var text = layer.property("ADBE Text Properties"); return text ? text.property("ADBE Text Document") : null; }
+function tasNumber(value, label, min, max) {
+    var n = Number(value);
+    if (!isFinite(n) || n < min || n > max || String(value).replace(/\s/g, "") === "") { throw new Error(label + " must be between " + min + " and " + max + "."); }
+    return n;
+}
+function tasColor(hex) {
+    hex = String(hex).replace(/^#/, "");
+    if (!/^[0-9a-fA-F]{6}$/.test(hex)) { throw new Error("Use a six-digit hex color, such as 5CE1E6."); }
+    return colorToRGB(parseInt(hex, 16));
+}
+function tasValidate(options, comp, creationOnly) {
+    var o = tasCopy(options);
+    var preset = tasFindPreset(o.preset);
+    if (!tasContains(preset.modes, o.mode)) { throw new Error("Choose a supported segmentation mode for " + preset.name + "."); }
+    var fields = {
+        duration: [0.001, 10800], stagger: [0, 100], startOffset: [-10800, 10800], endOffset: [0, 10800], intensity: [0, 300], seed: [0, 999999],
+        fontSize: [1, 1000], strokeWidth: [0, 100], tracking: [-1000, 1000], leading: [0, 2000], boxWidth: [1, 30000], boxHeight: [1, 30000],
+        distance: [0, 3000], angle: [-720, 720], frequency: [0.01, 60], overshoot: [0, 80], damping: [1, 15], depth: [0, 3000], sections: [2, 20],
+        trackingFrom: [-1000, 1000], trackingTo: [-1000, 1000], softness: [0, 200], contrast: [0.1, 5], beamWidth: [1, 2000], blur: [0, 100], glow: [0, 10], density: [2, 40], speed: [1, 3000], spacing: [0, 2000], repetitions: [2, 40]
+    };
+    var key;
+    for (key in fields) { if (fields.hasOwnProperty(key)) { o[key] = tasNumber(o[key], key, fields[key][0], fields[key][1]); } }
+    var colors = ["fill", "stroke", "colorA", "colorB", "colorC", "colorD"];
+    var i;
+    for (i = 0; i < colors.length; i++) { tasColor(o[colors[i]]); }
+    if (!tasContains(["Seconds", "Frames"], o.units) || !tasContains(["Entrance", "Exit", "Entrance + Exit", "Loop"], o.phase) ||
+        !tasContains(["Forward", "Reverse", "Left", "Right", "Top", "Bottom", "Outward", "Inward"], o.direction) ||
+        !tasContains(["Smooth", "Linear", "Snappy"], o.easing)) { throw new Error("Choose valid timing controls."); }
+    if (!creationOnly && o.phase === "Loop" && preset.tags.indexOf("Loop") < 0) { throw new Error("This preset does not support continuous animation. Choose Entrance or Exit."); }
+    if (!creationOnly && o.preset === "marquee" && o.phase !== "Loop") { throw new Error("Marquee uses Loop timing. Choose Loop."); }
+    if (!String(o.alphabet).length) { throw new Error("The scramble alphabet cannot be empty."); }
+    o.seconds = o.units === "Frames" ? o.duration / comp.frameRate : o.duration;
+    o.seconds = Math.max(comp.frameDuration, Math.round(o.seconds / comp.frameDuration) * comp.frameDuration);
+    o.start = Math.round((comp.time + o.startOffset) / comp.frameDuration) * comp.frameDuration;
+    if (o.start < 0 || o.start >= comp.duration || (!creationOnly && o.phase !== "Loop" && o.start + o.seconds > comp.duration + 0.000001)) { throw new Error("The animation must fit within the active composition. Move the playhead or shorten its duration."); }
+    o.text = String(o.text).replace(/\r\n/g, "\r").replace(/\n/g, "\r");
+    if (o.target === "New text" && !/\S/.test(o.text)) { throw new Error("Paste or type some text first."); }
+    if (o.text.length > 3000) { throw new Error("Use at most 3000 characters per operation to keep text animation responsive."); }
+    return o;
+}
+function tasActiveComp() {
+    var active = app.project ? app.project.activeItem : null;
+    if (active instanceof CompItem) {
+        if (tasPreviewItem && active === tasPreviewItem && tasPreviewOrigin) { return tasPreviewOrigin; }
+        return active;
+    }
+    return null;
+}
+function tasStatus() {
+    try {
+        var comp = tasActiveComp();
+        if (!comp) { return "No active comp • enable Create comp if needed"; }
+        return comp.name + " • " + comp.frameRate + " fps • " + comp.selectedLayers.length + " selected";
+    } catch (error) { return "Select a composition and refresh."; }
+}
+function tasNewTransaction() { return {layers: [], items: [], snapshots: [], notices: [], expressions: []}; }
+function tasSnapshot(tx, layer) {
+    var source = tasSource(layer);
+    var snap = {layer: layer, effects: layer.property("ADBE Effect Parade").numProperties,
+        masks: layer.property("ADBE Mask Parade").numProperties,
+        animators: layer.property("ADBE Text Properties").property("ADBE Text Animators").numProperties,
+        comment: layer.comment, motionBlur: layer.motionBlur, threeD: layer.threeDPerChar, threeDLayer: layer.threeDLayer,
+        sourceExpression: source.expression, sourceEnabled: source.expressionEnabled,
+        positionExpression: layer.property("ADBE Transform Group").property("ADBE Position").expression,
+        positionEnabled: layer.property("ADBE Transform Group").property("ADBE Position").expressionEnabled};
+    tx.snapshots.push(snap);
+}
+function tasRollback(tx) {
+    var i;
+    var j;
+    for (i = tx.snapshots.length - 1; i >= 0; i--) {
+        try {
+            var s = tx.snapshots[i];
+            var groups = [s.layer.property("ADBE Effect Parade"), s.layer.property("ADBE Mask Parade"), s.layer.property("ADBE Text Properties").property("ADBE Text Animators")];
+            var counts = [s.effects, s.masks, s.animators];
+            for (j = 0; j < groups.length; j++) { while (groups[j].numProperties > counts[j]) { groups[j].property(groups[j].numProperties).remove(); } }
+            var source = tasSource(s.layer);
+            source.expression = s.sourceExpression;
+            if (s.sourceExpression) { source.expressionEnabled = s.sourceEnabled; }
+            s.layer.property("ADBE Transform Group").property("ADBE Position").expression = s.positionExpression;
+            if (s.positionExpression) { s.layer.property("ADBE Transform Group").property("ADBE Position").expressionEnabled = s.positionEnabled; }
+            s.layer.comment = s.comment; s.layer.motionBlur = s.motionBlur; s.layer.threeDPerChar = s.threeD; s.layer.threeDLayer = s.threeDLayer;
+        } catch (error) { /* Continue restoring other resources. */ }
+    }
+    for (i = tx.layers.length - 1; i >= 0; i--) { try { tx.layers[i].remove(); } catch (layerError) { /* Already removed. */ } }
+    for (i = tx.items.length - 1; i >= 0; i--) { try { tx.items[i].remove(); } catch (itemError) { /* Already removed. */ } }
+}
+function tasNotice(tx, message) { if (!tasContains(tx.notices, message)) { tx.notices.push(message); } }
+function tasTypography(layer, o, tx) {
+    var source = tasSource(layer);
+    var doc = source.value;
+    doc.text = o.text; doc.fontSize = o.fontSize;
+    if (o.font) {
+        try { doc.font = o.font; } catch (fontError) { tasNotice(tx, "Requested font is unavailable; AE's current font was used."); }
+    }
+    doc.applyFill = true; doc.fillColor = tasColor(o.fill); doc.applyStroke = o.strokeWidth > 0;
+    if (o.strokeWidth > 0) { doc.strokeColor = tasColor(o.stroke); doc.strokeWidth = o.strokeWidth; }
+    if (o.preset === "neon" && o.outline) { doc.applyStroke = true; doc.strokeColor = tasColor(o.colorA); doc.strokeWidth = Math.max(2, o.strokeWidth); }
+    doc.tracking = o.tracking; doc.autoLeading = o.leading === 0;
+    if (o.leading > 0) { doc.leading = o.leading; }
+    doc.justification = o.alignment === "Left" ? ParagraphJustification.LEFT_JUSTIFY : (o.alignment === "Right" ? ParagraphJustification.RIGHT_JUSTIFY : ParagraphJustification.CENTER_JUSTIFY);
+    try { doc.fauxBold = !!o.bold; } catch (weightError) { if (o.bold) { tasNotice(tx, "This AE version cannot set faux bold; choose a bold PostScript font instead."); } }
+    source.setValue(doc);
+    var bounds = layer.sourceRectAtTime(o.start, false);
+    var anchor = o.anchor === "Top left" ? [bounds.left, bounds.top, 0] : [bounds.left + bounds.width / 2, bounds.top + bounds.height / 2, 0];
+    tasSetValue(layer.property("ADBE Transform Group").property("ADBE Anchor Point"), anchor);
+    tasSetValue(layer.property("ADBE Transform Group").property("ADBE Position"), [layer.containingComp.width / 2, layer.containingComp.height / 2, 0]);
+}
+function tasCreateText(comp, o, tx) {
+    var layer = o.box ? comp.layers.addBoxText([o.boxWidth, o.boxHeight], o.text) : comp.layers.addText(o.text);
+    tx.layers.push(layer);
+    layer.name = TAS_PREFIX + o.text.replace(/[\r\n]/g, " ").substr(0, 42);
+    applyLabel(layer, "text");
+    tasTypography(layer, o, tx);
+    return layer;
+}
+function tasGetSelection(comp) {
+    var selected = comp.selectedLayers;
+    var i;
+    if (!selected.length) { throw new Error("Select at least one unlocked text layer, or choose New text."); }
+    if (selected.length > 20) { throw new Error("Animate at most 20 selected text layers per operation."); }
+    for (i = 0; i < selected.length; i++) {
+        if (selected[i].locked || !tasSource(selected[i])) { throw new Error("Selection contains locked or non-text layers. Select only unlocked text layers; no layers were changed."); }
+        if (selected[i].comment.indexOf(TAS_MARKER) >= 0) { throw new Error("This selection already has a Studio animation. Undo it or select the original text layer to avoid stacking duplicate systems."); }
+        var groups = [tasEffects(selected[i]), tasAnimators(selected[i]), selected[i].property("ADBE Mask Parade")];
+        var groupIndex;
+        var propertyIndex;
+        for (groupIndex = 0; groupIndex < groups.length; groupIndex++) {
+            for (propertyIndex = 1; propertyIndex <= groups[groupIndex].numProperties; propertyIndex++) {
+                if (groups[groupIndex].property(propertyIndex).name.indexOf(TAS_PREFIX) === 0) { throw new Error("A selected layer already contains Studio controls. Select the original or undo the prior animation to avoid overwriting named resources."); }
+            }
+        }
+        var text = tasSource(selected[i]).value.text;
+        if (!/\S/.test(text)) { throw new Error("A selected text layer is empty."); }
+        if (text.length > 3000) { throw new Error("A selected text layer exceeds the 3000-character operation limit."); }
+    }
+    return selected;
+}
+function tasCheckWindow(layer, o) {
+    if (o.start < layer.inPoint - 0.000001 || o.start >= layer.outPoint || (o.phase !== "Loop" && o.start + o.seconds > layer.outPoint + 0.000001)) { throw new Error(layer.name + ": animation falls outside the layer in/out points."); }
+    if (o.phase === "Entrance + Exit" && layer.outPoint - o.endOffset - o.seconds < o.start + o.seconds) {
+        throw new Error(layer.name + ": entrance and exit would overlap. Reduce duration or end offset.");
+    }
+}
+function tasTimingKeys(layer, o) {
+    if (o.phase === "Exit") { return [[o.start, 100], [o.start + o.seconds, 0]]; }
+    if (o.phase === "Entrance + Exit") { return [[o.start, 0], [o.start + o.seconds, 100], [layer.outPoint - o.endOffset - o.seconds, 100], [layer.outPoint - o.endOffset, 0]]; }
+    if (o.phase === "Loop") { return [[o.start, 100]]; }
+    return [[o.start, 0], [o.start + o.seconds, 100]];
+}
+function tasApply(options, kind) {
+    return runAction(kind === "preview" ? "Preview Text Animation" : "Text Animation Studio", function () {
+        var tx = tasNewTransaction();
+        var comp = tasActiveComp();
+        var originalComp = comp;
+        try {
+            if (!comp) {
+                if (!options.newComp || options.target !== "New text") { throw new Error("No active composition. Open one, or enable Create comp if needed with New text mode."); }
+                if (!app.project) { throw new Error("Open an After Effects project first."); }
+                comp = app.project.items.addComp("BokaChoda Text Studio", 1920, 1080, 1, 10, 30); tx.items.push(comp);
+            }
+            var o = tasValidate(options, comp, kind === "create");
+            var selected = o.target === "Selected text" ? tasGetSelection(comp) : [];
+            var i;
+            for (i = 0; i < selected.length; i++) { tasCheckWindow(selected[i], o); }
+            if (kind === "preview") {
+                var preview = originalComp ? app.project.items.addComp("BokaChoda Text Preview", comp.width, comp.height, comp.pixelAspect, comp.duration, comp.frameRate) : comp;
+                if (originalComp) { tx.items.push(preview); }
+                preview.name = "BokaChoda Text Preview"; preview.comment = TAS_MARKER + " preview"; preview.time = comp.time;
+                var copied = [];
+                for (i = 0; i < selected.length; i++) { selected[i].copyToComp(preview); copied.push(preview.layer(1)); }
+                selected = copied; comp = preview;
+            }
+            var signature = JSON.stringify(options) + "|" + comp.id + "|" + o.start + "|" + kind;
+            if (kind !== "preview" && tasLastApply && tasLastApply.signature === signature) {
+                var stillExists = false;
+                try { stillExists = tasLastApply.layer.containingComp === comp; } catch (removedError) { /* Undo removed it. */ }
+                if (stillExists) { throw new Error("This exact operation was just applied. Change the text, settings or playhead before applying again; Undo removes the previous result."); }
+            }
+            var targets = [];
+            if (o.target === "New text" || kind === "create") { targets.push(tasCreateText(comp, o, tx)); }
+            else {
+                for (i = 0; i < selected.length; i++) {
+                    var target = selected[i];
+                    if (o.duplicate && kind !== "preview") { target = target.duplicate(); tx.layers.push(target); target.name = TAS_PREFIX + selected[i].name; applyLabel(target, "text"); }
+                    targets.push(target);
+                }
+            }
+            for (i = 0; i < targets.length; i++) {
+                if (kind !== "create") {
+                    tasCheckWindow(targets[i], o);
+                    tasSnapshot(tx, targets[i]);
+                    var ctx = {layer: targets[i], comp: comp, o: o, tx: tx};
+                    tasBuildAnimation(ctx);
+                    targets[i].comment += (targets[i].comment ? "\n" : "") + TAS_MARKER + " " + o.preset;
+                    targets[i].motionBlur = o.motionBlur;
+                }
+            }
+            if (kind === "preview") {
+                var oldPreview = tasPreviewItem;
+                tasPreviewItem = comp; tasPreviewOrigin = originalComp;
+                if (oldPreview && oldPreview !== comp) { try { if (oldPreview.comment === TAS_MARKER + " preview") { oldPreview.remove(); } } catch (oldError) { /* Preview already deleted by user. */ } }
+                comp.workAreaStart = 0;
+                comp.workAreaDuration = Math.min(comp.duration - o.start, Math.max(o.seconds * 3, 3));
+                comp.workAreaStart = o.start;
+            }
+            comp.openInViewer();
+            if (kind === "preview") { comp.time = o.start; }
+            if (kind !== "preview") { tasLastApply = {signature: signature, layer: targets[0]}; }
+            tasSaveOptions(options);
+            if (o.motionBlur && !comp.motionBlur) { tasNotice(tx, "Layer motion blur is enabled. Enable the composition's Motion Blur switch to render it; the comp switch was left unchanged."); }
+            if (tx.notices.length) { alert(tx.notices.join("\n\n"), "BokaChoda Text Studio"); }
+            return {count: targets.length, preview: kind === "preview", message: kind === "preview" ? "Preview comp ready. Press Space in its viewer; Close Preview removes it." : "Created editable text animation. Undo once to remove this operation."};
+        } catch (error) { tasRollback(tx); throw error; }
+    });
+}
+function tasClosePreview() {
+    return runAction("Close Text Preview", function () {
+        if (tasPreviewItem) { try { if (tasPreviewItem.comment === TAS_MARKER + " preview") { tasPreviewItem.remove(); } } catch (error) { /* Already removed. */ } }
+        tasPreviewItem = null;
+        if (tasPreviewOrigin) { try { tasPreviewOrigin.openInViewer(); } catch (originError) { /* Source removed. */ } }
+        tasPreviewOrigin = null;
+    });
+}
+
+
+// Source: src/core/textAnimation.jsx
+// Native property helpers reacquire indexed groups after additions (AE invalidates old handles).
+// Respect the host property's actual vector size (RGB/RGBA and 2D/3D differ).
+function tasSetValue(property, value) {
+    if (value instanceof Array) {
+        var nativeValue = property.value;
+        if (nativeValue && typeof nativeValue.length === "number") {
+            var adjusted = [];
+            var i;
+            for (i = 0; i < nativeValue.length; i++) { adjusted.push(i < value.length ? value[i] : nativeValue[i]); }
+            value = adjusted;
+        }
+    }
+    property.setValue(value);
+}
+function tasEffects(layer) { return layer.property("ADBE Effect Parade"); }
+function tasAnimators(layer) { return layer.property("ADBE Text Properties").property("ADBE Text Animators"); }
+function tasAddEffect(ctx, match, label, optional) {
+    var effects = tasEffects(ctx.layer);
+    if (!effects.canAddProperty(match)) {
+        if (optional) { return null; }
+        throw new Error("This AE installation cannot add " + match + ". No animation was committed.");
+    }
+    try {
+        var effect = effects.addProperty(match);
+        effect.name = TAS_PREFIX + label;
+        return effect.name;
+    } catch (error) { if (optional) { return null; } throw error; }
+}
+function tasEffect(ctx, name) { return tasEffects(ctx.layer).property(name); }
+function tasControl(ctx, label, value) {
+    var name = tasAddEffect(ctx, "ADBE Slider Control", label, false);
+    tasEffect(ctx, name).property("ADBE Slider Control-0001").setValue(value);
+    return name;
+}
+function tasExpression(property, expression, ctx) {
+    if (!property || !property.canSetExpression) { throw new Error("This property cannot host the required expression."); }
+    property.expression = expression;
+    property.expressionEnabled = true;
+    if (property.expressionError) { throw new Error("AE rejected a text expression: " + property.expressionError); }
+}
+function tasKeys(property, pairs, easing) {
+    var i;
+    var j;
+    for (i = 0; i < pairs.length; i++) { property.setValueAtTime(pairs[i][0], pairs[i][1]); }
+    for (i = 1; i <= property.numKeys; i++) {
+        try {
+            if (easing === "Linear") { property.setInterpolationTypeAtKey(i, KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.LINEAR); }
+            else {
+                property.setInterpolationTypeAtKey(i, KeyframeInterpolationType.BEZIER, KeyframeInterpolationType.BEZIER);
+                var v = property.keyValue(i);
+                var count = v instanceof Array ? v.length : 1;
+                if (property.propertyValueType === PropertyValueType.TwoD_SPATIAL || property.propertyValueType === PropertyValueType.ThreeD_SPATIAL) { count = 1; }
+                var ease = [];
+                for (j = 0; j < count; j++) { ease.push(new KeyframeEase(0, easing === "Snappy" ? 65 : 33.333)); }
+                property.setTemporalEaseAtKey(i, ease, ease);
+            }
+        } catch (error) { /* Created keys remain valid if optional easing is unsupported. */ }
+    }
+}
+function tasProgressExpression() { return 'Math.max(0,Math.min(1,effect(' + JSON.stringify(TAS_PREFIX + "Progress") + ')(1)/100))'; }
+function tasExpressionHeader(ctx, mode) {
+    var o = ctx.o;
+    var group = mode || o.mode;
+    var code = 'var p=' + tasProgressExpression() + ';var g=textIndex-1,n=Math.max(1,textTotal);\n';
+    if (group === "Whole layer") { code += 'g=0;n=1;\n'; }
+    if (group === "Paragraphs") {
+        code += 'var ls=text.sourceText.toString().replace(/\\r\\n/g,"\\r").replace(/\\n/g,"\\r").split("\\r"),pg=0,groups=[],prevBlank=false;\n' +
+            'for(var li=0;li<ls.length;li++){var blank=!/\\S/.test(ls[li]);if(!blank&&prevBlank){pg++;}groups.push(pg);prevBlank=blank;}g=groups[Math.min(g,groups.length-1)]||0;n=pg+1;\n';
+    }
+    if (o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom") { code += 'g=n-1-g;\n'; }
+    code += 'var spread=Math.min(0.8,' + o.stagger / o.seconds + '*Math.max(0,n-1));var delay=n>1?g/(n-1)*spread:0;' +
+        'var u=Math.max(0,Math.min(1,(p-delay)/(1-spread)));\n';
+    if (o.easing === "Smooth") { code += 'u=u*u*(3-2*u);\n'; }
+    if (o.easing === "Snappy") { code += 'u=1-Math.pow(1-u,3);\n'; }
+    code += 'var h=1-u;var I=effect(' + JSON.stringify(TAS_PREFIX + "Intensity") + ')(1)/100;var t=time-' + o.start + ';\n' +
+        'function hash(k){var x=Math.sin(k*127.1+' + o.seed + '*311.7)*43758.5453;return x-Math.floor(x);}\n';
+    return code;
+}
+function tasAnimator(ctx, label, properties, body, mode) {
+    var group = tasAnimators(ctx.layer);
+    if (!group.canAddProperty("ADBE Text Animator")) { throw new Error("Native text animators are unavailable on this layer."); }
+    var animator = group.addProperty("ADBE Text Animator");
+    animator.name = TAS_PREFIX + label;
+    var index = animator.propertyIndex;
+    var i;
+    for (i = 0; i < properties.length; i++) {
+        var props = tasAnimators(ctx.layer).property(index).property("ADBE Text Animator Properties");
+        if (!props.canAddProperty(properties[i][0])) { throw new Error("Unsupported text animator property: " + properties[i][0]); }
+        tasSetValue(props.addProperty(properties[i][0]), properties[i][1]);
+    }
+    var selectors = tasAnimators(ctx.layer).property(index).property("ADBE Text Selectors");
+    while (selectors.numProperties) { selectors.property(selectors.numProperties).remove(); }
+    if (!selectors.canAddProperty("ADBE Text Expressible Selector")) { throw new Error("Native expression selectors are unavailable in this AE version."); }
+    var selector = selectors.addProperty("ADBE Text Expressible Selector");
+    var grouping = mode || ctx.o.mode;
+    var based = grouping === "Words" ? 3 : (grouping === "Lines" || grouping === "Paragraphs" ? 4 : 1);
+    selector.property("ADBE Text Range Type2").setValue(based);
+    tasExpression(selector.property("ADBE Text Expressible Amount"), tasExpressionHeader(ctx, grouping) + body, ctx);
+    return index;
+}
+function tasOpacity(ctx, body) { return tasAnimator(ctx, "Visibility", [["ADBE Text Opacity", 0]], body || 'h*100;'); }
+function tasVector(o, amount) {
+    if (o.direction === "Left") { return [-amount, 0, 0]; }
+    if (o.direction === "Right") { return [amount, 0, 0]; }
+    if (o.direction === "Bottom") { return [0, amount, 0]; }
+    return [0, -amount, 0];
+}
+function tasTextExpression(ctx, body) {
+    var source = tasSource(ctx.layer);
+    if ((source.expression || source.numKeys > 0) && !ctx.o.replace) {
+        throw new Error("This preset needs Source Text expression access. Enable Replace touched expressions, or use a fresh text layer. Existing Source Text keys are retained underneath the expression.");
+    }
+    var easing = ctx.o.easing === "Smooth" ? 'p=p*p*(3-2*p);' : (ctx.o.easing === "Snappy" ? 'p=1-Math.pow(1-p,3);' : '');
+    tasExpression(source, 'var s=value.toString();var p=' + tasProgressExpression() + ';' + easing + '\n' + body, ctx);
+}
+function tasMask(ctx, label, vertices, feather) {
+    var masks = ctx.layer.property("ADBE Mask Parade");
+    var mask = masks.addProperty("ADBE Mask Atom");
+    mask.name = TAS_PREFIX + label;
+    mask.maskMode = MaskMode.ADD;
+    var shape = new Shape(); shape.vertices = vertices; shape.closed = true;
+    var zero = []; var i;
+    for (i = 0; i < vertices.length; i++) { zero.push([0, 0]); }
+    shape.inTangents = zero; shape.outTangents = zero;
+    mask.property("ADBE Mask Shape").setValue(shape);
+    mask.property("ADBE Mask Feather").setValue([feather, feather]);
+    return mask.propertyIndex;
+}
+function tasBounds(ctx, padding) {
+    var b = ctx.bounds || ctx.layer.sourceRectAtTime(ctx.o.start, true);
+    return {left: b.left - padding, top: b.top - padding, width: Math.max(1, b.width + padding * 2), height: Math.max(1, b.height + padding * 2)};
+}
+function tasRect(b) { return [[b.left, b.top], [b.left + b.width, b.top], [b.left + b.width, b.top + b.height], [b.left, b.top + b.height]]; }
+function tasEcho(ctx, label, color, offset, blur) {
+    var layer = ctx.layer.duplicate();
+    ctx.tx.layers.push(layer); layer.name = TAS_PREFIX + label;
+    layer.moveAfter(ctx.layer);
+    // Keep original formatting and animation; apply color through a native animator.
+    var echo = {layer: layer, comp: ctx.comp, o: ctx.o, tx: ctx.tx, bounds: ctx.bounds};
+    tasAnimator(echo, "Echo tint", [["ADBE Text Fill Color", color]], '100;', "Whole layer");
+    tasAnimator(echo, "Echo offset", [["ADBE Text Position 3D", offset]], (ctx.o.continuous || ctx.o.phase === "Loop") ? '100;' : 'h*100;', "Whole layer");
+    if (blur > 0) { tasAnimator(echo, "Halo softness", [["ADBE Text Blur", [blur, blur]]], '100;', "Whole layer"); }
+    layer.comment += "\n" + TAS_MARKER + " auxiliary";
+    applyLabel(layer, "text");
+    return layer;
+}
+function tasBuildAnimation(ctx) {
+    var o = ctx.o;
+    // Fit clipping regions to the resting text before any animator changes its bounds.
+    ctx.bounds = ctx.layer.sourceRectAtTime(o.start, true);
+    tasControl(ctx, "Intensity", o.intensity);
+    var progress = tasControl(ctx, "Progress", 0);
+    tasKeys(tasEffect(ctx, progress).property("ADBE Slider Control-0001"), tasTimingKeys(ctx.layer, o), "Linear");
+    var handlers = tasRenderers();
+    if (!handlers[o.preset]) { throw new Error("No animation renderer exists for this preset."); }
+    handlers[o.preset](ctx);
+}
+
+function tasOptionalEffect(ctx, match, label, configure) {
+    var name = tasAddEffect(ctx, match, label, true);
+    if (!name) { return false; }
+    try { configure(name); return true; }
+    catch (error) { try { tasEffect(ctx, name).remove(); } catch (cleanupError) { /* Transaction rollback still tracks additions. */ } return false; }
+}
+
+
+// Source: src/core/textPresets.jsx
+// Twenty distinct native renderers share selectors, timing and rollback helpers.
+function tasRenderers() {
+    return {typewriter: tasTypewriter, decoder: tasDecoder, tracking: tasTracking, mask: tasPeek,
+        split: tasSplit, bounce: tasBounce, cascade: tasCascade, slot: tasSlot, wiggle: tasWiggle,
+        ransom: tasRansom, glitch: tasGlitch, wave: tasWave, neon: tasNeon, wipe: tasWipe,
+        scatter: tasScatter, sphere: tasSphere, ink: tasInk, aurora: tasAurora, evaporate: tasEvaporate, marquee: tasMarquee};
+}
+function tasTypewriter(ctx) {
+    var o = ctx.o;
+    if (o.cursor) {
+        var cursorBody = 'var stops=[],i;for(i=1;i<=s.length;i++){var boundary=';
+        if (o.mode === "Words") { cursorBody += '(/\\s/.test(s.charAt(i-1))&&!/\\s/.test(s.charAt(i)))'; }
+        else if (o.mode === "Lines") { cursorBody += '(s.charAt(i-1)==="\\r"||s.charAt(i-1)==="\\n")'; }
+        else if (o.mode === "Paragraphs") { cursorBody += '(i>1&&/\\r|\\n/.test(s.charAt(i-1))&&/\\r|\\n/.test(s.charAt(i-2)))'; }
+        else { cursorBody += o.mode === "Whole layer" ? 'false' : 'true'; }
+        cursorBody += ';if(boundary||i===s.length){stops.push(i);}}var rate=' + o.seconds + '/Math.min(' + o.seconds + ',Math.max(' + ctx.comp.frameDuration + ',stops.length*' + o.stagger + '));';
+        if (o.stagger === 0) { cursorBody += 'rate=1;'; }
+        cursorBody += 'var count=Math.min(stops.length,Math.floor(p*rate*stops.length)),blink=Math.floor(time*2)%2===0;var part=';
+        cursorBody += o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom" ? 'count===0?"":s.substring(count===stops.length?0:stops[stops.length-count-1]);p>=1?s:(blink?"|":"")+part;' : 'count===0?"":s.substring(0,stops[count-1]);p>=1?s:part+(blink?"|":"");';
+        tasTextExpression(ctx, cursorBody);
+        tasNotice(ctx.tx, "Cursor mode uses an editable Source Text expression. Mixed character styling may become uniform; turn Cursor off to use native opacity selectors.");
+        return;
+    }
+    if (o.mode === "Paragraphs") { tasOpacity(ctx, o.softReveal ? 'h*100;' : 'u>=1?0:100;'); }
+    else {
+        var animator = tasAnimators(ctx.layer).addProperty("ADBE Text Animator");
+        animator.name = TAS_PREFIX + "Typewriter";
+        var index = animator.propertyIndex;
+        animator.property("ADBE Text Animator Properties").addProperty("ADBE Text Opacity").setValue(0);
+        var selectors = tasAnimators(ctx.layer).property(index).property("ADBE Text Selectors");
+        while (selectors.numProperties) { selectors.property(selectors.numProperties).remove(); }
+        var range = selectors.addProperty("ADBE Text Selector");
+        var advanced = range.property("ADBE Text Range Advanced");
+        advanced.property("ADBE Text Range Type2").setValue(o.mode === "Words" ? 3 : (o.mode === "Lines" ? 4 : 1));
+        advanced.property("ADBE Text Selector Smoothness").setValue(o.softReveal ? 100 : 0);
+        var text = tasSource(ctx.layer).value.text;
+        var count = o.mode === "Whole layer" ? 1 : (o.mode === "Words" ? tasTextStats(text).words : (o.mode === "Lines" ? tasTextStats(text).lines : text.length));
+        var rate = o.stagger > 0 ? o.seconds / Math.min(o.seconds, Math.max(ctx.comp.frameDuration, count * o.stagger)) : 1;
+        var progress = 'var p=' + tasProgressExpression() + ';' + (o.easing === "Smooth" ? 'p=p*p*(3-2*p);' : (o.easing === "Snappy" ? 'p=1-Math.pow(1-p,3);' : '')) + 'var v=Math.min(100,p*100*' + rate + ');';
+        if (o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom") {
+            tasExpression(range.property("ADBE Text Percent End"), progress + (o.mode === "Whole layer" ? 'v>=100?0:100;' : '100-v;'), ctx);
+        } else { tasExpression(range.property("ADBE Text Percent Start"), progress + (o.mode === "Whole layer" ? 'v>=100?100:0;' : 'v;'), ctx); }
+    }
+}
+function tasScrambleBody(ctx, slot) {
+    var o = ctx.o;
+    var alphabet = slot ? "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ" : String(o.alphabet);
+    var code = 'var chars=s.split(""),out="",words=s.match(/\\S+/g),n=' + (o.mode === "Words" ? '(words?words.length:1)' : 'chars.length') + ',w=-1,inside=false;\n';
+    code += 'function hash(k){var x=Math.sin(k*127.1+' + o.seed + '*311.7)*43758.5453;return x-Math.floor(x);}\n';
+    code += 'var alphabet=' + JSON.stringify(alphabet) + ',tick=Math.floor(time*' + o.frequency + '),I=effect(' + JSON.stringify(TAS_PREFIX + "Intensity") + ')(1)/100;\n';
+    code += 'for(var i=0;i<chars.length;i++){var c=chars[i],space=/\\s/.test(c);if(!space&&!inside){w++;}inside=!space;var g=' + (o.mode === "Words" ? 'w' : 'i') + ';';
+    if (o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom") { code += 'g=n-1-g;'; }
+    code += 'var spread=Math.min(0.8,' + o.stagger / o.seconds + '*Math.max(0,n-1)),delay=n>1?g/(n-1)*spread:0;var local=Math.max(0,Math.min(1,(p-delay)/(1-spread)));var threshold=(g+1)/Math.max(1,n);var resolved=local>=Math.min(1,threshold*I)||space||I<=0;';
+    code += slot ? 'var index=(tick+g*3)%alphabet.length;' : 'var index=Math.floor(hash(i+tick*997)*alphabet.length);';
+    code += 'out+=resolved?c:alphabet.charAt(index);}out;';
+    return code;
+}
+function tasDecoder(ctx) {
+    tasTextExpression(ctx, tasScrambleBody(ctx, false));
+    tasOpacity(ctx, 'u<=0?100:0;');
+    tasNotice(ctx.tx, "Scramble preserves underlying Source Text; edit it normally. Per-character mixed styling can become uniform while the expression is active.");
+}
+function tasTracking(ctx) {
+    var o = ctx.o;
+    tasAnimator(ctx, "Tracking base", [["ADBE Text Tracking Amount", o.trackingTo]], '100;', "Whole layer");
+    tasAnimator(ctx, "Tracking expansion", [["ADBE Text Tracking Amount", o.trackingFrom - o.trackingTo], ["ADBE Text Position 3D", tasVector(o, o.distance)]], 'h*100*I;');
+    tasOpacity(ctx);
+}
+function tasPeek(ctx) {
+    var o = ctx.o;
+    tasAnimator(ctx, "Peek motion", [["ADBE Text Position 3D", tasVector(o, o.distance)]], 'h*100*I;');
+    if (o.blur > 0) { tasAnimator(ctx, "Peek blur", [["ADBE Text Blur", [o.blur, o.blur]]], 'h*100*I;'); }
+    var b = tasBounds(ctx, Math.max(2, o.softness));
+    tasMask(ctx, "Reveal window", tasRect(b), o.softness);
+    tasOpacity(ctx);
+}
+function tasSplit(ctx) {
+    var o = ctx.o;
+    tasAnimator(ctx, "Opposing sections", [["ADBE Text Position 3D", tasVector(o, o.distance)]], 'var section=Math.min(' + (Math.floor(o.sections) - 1) + ',Math.floor(g/n*' + Math.floor(o.sections) + '));(section%2===0?1:-1)*h*100*I;');
+    tasOpacity(ctx);
+}
+function tasBounce(ctx) {
+    var o = ctx.o;
+    var spring = 'var q=u-1,s=' + o.overshoot / 10 + ';var spring=-((s+1)*q*q*q+s*q*q)+' + o.overshoot / 100 + '*Math.sin(u*Math.PI*4)*Math.exp(-u*' + o.damping + ')*Math.sin(u*Math.PI);u>=1?0:(u<=0?100:spring*100*I);';
+    tasAnimator(ctx, "Elastic scale", [["ADBE Text Scale 3D", [0, 0, 0]]], spring);
+    if (o.distance > 0) { tasAnimator(ctx, "Elastic lift", [["ADBE Text Position 3D", tasVector(o, o.distance * 0.25)]], spring); }
+    tasOpacity(ctx, 'Math.max(0,1-u*4)*100;');
+}
+function tasCascade(ctx) {
+    var o = ctx.o;
+    var axis = o.axis === "X" ? "ADBE Text Rotation X" : (o.axis === "Y" ? "ADBE Text Rotation Y" : "ADBE Text Rotation");
+    var previous3D = ctx.layer.threeDPerChar;
+    var probe = null;
+    try {
+        ctx.layer.threeDPerChar = true;
+        if (!ctx.layer.threeDPerChar) { throw new Error("Unavailable"); }
+        probe = tasAnimators(ctx.layer).addProperty("ADBE Text Animator");
+        if (!probe.property("ADBE Text Animator Properties").canAddProperty(axis)) { throw new Error("Axis unavailable"); }
+    } catch (error) {
+        axis = "ADBE Text Rotation"; ctx.layer.threeDPerChar = previous3D;
+        tasNotice(ctx.tx, "Per-character 3D is unavailable: Cascade uses an editable 2D Z-rotation fallback.");
+    } finally { if (probe) { probe.remove(); } }
+    tasAnimator(ctx, "Rotation cascade", [[axis, o.angle], ["ADBE Text Position 3D", [0, 0, axis === "ADBE Text Rotation" ? 0 : o.depth]]], 'h*100*I;');
+    tasOpacity(ctx);
+}
+function tasSlot(ctx) {
+    var o = ctx.o;
+    tasTextExpression(ctx, tasScrambleBody(ctx, true));
+    tasAnimator(ctx, "Rolling glyphs", [["ADBE Text Position 3D", [0, o.distance, 0]]], 'var roll=(t*' + o.frequency + '+g*0.17)%1;(roll-0.5)*200*h*I*' + (o.direction === "Bottom" || o.direction === "Reverse" ? -1 : 1) + ';');
+    tasMask(ctx, "Slot window", tasRect(tasBounds(ctx, 4)), 2);
+    tasOpacity(ctx);
+}
+function tasWiggle(ctx) {
+    var o = ctx.o;
+    var time = o.stepped ? 'Math.floor(t*' + o.frequency + ')/' + o.frequency : 't';
+    var envelope = o.continuous || o.phase === "Loop" ? 'p' : 'h';
+    var body = 'var w=' + time + ';var phase=hash(g+1)*6.283;var amp=' + envelope + '*I;';
+    tasAnimator(ctx, "Hand-drawn drift", [["ADBE Text Position 3D", [o.distance, o.distance, 0]]], body + '[Math.sin(w*' + o.frequency + '*6.283+phase)*100*amp,Math.cos(w*' + o.frequency * 0.83 + '*6.283+phase)*100*amp,0];');
+    tasAnimator(ctx, "Hand-drawn angle", [["ADBE Text Rotation", o.angle], ["ADBE Text Scale 3D", [103, 103, 100]]], body + 'Math.sin(w*' + o.frequency + '*4+phase)*100*amp;');
+    tasOpacity(ctx);
+}
+function tasRansom(ctx) {
+    var o = ctx.o;
+    tasAnimator(ctx, "Collage placement", [["ADBE Text Position 3D", [o.distance, o.distance, 0]]], '[(hash(g+1)-0.5)*200*h*I,(hash(g+97)-0.5)*200*h*I,0];');
+    tasAnimator(ctx, "Collage rotation", [["ADBE Text Rotation", o.angle]], '(hash(g+43)-0.5)*200*h*I;');
+    tasAnimator(ctx, "Collage scale", [["ADBE Text Scale 3D", [160, 160, 100]]], '(hash(g+7)-0.3)*100*h*I;');
+    tasOpacity(ctx);
+}
+function tasGlitch(ctx) {
+    var o = ctx.o;
+    var envelope = o.continuous || o.phase === "Loop" ? 'p' : 'h';
+    tasAnimator(ctx, "Digital jitter", [["ADBE Text Position 3D", [o.distance, o.distance * 0.2, 0]]], 'var tick=Math.floor(t*' + o.frequency + '),gate=hash(tick+1)>0.35?1:0;[(hash(tick*17+g)-0.5)*200*' + envelope + '*I*gate,(hash(tick*31+g)-0.5)*200*' + envelope + '*I*gate,0];');
+    tasOpacity(ctx, 'Math.min(100,h*100+(hash(Math.floor(t*' + o.frequency + ')+g)>0.8?30*' + envelope + ':0));');
+    if (o.rgb) {
+        tasEcho(ctx, "RGB red echo", [1, 0.05, 0.12], [-o.distance * 0.4, 0, 0], 0);
+        tasEcho(ctx, "RGB cyan echo", [0.05, 0.9, 1], [o.distance * 0.4, 0, 0], 0);
+        tasNotice(ctx.tx, "RGB Split uses two colored, editable text echoes rather than channel extraction.");
+    }
+}
+function tasWave(ctx) {
+    var o = ctx.o;
+    var envelope = o.continuous || o.phase === "Loop" ? 'p' : 'h';
+    var sign = o.direction === "Reverse" || o.direction === "Right" ? -1 : 1;
+    tasAnimator(ctx, "Traveling wave", [["ADBE Text Position 3D", tasVector(o, o.distance)]], 'Math.sin(g*0.65-t*' + o.frequency * sign + '*6.283)*' + envelope + '*100*I;');
+    tasAnimator(ctx, "Wave tilt", [["ADBE Text Rotation", 12]], 'Math.cos(g*0.65-t*' + o.frequency * sign + '*6.283)*' + envelope + '*100*I;');
+    tasOpacity(ctx);
+}
+function tasNeon(ctx) {
+    var o = ctx.o;
+    tasAnimator(ctx, "Neon color", [["ADBE Text Fill Color", tasColor(o.colorA)]], '100;', "Whole layer");
+    if (o.outline) {
+        if (!tasSource(ctx.layer).value.applyStroke) { throw new Error("Neon Outline requires stroke-enabled selected text. Enable a stroke in AE's Character panel, or use New text mode to create it automatically."); }
+        tasAnimator(ctx, "Neon outline", [["ADBE Text Fill Opacity", 0], ["ADBE Text Stroke Color", tasColor(o.colorA)], ["ADBE Text Stroke Width", 2], ["ADBE Text Stroke Opacity", 100]], '100;', "Whole layer");
+    }
+    tasOpacity(ctx, 'var tick=Math.floor(t*' + o.frequency + ');var flicker=h>0.02?(hash(tick)>h?0:85):' + (o.continuous ? '(hash(tick)>0.97?18:0)' : '0') + ';Math.max(h*100,flicker);');
+    var glowReady = tasOptionalEffect(ctx, "ADBE Glo2", "Neon glow", function (name) {
+        tasEffect(ctx, name).property("ADBE Glo2-0002").setValue(35);
+        tasExpression(tasEffect(ctx, name).property("ADBE Glo2-0003"), 'var p=' + tasProgressExpression() + ';' + o.glow + '*p*effect(' + JSON.stringify(TAS_PREFIX + 'Intensity') + ')(1)/100;', ctx);
+    });
+    if (!glowReady) {
+        tasEcho(ctx, "Neon halo", tasColor(o.colorA), [0, 0, 0], 18 * o.glow * o.intensity / 100);
+        tasNotice(ctx.tx, "Glow is unavailable or incompatible. Neon uses a blurred editable text halo.");
+    }
+}
+function tasWipe(ctx) {
+    var o = ctx.o;
+    var b = tasBounds(ctx, o.softness + 2);
+    if (o.grid) {
+        var columns = Math.ceil(Math.sqrt(o.density));
+        var rows = Math.ceil(o.density / columns);
+        var i;
+        for (i = 0; i < Math.floor(o.density); i++) {
+            var cell = {left: b.left + (i % columns) * b.width / columns, top: b.top + Math.floor(i / columns) * b.height / rows, width: b.width / columns + 1, height: b.height / rows + 1};
+            // Last row fills the remaining width so no text cells are omitted.
+            if (i === Math.floor(o.density) - 1) { cell.width = b.left + b.width - cell.left + 1; }
+            var index = tasMask(ctx, "Grid cell " + (i + 1), tasRect(cell), o.softness);
+            var rank = o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom" ? Math.floor(o.density) - 1 - i : i;
+            var expr = 'var p=' + tasProgressExpression() + ';Math.max(0,Math.min(100,(p*' + o.density + '-' + rank + ')*100));';
+            tasExpression(ctx.layer.property("ADBE Mask Parade").property(index).property("ADBE Mask Opacity"), expr, ctx);
+        }
+    } else { tasAnimatedMask(ctx, false); }
+    if (o.highlight) {
+        var echo = tasEcho(ctx, "Wipe highlight", [1, 1, 1], [0, 0, 0], 3);
+        echo.moveBefore(ctx.layer);
+        var highlightCtx = {layer: echo, comp: ctx.comp, o: o, tx: ctx.tx, bounds: ctx.bounds};
+        tasAnimator(highlightCtx, "Highlight envelope", [["ADBE Text Opacity", 0]], '100-Math.sin(p*Math.PI)*55;', "Whole layer");
+        tasHighlightMask(highlightCtx);
+    }
+}
+function tasScatter(ctx) {
+    var o = ctx.o;
+    var direction = tasVector(o, 1);
+    var sign = o.direction === "Inward" ? -1 : 1;
+    tasAnimator(ctx, "Glyph scatter", [["ADBE Text Position 3D", [o.distance, o.distance, 0]]], 'var a=hash(g+1)*6.283,r=0.3+hash(g+73)*0.7;[(Math.cos(a)*r*' + sign + '+' + direction[0] * 0.3 + ')*h*100*I,(Math.sin(a)*r*' + sign + '+' + direction[1] * 0.3 + ')*h*100*I,0];');
+    tasAnimator(ctx, "Fragment rotation", [["ADBE Text Rotation", o.angle]], '(hash(g+91)-0.5)*200*h*I;');
+    tasAnimator(ctx, "Fragment size", [["ADBE Text Scale 3D", [10, 10, 100]]], 'h*100;');
+    if (o.blur > 0) { tasAnimator(ctx, "Fragment blur", [["ADBE Text Blur", [o.blur, o.blur]]], 'h*100;'); }
+    tasOpacity(ctx);
+    tasNotice(ctx.tx, "Scatter is a deterministic editable glyph-scatter treatment, not a particle simulation.");
+}
+function tasSphere(ctx) {
+    var o = ctx.o;
+    var sphereReady = tasOptionalEffect(ctx, "ADBE Spherize", "Spherical distortion", function (name) {
+        var bounds = tasBounds(ctx, 0);
+        tasExpression(tasEffect(ctx, name).property("ADBE Spherize-0001"), 'var p=' + tasProgressExpression() + ';(1-p)*' + o.distance + '*effect(' + JSON.stringify(TAS_PREFIX + "Intensity") + ')(1)/100;', ctx);
+        tasSetValue(tasEffect(ctx, name).property("ADBE Spherize-0002"), [bounds.left + bounds.width / 2, bounds.top + bounds.height / 2]);
+    });
+    tasNotice(ctx.tx, sphereReady ? "Sphere uses native Spherize: 2D spherical distortion, not a lit 3D sphere." : "Spherize is unavailable. Using a native 2D glyph-twist fallback.");
+    tasAnimator(ctx, "Typography twist", [["ADBE Text Rotation", o.angle], ["ADBE Text Position 3D", tasVector(o, o.distance)]], 'Math.sin(g*0.3+t*' + o.frequency + ')*h*100*I;');
+    tasOpacity(ctx);
+}
+function tasInk(ctx) { tasAnimatedMask(ctx, true); tasNotice(ctx.tx, "Ink uses an asset-free organic alpha mask, not external luma footage or a watercolor simulation."); }
+function tasAnimatedMask(ctx, organic) {
+    var o = ctx.o;
+    var b = tasBounds(ctx, o.softness + 4);
+    var horizontal = o.direction === "Left" || o.direction === "Right" || o.direction === "Forward" || o.direction === "Reverse";
+    var reverse = o.direction === "Right" || o.direction === "Bottom" || o.direction === "Reverse";
+    var steps = organic ? Math.floor(o.density) : 2;
+    function vertices(progress) {
+        var points = [[0, 0], [0, 1]];
+        var i;
+        for (i = steps; i >= 0; i--) {
+            var hash = Math.sin((i + o.seed * 17) * 127.1) * 43758.5453;
+            hash -= Math.floor(hash);
+            var x = Math.max(0.0001, Math.min(1, progress + (organic ? (hash - 0.5) * 0.25 * Math.sin(progress * Math.PI) * o.intensity / 100 * o.contrast : 0)));
+            points.push([x, i / steps]);
+        }
+        for (i = 0; i < points.length; i++) {
+            var u = reverse ? 1 - points[i][0] : points[i][0];
+            var v = points[i][1];
+            points[i] = horizontal ? [b.left + u * b.width, b.top + v * b.height] : [b.left + v * b.width, b.top + u * b.height];
+        }
+        return points;
+    }
+    var index = tasMask(ctx, organic ? "Organic ink edge" : "Directional wipe", vertices(0), organic ? o.softness / o.contrast : o.softness);
+    var property = ctx.layer.property("ADBE Mask Parade").property(index).property("ADBE Mask Shape");
+    var timings = tasTimingKeys(ctx.layer, o);
+    var keys = [];
+    var i;
+    var k;
+    for (i = 0; i < timings.length; i++) {
+        var samples = i < timings.length - 1 && timings[i][1] !== timings[i + 1][1] ? 8 : 1;
+        for (k = 0; k < samples; k++) {
+            var f = k / samples;
+            var p = samples > 1 ? (timings[i][1] + (timings[i + 1][1] - timings[i][1]) * f) / 100 : timings[i][1] / 100;
+            var shape = new Shape(); shape.vertices = vertices(p); shape.closed = true;
+            var zeros = []; var j;
+            for (j = 0; j < shape.vertices.length; j++) { zeros.push([0, 0]); }
+            shape.inTangents = zeros; shape.outTangents = zeros;
+            keys.push([samples > 1 ? timings[i][0] + (timings[i + 1][0] - timings[i][0]) * f : timings[i][0], shape]);
+        }
+    }
+    tasKeys(property, keys, o.easing);
+    tasOpacity(ctx);
+}
+function tasAurora(ctx) {
+    var o = ctx.o;
+    var supported = tasOptionalEffect(ctx, "ADBE 4ColorGradient", "Aurora gradient", function (effect) {
+        var b = tasBounds(ctx, 0);
+        var colors = [o.colorA, o.colorB, o.colorC, o.colorD];
+        var i;
+        for (i = 0; i < 4; i++) {
+            var pointKey = "ADBE 4ColorGradient-000" + (i * 2 + 1);
+            var colorKey = "ADBE 4ColorGradient-000" + (i * 2 + 2);
+            tasSetValue(tasEffect(ctx, effect).property(colorKey), tasColor(colors[i]));
+            var x = b.left + (i % 2) * b.width;
+            var y = b.top + (i < 2 ? 0 : b.height);
+            var envelope = o.continuous || o.phase === "Loop" ? '1' : '(1-' + tasProgressExpression() + ')';
+            tasExpression(tasEffect(ctx, effect).property(pointKey), 'var a=(time-' + o.start + ')*' + o.frequency * (o.direction === 'Reverse' || o.direction === 'Right' ? -1 : 1) + '*6.283+' + i * 1.57 + ';var e=(' + envelope + ')*effect(' + JSON.stringify(TAS_PREFIX + 'Intensity') + ')(1)/100;[' + x + '+Math.sin(a)*' + b.width * 0.25 + '*e,' + y + '+Math.cos(a)*' + b.height * 0.5 + '*e];', ctx);
+        }
+    });
+    if (!supported) {
+        tasAnimator(ctx, "Aurora base", [["ADBE Text Fill Color", tasColor(o.colorA)]], '100;', "Whole layer");
+        var fallbackColors = [o.colorA, o.colorB, o.colorC, o.colorD];
+        var colorIndex;
+        for (colorIndex = 1; colorIndex < 4; colorIndex++) {
+            var clock = o.continuous || o.phase === "Loop" ? "t" : "Math.min(Math.max(0,t)," + o.seconds + ")";
+            var sign = o.direction === "Reverse" ? -1 : 1;
+            tasAnimator(ctx, "Aurora color " + (colorIndex + 1), [["ADBE Text Fill Color", tasColor(fallbackColors[colorIndex])]],
+                'var phase=((g/Math.max(1,n)+' + clock + '*' + o.frequency * sign + ')%1+1)%1*4;Math.max(0,1-Math.abs(phase-' + colorIndex + '))*100*Math.min(1,I);', "Characters");
+        }
+        tasNotice(ctx.tx, "4-Color Gradient is unavailable. Aurora uses a four-color per-character flow fallback.");
+    }
+    tasOpacity(ctx);
+}
+function tasEvaporate(ctx) {
+    var o = ctx.o;
+    var v = tasVector(o, o.distance);
+    if (o.direction === "Outward" || o.direction === "Inward") {
+        tasAnimator(ctx, "Radial evaporation", [["ADBE Text Position 3D", [o.distance, o.distance, 0]]], 'var a=hash(g+11)*6.283;var sign=' + (o.direction === "Inward" ? -1 : 1) + ';[Math.cos(a)*h*100*I*sign,Math.sin(a)*h*100*I*sign,0];');
+    } else { tasAnimator(ctx, "Evaporation drift", [["ADBE Text Position 3D", [o.distance, o.distance, 0]]], 'var spread=(hash(g+13)-0.5)*0.8;[' + (v[0] / Math.max(1, o.distance)) + '*h*100*I+spread*h*100*I,' + (v[1] / Math.max(1, o.distance)) + '*h*100*I,0];'); }
+    tasAnimator(ctx, "Evaporation blur", [["ADBE Text Blur", [o.blur, o.blur]]], 'h*100*I;');
+    tasAnimator(ctx, "Evaporation turn", [["ADBE Text Rotation", o.angle]], '(hash(g+37)-0.5)*200*h*I;');
+    tasOpacity(ctx);
+}
+function tasMarquee(ctx) {
+    var o = ctx.o;
+    var sourceText = tasSource(ctx.layer).value.text;
+    if (/[\r\n]/.test(sourceText) || ctx.layer.parent || ctx.layer.threeDLayer) { throw new Error("Marquee requires a single-line, unparented 2D text layer."); }
+    var transform = ctx.layer.property("ADBE Transform Group");
+    var position = transform.property("ADBE Position");
+    if (position.dimensionsSeparated || (position.expression && !o.replace)) { throw new Error("Marquee needs unified Position without an existing expression, or explicit replacement permission."); }
+    if (position.numKeys > 0 && !o.replace) { throw new Error("Marquee needs Position expression access. Duplicate and enable Replace touched expressions, or use unanimated text."); }
+    if (Math.abs(transform.property("ADBE Rotate Z").value) > 0.001) { throw new Error("Marquee requires zero layer rotation for seamless tiling."); }
+    var vertical = o.direction === "Top" || o.direction === "Bottom";
+    var b = tasBounds(ctx, 0);
+    var scale = transform.property("ADBE Scale").value;
+    var tile = (vertical ? b.height * Math.abs(scale[1]) : b.width * Math.abs(scale[0])) / 100 + o.spacing;
+    tile = Math.max(tile, 1);
+    var span = vertical ? ctx.comp.height : ctx.comp.width;
+    var count = o.seamless ? Math.max(Math.ceil(span / tile) + 3, Math.floor(o.repetitions)) : Math.floor(o.repetitions);
+    if (count > 40) { throw new Error("Marquee would need more than 40 copies. Increase text size or spacing."); }
+    var direction = o.direction === "Right" || o.direction === "Bottom" || o.direction === "Reverse" ? 1 : -1;
+    var i;
+    for (i = 0; i < count; i++) {
+        var layer = i === 0 ? ctx.layer : ctx.layer.duplicate();
+        if (i > 0) { ctx.tx.layers.push(layer); layer.name = TAS_PREFIX + "Marquee " + (i + 1); layer.comment += "\n" + TAS_MARKER + " auxiliary"; applyLabel(layer, "text"); }
+        var travel = 'Math.max(0,time-' + o.start + ')*' + o.speed * direction;
+        var offset = o.seamless ? '((' + travel + ')%' + tile + '+' + tile + ')%' + tile : travel;
+        var expr = 'var offset=' + offset + ';var v=value;var axis=' + (vertical ? 1 : 0) + ';v[axis]=' + ((i - 1) * tile) + '+offset;v;';
+        tasExpression(layer.property("ADBE Transform Group").property("ADBE Position"), expr, ctx);
+    }
+}
+
+function tasHighlightMask(ctx) {
+    var o = ctx.o;
+    var b = tasBounds(ctx, o.softness + 4);
+    var vertical = o.direction === "Top" || o.direction === "Bottom";
+    var reverse = o.direction === "Right" || o.direction === "Bottom" || o.direction === "Reverse";
+    var timings = tasTimingKeys(ctx.layer, o);
+    var index = tasMask(ctx, "Moving light band", tasRect(b), o.softness);
+    var mask = ctx.layer.property("ADBE Mask Parade").property(index);
+    mask.maskMode = MaskMode.INTERSECT;
+    var keys = [];
+    var i;
+    for (i = 0; i < timings.length; i++) {
+        var p = timings[i][1] / 100;
+        if (reverse) { p = 1 - p; }
+        var region = vertical ? {left: b.left, top: b.top - o.beamWidth + p * (b.height + o.beamWidth), width: b.width, height: o.beamWidth} :
+            {left: b.left - o.beamWidth + p * (b.width + o.beamWidth), top: b.top, width: o.beamWidth, height: b.height};
+        var shape = new Shape(); shape.vertices = tasRect(region); shape.closed = true;
+        shape.inTangents = [[0,0],[0,0],[0,0],[0,0]]; shape.outTangents = [[0,0],[0,0],[0,0],[0,0]];
+        keys.push([timings[i][0], shape]);
+    }
+    tasKeys(mask.property("ADBE Mask Shape"), keys, o.easing);
+}
+
+
+// Source: src/ui/textStudio.jsx
+// Native ScriptUI presentation only. Core modules own validation and AE mutations.
+function buildTextStudio(parent, host) {
+    var options = tasLoadOptions();
+    var controls = {};
+    var styleControls = {};
+    var selectedId = options.preset;
+    var page = 0;
+    var results = [];
+    var updating = false;
+    parent.spacing = 7;
+    parent.minimumSize = [310, 490];
+    var heading = parent.add("statictext", undefined, "TEXT ANIMATION STUDIO");
+    heading.helpTip = "Editable typography, built directly in After Effects.";
+    try { heading.graphics.font = ScriptUI.newFont(heading.graphics.font.name, "BOLD", 14); } catch (fontError) { /* Use host font. */ }
+    var status = parent.add("statictext", undefined, tasStatus(), {truncate: "end"});
+    status.helpTip = "Target composition and current selection. Click Refresh after changing the timeline selection.";
+    var sections = parent.add("tabbedpanel");
+    sections.alignment = ["fill", "fill"];
+    sections.helpTip = "Text, preset library, motion and typography settings.";
+    var textTab = tab(sections, "Text");
+    var libraryTab = tab(sections, "Presets");
+    var motionTab = tab(sections, "Motion");
+    var typeTab = tab(sections, "Type");
+    sections.selection = textTab;
+    note(textTab, "Paste text here with Cmd+V. Line breaks are preserved.");
+    var editor = textTab.add("edittext", undefined, options.text, {multiline: true, scrolling: true, wantReturn: true});
+    editor.preferredSize = [280, 160]; editor.alignment = ["fill", "fill"];
+    editor.helpTip = "Editable multiline text. Use Cmd+V to paste from the clipboard. Maximum 3000 characters per operation.";
+    var stats = note(textTab, "");
+    editor.onChanging = updateStats;
+    var textTools = row(textTab);
+    button(textTools, "Clear", "Clear the editor only.", function () { editor.text = ""; updateStats(); });
+    button(textTools, "Refresh", "Read active composition and selection status.", function () { status.text = tasStatus(); });
+    field(textTab, "Target", "target", ["New text", "Selected text"], "New text uses the editor. Selected text preserves its text and typography.");
+    check(textTab, "Apply to a duplicate", "duplicate", "Selected mode only. Preserve the original layer by animating a duplicate.");
+    check(textTab, "Replace touched expressions", "replace", "Explicitly allow Source Text or Position expression replacement when the selected preset requires it. Underlying keyframes remain intact.");
+    check(textTab, "Create comp if needed", "newComp", "If no comp is active, create a 1920×1080, 30 fps, 10-second comp for new text.");
+    note(textTab, "Selected text keeps its formatting. Type settings apply to new text.");
+
+    var search = libraryTab.add("edittext", undefined, "");
+    search.helpTip = "Search preset name, category, description and keywords.";
+    var filters = row(libraryTab);
+    var category = dropdown(filters, ["All", "Clean Typography", "Bold Motion", "Digital Effects", "Cinematic", "Creative Loops"], "Filter by category.");
+    var filter = dropdown(filters, ["All", "Favorites", "Entrance", "Exit", "Loop", "Distortion", "3D", "Minimal"], "Filter by favorite or animation type.");
+    var gallery = libraryTab.add("group"); gallery.orientation = "column"; gallery.alignChildren = ["fill", "top"]; gallery.spacing = 5;
+    gallery.helpTip = "Preset cards; select a card to load its settings. Thumbnails are schematic, not rendered previews.";
+    var cards = [];
+    var i;
+    for (i = 0; i < 4; i++) { cards.push(makeCard(gallery, i)); }
+    var paging = row(libraryTab);
+    button(paging, "Previous", "Show previous preset cards.", function () { if (page > 0) { page--; renderCards(); } });
+    var pageLabel = note(paging, "");
+    button(paging, "Next", "Show next preset cards.", function () { if ((page + 1) * 4 < results.length) { page++; renderCards(); } });
+    var description = note(libraryTab, ""); description.preferredSize.height = 42;
+    var compatibility = note(libraryTab, ""); compatibility.preferredSize.height = 54;
+    var saveRow = row(libraryTab);
+    var saveName = saveRow.add("edittext", undefined, "My text preset"); saveName.characters = 16;
+    saveName.helpTip = "Name for a reusable copy of the current style and timing settings; text itself is not saved.";
+    button(saveRow, "Save as Preset", "Save current controls to the user library.", function () {
+        if (tasSaveUserPreset(saveName.text, collect())) { refreshGallery(); status.text = "Saved preset to your library."; }
+    });
+    search.onChanging = category.onChange = filter.onChange = function () { page = 0; refreshGallery(); };
+
+    var timingRow = row(motionTab);
+    button(timingRow, "Fast", "Set duration to 10 frames.", function () { setTiming(10); });
+    button(timingRow, "Standard", "Set duration to 20 frames.", function () { setTiming(20); });
+    button(timingRow, "Cinematic", "Set duration to 40 frames.", function () { setTiming(40); });
+    field(motionTab, "Duration", "duration", null, "Total duration. Stagger is compressed to fit this duration for large text selections.");
+    field(motionTab, "Units", "units", ["Seconds", "Frames"], "Frames are converted using the target comp frame rate.");
+    field(motionTab, "Animation", "phase", ["Entrance", "Exit", "Entrance + Exit", "Loop"], "Entrance starts at playhead plus offset. Combined exit ends at layer out-point minus end offset.");
+    field(motionTab, "Segmentation", "mode", tasFindPreset(options.preset).modes, "Native selectors group characters, words or lines. Paragraphs are separated by blank lines.");
+    field(motionTab, "Direction", "direction", ["Forward", "Reverse", "Left", "Right", "Top", "Bottom", "Outward", "Inward"], "Controls reveal order or movement direction for the selected style.");
+    field(motionTab, "Easing", "easing", ["Smooth", "Linear", "Snappy"], "Progress curve for supported motion; continuous expressions use their own rhythm.");
+    field(motionTab, "Stagger (s)", "stagger", null, "Per-unit delay in seconds. Capped to 80% of total duration to keep the last unit inside the animation.");
+    var advancedToggle = motionTab.add("checkbox", undefined, "Advanced timing"); advancedToggle.helpTip = "Show start/end offsets, intensity, random seed and motion blur.";
+    var advancedTiming = motionTab.add("group"); advancedTiming.orientation = "column"; advancedTiming.alignChildren = ["fill", "top"]; advancedTiming.spacing = 5;
+    field(advancedTiming, "Start offset (s)", "startOffset", null, "Signed seconds relative to the current playhead.");
+    field(advancedTiming, "End offset (s)", "endOffset", null, "Seconds before the layer out-point for the exit in Entrance + Exit mode.");
+    field(advancedTiming, "Intensity (%)", "intensity", null, "Overall motion magnitude; native intensity slider remains editable on the generated layer.");
+    field(advancedTiming, "Random seed", "seed", null, "Stable seed for reproducible text animation.");
+    check(advancedTiming, "Motion blur", "motionBlur", "Enable motion blur on generated targets. The composition switch remains under your control.");
+    advancedTiming.visible = false; advancedTiming.maximumSize.height = 0;
+    advancedToggle.onClick = function () { advancedTiming.visible = advancedToggle.value; advancedTiming.maximumSize.height = advancedToggle.value ? 1000 : 0; relayout(); };
+    var styleButton = button(motionTab, "Style-specific controls…", "Open advanced controls for the chosen preset.", showStyleDialog);
+    var activePreset = note(motionTab, ""); activePreset.preferredSize.height = 34;
+
+    field(typeTab, "Font (PS name)", "font", null, "Installed PostScript font name, for example Arial-BoldMT. Blank uses AE's current font. For a true weight, choose its installed font face.");
+    field(typeTab, "Font size", "fontSize", null, "Font size in pixels for new text.");
+    check(typeTab, "Faux bold", "bold", "Native faux-bold styling when supported. Use an installed bold font face for production typography.");
+    colorField(typeTab, "Fill", "fill");
+    colorField(typeTab, "Stroke", "stroke");
+    field(typeTab, "Stroke width", "strokeWidth", null, "Zero disables the stroke.");
+    field(typeTab, "Tracking", "tracking", null, "Native text tracking.");
+    field(typeTab, "Leading", "leading", null, "Line spacing in pixels. Zero uses automatic leading.");
+    field(typeTab, "Alignment", "alignment", ["Left", "Center", "Right"], "Paragraph alignment for newly generated text.");
+    field(typeTab, "Anchor", "anchor", ["Center", "Top left"], "Anchor position derived from the text's visible bounds.");
+    check(typeTab, "Wrap in text box", "box", "Create native paragraph text, automatically wrapping to the dimensions below.");
+    field(typeTab, "Box width", "boxWidth", null, "Paragraph text box width in pixels.");
+    field(typeTab, "Box height", "boxHeight", null, "Paragraph text box height in pixels. Increase it if long text is clipped.");
+
+    var actionRow = row(parent);
+    button(actionRow, "Apply Animation", "Generate the selected preset in the working composition.", function () { execute("apply"); });
+    button(actionRow, "Create Text", "Create styled editable text without animation.", function () { execute("create"); });
+    var ioRow = row(parent);
+    var applyInButton = button(ioRow, "Apply In", "Apply this preset as an entrance.", function () { setControl("phase", "Entrance"); execute("apply"); });
+    var applyOutButton = button(ioRow, "Apply Out", "Apply this preset as an exit starting at the playhead.", function () { setControl("phase", "Exit"); execute("apply"); });
+    var previewRow = row(parent);
+    button(previewRow, "Preview", "Generate a separate disposable comp using the actual preset renderer. Press Space in its viewer to play.", function () { execute("preview"); });
+    button(previewRow, "Close Preview", "Remove the current disposable preview and return to the source comp.", function () { tasClosePreview(); status.text = tasStatus(); });
+    button(previewRow, "Reset", "Restore Studio defaults without modifying the project.", function () {
+        options = tasDefaults(); selectedId = options.preset; editor.text = options.text; syncControls(); selectPreset(tasFindPreset(options.preset), false); updateStats();
+    });
+    controls.phase.onChange = controls.mode.onChange = updateCapabilities;
+    controls.target.onChange = updateCapabilities;
+    syncControls(); updateStats(); refreshGallery(); selectPreset(tasFindPreset(options.preset), false);
+
+    function tab(group, label) { var t = group.add("tab", undefined, label); t.orientation = "column"; t.alignChildren = ["fill", "top"]; t.spacing = 6; t.margins = 9; t.helpTip = label + " settings."; return t; }
+    function row(group) { var r = group.add("group"); r.orientation = "row"; r.alignChildren = ["fill", "center"]; r.alignment = ["fill", "top"]; r.spacing = 6; r.helpTip = "Related controls."; return r; }
+    function note(group, label) { var n = group.add("statictext", undefined, label, {multiline: true}); n.helpTip = label; return n; }
+    function button(group, label, tip, fn) { var b = group.add("button", undefined, label); b.helpTip = tip; b.preferredSize.height = 26; b.alignment = ["fill", "top"]; b.onClick = fn; return b; }
+    function dropdown(group, items, tip) { var d = group.add("dropdownlist", undefined, items); d.selection = 0; d.helpTip = tip; d.alignment = ["fill", "center"]; return d; }
+    function field(group, label, key, values, tip, registry) {
+        var r = row(group); var caption = note(r, label); caption.preferredSize.width = 100;
+        var input = values ? dropdown(r, values, tip) : r.add("edittext", undefined, String(options[key]));
+        input.helpTip = tip; input.alignment = ["fill", "center"]; if (!values) { input.characters = 12; }
+        (registry || controls)[key] = input;
+        return input;
+    }
+    function check(group, label, key, tip, registry) { var c = group.add("checkbox", undefined, label); c.helpTip = tip; c.value = !!options[key]; (registry || controls)[key] = c; return c; }
+    function colorField(group, label, key, registry) {
+        var r = row(group); var caption = note(r, label); caption.preferredSize.width = 100;
+        var input = r.add("edittext", undefined, String(options[key])); input.characters = 8; input.helpTip = "Six-digit RGB hex color.";
+        (registry || controls)[key] = input;
+        button(r, "Pick", "Open the native color picker.", function () { var color = tasChooseColor(input.text); if (color !== null) { input.text = color; } });
+    }
+    function readControl(c) { if (c.type === "checkbox") { return c.value; } if (c.type === "dropdownlist") { return c.selection ? c.selection.text : ""; } return c.text; }
+    function writeControl(c, value) {
+        if (c.type === "checkbox") { c.value = !!value; }
+        else if (c.type === "dropdownlist") { var j; for (j = 0; j < c.items.length; j++) { if (c.items[j].text === String(value)) { c.selection = j; return; } } c.selection = 0; }
+        else { c.text = String(value); }
+    }
+    function setControl(key, value) { options[key] = value; if (controls[key]) { writeControl(controls[key], value); } }
+    function collect() { var key; for (key in controls) { if (controls.hasOwnProperty(key)) { options[key] = readControl(controls[key]); } } options.text = editor.text; return tasCopy(options); }
+    function syncControls() { var key; for (key in controls) { if (controls.hasOwnProperty(key)) { writeControl(controls[key], options[key]); } } }
+    function updateStats() { var s = tasTextStats(editor.text); stats.text = s.characters + " characters  •  " + s.words + " words  •  " + s.lines + " lines"; }
+    function setTiming(frames) { setControl("units", "Frames"); setControl("duration", frames); }
+    function relayout() { host.layout.layout(true); host.layout.resize(); }
+    function execute(kind) {
+        var o = collect();
+        if (kind === "create") { o.target = "New text"; }
+        status.text = "Building editable text…";
+        var result = tasApply(o, kind);
+        status.text = result ? result.message : "No animation committed. See the alert for details.";
+    }
+    function selectPreset(p, changeDefaults) {
+        if (updating) { return; }
+        collect(); selectedId = p.id;
+        if (!p.builtin) { var text = options.text; options = tasCopy(p.options); options.text = text; }
+        else {
+            options.preset = p.id;
+            if (changeDefaults) { var key; for (key in p.defaults) { if (p.defaults.hasOwnProperty(key) && key !== "duration" && key !== "stagger") { options[key] = p.defaults[key]; } } }
+        }
+        var base = tasFindPreset(options.preset);
+        controls.mode.removeAll();
+        var j; for (j = 0; j < base.modes.length; j++) { controls.mode.add("item", base.modes[j]); }
+        if (!tasContains(base.modes, options.mode)) { options.mode = base.modes[0]; }
+        var directions = tasDirections(base.id);
+        controls.direction.removeAll();
+        for (j = 0; j < directions.length; j++) { controls.direction.add("item", directions[j]); }
+        if (!tasContains(directions, options.direction)) { options.direction = directions[0]; }
+        var phases = base.id === "marquee" ? ["Loop"] : ["Entrance", "Exit", "Entrance + Exit"];
+        if (base.id !== "marquee" && base.tags.indexOf("Loop") >= 0) { phases.push("Loop"); }
+        controls.phase.removeAll();
+        for (j = 0; j < phases.length; j++) { controls.phase.add("item", phases[j]); }
+        if (base.id === "marquee") { options.phase = "Loop"; }
+        else if (options.phase === "Loop" && base.tags.indexOf("Loop") < 0) { options.phase = "Entrance"; }
+        description.text = p.name + " — " + p.description;
+        compatibility.text = p.compatibility;
+        activePreset.text = "Selected: " + p.name;
+        syncControls(); updateCapabilities(); renderCards();
+    }
+    function updateCapabilities() {
+        var id = options.preset;
+        var phase = readControl(controls.phase);
+        var mode = readControl(controls.mode);
+        var loop = phase === "Loop";
+        controls.duration.enabled = controls.units.enabled = controls.easing.enabled = !loop;
+        controls.stagger.enabled = !loop && mode !== "Whole layer";
+        controls.endOffset.enabled = phase === "Entrance + Exit";
+        controls.direction.enabled = tasDirections(id).length > 1;
+        controls.intensity.enabled = id !== "typewriter" && id !== "wipe" && id !== "marquee";
+        controls.seed.enabled = /^(decoder|slot|wiggle|ransom|glitch|neon|scatter|ink|evaporate)$/.test(id);
+        controls.duplicate.enabled = controls.replace.enabled = readControl(controls.target) === "Selected text";
+        controls.newComp.enabled = readControl(controls.target) === "New text";
+        applyInButton.enabled = applyOutButton.enabled = id !== "marquee";
+    }
+    function refreshGallery() { results = tasFilterPresets(search.text, category.selection.text, filter.selection.text); page = Math.min(page, Math.max(0, Math.ceil(results.length / 4) - 1)); renderCards(); }
+    function makeCard(group, slot) {
+        var card = group.add("group"); card.orientation = "row"; card.alignChildren = ["fill", "center"]; card.spacing = 5; card.helpTip = "Select preset or toggle favorite.";
+        var thumb = card.add("panel"); thumb.preferredSize = [44, 38]; thumb.helpTip = "Schematic preview of the actual animation style.";
+        var cardText = card.add("group"); cardText.orientation = "column"; cardText.alignChildren = ["fill", "top"]; cardText.spacing = 0; cardText.alignment = ["fill", "center"];
+        var choose = cardText.add("button", undefined, ""); choose.alignment = ["fill", "center"]; choose.preferredSize.height = 26;
+        var meta = cardText.add("statictext", undefined, "", {truncate: "end"}); meta.preferredSize.height = 15; meta.helpTip = "Preset category and library source.";
+        var star = card.add("button", undefined, "+"); star.preferredSize = [28, 28]; star.helpTip = "Toggle favorite.";
+        choose.onClick = function () { var item = results[page * 4 + slot]; if (item) { selectPreset(item, true); } };
+        star.onClick = function () { var item = results[page * 4 + slot]; if (item) { tasFavoriteAction(item.id); refreshGallery(); } };
+        thumb.onDraw = function () { drawThumbnail(this, results[page * 4 + slot]); };
+        return {group: card, thumb: thumb, choose: choose, star: star, meta: meta};
+    }
+    function renderCards() {
+        var j;
+        for (j = 0; j < cards.length; j++) {
+            var item = results[page * 4 + j]; var card = cards[j]; card.group.visible = !!item;
+            if (item) {
+                card.choose.text = (item.id === selectedId ? "✓ " : "") + item.name + (item.builtin ? "" : " [Saved]");
+                card.choose.helpTip = item.category + " • " + (item.builtin ? "Built-in" : "User saved") + "\n" + item.description;
+                card.meta.text = item.category + " · " + (item.builtin ? "Built-in" : "User saved");
+                card.star.text = item.favorite ? "★" : "☆";
+                card.thumb.notify("onDraw");
+            }
+        }
+        pageLabel.text = results.length ? (page + 1) + " / " + Math.ceil(results.length / 4) : "No matches";
+    }
+    function drawThumbnail(canvas, item) {
+        var g = canvas.graphics;
+        var background = g.newBrush(g.BrushType.SOLID_COLOR, [0.10, 0.12, 0.15, 1]);
+        g.rectPath(0, 0, canvas.size.width, canvas.size.height); g.fillPath(background);
+        if (!item) { return; }
+        var accent = g.newBrush(g.BrushType.SOLID_COLOR, item.id === selectedId ? [0.35, 0.88, 0.9, 1] : [0.54, 0.57, 0.68, 1]);
+        var j;
+        for (j = 0; j < 5; j++) {
+            var x = 5 + j * 7; var y = 12; var height = 13;
+            if (/wave|wiggle|sphere/.test(item.preview)) { y += Math.sin(j * 1.1) * 6; }
+            if (/scatter|ransom|evaporate/.test(item.preview)) { y += (j % 3 - 1) * 7; }
+            if (/type|mask|wipe|ink/.test(item.preview)) { height = Math.max(2, 16 - j * 3); }
+            if (/bounce|rotate|slot/.test(item.preview)) { height = 5 + j * 3; }
+            if (/tracking|split|marquee/.test(item.preview)) { x = 2 + j * 8; }
+            if (/glitch|scramble/.test(item.preview)) { x += j % 2 ? 2 : -1; y += j % 2 ? 4 : -4; }
+            var brush = item.preview === "gradient" || item.preview === "neon" ? g.newBrush(g.BrushType.SOLID_COLOR, [0.35 + j * 0.12, 0.8 - j * 0.1, 0.95, 1]) : accent;
+            g.rectPath(x, y, 4, height); g.fillPath(brush);
+        }
+    }
+    function showStyleDialog() {
+        collect(); styleControls = {};
+        var preset = tasFindPreset(options.preset);
+        var dialog = new Window("dialog", preset.name + " — Style"); dialog.orientation = "column"; dialog.alignChildren = ["fill", "top"]; dialog.margins = 14;
+        note(dialog, preset.compatibility);
+        var labels = {cursor: "Blinking cursor", softReveal: "Soft opacity reveal", frequency: "Frequency (Hz)", alphabet: "Scramble alphabet", trackingFrom: "Tracking start", trackingTo: "Tracking end", distance: "Distance / spread", softness: "Edge softness", contrast: "Mask contrast", beamWidth: "Highlight width", blur: "Blur amount", sections: "Section count", overshoot: "Overshoot (%)", damping: "Damping", axis: "Rotation axis", angle: "Rotation (degrees)", depth: "Depth", stepped: "Stepped motion", continuous: "Continuous treatment", rgb: "RGB text echoes", glow: "Glow intensity", outline: "Outline treatment", grid: "Grid reveal", density: "Grid / edge density", highlight: "Highlight pass", speed: "Speed (px/sec)", spacing: "Copy spacing", repetitions: "Minimum copies", seamless: "Seamless loop", colorA: "Color 1", colorB: "Color 2", colorC: "Color 3", colorD: "Color 4"};
+        var j;
+        for (j = 0; j < preset.controls.length; j++) {
+            var key = preset.controls[j];
+            if (key.indexOf("color") === 0) { colorField(dialog, labels[key], key, styleControls); }
+            else if (typeof tasDefaults()[key] === "boolean") { check(dialog, labels[key], key, labels[key] + " for " + preset.name + ".", styleControls); }
+            else { field(dialog, labels[key], key, key === "axis" ? ["X", "Y", "Z"] : null, labels[key] + " for " + preset.name + ".", styleControls); }
+        }
+        var key;
+        for (key in styleControls) { if (styleControls.hasOwnProperty(key)) { writeControl(styleControls[key], options[key]); } }
+        if (styleControls.cursor && styleControls.softReveal) {
+            styleControls.softReveal.enabled = !styleControls.cursor.value;
+            styleControls.cursor.onClick = function () { styleControls.softReveal.enabled = !styleControls.cursor.value; };
+        }
+        if (styleControls.highlight && styleControls.beamWidth) {
+            styleControls.beamWidth.enabled = styleControls.highlight.value;
+            styleControls.highlight.onClick = function () { styleControls.beamWidth.enabled = styleControls.highlight.value; };
+        }
+        var buttons = row(dialog);
+        button(buttons, "Cancel", "Discard these style-control edits.", function () { dialog.close(0); });
+        button(buttons, "Done", "Use these style settings for the next animation.", function () { dialog.close(1); });
+        if (dialog.show() === 1) { for (key in styleControls) { if (styleControls.hasOwnProperty(key)) { options[key] = readControl(styleControls[key]); } } }
+    }
+}
+
+
 // Source: src/ui.jsx
 // ScriptUI layout and event wiring only.
 function buildPanel(thisObj) {
@@ -1047,6 +2230,8 @@ function buildPanel(thisObj) {
     addButton(keyframesTab, "Pop Scale", "Scale from zero to 115% of current scale, then settle at current scale. Replaces keys in the interval.", function () {
         popScale(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current");
     });
+    var studioTab = addTab("Text Studio", "Create editable text animation from a library of presets.");
+    buildTextStudio(studioTab, panel);
     tabs.selection = layersTab;
     panel.onResizing = panel.onResize = function () { this.layout.resize(); };
     panel.layout.layout(true);

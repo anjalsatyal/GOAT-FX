@@ -100,6 +100,8 @@ function buildPanel(thisObj) {
     addButton(keyframesTab, "Pop Scale", "Scale from zero to 115% of current scale, then settle at current scale. Replaces keys in the interval.", function () {
         popScale(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current");
     });
+    var studioTab = addTab("Text Studio", "Create editable text animation from a library of presets.");
+    buildTextStudio(studioTab, panel);
     tabs.selection = layersTab;
     panel.onResizing = panel.onResize = function () { this.layout.resize(); };
     panel.layout.layout(true);
