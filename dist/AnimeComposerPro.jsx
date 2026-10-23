@@ -844,6 +844,7 @@ function animateLayer(layer, comp, type, duration, startAt, direction) {
         values = [getSlideStart(layer, comp, transform, current, direction), current];
     } else if (type === "pop") {
         current = property.valueAtTime(comp.time, false);
+        // Preserve every component returned by AE, including Z on 2D Scale.
         var zero = [];
         var overshoot = [];
         for (i = 0; i < current.length; i++) { zero.push(0); overshoot.push(current[i] * 1.15); }
@@ -903,15 +904,21 @@ function writeAnimationKeys(property, times, values) {
         var index = property.nearestKeyIndex(times[i]);
         var spatial = property.propertyValueType === PropertyValueType.TwoD_SPATIAL || property.propertyValueType === PropertyValueType.ThreeD_SPATIAL;
         var count = !spatial && values[i] instanceof Array ? values[i].length : 1;
-        var easeIn = [];
-        var easeOut = [];
-        for (j = 0; j < count; j++) { easeIn.push(new KeyframeEase(0, 33.333)); easeOut.push(new KeyframeEase(0, 33.333)); }
-        property.setInterpolationTypeAtKey(index, KeyframeInterpolationType.BEZIER, KeyframeInterpolationType.BEZIER);
-        property.setTemporalEaseAtKey(index, easeIn, easeOut);
+        // Keys already exist; optional interpolation must not turn success into failure.
+        try {
+            property.setInterpolationTypeAtKey(index, KeyframeInterpolationType.BEZIER, KeyframeInterpolationType.BEZIER);
+        } catch (interpolationError) { /* Keep the host's interpolation fallback. */ }
+        try {
+            var easeIn = [];
+            var easeOut = [];
+            for (j = 0; j < count; j++) { easeIn.push(new KeyframeEase(0, 33.333)); easeOut.push(new KeyframeEase(0, 33.333)); }
+            property.setTemporalEaseAtKey(index, easeIn, easeOut);
+        } catch (easeError) { /* Keep the created keys even if easing is unavailable. */ }
         if (spatial) {
-            var tangent = values[i].length === 3 ? [0, 0, 0] : [0, 0];
-            property.setSpatialAutoBezierAtKey(index, false);
-            property.setSpatialTangentsAtKey(index, tangent, tangent);
+            try {
+                property.setSpatialAutoBezierAtKey(index, false);
+            } catch (spatialError) { /* Spatial smoothing is optional. */ }
+            // A simple slide does not need custom spatial tangents.
         }
     }
 }
