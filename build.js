@@ -15,7 +15,10 @@ function inline(file, stack) {
 }
 const output = inline(path.join(root, "src", "main.jsx"), []);
 if (/^\s*#include\b/m.test(output)) throw new Error("Unresolved include");
-new (require("node:vm").Script)(output, { filename: "AnimeComposerPro.jsx" });
+new (require("node:vm").Script)(output, { filename: "BokaChoda.jsx" });
 fs.mkdirSync(path.join(root, "dist"), { recursive: true });
-fs.writeFileSync(path.join(root, "dist", "AnimeComposerPro.jsx"), output);
-console.log("Built dist/AnimeComposerPro.jsx (single self-contained file)");
+fs.writeFileSync(path.join(root, "dist", "BokaChoda.jsx"), output);
+// Remove the retired bundle after the new build succeeds.
+const legacyFilename = ["Anime", "Composer", "Pro.jsx"].join("");
+fs.rmSync(path.join(root, "dist", legacyFilename), { force: true });
+console.log("Built dist/BokaChoda.jsx (single self-contained file)");

@@ -50,7 +50,7 @@ function animateSelectedLayers(name, type, duration, startAt, direction) {
         }
         if (locked || warnings.length) {
             alert(name + ": animated " + completed + " layer(s). Skipped " + locked + " locked layer(s)." +
-                (warnings.length ? "\n\n" + warnings.join("\n") + "\n\nIf an unexpected error partially changed a layer, use Edit > Undo." : ""), "Anime Composer Pro");
+                (warnings.length ? "\n\n" + warnings.join("\n") + "\n\nIf an unexpected error partially changed a layer, use Edit > Undo." : ""), "BokaChoda");
         }
         return completed;
     });

@@ -42,7 +42,7 @@ function createComp(name, duration, presetIndex) {
         comp.openInViewer();
         var nameSaved = saveSetting("compName", name);
         var durationSaved = saveSetting("compDuration", duration);
-        if (!nameSaved || !durationSaved) { alert("The composition was created, but its defaults could not be saved to preferences.", "Anime Composer Pro"); }
+        if (!nameSaved || !durationSaved) { alert("The composition was created, but its defaults could not be saved to preferences.", "BokaChoda"); }
         return comp;
     });
 }

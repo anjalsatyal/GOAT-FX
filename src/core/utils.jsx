@@ -10,11 +10,11 @@ function applyLabel(layer, key) {
 function runAction(name, fn) {
     var started = false;
     try {
-        app.beginUndoGroup("Anime Composer Pro: " + name);
+        app.beginUndoGroup("BokaChoda: " + name);
         started = true;
         return fn();
     } catch (error) {
-        alert(name + " could not finish.\n\n" + error.toString() + "\n\nIf any layers were created, use Edit > Undo to remove them.", "Anime Composer Pro");
+        alert(name + " could not finish.\n\n" + error.toString() + "\n\nIf any layers were created, use Edit > Undo to remove them.", "BokaChoda");
     } finally {
         if (started) { app.endUndoGroup(); }
     }
@@ -37,19 +37,39 @@ function getSelectedLayers(comp) {
         else { result.push(selected[i]); }
     }
     if (!result.length) { throw new Error("All selected layers are locked. Unlock a layer and try again."); }
-    if (locked) { alert("Skipped " + locked + " locked layer(s).", "Anime Composer Pro"); }
+    if (locked) { alert("Skipped " + locked + " locked layer(s).", "BokaChoda"); }
     return result;
 }
 function saveSetting(key, value) {
     try {
-        app.settings.saveSetting("AnimeComposerPro", key, String(value));
+        app.settings.saveSetting("BokaChoda", key, String(value));
         return true;
     } catch (error) { return false; }
 }
-function loadSetting(key, fallback) {
+// Copy legacy defaults once, without replacing any BokaChoda preferences.
+var settingsMigrationChecked = false;
+function migrateSettings() {
+    if (settingsMigrationChecked) { return; }
     try {
-        if (app.settings.haveSetting("AnimeComposerPro", key)) {
-            return app.settings.getSetting("AnimeComposerPro", key);
+        if (!app.settings.haveSetting("BokaChoda", "legacySettingsMigrated")) {
+            var legacySection = ["Anime", "Composer", "Pro"].join("");
+            var keys = ["solidColor", "keyframeDuration", "compDuration", "compName"];
+            var i;
+            for (i = 0; i < keys.length; i++) {
+                if (!app.settings.haveSetting("BokaChoda", keys[i]) && app.settings.haveSetting(legacySection, keys[i])) {
+                    app.settings.saveSetting("BokaChoda", keys[i], app.settings.getSetting(legacySection, keys[i]));
+                }
+            }
+            app.settings.saveSetting("BokaChoda", "legacySettingsMigrated", "1");
+        }
+        settingsMigrationChecked = true;
+    } catch (error) { /* Retry if preferences become writable; never interrupt an action. */ }
+}
+function loadSetting(key, fallback) {
+    migrateSettings();
+    try {
+        if (app.settings.haveSetting("BokaChoda", key)) {
+            return app.settings.getSetting("BokaChoda", key);
         }
     } catch (error) { /* Missing or unavailable preferences use the default. */ }
     return fallback;

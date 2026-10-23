@@ -1,6 +1,6 @@
 // ScriptUI layout and event wiring only.
 function buildPanel(thisObj) {
-    var panel = thisObj instanceof Panel ? thisObj : new Window("palette", "Anime Composer Pro", undefined, {resizeable: true});
+    var panel = thisObj instanceof Panel ? thisObj : new Window("palette", "BokaChoda", undefined, {resizeable: true});
     panel.orientation = "column";
     panel.alignChildren = ["fill", "top"];
     panel.spacing = 10;

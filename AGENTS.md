@@ -3,7 +3,7 @@
 You are building a sellable After Effects automation panel (a dockable ScriptUI panel, NOT a C++ effect plugin). The project root is the current folder ("AE PLUGIN", which has a SPACE in its name, so always quote paths in shell commands). I am on macOS. You cannot run After Effects, so write careful code and tell me exactly how to test each step.
 
 ## Product
-Working name: "Anime Composer Pro" (placeholder only; do NOT use "Mr. Horse" or any third-party names, logos or assets). A dockable panel that automates After Effects projects: comps, layers and keyframes.
+Product name: "BokaChoda" (do NOT use "Mr. Horse" or any third-party names, logos or assets). A dockable panel that automates After Effects projects: comps, layers and keyframes.
 
 ## Hard technical rules (ExtendScript = ES3)
 - No let/const, arrow functions, template strings, classes, forEach/map/filter, or native JSON. Use var, function, for-loops. Include a json2.js polyfill in src/lib/ when JSON is needed.
@@ -23,7 +23,7 @@ AE PLUGIN/
 ├── README.md            (what it is, install, test, build instructions)
 ├── .gitignore           (node_modules, .DS_Store, dist/ is NOT ignored)
 ├── package.json         (name, scripts: "build": "node build.js")
-├── build.js             (inlines all src files into dist/AnimeComposerPro.jsx)
+├── build.js             (inlines all src files into dist/BokaChoda.jsx)
 ├── install.sh           (macOS installer, see below)
 ├── src/
 │   ├── main.jsx         (entry point, builds the panel)
@@ -36,8 +36,8 @@ AE PLUGIN/
 │       └── keyframes.jsx
 └── dist/                (build output, one single .jsx file)
 ```
-- In src/main.jsx use `#include` for dev. build.js must read the files in the right order and concatenate them into ONE self-contained dist/AnimeComposerPro.jsx wrapped in a single function scope with no `#include` left over.
-- install.sh: copies dist/AnimeComposerPro.jsx into the ScriptUI Panels folder of the newest installed After Effects found under /Applications/Adobe After Effects*/Scripts/ScriptUI Panels/. Quote all paths, print what it did, and tell me to restart After Effects. If the copy needs permission, explain how to run it with sudo.
+- In src/main.jsx use `#include` for dev. build.js must read the files in the right order and concatenate them into ONE self-contained dist/BokaChoda.jsx wrapped in a single function scope with no `#include` left over.
+- install.sh: copies dist/BokaChoda.jsx into the ScriptUI Panels folder of the newest installed After Effects found under /Applications/Adobe After Effects*/Scripts/ScriptUI Panels/. Quote all paths, print what it did, and tell me to restart After Effects. If the copy needs permission, explain how to run it with sudo.
 
 ## Step 2: Panel shell
 Dockable panel with three tabs: Comps, Layers, Keyframes. Build the tabs and an empty-but-clean layout first, with consistent button sizes and tooltips (helpTip) on everything.

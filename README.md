@@ -1,6 +1,6 @@
-# Anime Composer Pro
+# BokaChoda
 
-A dockable ScriptUI automation panel for Adobe After Effects on macOS. The name is a placeholder. This is an ExtendScript panel, with no third-party visual assets.
+A dockable ScriptUI automation panel for Adobe After Effects on macOS. This is an ExtendScript panel, with no third-party visual assets.
 
 ## Build
 
@@ -11,7 +11,7 @@ cd "/Users/anjalsatyal/CODE/AE PLUGIN"
 npm run build
 ```
 
-No npm dependencies are required. The build expands `src/main.jsx` includes in dependency order into `dist/AnimeComposerPro.jsx`, inside one function scope. Commit the generated distribution alongside source changes. Node build tooling uses modern JavaScript; all shipped panel code uses ES3. The public-domain JSON2 polyfill is vendored from https://github.com/douglascrockford/JSON-js/blob/master/json2.js with its original notice; settings currently store strings and do not require JSON.
+No npm dependencies are required. The build expands `src/main.jsx` includes in dependency order into `dist/BokaChoda.jsx`, inside one function scope. Commit the generated distribution alongside source changes. Node build tooling uses modern JavaScript; all shipped panel code uses ES3. The public-domain JSON2 polyfill is vendored from https://github.com/douglascrockford/JSON-js/blob/master/json2.js with its original notice; settings currently store strings and do not require JSON.
 
 ## Install
 
@@ -19,7 +19,7 @@ No npm dependencies are required. The build expands `src/main.jsx` includes in d
 bash install.sh
 ```
 
-The installer selects the highest application version with a ScriptUI Panels folder under `/Applications/Adobe After Effects*/`. It replaces only `AnimeComposerPro.jsx`. If copying fails with a permissions error, run `sudo bash install.sh`. Restart After Effects and open **Window > AnimeComposerPro** (some versions display the `.jsx` extension). Drag the panel into a dock.
+The installer selects the highest application version with a ScriptUI Panels folder under `/Applications/Adobe After Effects*/`. It installs `BokaChoda.jsx` and removes the retired panel file from the same folder to prevent a duplicate Window menu entry. If copying fails with a permissions error, run `sudo bash install.sh`. Restart After Effects and open **Window > BokaChoda** (some versions display the `.jsx` extension). Drag the panel into a dock.
 
 For development, use **File > Scripts > Run Script File** and select `src/main.jsx`; this opens a floating palette. Keep the source tree together for includes to resolve.
 
@@ -39,3 +39,7 @@ Step 1 supplies the scaffold; Step 2 supplies the panel shell; Step 3 supplies t
 8. Run `src/main.jsx` through File > Scripts > Run Script File to check floating mode; resize the palette and test a creation button.
 
 Report AE version and any alert text or layout issues before Step 4 starts. These are manual host checks, not checks already executed here. The installer must also be verified against an actual macOS After Effects installation.
+
+## Saved settings after renaming
+
+On first launch, BokaChoda copies the previous panel's solid color, animation duration, composition duration, and composition name into its own settings section. Existing BokaChoda values take priority. A persistent migration marker prevents subsequent reads of the old section after migration succeeds. The legacy section is left intact. Legacy identifiers are assembled from fragments solely for settings migration and old-file cleanup; all product branding uses BokaChoda.
