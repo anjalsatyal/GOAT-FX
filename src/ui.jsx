@@ -173,7 +173,7 @@ function buildPanel(thisObj) {
         tab.spacing = 5;
         tab.margins = 8;
         tab.helpTip = tip;
-        if (title !== "Animate") { return bcResponsivePage(tab, panel); }
+        if (title !== "Animate" && title !== "Presets") { return bcResponsivePage(tab, panel); }
         tab.nav = tab; return tab;
     }
     function addNote(parent, label) {

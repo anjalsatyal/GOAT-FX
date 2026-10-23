@@ -81,7 +81,7 @@ test('tool pages keep native layout managers and controls directly under their t
     const tab=all.find(c=>c.type==='tab'&&c.text===name);
     assert(tab,name+' missing');assert(descendants(tab).some(c=>c.text===label),name+' controls missing');
     assert(!tab.children.some(c=>c.type==='panel'),name+' must not wrap content in a clipped viewport');
-    assert(tab.children.some(c=>c.nav===tab),name+" native page missing");
+    assert(tab.nav===tab || tab.children.some(c=>c.nav===tab),name+" native page missing");
   }
   assert.equal(all.filter(c=>c.type==='scrollbar').length,1,'One outer scrollbar must remain accessible');
 });
@@ -132,4 +132,30 @@ test('outer scrolling measures natural content and reaches its bottom in a short
   const bar=descendants(root).find(c=>c.type==='scrollbar');assert.equal(bar.maxvalue,608);
   bar.value=bar.maxvalue;bar.onChanging();assert.equal(scroll.content.location[1],-608);
   root.size={width:600,height:1000};scroll.layout();assert.equal(bar.maxvalue,0);assert.equal(bar.value,0);assert.equal(scroll.content.location[1],0);
+});
+
+test('double-click preview applies to existing selected text without a duplicate',()=>{
+  const e=setup(),c=e.context;let now=1000;c.Date=class {getTime(){return now;}};
+  const layer=e.project.activeItem.layers.addText('Keep this wording'),panel=c.buildPanel(new Panel());
+  const thumb=descendants(panel).find(x=>x.type==='panel'&&x.helpTip&&x.helpTip.startsWith('Click to loop'));
+  thumb.onClick();assert.equal(c.tasAnimators(layer).numProperties,0,'Single click only previews');
+  now+=100;thumb.onClick();assert.equal(e.project.activeItem.numLayers,1);
+  assert(c.tasAnimators(layer).numProperties>0);assert.equal(c.tasSource(layer).value.text,'Keep this wording');assert.equal(e.begins,e.ends);
+});
+test('double-click without a valid selection does not fall back to creating text',()=>{
+  for(const locked of [false,true]) {
+    const e=setup(),c=e.context;let now=1000;c.Date=class {getTime(){return now;}};
+    if(locked)e.project.activeItem.layers.addText('Locked').locked=true;
+    const panel=c.buildPanel(new Panel()),thumb=descendants(panel).find(x=>x.type==='panel'&&x.helpTip&&x.helpTip.startsWith('Click to loop'));
+    thumb.onClick();now+=100;thumb.onClick();assert(e.alerts.length);assert.equal(e.project.activeItem.numLayers,locked?1:0);
+  }
+});
+test('preset cards draw actual sample text and reflow to one and three columns',()=>{
+  const e=setup(),panel=e.context.buildPanel(new Panel());
+  for(const [width,columns] of [[340,1],[900,3]]) {
+    panel.size={width,height:700};panel.bcReflow();
+    const thumbs=descendants(panel).filter(x=>x.type==='panel'&&x.helpTip&&x.helpTip.startsWith('Click to loop'));
+    assert.equal(thumbs.length,6);assert.equal(thumbs[0].parent.parent.children.length,columns);
+    let chars='';thumbs[0].graphics.drawString=(s)=>{chars+=s;};thumbs[0].onDraw();assert.equal(chars,'BokaChoda');
+  }
 });

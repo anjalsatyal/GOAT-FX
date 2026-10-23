@@ -27,6 +27,7 @@ function buildLivePreview(parent) {
     var reset = transport.add("button", undefined, "Reset Preview"); reset.helpTip = "Restore BokaChoda and show the resting frame.";
     reset.preferredSize = [90, 24]; reset.maximumSize = [90, 24];
     reset.onClick = function () { stop(); sample.text = "BokaChoda"; progress = 1; repaint(); };
+    var frameListener = null;
     var source = null, basic = null, progress = 1, task = null, playing = false, started = 0, looping = true;
     var global = $.global || $, registry = global.BokaChodaPreview;
     if (registry && registry.dispose) { registry.dispose(); }
@@ -56,21 +57,34 @@ function buildLivePreview(parent) {
             if (looping || progress < 1) { task = app.scheduleTask("$.global.BokaChodaPreview.tick()", 50, false); } else { stop(); }
         } catch (e) { stop(); caption.text = "Playback stopped. Use AE Preview for this host."; }
     }
-    function repaint() { timeline.value = progress * 100; canvas.visible = false; canvas.visible = true; }
-    function rgb(hex) { return /^[0-9a-f]{6}$/i.test(String(hex)) ? colorToRGB(parseInt(hex, 16)) : [1, 1, 1]; }
+    function repaint() { timeline.value = progress * 100; canvas.visible = false; canvas.visible = true; if (frameListener) { frameListener(progress); } }
     canvas.onDraw = function () {
+        var o = config();
+        caption.text = (basic ? basic.label : tasFindPreset(o.preset).name) + " · " + Math.round(progress * 100) + "% · approximate";
+        bcPaintPreview(canvas, o, progress, sample.text, seconds(o));
+    };
+    return {box: box, onFrame: function (fn) { frameListener = fn; }, bind: function (fn) { source = fn; repaint(); }, studio: function (autoplay) { basic = null; var resume = playing; stop(); progress = 1; repaint(); if (autoplay || resume) { start(true); } },
+        basic: function (id, label, duration, direction) { basic = {id: id, label: label, duration: duration, direction: direction}; stop(); progress = 0.5; repaint(); },
+        show: function (visible) { box.visible = visible; box.minimumSize.height = 0; box.maximumSize.height = visible ? 10000 : 0; box.preferredSize.height = visible ? -1 : 0; if (!visible) { stop(); } },
+        resize: function (width, height) { canvas.preferredSize.height = height < 650 ? 72 : Math.min(160, Math.round(width * 0.28)); canvas.minimumSize.height = 60; sample.visible = height >= 560; sample.maximumSize.height = height < 560 ? 0 : 38; sample.preferredSize.height = height < 560 ? 0 : height < 650 ? 24 : 38; },
+        play: function () { start(true); }, stop: stop, dispose: stop};
+}
+
+// Shared drawing path for the main study and the gallery text thumbnails.
+function bcPaintPreview(canvas, o, progress, sampleText, duration) {
+    function rgb(hex) { return /^[0-9a-f]{6}$/i.test(String(hex)) ? colorToRGB(parseInt(hex, 16)) : [1, 1, 1]; }
         var g = canvas.graphics, w = canvas.size.width, h = canvas.size.height;
         g.newPath(); g.rectPath(0, 0, w, h); g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, [0, 0, 0, 1]));
         if (!g.drawString) { return; }
-        var o = config(), id = o.preset, p = progress, duration = seconds(o), t = p * duration;
-        caption.text = (basic ? basic.label : tasFindPreset(id).name) + " · " + Math.round(p * 100) + "% · approximate";
+        var id = o.preset, p = progress, t = p * duration;
+        var basic = /^(fadeIn|fadeOut|slide|pop)$/.test(id);
         if (o.phase === "Exit" || id === "fadeOut") { p = 1 - p; }
         if (o.phase === "Entrance + Exit") { p = progress < 0.5 ? progress * 2 : (1 - progress) * 2; }
-        var lines = sample.text.substr(0, 240).replace(/\r\n?/g, "\n").split("\n"), size = Math.max(5, Math.min(90, Number(o.fontSize) * 0.42 || 34));
+        var lines = sampleText.substr(0, 240).replace(/\r\n?/g, "\n").split("\n"), size = Math.max(5, Math.min(90, Number(o.fontSize) * 0.42 || 34));
         var font; try { font = ScriptUI.newFont(o.font || g.font.name, o.bold ? "BOLD" : "REGULAR", size); } catch (fontError) { font = g.font; }
         g.font = font;
         var tracking = Number(o.tracking) * size / 1000 || 0, leading = Number(o.leading) * 0.42 || size * 1.25;
-        var fill = rgb(o.fill), stroke = rgb(o.stroke), index = 0, total = Math.max(1, sample.text.length), row, j;
+        var fill = rgb(o.fill), stroke = rgb(o.stroke), index = 0, total = Math.max(1, sampleText.length), row, j;
         var direction = String(o.direction).toLowerCase(), reverse = /reverse|right|bottom/.test(direction), distance = (Number(o.distance) || 70) * 0.42;
         for (row = 0; row < lines.length; row++) {
             var line = lines[row], widths = [], width = 0;
@@ -81,7 +95,7 @@ function buildLivePreview(parent) {
                 var order = reverse ? total - index - 1 : index;
                 if (o.mode === "Whole layer") { order = 0; }
                 else if (o.mode === "Lines" || o.mode === "Paragraphs") { order = row; }
-                else if (o.mode === "Words") { order = sample.text.substr(0, index).split(/\s+/).length - 1; }
+                else if (o.mode === "Words") { order = sampleText.substr(0, index).split(/\s+/).length - 1; }
                 var delay = Math.min(0.8, Math.max(0, Number(o.stagger) * (total - 1) / duration || 0));
                 var u = Math.max(0, Math.min(1, (p - delay * order / total) / (1 - delay)));
                 if (o.easing !== "Linear") { u = u * u * (3 - 2 * u); }
@@ -122,10 +136,4 @@ function buildLivePreview(parent) {
                 g.drawString(ch, pen, x + dx, y + dy, glyphFont); x += widths[j];
             }
         }
-    };
-    return {box: box, bind: function (fn) { source = fn; repaint(); }, studio: function (autoplay) { basic = null; var resume = playing; stop(); progress = 1; repaint(); if (autoplay || resume) { start(true); } },
-        basic: function (id, label, duration, direction) { basic = {id: id, label: label, duration: duration, direction: direction}; stop(); progress = 0.5; repaint(); },
-        show: function (visible) { box.visible = visible; box.minimumSize.height = 0; box.maximumSize.height = visible ? 10000 : 0; box.preferredSize.height = visible ? -1 : 0; if (!visible) { stop(); } },
-        resize: function (width, height) { canvas.preferredSize.height = height < 650 ? 72 : Math.min(160, Math.round(width * 0.28)); canvas.minimumSize.height = 60; sample.visible = height >= 560; sample.maximumSize.height = height < 560 ? 0 : 38; sample.preferredSize.height = height < 560 ? 0 : height < 650 ? 24 : 38; },
-        play: function () { start(true); }, stop: stop, dispose: stop};
 }

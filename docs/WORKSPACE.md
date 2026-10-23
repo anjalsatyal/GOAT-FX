@@ -83,3 +83,13 @@ Host checks for this revision: resize through 320×480, 420×640 and 800×900; v
 The whole workspace now has a right-hand scrollbar inside the actual dock bounds. Drag it to reach content below the preview or tabs; wheel scrolling is also wired where the host delivers mouse-wheel events. Native content layout is measured before computing the scroll range, and resizing clamps the scroll position. This outer scrollbar complements the existing Back/More pages. The dock minimum is now 240×200; very narrow controls still benefit from a wider dock.
 
 Manual check: dock into a short area, open Presets, drag the scrollbar to the bottom, access Apply and Back/More, then enlarge the dock and verify scrolling clamps without leaving blank space. Test switching tabs and opening/closing preview at both sizes. Real AE clipping and wheel-event support remain host checks.
+
+## Text preset card browser
+
+Presets now uses a responsive grid of six black text-preview cards per page: one column below 460 px, two below 740 px, and three above. Search, category/tag filters, favorites, saved presets, compatibility details and shared Studio controls remain available. The outer scrollbar reaches the full browser rather than splitting it into Back/More control pages.
+
+Click a card's preview or name once to select it and start looping illustrative playback. Visible thumbnails share the main preview's drawing engine and playback progress, with BokaChoda sample text scaled to the card. They are motion sketches, not rendered AE compositions. The reference image's third-party names and assets are not used.
+
+Select text in the AE timeline, then double-click the preview or preset name (two clicks within 450 ms) to apply directly to the selected text layer(s). This gesture forces Selected text with duplication off and never creates new text as a fallback. It preserves the ordinary Apply button's target/duplicate settings, existing text content and typography, expression replacement policy, validation, rollback and undo wrapper. Locked/non-text selections, protected expressions and already-animated Studio layers are rejected by the existing engine. Favorites do not apply a preset.
+
+Host checklist: verify single click changes no project layers; double-click a preview with one selected text layer and confirm it animates without increasing layer count; Undo once; test empty, locked and mixed selections; test saved presets and favorites; resize through one/two/three columns and navigate every gallery page. Verify actual Panel click-event delivery in AE. Build, ES3 lint and 57 mock tests pass; real AE event/rendering verification remains required.

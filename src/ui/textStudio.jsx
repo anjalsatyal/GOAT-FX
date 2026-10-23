@@ -5,7 +5,8 @@ function buildTextStudio(parent, host, libraryTab, preview) {
     var styleControls = {};
     var selectedId = options.preset;
     var page = 0;
-    var pageSize = 4;
+    var pageSize = 6;
+    var gridColumns = 0, thumbnailProgress = 1, lastClickId = "", lastClickTime = -1000;
     var results = [];
     var updating = false;
     parent.spacing = 7;
@@ -38,17 +39,17 @@ function buildTextStudio(parent, host, libraryTab, preview) {
     check(textTab, "Create comp if needed", "newComp", "If no comp is active, create a 1920×1080, 30 fps, 10-second comp for new text.");
     note(textTab, "Selected text keeps its formatting. Type settings apply to new text.");
 
-    var libraryStatus = note(libraryTab, "Choose a preset to preview");
+    var libraryStatus = note(libraryTab, "Click to preview · double-click to apply to selected text");
     var search = libraryTab.add("edittext", undefined, "");
     search.helpTip = "Search preset name, category, description and keywords.";
     var filters = row(libraryTab);
     var category = dropdown(filters, ["All", "Clean Typography", "Bold Motion", "Digital Effects", "Cinematic", "Creative Loops"], "Filter by category.");
     var filter = dropdown(filters, ["All", "Favorites", "Entrance", "Exit", "Loop", "Distortion", "3D", "Minimal"], "Filter by favorite or animation type.");
     var gallery = libraryTab.add("group"); gallery.orientation = "column"; gallery.alignChildren = ["fill", "top"]; gallery.spacing = 8; gallery.preferredSize.height = 200;
-    gallery.helpTip = "Preset cards; select a card to load its settings. Thumbnails are schematic, not rendered previews.";
+    gallery.helpTip = "Preset cards; select a card to load its settings. Text thumbnails are illustrative; exact effects require AE Preview.";
     var cards = [];
     var i;
-    for (i = 0; i < 4; i++) { cards.push(makeCard(gallery, i)); }
+    buildGrid(2);
     var paging = row(libraryTab);
     button(paging, "Previous", "Show previous preset cards.", function () { if (page > 0) { page--; renderCards(); } });
     var pageLabel = note(paging, "");
@@ -116,16 +117,18 @@ function buildTextStudio(parent, host, libraryTab, preview) {
     controls.target.onChange = updateCapabilities;
     syncControls(); updateStats(); refreshGallery(); selectPreset(tasFindPreset(options.preset), false);
 
-    if (preview) { preview.bind(collect); }
+    if (preview) { preview.bind(collect); preview.onFrame(function (p) {
+        thumbnailProgress = p;
+        var k; for (k = 0; k < cards.length; k++) { if (cards[k].group.visible) { cards[k].thumb.visible = false; cards[k].thumb.visible = true; } }
+    }); }
     return {collect: collect, select: function (p) { selectPreset(p, true); },
         navigate: function (name) { sections.selection = (name === "Typography" ? typeTab : name === "Text and selection" ? textTab : motionTab).nav;
             if (name === "Advanced timing") { sections.selection = advancedTiming.nav; }
             if (name === "Style controls") { showStyleDialog(); } }, execute: execute,
         resize: function (width, height) {
-            var nextSize = height < 600 ? 1 : height < 800 ? 2 : 4;
-            if (nextSize !== pageSize) { pageSize = nextSize; page = 0; refreshGallery(); }
-            gallery.bcHeight = pageSize * 50; gallery.preferredSize.height = gallery.bcHeight;
-            var c; for (c = 0; c < cards.length; c++) { cards[c].group.maximumSize.height = c < pageSize ? 60 : 0; }
+            var columns = width < 460 ? 1 : width < 740 ? 2 : 3;
+            if (columns !== gridColumns) { buildGrid(columns); renderCards(); }
+            gallery.preferredSize.height = Math.ceil(pageSize / columns) * 140;
             filters.orientation = width < 380 ? "column" : "row";
             saveRow.orientation = width < 420 ? "column" : "row";
             previewRow.orientation = width < 380 ? "column" : "row";
@@ -214,14 +217,39 @@ function buildTextStudio(parent, host, libraryTab, preview) {
         changed();
     }
     function refreshGallery() { results = tasFilterPresets(search.text, category.selection.text, filter.selection.text); page = Math.min(page, Math.max(0, Math.ceil(results.length / pageSize) - 1)); renderCards(); }
+    function buildGrid(columns) {
+        while (gallery.children.length) { gallery.remove(gallery.children[0]); }
+        cards = []; gridColumns = columns;
+        var k, gridRow;
+        for (k = 0; k < pageSize; k++) {
+            if (k % columns === 0) { gridRow = row(gallery); gridRow.alignChildren = ["fill", "top"]; }
+            cards.push(makeCard(gridRow, k));
+        }
+    }
+    function cardClick(slot) {
+        var item = results[page * pageSize + slot]; if (!item) { return; }
+        var now = new Date().getTime(), doubleClick = lastClickId === item.id && now - lastClickTime >= 0 && now - lastClickTime < 450;
+        lastClickId = item.id; lastClickTime = now;
+        selectPreset(item, true);
+        if (doubleClick) {
+            lastClickTime = -1000;
+            // Direct-apply is explicit for this gesture; normal Apply keeps its UI options.
+            var o = collect(); o.target = "Selected text"; o.duplicate = false; o.newComp = false;
+            var result = tasApply(o, "apply");
+            status.text = libraryStatus.text = result ? "Applied to " + result.count + " selected text layer(s). Undo once to remove." : "Not applied. Select unlocked text; see the alert for details.";
+        }
+    }
     function makeCard(group, slot) {
-        var card = group.add("group"); card.orientation = "row"; card.alignChildren = ["fill", "center"]; card.spacing = 5; card.helpTip = "Select preset or toggle favorite.";
-        var thumb = card.add("panel"); thumb.preferredSize = [40, 36]; thumb.maximumSize = [40, 36]; thumb.alignment = ["left", "center"]; thumb.helpTip = "Schematic preview of the actual animation style.";
-        var cardText = card.add("group"); cardText.orientation = "column"; cardText.alignChildren = ["fill", "top"]; cardText.spacing = 0; cardText.alignment = ["fill", "center"];
-        var choose = cardText.add("button", undefined, ""); choose.alignment = ["fill", "center"]; choose.preferredSize.height = 26;
-        var meta = cardText.add("statictext", undefined, "", {truncate: "end"}); meta.preferredSize.height = 15; meta.helpTip = "Preset category and library source.";
-        var star = card.add("button", undefined, "+"); star.preferredSize = [28, 28]; star.maximumSize = [28, 28]; star.alignment = ["right", "center"]; star.helpTip = "Toggle favorite.";
-        choose.onClick = function () { var item = results[page * pageSize + slot]; if (item) { selectPreset(item, true); } };
+        var card = group.add("group"); card.orientation = "column"; card.alignChildren = ["fill", "top"]; card.alignment = ["fill", "top"]; card.spacing = 4; card.minimumSize.width = 110;
+        var thumb = card.add("panel"); thumb.preferredSize = [150, 90]; thumb.minimumSize = [100, 90]; thumb.maximumSize.height = 90;
+        thumb.helpTip = "Click to loop this illustrative text preview. Double-click to apply directly to selected timeline text (no duplicate).";
+        var footer = row(card);
+        var choose = footer.add("button", undefined, ""); choose.alignment = ["fill", "center"]; choose.preferredSize.height = 26; choose.minimumSize.width = 60;
+        var star = footer.add("button", undefined, "+"); star.preferredSize = [26, 26]; star.maximumSize = [26, 26]; star.helpTip = "Toggle favorite.";
+        var meta = card.add("statictext", undefined, "", {truncate: "end"}); meta.preferredSize.height = 15; meta.helpTip = "Preset category and source.";
+        choose.onClick = function () { cardClick(slot); };
+        if (thumb.addEventListener) { thumb.addEventListener("click", function () { cardClick(slot); }); }
+        else { thumb.onClick = function () { cardClick(slot); }; }
         star.onClick = function () { var item = results[page * pageSize + slot]; if (item) { tasFavoriteAction(item.id); refreshGallery(); } };
         thumb.onDraw = function () { drawThumbnail(this, results[page * pageSize + slot]); };
         return {group: card, thumb: thumb, choose: choose, star: star, meta: meta};
@@ -243,23 +271,13 @@ function buildTextStudio(parent, host, libraryTab, preview) {
         pageLabel.text = results.length ? (page + 1) + " / " + Math.ceil(results.length / pageSize) : "No matches";
     }
     function drawThumbnail(canvas, item) {
-        var g = canvas.graphics;
-        var background = g.newBrush(g.BrushType.SOLID_COLOR, [0.10, 0.12, 0.15, 1]);
-        g.newPath(); g.rectPath(0, 0, canvas.size.width, canvas.size.height); g.fillPath(background);
         if (!item) { return; }
-        var accent = g.newBrush(g.BrushType.SOLID_COLOR, item.id === selectedId ? [0.48, 0.46, 0.95, 1] : [0.54, 0.57, 0.68, 1]);
-        var j;
-        for (j = 0; j < 5; j++) {
-            var x = 5 + j * 7; var y = 12; var height = 13;
-            if (/wave|wiggle|sphere/.test(item.preview)) { y += Math.sin(j * 1.1) * 6; }
-            if (/scatter|ransom|evaporate/.test(item.preview)) { y += (j % 3 - 1) * 7; }
-            if (/type|mask|wipe|ink/.test(item.preview)) { height = Math.max(2, 16 - j * 3); }
-            if (/bounce|rotate|slot/.test(item.preview)) { height = 5 + j * 3; }
-            if (/tracking|split|marquee/.test(item.preview)) { x = 2 + j * 8; }
-            if (/glitch|scramble/.test(item.preview)) { x += j % 2 ? 2 : -1; y += j % 2 ? 4 : -4; }
-            var brush = item.preview === "gradient" || item.preview === "neon" ? g.newBrush(g.BrushType.SOLID_COLOR, [0.35 + j * 0.12, 0.8 - j * 0.1, 0.95, 1]) : accent;
-            g.newPath(); g.rectPath(x, y, 4, height); g.fillPath(brush);
-        }
+        var o = tasDefaults(), key, values = item.builtin ? item.defaults : item.options;
+        for (key in values) { if (values.hasOwnProperty(key)) { o[key] = values[key]; } }
+        if (item.builtin) { o.preset = item.id; }
+        // Same motion sketch renderer as the main preview, scaled for the card.
+        o.fontSize = 30; o.distance = Math.min(Number(o.distance), 70); o.mode = tasFindPreset(o.preset).modes[0];
+        bcPaintPreview(canvas, o, thumbnailProgress, "BokaChoda", Math.max(0.05, Number(o.duration) || 0.8));
     }
     function showStyleDialog() {
         collect(); styleControls = {};
