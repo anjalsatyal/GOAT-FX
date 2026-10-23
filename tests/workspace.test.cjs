@@ -63,3 +63,12 @@ test('customization dialog saves reordered shortcuts and restore defaults',()=>{
   assert.equal(e.context.bcLoadShortcuts()[0],'Add Solid');assert.equal(e.context.bcLoadShortcuts().length,10);
   restore=true;customize.onClick();assert.equal(e.context.bcLoadShortcuts().length,11);
 });
+
+test('theme traversal handles native leaf controls without children and still visits siblings',()=>{
+  const e=setup(),root=new Panel();
+  const leaf=root.add('statictext',undefined,'Heading');
+  const group=root.add('group');const button=group.add('button',undefined,'Play');
+  assert.equal(leaf.children,undefined);assert.equal(button.children,undefined);
+  assert.doesNotThrow(()=>e.context.bcTheme(root));
+  assert.equal(typeof button.onDraw,'function');
+});

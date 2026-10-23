@@ -35,7 +35,9 @@ function bcTheme(control) {
         }
         if (control.type === "statictext") { g.foregroundColor = g.newPen(g.PenType.SOLID_COLOR, [0.84, 0.85, 0.9, 1], 1); }
     } catch (e) { /* Native host theme remains the fallback. */ }
-    var i; for (i = 0; i < control.children.length; i++) { bcTheme(control.children[i]); }
+    // Leaf controls do not expose children in native ScriptUI.
+    var children = control.children;
+    var i; if (children) { for (i = 0; i < children.length; i++) { bcTheme(children[i]); } }
 }
 // Fixed viewport prevents long settings pages from forcing the palette taller.
 function bcScroll(parent) {
