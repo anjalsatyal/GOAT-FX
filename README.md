@@ -63,4 +63,4 @@ Acorn is a development-only ES3 parser. The shipped panel remains a single depen
 
 ## Redesigned workspace and live study
 
-See [the workspace guide and host test checklist](docs/WORKSPACE.md) for customizable Quick Actions, global search, the five-tab layout, scrolling, and preview controls. The embedded animated canvas is explicitly illustrative; **Preview** in Text Studio still generates a disposable AE composition using the actual engine. Build, ES3 lint and 47 mock tests pass; host rendering and dock layout require manual AE testing.
+See [the workspace guide and host test checklist](docs/WORKSPACE.md) for customizable Quick Actions, global search, the five-tab layout, responsive pagination, and looping preview controls. The embedded animated canvas is explicitly illustrative; **Preview** in Text Studio still generates a disposable AE composition using the actual engine. Build, ES3 lint and 52 mock tests pass; host rendering and dock layout require manual AE testing.

@@ -70,7 +70,7 @@ test('theme traversal handles native leaf controls without children and still vi
   const group=root.add('group');const button=group.add('button',undefined,'Play');
   assert.equal(leaf.children,undefined);assert.equal(button.children,undefined);
   assert.doesNotThrow(()=>e.context.bcTheme(root));
-  assert.equal(typeof button.onDraw,'function');
+  assert.equal(button.onDraw,undefined,'Native button drawing must preserve its label');
 });
 
 test('tool pages keep native layout managers and controls directly under their tabs',()=>{
@@ -81,7 +81,32 @@ test('tool pages keep native layout managers and controls directly under their t
     const tab=all.find(c=>c.type==='tab'&&c.text===name);
     assert(tab,name+' missing');assert(descendants(tab).some(c=>c.text===label),name+' controls missing');
     assert(!tab.children.some(c=>c.type==='panel'),name+' must not wrap content in a clipped viewport');
-    assert.equal(tab.nav,tab);
+    assert(tab.children.some(c=>c.nav===tab),name+" native page missing");
   }
   assert(!all.some(c=>c.type==='scrollbar'),'Broken custom scroll layout must not be constructed');
+});
+test('small and large native pages expose every control without clipping managers',()=>{
+  const e=setup(),host=new Panel(),tab=host.add('tab',undefined,'Test'),content=e.context.bcResponsivePage(tab,host);
+  for(let i=0;i<12;i++){const b=content.add('button',undefined,'Action '+i);b.preferredSize.height=26;}
+  let budget=80;host.bcReflow=()=>host.bcPages[0].update(budget);host.bcReflow();
+  const seen=new Set(),next=descendants(tab).find(x=>x.text==='More');
+  for(let i=0;i<12;i++){for(const c of content.children)if(c.visible)seen.add(c.text);if(!next.enabled)break;next.onClick();}
+  assert.equal(seen.size,12);budget=800;host.bcReflow();assert(content.children.every(c=>c.visible));assert.equal(next.parent.visible,false);
+});
+test('preview loops after its duration, and preset click starts playback without Apply',()=>{
+  const e=setup();let now=0,id=0,tasks=new Map();
+  e.context.Date=class {getTime(){return now;}};
+  e.context.app.scheduleTask=(code)=>{tasks.set(++id,code);return id;};e.context.app.cancelTask=id=>tasks.delete(id);
+  const panel=e.context.buildPanel(new Panel()),all=descendants(panel),tabs=panel.children.find(x=>x.type==='tabbedpanel');
+  tabs.selection=tabs.children.find(x=>x.text==='Presets');tabs.onChange();
+  const card=all.find(x=>x.type==='button'&&/Typewriter Reveal/.test(x.text));card.onClick();assert.equal(tasks.size,1);
+  now=1600;tasks.clear();e.context.$.global.BokaChodaPreview.tick();assert.equal(tasks.size,1,'Must schedule next cycle');
+  const slider=all.find(x=>x.type==='slider');assert.equal(slider.value,0);
+  all.find(x=>x.text==='Pause').onClick();assert.equal(tasks.size,0);assert.equal(e.project.activeItem.numLayers,0);
+});
+test('preview supports native width measurements and advances glyph positions',()=>{
+  const e=setup(),root=new Panel();e.context.buildLivePreview(root);
+  const canvas=descendants(root).find(x=>x.type==='panel'&&x.onDraw),xs=[];
+  canvas.graphics.measureString=()=>({width:22,height:32});canvas.graphics.drawString=(t,p,x)=>xs.push(x);
+  canvas.onDraw();assert.equal(xs.length,9);for(let i=1;i<xs.length;i++)assert.equal(xs[i]-xs[i-1],22);
 });

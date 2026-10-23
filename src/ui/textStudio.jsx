@@ -5,6 +5,7 @@ function buildTextStudio(parent, host, libraryTab, preview) {
     var styleControls = {};
     var selectedId = options.preset;
     var page = 0;
+    var pageSize = 4;
     var results = [];
     var updating = false;
     parent.spacing = 7;
@@ -37,13 +38,13 @@ function buildTextStudio(parent, host, libraryTab, preview) {
     check(textTab, "Create comp if needed", "newComp", "If no comp is active, create a 1920×1080, 30 fps, 10-second comp for new text.");
     note(textTab, "Selected text keeps its formatting. Type settings apply to new text.");
 
-    var libraryStatus = note(libraryTab, "Shared settings with Animate / Text Studio");
+    var libraryStatus = note(libraryTab, "Choose a preset to preview");
     var search = libraryTab.add("edittext", undefined, "");
     search.helpTip = "Search preset name, category, description and keywords.";
     var filters = row(libraryTab);
     var category = dropdown(filters, ["All", "Clean Typography", "Bold Motion", "Digital Effects", "Cinematic", "Creative Loops"], "Filter by category.");
     var filter = dropdown(filters, ["All", "Favorites", "Entrance", "Exit", "Loop", "Distortion", "3D", "Minimal"], "Filter by favorite or animation type.");
-    var gallery = libraryTab.add("group"); gallery.orientation = "column"; gallery.alignChildren = ["fill", "top"]; gallery.spacing = 5;
+    var gallery = libraryTab.add("group"); gallery.orientation = "column"; gallery.alignChildren = ["fill", "top"]; gallery.spacing = 8; gallery.preferredSize.height = 200;
     gallery.helpTip = "Preset cards; select a card to load its settings. Thumbnails are schematic, not rendered previews.";
     var cards = [];
     var i;
@@ -51,9 +52,10 @@ function buildTextStudio(parent, host, libraryTab, preview) {
     var paging = row(libraryTab);
     button(paging, "Previous", "Show previous preset cards.", function () { if (page > 0) { page--; renderCards(); } });
     var pageLabel = note(paging, "");
-    button(paging, "Next", "Show next preset cards.", function () { if ((page + 1) * 4 < results.length) { page++; renderCards(); } });
-    var description = note(libraryTab, ""); description.preferredSize.height = 42;
-    var compatibility = note(libraryTab, ""); compatibility.preferredSize.height = 54;
+    button(paging, "Next", "Show next preset cards.", function () { if ((page + 1) * pageSize < results.length) { page++; renderCards(); } });
+    var description = note(libraryTab, ""); description.preferredSize.height = 34;
+    var compatibility = {text: ""};
+    button(libraryTab, "Preset details", "Description and compatibility notes for the current preset.", function () { alert(description.text + "\n\n" + compatibility.text, "BokaChoda"); });
     var saveRow = row(libraryTab);
     var saveName = saveRow.add("edittext", undefined, "My text preset"); saveName.characters = 16;
     saveName.helpTip = "Name for a reusable copy of the current style and timing settings; text itself is not saved.";
@@ -75,15 +77,12 @@ function buildTextStudio(parent, host, libraryTab, preview) {
     field(motionTab, "Direction", "direction", ["Forward", "Reverse", "Left", "Right", "Top", "Bottom", "Outward", "Inward"], "Controls reveal order or movement direction for the selected style.");
     field(motionTab, "Easing", "easing", ["Smooth", "Linear", "Snappy"], "Progress curve for supported motion; continuous expressions use their own rhythm.");
     field(motionTab, "Stagger (s)", "stagger", null, "Per-unit delay in seconds. Capped to 80% of total duration to keep the last unit inside the animation.");
-    var advancedToggle = motionTab.add("checkbox", undefined, "Advanced timing"); advancedToggle.helpTip = "Show start/end offsets, intensity, random seed and motion blur.";
-    var advancedTiming = motionTab.add("group"); advancedTiming.orientation = "column"; advancedTiming.alignChildren = ["fill", "top"]; advancedTiming.spacing = 5;
+    var advancedTiming = tab(sections, "Advanced");
     field(advancedTiming, "Start offset (s)", "startOffset", null, "Signed seconds relative to the current playhead.");
     field(advancedTiming, "End offset (s)", "endOffset", null, "Seconds before the layer out-point for the exit in Entrance + Exit mode.");
     field(advancedTiming, "Intensity (%)", "intensity", null, "Overall motion magnitude; native intensity slider remains editable on the generated layer.");
     field(advancedTiming, "Random seed", "seed", null, "Stable seed for reproducible text animation.");
     check(advancedTiming, "Motion blur", "motionBlur", "Enable motion blur on generated targets. The composition switch remains under your control.");
-    advancedTiming.visible = false; advancedTiming.maximumSize.height = 0;
-    advancedToggle.onClick = function () { advancedTiming.visible = advancedToggle.value; advancedTiming.maximumSize.height = advancedToggle.value ? 1000 : 0; relayout(); };
     var styleButton = button(motionTab, "Style-specific controls…", "Open advanced controls for the chosen preset.", showStyleDialog);
     var activePreset = note(motionTab, ""); activePreset.preferredSize.height = 34;
 
@@ -118,12 +117,21 @@ function buildTextStudio(parent, host, libraryTab, preview) {
     syncControls(); updateStats(); refreshGallery(); selectPreset(tasFindPreset(options.preset), false);
 
     if (preview) { preview.bind(collect); }
-    return {collect: collect, select: function (p) { selectPreset(p, true); changed(); },
+    return {collect: collect, select: function (p) { selectPreset(p, true); },
         navigate: function (name) { sections.selection = (name === "Typography" ? typeTab : name === "Text and selection" ? textTab : motionTab).nav;
-            if (name === "Advanced timing") { advancedToggle.value = true; advancedToggle.onClick(); }
-            if (name === "Style controls") { showStyleDialog(); } }, execute: execute};
+            if (name === "Advanced timing") { sections.selection = advancedTiming.nav; }
+            if (name === "Style controls") { showStyleDialog(); } }, execute: execute,
+        resize: function (width, height) {
+            var nextSize = height < 600 ? 1 : height < 800 ? 2 : 4;
+            if (nextSize !== pageSize) { pageSize = nextSize; page = 0; refreshGallery(); }
+            gallery.bcHeight = pageSize * 50; gallery.preferredSize.height = gallery.bcHeight;
+            var c; for (c = 0; c < cards.length; c++) { cards[c].group.maximumSize.height = c < pageSize ? 60 : 0; }
+            filters.orientation = width < 380 ? "column" : "row";
+            saveRow.orientation = width < 420 ? "column" : "row";
+            previewRow.orientation = width < 380 ? "column" : "row";
+        }};
     function changed() { if (preview) { preview.studio(); } }
-    function tab(group, label) { var t = group.add("tab", undefined, label); t.orientation = "column"; t.alignChildren = ["fill", "top"]; t.spacing = 6; t.margins = 9; t.helpTip = label + " settings."; return bcPage(t); }
+    function tab(group, label) { var t = group.add("tab", undefined, label); t.orientation = "column"; t.alignChildren = ["fill", "top"]; t.spacing = 6; t.margins = 9; t.helpTip = label + " settings."; return bcResponsivePage(t, host); }
     function row(group) { var r = group.add("group"); r.orientation = "row"; r.alignChildren = ["fill", "center"]; r.alignment = ["fill", "top"]; r.spacing = 6; r.helpTip = "Related controls."; return r; }
     function note(group, label) { var n = group.add("statictext", undefined, label, {multiline: true}); n.helpTip = label; return n; }
     function button(group, label, tip, fn) { var b = group.add("button", undefined, label); b.helpTip = tip; b.preferredSize.height = 26; b.alignment = ["fill", "top"]; b.onClick = fn; return b; }
@@ -154,7 +162,7 @@ function buildTextStudio(parent, host, libraryTab, preview) {
     function syncControls() { var key; for (key in controls) { if (controls.hasOwnProperty(key)) { writeControl(controls[key], options[key]); } } }
     function updateStats() { var s = tasTextStats(editor.text); stats.text = s.characters + " characters  •  " + s.words + " words  •  " + s.lines + " lines"; }
     function setTiming(frames) { setControl("units", "Frames"); setControl("duration", frames); changed(); }
-    function relayout() { host.layout.layout(true); host.layout.resize(); }
+    function relayout() { if (host.bcReflow) { host.bcReflow(); } else { host.layout.layout(true); host.layout.resize(); } }
     function execute(kind) {
         var o = collect();
         if (kind === "create") { o.target = "New text"; }
@@ -187,7 +195,7 @@ function buildTextStudio(parent, host, libraryTab, preview) {
         description.text = p.name + " — " + p.description;
         compatibility.text = p.compatibility;
         activePreset.text = "Selected: " + p.name;
-        syncControls(); updateCapabilities(); renderCards(); changed();
+        syncControls(); updateCapabilities(); renderCards(); if (preview) { preview.studio(changeDefaults); }
     }
     function updateCapabilities() {
         var id = options.preset;
@@ -205,23 +213,23 @@ function buildTextStudio(parent, host, libraryTab, preview) {
         applyInButton.enabled = applyOutButton.enabled = id !== "marquee";
         changed();
     }
-    function refreshGallery() { results = tasFilterPresets(search.text, category.selection.text, filter.selection.text); page = Math.min(page, Math.max(0, Math.ceil(results.length / 4) - 1)); renderCards(); }
+    function refreshGallery() { results = tasFilterPresets(search.text, category.selection.text, filter.selection.text); page = Math.min(page, Math.max(0, Math.ceil(results.length / pageSize) - 1)); renderCards(); }
     function makeCard(group, slot) {
         var card = group.add("group"); card.orientation = "row"; card.alignChildren = ["fill", "center"]; card.spacing = 5; card.helpTip = "Select preset or toggle favorite.";
-        var thumb = card.add("panel"); thumb.preferredSize = [44, 38]; thumb.helpTip = "Schematic preview of the actual animation style.";
+        var thumb = card.add("panel"); thumb.preferredSize = [40, 36]; thumb.maximumSize = [40, 36]; thumb.alignment = ["left", "center"]; thumb.helpTip = "Schematic preview of the actual animation style.";
         var cardText = card.add("group"); cardText.orientation = "column"; cardText.alignChildren = ["fill", "top"]; cardText.spacing = 0; cardText.alignment = ["fill", "center"];
         var choose = cardText.add("button", undefined, ""); choose.alignment = ["fill", "center"]; choose.preferredSize.height = 26;
         var meta = cardText.add("statictext", undefined, "", {truncate: "end"}); meta.preferredSize.height = 15; meta.helpTip = "Preset category and library source.";
-        var star = card.add("button", undefined, "+"); star.preferredSize = [28, 28]; star.helpTip = "Toggle favorite.";
-        choose.onClick = function () { var item = results[page * 4 + slot]; if (item) { selectPreset(item, true); } };
-        star.onClick = function () { var item = results[page * 4 + slot]; if (item) { tasFavoriteAction(item.id); refreshGallery(); } };
-        thumb.onDraw = function () { drawThumbnail(this, results[page * 4 + slot]); };
+        var star = card.add("button", undefined, "+"); star.preferredSize = [28, 28]; star.maximumSize = [28, 28]; star.alignment = ["right", "center"]; star.helpTip = "Toggle favorite.";
+        choose.onClick = function () { var item = results[page * pageSize + slot]; if (item) { selectPreset(item, true); } };
+        star.onClick = function () { var item = results[page * pageSize + slot]; if (item) { tasFavoriteAction(item.id); refreshGallery(); } };
+        thumb.onDraw = function () { drawThumbnail(this, results[page * pageSize + slot]); };
         return {group: card, thumb: thumb, choose: choose, star: star, meta: meta};
     }
     function renderCards() {
         var j;
         for (j = 0; j < cards.length; j++) {
-            var item = results[page * 4 + j]; var card = cards[j]; card.group.visible = !!item;
+            var item = j < pageSize ? results[page * pageSize + j] : null; var card = cards[j]; card.group.visible = !!item;
             if (item) {
                 card.choose.text = (item.id === selectedId ? "✓ " : "") + item.name + (item.builtin ? "" : " [Saved]");
                 card.choose.helpTip = item.category + " • " + (item.builtin ? "Built-in" : "User saved") + "\n" + item.description;
@@ -232,12 +240,12 @@ function buildTextStudio(parent, host, libraryTab, preview) {
                 card.thumb.visible = true;
             }
         }
-        pageLabel.text = results.length ? (page + 1) + " / " + Math.ceil(results.length / 4) : "No matches";
+        pageLabel.text = results.length ? (page + 1) + " / " + Math.ceil(results.length / pageSize) : "No matches";
     }
     function drawThumbnail(canvas, item) {
         var g = canvas.graphics;
         var background = g.newBrush(g.BrushType.SOLID_COLOR, [0.10, 0.12, 0.15, 1]);
-        g.rectPath(0, 0, canvas.size.width, canvas.size.height); g.fillPath(background);
+        g.newPath(); g.rectPath(0, 0, canvas.size.width, canvas.size.height); g.fillPath(background);
         if (!item) { return; }
         var accent = g.newBrush(g.BrushType.SOLID_COLOR, item.id === selectedId ? [0.48, 0.46, 0.95, 1] : [0.54, 0.57, 0.68, 1]);
         var j;
@@ -250,7 +258,7 @@ function buildTextStudio(parent, host, libraryTab, preview) {
             if (/tracking|split|marquee/.test(item.preview)) { x = 2 + j * 8; }
             if (/glitch|scramble/.test(item.preview)) { x += j % 2 ? 2 : -1; y += j % 2 ? 4 : -4; }
             var brush = item.preview === "gradient" || item.preview === "neon" ? g.newBrush(g.BrushType.SOLID_COLOR, [0.35 + j * 0.12, 0.8 - j * 0.1, 0.95, 1]) : accent;
-            g.rectPath(x, y, 4, height); g.fillPath(brush);
+            g.newPath(); g.rectPath(x, y, 4, height); g.fillPath(brush);
         }
     }
     function showStyleDialog() {

@@ -5,14 +5,14 @@ function buildPanel(thisObj) {
     panel.alignChildren = ["fill", "top"];
     panel.spacing = 6;
     panel.margins = 8;
-    panel.minimumSize = [340, 560];
+    panel.minimumSize = [320, 480];
+    panel.preferredSize = [420, 640];
     panel.helpTip = "Create and automate layers in the active composition.";
-    var brand = panel.add("statictext", undefined, "BokaChoda  /  MOTION TOOLS");
-    brand.helpTip = "Native, editable After Effects automation.";
+    var searchLabel = panel.add("statictext", undefined, "Find an action or preset");
     var search = panel.add("edittext", undefined, ""); search.helpTip = "Search actions, presets, typography and timing. Select a result to navigate.";
     var hits = panel.add("dropdownlist"); hits.helpTip = "Search results, grouped by Action, Tool and Preset."; hits.visible = false; hits.maximumSize.height = 0;
     var live = buildLivePreview(panel); live.box.visible = false; live.box.maximumSize.height = 0;
-    var feedback = panel.add("statictext", undefined, "Ready · Quick Actions uses settings from each tool tab.", {truncate: "end"});
+    var feedback = panel.add("statictext", undefined, "Ready", {truncate: "end"});
     feedback.helpTip = "Last action outcome. Errors and skipped-layer details also appear in alerts.";
     var actions = {};
     var tabs = panel.add("tabbedpanel");
@@ -27,7 +27,7 @@ function buildPanel(thisObj) {
     var presetsTab = addTab("Presets", "Browse the shared text animation library.");
     var animateSections = animateTab.add("tabbedpanel"); animateSections.alignment = ["fill", "fill"];
     animateSections.helpTip = "Switch between simple layer keyframes and the full Text Studio.";
-    var keyframesTab = animateSections.add("tab", undefined, "Layer Motion"); keyframesTab.orientation = "column"; keyframesTab.alignChildren = ["fill", "top"]; keyframesTab.spacing = 5; keyframesTab.margins = 8;
+    var keyframesTab = animateSections.add("tab", undefined, "Layer Motion"); keyframesTab.orientation = "column"; keyframesTab.alignChildren = ["fill", "top"]; keyframesTab.spacing = 5; keyframesTab.margins = 8; keyframesTab = bcResponsivePage(keyframesTab, panel);
     var studioTab = animateSections.add("tab", undefined, "Text Studio"); studioTab.orientation = "column"; studioTab.alignChildren = ["fill", "top"]; animateSections.selection = studioTab;
     addNote(compsTab, "New composition name");
     var compNameInput = compsTab.add("edittext", undefined, loadSetting("compName", "New Comp"));
@@ -71,18 +71,12 @@ function buildPanel(thisObj) {
         if (picked !== null && picked !== undefined) {
             solidColor = picked;
             solidButton.helpTip = "Choose a color for a composition-sized solid. Last color: " + colorToHex(solidColor);
-            if (solidButton.notify) { solidButton.notify("onDraw"); }
+            swatch.visible = false; swatch.visible = true;
         }
         return picked;
     });
-    solidButton.onDraw = function () {
-        var graphics = this.graphics;
-        graphics.drawOSControl();
-        var rgb = colorToRGB(solidColor);
-        var brush = graphics.newBrush(graphics.BrushType.SOLID_COLOR, [rgb[0], rgb[1], rgb[2], 1]);
-        graphics.rectPath(10, (this.size.height - 12) / 2, 12, 12);
-        graphics.fillPath(brush);
-    };
+    var swatch = layersTab.add("panel"); swatch.preferredSize = [32, 10]; swatch.maximumSize = [32, 10]; swatch.helpTip = "Last solid color";
+    swatch.onDraw = function () { var g = this.graphics, rgb = colorToRGB(solidColor); g.newPath(); g.rectPath(0, 0, this.size.width, this.size.height); g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, [rgb[0], rgb[1], rgb[2], 1])); };
     addButton(layersTab, "Add Null", "Create a null at the center of the active composition.", function () { return addNull(); });
     addButton(layersTab, "Add Adjustment Layer", "Create a composition-sized adjustment layer.", function () { return addAdjustmentLayer(); });
     var durationRow = keyframesTab.add("group");
@@ -122,13 +116,12 @@ function buildPanel(thisObj) {
     function basicPreview() { live.basic(["fadeIn", "fadeOut", "slide", "pop"][previewChoice.selection.index], previewChoice.selection.text, function () { return durationInput.text; }, function () { return directionInput.selection.text; }); }
     previewChoice.onChange = directionInput.onChange = basicPreview;
     durationInput.onChanging = basicPreview;
-    animateSections.onChange = function () { if (animateSections.selection === keyframesTab) { basicPreview(); } else { live.studio(); } };
+    animateSections.onChange = function () { if (animateSections.selection === keyframesTab.nav) { basicPreview(); } else { live.studio(); } };
     bcBuildDashboard(quickTab, actions, feedback);
     tabs.selection = quickTab.nav;
     tabs.onChange = function () {
         var visible = tabs.selection === animateTab || tabs.selection === presetsTab.nav;
-        live.box.visible = visible; live.box.maximumSize.height = visible ? 280 : 0;
-        live.stop(); panel.layout.layout(true);
+        live.show(visible); panel.bcReflow();
     };
     var found = [];
     search.onChanging = function () {
@@ -141,16 +134,31 @@ function buildPanel(thisObj) {
     hits.onChange = function () {
         if (!hits.selection || !found[hits.selection.index]) { return; }
         var hit = found[hits.selection.index];
-        if (hit.preset) { studio.select(hit.preset); tabs.selection = presetsTab.nav; }
+        if (hit.preset) { tabs.selection = presetsTab.nav; live.show(true); studio.select(hit.preset); }
         else if (hit.tool) { tabs.selection = animateTab; animateSections.selection = studioTab; studio.navigate(hit.tool); }
         else { var action = actions[hit.action]; tabs.selection = action.tab === keyframesTab ? animateTab : action.tab.nav;
-            if (action.tab === keyframesTab) { animateSections.selection = keyframesTab; } action.button.active = true; }
+            if (action.tab === keyframesTab) { animateSections.selection = keyframesTab.nav; } action.button.active = true; }
         tabs.onChange();
     };
     panel.onClose = function () { live.dispose(); };
-    panel.onResizing = panel.onResize = function () { this.layout.resize(); };
+    var reflowing = false;
+    panel.bcReflow = function () {
+        if (reflowing) { return; } reflowing = true;
+        try {
+            var width = panel.size ? (panel.size.width || panel.size[0] || 420) : 420;
+            var height = panel.size ? (panel.size.height || panel.size[1] || 640) : 640;
+            live.resize(width, height);
+            studio.resize(width, height);
+            var budget = Math.max(64, height - (live.box.visible ? 350 : 180));
+            var i; for (i = 0; i < panel.bcPages.length; i++) { panel.bcPages[i].update(Math.max(64, budget - panel.bcPages[i].reserve)); }
+            panel.layout.layout(true); panel.layout.resize();
+        } finally { reflowing = false; }
+    };
+    panel.onResizing = panel.onResize = panel.bcReflow;
+    panel.onDeactivate = function () { live.stop(); };
     bcTheme(panel);
     panel.layout.layout(true);
+    panel.bcReflow();
     if (panel instanceof Window) { panel.center(); panel.show(); }
     return panel;
 
@@ -161,7 +169,7 @@ function buildPanel(thisObj) {
         tab.spacing = 5;
         tab.margins = 8;
         tab.helpTip = tip;
-        if (title !== "Animate") { return bcPage(tab); }
+        if (title !== "Animate") { return bcResponsivePage(tab, panel); }
         tab.nav = tab; return tab;
     }
     function addNote(parent, label) {

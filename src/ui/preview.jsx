@@ -1,10 +1,10 @@
 // Illustrative ScriptUI playback. Exact AE output remains available via Preview.
 function buildLivePreview(parent) {
-    var box = parent.add("panel", undefined, "LIVE STUDY · illustrative preview");
+    var box = parent.add("panel", undefined, "Animation preview");
     box.orientation = "column"; box.alignChildren = ["fill", "top"]; box.margins = 8; box.spacing = 4;
     var canvas = box.add("panel"); canvas.preferredSize = [260, 125]; canvas.minimumSize = [180, 90];
     canvas.helpTip = "Animated approximation. Font shaping, masks, glow, blur, 3D and selected-layer formatting require the exact AE Preview.";
-    var hint = box.add("statictext", undefined, "Approximate motion · use AE Preview for exact effects"); hint.helpTip = canvas.helpTip;
+
     var caption = box.add("statictext", undefined, "BokaChoda", {truncate: "end"});
     var transport = box.add("group"); transport.spacing = 4;
     var play = button("Play", function () { start(false); });
@@ -14,13 +14,14 @@ function buildLivePreview(parent) {
     var sample = box.add("edittext", undefined, "BokaChoda", {multiline: true, wantReturn: true});
     sample.preferredSize.height = 38; sample.helpTip = "Preview sample only; does not replace the Studio text or selected layers. Up to 240 characters shown.";
     sample.onChanging = function () { repaint(); };
-    var reset = box.add("button", undefined, "Reset Preview"); reset.helpTip = "Restore BokaChoda and show the resting frame.";
+    var reset = transport.add("button", undefined, "Reset Preview"); reset.helpTip = "Restore BokaChoda and show the resting frame.";
+    reset.preferredSize = [90, 24]; reset.maximumSize = [90, 24];
     reset.onClick = function () { stop(); sample.text = "BokaChoda"; progress = 1; repaint(); };
-    var source = null, basic = null, progress = 1, task = null, playing = false, started = 0;
+    var source = null, basic = null, progress = 1, task = null, playing = false, started = 0, looping = true;
     var global = $.global || $, registry = global.BokaChodaPreview;
     if (registry && registry.dispose) { registry.dispose(); }
     registry = {tick: tick, dispose: stop}; global.BokaChodaPreview = registry;
-    function button(label, fn) { var b = transport.add("button", undefined, label); b.preferredSize = [65, 24]; b.helpTip = label + " illustrative playback (no project changes)."; b.onClick = fn; return b; }
+    function button(label, fn) { var b = transport.add("button", undefined, label); b.preferredSize = [54, 24]; b.maximumSize = [54, 24]; b.helpTip = label + " illustrative playback (no project changes)."; b.onClick = fn; return b; }
     function config() {
         var o = source ? source() : tasDefaults();
         if (basic) { o.preset = basic.id; o.duration = basic.duration(); o.units = "Seconds"; o.direction = basic.direction(); o.phase = "Entrance"; o.mode = "Whole layer"; }
@@ -39,15 +40,17 @@ function buildLivePreview(parent) {
         task = null;
         if (!playing || !box.visible) { stop(); return; }
         try {
-            progress = Math.min(1, (new Date().getTime() - started) / (seconds(config()) * 1000)); repaint();
-            if (progress < 1) { task = app.scheduleTask("$.global.BokaChodaPreview.tick()", 50, false); } else { stop(); }
+            var elapsed = new Date().getTime() - started, duration = seconds(config()) * 1000;
+            if (looping && elapsed >= duration + 450) { started = new Date().getTime(); elapsed = 0; }
+            progress = Math.min(1, elapsed / duration); repaint();
+            if (looping || progress < 1) { task = app.scheduleTask("$.global.BokaChodaPreview.tick()", 50, false); } else { stop(); }
         } catch (e) { stop(); caption.text = "Playback stopped. Use AE Preview for this host."; }
     }
     function repaint() { timeline.value = progress * 100; canvas.visible = false; canvas.visible = true; }
     function rgb(hex) { return /^[0-9a-f]{6}$/i.test(String(hex)) ? colorToRGB(parseInt(hex, 16)) : [1, 1, 1]; }
     canvas.onDraw = function () {
         var g = canvas.graphics, w = canvas.size.width, h = canvas.size.height;
-        g.rectPath(0, 0, w, h); g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, [0, 0, 0, 1]));
+        g.newPath(); g.rectPath(0, 0, w, h); g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, [0, 0, 0, 1]));
         if (!g.drawString) { return; }
         var o = config(), id = o.preset, p = progress, duration = seconds(o), t = p * duration;
         caption.text = (basic ? basic.label : tasFindPreset(id).name) + " · " + Math.round(p * 100) + "% · approximate";
@@ -55,12 +58,13 @@ function buildLivePreview(parent) {
         if (o.phase === "Entrance + Exit") { p = progress < 0.5 ? progress * 2 : (1 - progress) * 2; }
         var lines = sample.text.substr(0, 240).replace(/\r\n?/g, "\n").split("\n"), size = Math.max(5, Math.min(90, Number(o.fontSize) * 0.42 || 34));
         var font; try { font = ScriptUI.newFont(o.font || g.font.name, o.bold ? "BOLD" : "REGULAR", size); } catch (fontError) { font = g.font; }
+        g.font = font;
         var tracking = Number(o.tracking) * size / 1000 || 0, leading = Number(o.leading) * 0.42 || size * 1.25;
         var fill = rgb(o.fill), stroke = rgb(o.stroke), index = 0, total = Math.max(1, sample.text.length), row, j;
         var direction = String(o.direction).toLowerCase(), reverse = /reverse|right|bottom/.test(direction), distance = (Number(o.distance) || 70) * 0.42;
         for (row = 0; row < lines.length; row++) {
             var line = lines[row], widths = [], width = 0;
-            for (j = 0; j < line.length; j++) { widths[j] = g.measureString(line.charAt(j), font)[0] + tracking; width += widths[j]; }
+            for (j = 0; j < line.length; j++) { var measured = g.measureString(line.charAt(j), font); var advance = Number(measured.width !== undefined ? measured.width : measured[0]); widths[j] = (isFinite(advance) && advance > 0 ? advance : size * 0.6) + tracking; width += widths[j]; }
             var x = o.alignment === "Left" ? 18 : o.alignment === "Right" ? w - width - 18 : (w - width) / 2;
             var y = (h - lines.length * leading) / 2 + row * leading;
             for (j = 0; j < line.length; j++, index++) {
@@ -109,7 +113,9 @@ function buildLivePreview(parent) {
             }
         }
     };
-    return {box: box, bind: function (fn) { source = fn; repaint(); }, studio: function () { basic = null; stop(); progress = 1; repaint(); },
+    return {box: box, bind: function (fn) { source = fn; repaint(); }, studio: function (autoplay) { basic = null; var resume = playing; stop(); progress = 1; repaint(); if (autoplay || resume) { start(true); } },
         basic: function (id, label, duration, direction) { basic = {id: id, label: label, duration: duration, direction: direction}; stop(); progress = 0.5; repaint(); },
-        stop: stop, dispose: stop};
+        show: function (visible) { box.visible = visible; box.minimumSize.height = 0; box.maximumSize.height = visible ? 10000 : 0; box.preferredSize.height = visible ? -1 : 0; if (!visible) { stop(); } },
+        resize: function (width, height) { canvas.preferredSize.height = height < 650 ? 72 : Math.min(160, Math.round(width * 0.28)); canvas.minimumSize.height = 60; sample.visible = height >= 560; sample.maximumSize.height = height < 560 ? 0 : 38; sample.preferredSize.height = height < 560 ? 0 : height < 650 ? 24 : 38; },
+        play: function () { start(true); }, stop: stop, dispose: stop};
 }
