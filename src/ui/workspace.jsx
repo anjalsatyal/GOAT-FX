@@ -39,34 +39,11 @@ function bcTheme(control) {
     var children = control.children;
     var i; if (children) { for (i = 0; i < children.length; i++) { bcTheme(children[i]); } }
 }
-// Fixed viewport prevents long settings pages from forcing the palette taller.
-function bcScroll(parent) {
-    var shell = parent.add("group"); shell.orientation = "row"; shell.alignChildren = ["fill", "fill"]; shell.alignment = ["fill", "fill"]; shell.spacing = 3;
-    var viewport = shell.add("panel"); viewport.margins = 0; viewport.alignment = ["fill", "fill"]; viewport.minimumSize = [230, 100]; viewport.preferredSize = [300, 330];
-    var content = viewport.add("group"); content.orientation = "column"; content.alignChildren = ["fill", "top"]; content.spacing = 5; content.margins = 4;
-    var bar = shell.add("scrollbar", undefined, 0, 0, 100); bar.preferredSize.width = 12; bar.helpTip = "Scroll tool settings when the panel is short.";
-    function position() { content.location = [0, -bar.value]; }
-    // AE can invoke a custom layout before assigning any control bounds.
-    function dimension(size, name, index, fallback) {
-        var value = size ? Number(size[name] !== undefined ? size[name] : size[index]) : NaN;
-        return isFinite(value) && value > 0 ? value : fallback;
-    }
-    function layout() {
-        var viewportWidth = dimension(viewport.size, "width", 0, 300);
-        var viewportHeight = dimension(viewport.size, "height", 1, 330);
-        var width = Math.max(220, viewportWidth - 2);
-        // Assign complete dimensions; size itself may not exist yet.
-        viewport.size = [viewportWidth, viewportHeight];
-        content.size = [width, dimension(content.size, "height", 1, 1)];
-        content.layout.layout(true);
-        var height = dimension(content.size, "height", 1, dimension(content.preferredSize, "height", 1, 1));
-        content.size = [width, height];
-        content.layout.resize();
-        bar.maxvalue = Math.max(0, height - viewportHeight);
-        bar.value = Math.max(0, Math.min(Number(bar.value) || 0, bar.maxvalue)); bar.enabled = bar.maxvalue > 0;
-        bar.stepdelta = 24; bar.jumpdelta = Math.max(24, viewportHeight - 24); position();
-    }
-    viewport.layout = {layout: layout, resize: layout}; bar.onChanging = bar.onChange = position;
-    content.nav = parent; content.text = parent.text;
-    return content;
+// Keep native tab layout in charge of measuring and displaying every control.
+// A custom clipped viewport prevented AE from measuring its nested content.
+function bcPage(parent) {
+    parent.orientation = "column";
+    parent.alignChildren = ["fill", "top"];
+    parent.nav = parent;
+    return parent;
 }

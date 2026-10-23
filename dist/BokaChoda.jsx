@@ -2036,36 +2036,13 @@ function bcTheme(control) {
     var children = control.children;
     var i; if (children) { for (i = 0; i < children.length; i++) { bcTheme(children[i]); } }
 }
-// Fixed viewport prevents long settings pages from forcing the palette taller.
-function bcScroll(parent) {
-    var shell = parent.add("group"); shell.orientation = "row"; shell.alignChildren = ["fill", "fill"]; shell.alignment = ["fill", "fill"]; shell.spacing = 3;
-    var viewport = shell.add("panel"); viewport.margins = 0; viewport.alignment = ["fill", "fill"]; viewport.minimumSize = [230, 100]; viewport.preferredSize = [300, 330];
-    var content = viewport.add("group"); content.orientation = "column"; content.alignChildren = ["fill", "top"]; content.spacing = 5; content.margins = 4;
-    var bar = shell.add("scrollbar", undefined, 0, 0, 100); bar.preferredSize.width = 12; bar.helpTip = "Scroll tool settings when the panel is short.";
-    function position() { content.location = [0, -bar.value]; }
-    // AE can invoke a custom layout before assigning any control bounds.
-    function dimension(size, name, index, fallback) {
-        var value = size ? Number(size[name] !== undefined ? size[name] : size[index]) : NaN;
-        return isFinite(value) && value > 0 ? value : fallback;
-    }
-    function layout() {
-        var viewportWidth = dimension(viewport.size, "width", 0, 300);
-        var viewportHeight = dimension(viewport.size, "height", 1, 330);
-        var width = Math.max(220, viewportWidth - 2);
-        // Assign complete dimensions; size itself may not exist yet.
-        viewport.size = [viewportWidth, viewportHeight];
-        content.size = [width, dimension(content.size, "height", 1, 1)];
-        content.layout.layout(true);
-        var height = dimension(content.size, "height", 1, dimension(content.preferredSize, "height", 1, 1));
-        content.size = [width, height];
-        content.layout.resize();
-        bar.maxvalue = Math.max(0, height - viewportHeight);
-        bar.value = Math.max(0, Math.min(Number(bar.value) || 0, bar.maxvalue)); bar.enabled = bar.maxvalue > 0;
-        bar.stepdelta = 24; bar.jumpdelta = Math.max(24, viewportHeight - 24); position();
-    }
-    viewport.layout = {layout: layout, resize: layout}; bar.onChanging = bar.onChange = position;
-    content.nav = parent; content.text = parent.text;
-    return content;
+// Keep native tab layout in charge of measuring and displaying every control.
+// A custom clipped viewport prevented AE from measuring its nested content.
+function bcPage(parent) {
+    parent.orientation = "column";
+    parent.alignChildren = ["fill", "top"];
+    parent.nav = parent;
+    return parent;
 }
 
 
@@ -2195,7 +2172,7 @@ function buildTextStudio(parent, host, libraryTab, preview) {
             if (name === "Advanced timing") { advancedToggle.value = true; advancedToggle.onClick(); }
             if (name === "Style controls") { showStyleDialog(); } }, execute: execute};
     function changed() { if (preview) { preview.studio(); } }
-    function tab(group, label) { var t = group.add("tab", undefined, label); t.orientation = "column"; t.alignChildren = ["fill", "top"]; t.spacing = 6; t.margins = 9; t.helpTip = label + " settings."; return bcScroll(t); }
+    function tab(group, label) { var t = group.add("tab", undefined, label); t.orientation = "column"; t.alignChildren = ["fill", "top"]; t.spacing = 6; t.margins = 9; t.helpTip = label + " settings."; return bcPage(t); }
     function row(group) { var r = group.add("group"); r.orientation = "row"; r.alignChildren = ["fill", "center"]; r.alignment = ["fill", "top"]; r.spacing = 6; r.helpTip = "Related controls."; return r; }
     function note(group, label) { var n = group.add("statictext", undefined, label, {multiline: true}); n.helpTip = label; return n; }
     function button(group, label, tip, fn) { var b = group.add("button", undefined, label); b.helpTip = tip; b.preferredSize.height = 26; b.alignment = ["fill", "top"]; b.onClick = fn; return b; }
@@ -2520,7 +2497,7 @@ function buildPanel(thisObj) {
         tab.spacing = 5;
         tab.margins = 8;
         tab.helpTip = tip;
-        if (title !== "Animate") { return bcScroll(tab); }
+        if (title !== "Animate") { return bcPage(tab); }
         tab.nav = tab; return tab;
     }
     function addNote(parent, label) {

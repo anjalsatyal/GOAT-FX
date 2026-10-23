@@ -161,7 +161,7 @@ function buildPanel(thisObj) {
         tab.spacing = 5;
         tab.margins = 8;
         tab.helpTip = tip;
-        if (title !== "Animate") { return bcScroll(tab); }
+        if (title !== "Animate") { return bcPage(tab); }
         tab.nav = tab; return tab;
     }
     function addNote(parent, label) {

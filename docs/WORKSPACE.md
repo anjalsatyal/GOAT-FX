@@ -13,7 +13,7 @@
 
 Global search updates a results dropdown as you type. Entries say Action, Tool or Preset. Choosing an action navigates to its controls without executing it. Choosing a preset loads its settings and opens Presets. Tool results open Text, Type or Motion, including advanced timing and style controls. Blank searches collapse results; unmatched searches say No matches.
 
-The charcoal treatment uses native ScriptUI controls, native hover/focus behavior, indigo marks on primary buttons and selected preset thumbnails. Long settings pages use a vertical scrollbar. The preview remains visible while moving between Animate and Presets. Native OS controls, font metrics and host theme affect final appearance; this is not a browser-rendered UI.
+The charcoal treatment uses native ScriptUI controls, native hover/focus behavior, indigo marks on primary buttons and selected preset thumbnails. Tool pages use native ScriptUI layout; enlarge the panel vertically for long settings pages. The custom scrolling viewport was removed after it hid controls in AE. The preview remains visible while moving between Animate and Presets. Native OS controls, font metrics and host theme affect final appearance; this is not a browser-rendered UI.
 
 ## Two preview modes
 
@@ -44,7 +44,7 @@ The API investigation used the [ExtendScript graphics reference](https://extends
 Existing engines in `src/core/layers.jsx`, `comps.jsx`, `keyframes.jsx`, `textStudio.jsx`, `textAnimation.jsx` and `textPresets.jsx` are unchanged. All actual actions retain their `runAction` undo/error handling, validation and rollback policies. Simple keyframes overwrite keys only within their interval; Studio retains its protective duplicate/expression policies. Dashboard shortcuts dispatch the same button callbacks, with outcome feedback; no selection bypass exists.
 
 - `src/core/workspace.jsx`: shortcut persistence, validation of stored IDs and search data.
-- `src/ui/workspace.jsx`: dashboard customization, theme and scrolling viewport.
+- `src/ui/workspace.jsx`: dashboard customization, theme and native page layout.
 - `src/ui/preview.jsx`: project-free illustrative drawing, transport and task lifetime.
 - `src/ui/textStudio.jsx`: shared Studio controller and dedicated library wiring.
 - `src/ui.jsx`: shell, five tabs, search, legacy actions and feedback.
@@ -58,7 +58,7 @@ Tests use mocks. They cannot prove actual ScriptUI clipping/repainting, host fon
 ## After Effects acceptance checklist
 
 1. Run `bash install.sh` (or `sudo bash install.sh` if the application folder needs it), restart AE, open **Window → BokaChoda**. Quick Actions should open with all eleven shortcuts. No `thumb.notify` error should appear.
-2. Dock and resize to approximately 340, 420 and 640 px wide, at 560/700/900 px high. Inspect every tab and the Text/Motion/Type pages. Scroll to the final controls, expand advanced timing, and verify buttons remain reachable. Check native tab labels, preview clipping, and keyboard focus.
+2. Dock and resize to approximately 340, 420 and 640 px wide, at 560/700/900 px high. Inspect every tab and the Text/Motion/Type pages. Enlarge the panel to reach the final controls, expand advanced timing, and verify buttons remain reachable. Check native tab labels, preview clipping, and keyboard focus.
 3. Customize: move a shortcut, remove one, add it again, Save, restart the panel and verify order. Test Cancel and Restore Defaults followed by Save. Remove all shortcuts and verify the empty state is recoverable.
 4. Search `Fade`, `Typography`, `Advanced timing`, `bounce`, and an unmatched string. Results should navigate; selecting an action must not modify the project. Search a saved-preset name too.
 5. Create text, solid, null and adjustment via dashboard and Layers. Verify names, colors, center position, solid picker cancellation, and a single Undo per creation. Repeat without an active comp to check clear errors.

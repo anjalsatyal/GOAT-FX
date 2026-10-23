@@ -73,17 +73,15 @@ test('theme traversal handles native leaf controls without children and still vi
   assert.equal(typeof button.onDraw,'function');
 });
 
-test('scroll layout initializes before AE supplies sizes, then clamps after resize',()=>{
-  const e=setup(),root=new Panel(),content=e.context.bcScroll(root);
-  const viewport=content.parent,bar=viewport.parent.children.find(c=>c.type==='scrollbar');
-  viewport.size=undefined;content.size=undefined;
-  let resized=0;
-  content.layout={layout(){content.size={width:298,height:800};},resize(){resized++;}};
-  assert.doesNotThrow(()=>viewport.layout.layout(true));
-  assert.equal(viewport.size[0],300);assert.equal(bar.maxvalue,470);assert.equal(bar.enabled,true);
-  bar.value=450;bar.onChanging();assert.equal(content.location[1],-450);
-  viewport.size={width:500,height:700};viewport.layout.resize();
-  assert.equal(content.size[0],498);assert.equal(bar.value,100);assert.equal(content.location[1],-100);
-  viewport.size={width:500,height:900};viewport.layout.resize();
-  assert.equal(bar.value,0);assert.equal(bar.enabled,false);assert.equal(resized,3);
+test('tool pages keep native layout managers and controls directly under their tabs',()=>{
+  const e=setup(),root=new Panel(),manager=root.layout;
+  assert.equal(e.context.bcPage(root),root);assert.equal(root.layout,manager);
+  const panel=e.context.buildPanel(new Panel()),all=descendants(panel);
+  for(const [name,label] of [['Quick Actions','Customize shortcuts…'],['Layers','Add Text Layer'],['Comps','New Composition'],['Presets','Save as Preset'],['Type','Font size'],['Motion','Duration']]) {
+    const tab=all.find(c=>c.type==='tab'&&c.text===name);
+    assert(tab,name+' missing');assert(descendants(tab).some(c=>c.text===label),name+' controls missing');
+    assert(!tab.children.some(c=>c.type==='panel'),name+' must not wrap content in a clipped viewport');
+    assert.equal(tab.nav,tab);
+  }
+  assert(!all.some(c=>c.type==='scrollbar'),'Broken custom scroll layout must not be constructed');
 });
