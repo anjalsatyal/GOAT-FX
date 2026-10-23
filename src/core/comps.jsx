@@ -62,7 +62,15 @@ function precomposeSelectedLayers(name) {
         }
         if (locked) { throw new Error("Selection contains " + locked + " locked layer(s). Unlock them before pre-composing. No layers were moved."); }
         indices.sort(function (a, b) { return a - b; });
-        return comp.layers.precompose(indices, name, true);
+        var precomp = comp.layers.precompose(indices, name, true);
+        // precompose returns a CompItem; find its new layer by source identity.
+        for (i = 1; i <= comp.numLayers; i++) {
+            if (comp.layer(i).source === precomp) {
+                applyLabel(comp.layer(i), "precomp");
+                break;
+            }
+        }
+        return precomp;
     });
 }
 function setWorkAreaToSelectedLayers() {

@@ -535,6 +535,14 @@ if (typeof JSON !== "object") {
 
 
 // Source: src/core/utils.jsx
+// AE default labels: text Green, solid Red, null Yellow, adjustment Lavender, precomp Blue.
+var LAYER_LABELS = { text: 9, solid: 1, nullLayer: 2, adjustment: 5, precomp: 8 };
+function applyLabel(layer, key) {
+    try {
+        layer.label = LAYER_LABELS[key];
+    } catch (error) { /* Label assignment must never interrupt an action. */ }
+}
+
 // All project-changing actions share one undo group and clear error reporting.
 function runAction(name, fn) {
     var started = false;
@@ -665,7 +673,15 @@ function precomposeSelectedLayers(name) {
         }
         if (locked) { throw new Error("Selection contains " + locked + " locked layer(s). Unlock them before pre-composing. No layers were moved."); }
         indices.sort(function (a, b) { return a - b; });
-        return comp.layers.precompose(indices, name, true);
+        var precomp = comp.layers.precompose(indices, name, true);
+        // precompose returns a CompItem; find its new layer by source identity.
+        for (i = 1; i <= comp.numLayers; i++) {
+            if (comp.layer(i).source === precomp) {
+                applyLabel(comp.layer(i), "precomp");
+                break;
+            }
+        }
+        return precomp;
     });
 }
 function setWorkAreaToSelectedLayers() {
@@ -699,6 +715,7 @@ function addTextLayer(text) {
         var comp = getActiveComp();
         if (!text || !/\S/.test(text)) { throw new Error("Enter some text before adding a text layer."); }
         var layer = comp.layers.addText(text);
+        applyLabel(layer, "text");
         // Center visible glyph bounds, not just the text insertion point.
         var bounds = layer.sourceRectAtTime(comp.time, false);
         var transform = layer.property("ADBE Transform Group");
@@ -712,7 +729,8 @@ function addSolid() {
         var comp = getActiveComp();
         var color = $.colorPicker(getLastSolidColor());
         if (color === -1) { return null; }
-        comp.layers.addSolid(colorToRGB(color), "Solid " + colorToHex(color), comp.width, comp.height, comp.pixelAspect, comp.duration);
+        var layer = comp.layers.addSolid(colorToRGB(color), "Solid " + colorToHex(color), comp.width, comp.height, comp.pixelAspect, comp.duration);
+        applyLabel(layer, "solid");
         if (!saveSetting("solidColor", color)) {
             alert("The solid was created, but its color could not be saved to preferences.", "Anime Composer Pro");
         }
@@ -723,6 +741,7 @@ function addNull() {
     return runAction("Add Null", function () {
         var comp = getActiveComp();
         var layer = comp.layers.addNull(comp.duration);
+        applyLabel(layer, "nullLayer");
         layer.property("ADBE Transform Group").property("ADBE Position").setValue([comp.width / 2, comp.height / 2]);
         return layer;
     });
@@ -731,6 +750,7 @@ function addAdjustmentLayer() {
     return runAction("Add Adjustment Layer", function () {
         var comp = getActiveComp();
         var layer = comp.layers.addSolid([1, 1, 1], "Adjustment Layer", comp.width, comp.height, comp.pixelAspect, comp.duration);
+        applyLabel(layer, "adjustment");
         layer.adjustmentLayer = true;
         return layer;
     });

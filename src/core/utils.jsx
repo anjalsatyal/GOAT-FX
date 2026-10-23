@@ -1,3 +1,11 @@
+// AE default labels: text Green, solid Red, null Yellow, adjustment Lavender, precomp Blue.
+var LAYER_LABELS = { text: 9, solid: 1, nullLayer: 2, adjustment: 5, precomp: 8 };
+function applyLabel(layer, key) {
+    try {
+        layer.label = LAYER_LABELS[key];
+    } catch (error) { /* Label assignment must never interrupt an action. */ }
+}
+
 // All project-changing actions share one undo group and clear error reporting.
 function runAction(name, fn) {
     var started = false;
