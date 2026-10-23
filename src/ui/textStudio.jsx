@@ -216,7 +216,9 @@ function buildTextStudio(parent, host) {
                 card.choose.helpTip = item.category + " • " + (item.builtin ? "Built-in" : "User saved") + "\n" + item.description;
                 card.meta.text = item.category + " · " + (item.builtin ? "Built-in" : "User saved");
                 card.star.text = item.favorite ? "★" : "☆";
-                card.thumb.notify("onDraw");
+                // Panel has no notify() in AE. Visibility changes request a native repaint.
+                card.thumb.visible = false;
+                card.thumb.visible = true;
             }
         }
         pageLabel.text = results.length ? (page + 1) + " / " + Math.ceil(results.length / 4) : "No matches";
