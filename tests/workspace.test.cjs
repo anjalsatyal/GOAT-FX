@@ -107,6 +107,19 @@ test('preview loops after its duration, and preset click starts playback without
 test('preview supports native width measurements and advances glyph positions',()=>{
   const e=setup(),root=new Panel();e.context.buildLivePreview(root);
   const canvas=descendants(root).find(x=>x.type==='panel'&&x.onDraw),xs=[];
-  canvas.graphics.measureString=()=>({width:22,height:32});canvas.graphics.drawString=(t,p,x)=>xs.push(x);
-  canvas.onDraw();assert.equal(xs.length,9);for(let i=1;i<xs.length;i++)assert.equal(xs[i]-xs[i-1],22);
+  canvas.graphics.measureString=()=>({width:40,height:32});canvas.graphics.drawString=(t,p,x)=>xs.push(x);
+  canvas.onDraw();assert.equal(xs.length,9);for(let i=1;i<xs.length;i++)assert.equal(Math.round(xs[i]-xs[i-1]),40);
+});
+
+test('preview rejects implausibly small positive glyph measurements from AE',()=>{
+  const e=setup(),root=new Panel();e.context.buildLivePreview(root);
+  const canvas=descendants(root).find(x=>x.type==='panel'&&x.onDraw),xs=[];
+  canvas.graphics.measureString=()=>({width:2,height:32});
+  canvas.graphics.drawString=(t,p,x)=>xs.push(x);canvas.onDraw();
+  assert.equal(xs.length,9);
+  for(let i=1;i<xs.length;i++)assert(xs[i]-xs[i-1]>=20,'Glyphs must not pile up when AE reports tiny widths');
+  for(const result of [{width:0},[NaN],{width:undefined}]) {
+    assert(e.context.bcPreviewAdvance({measureString:()=>result},'W',{},34)>=34);
+  }
+  assert(e.context.bcPreviewAdvance({measureString(){throw Error('unavailable');}},'B',{},34)>26);
 });

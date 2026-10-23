@@ -1877,6 +1877,16 @@ function bcSearch(query) {
 
 
 // Source: src/ui/preview.jsx
+// Some AE hosts under-report single-glyph measurements. Keep a readable em floor.
+function bcPreviewAdvance(graphics, character, font, size) {
+    var em = /[MW@#%&]/.test(character) ? 1 : /[ilIjtfr.,:;!|\x27` ]/.test(character) ? 0.38 : /[A-Z0-9]/.test(character) ? 0.78 : /[a-z]/.test(character) ? 0.68 : 1;
+    var minimum = size * em, advance = 0;
+    try {
+        var measured = graphics.measureString(character, font);
+        advance = Number(measured.width !== undefined ? measured.width : measured[0]);
+    } catch (error) { /* Font-relative spacing is also used when measurement fails. */ }
+    return isFinite(advance) ? Math.max(minimum, advance) : minimum;
+}
 // Illustrative ScriptUI playback. Exact AE output remains available via Preview.
 function buildLivePreview(parent) {
     var box = parent.add("panel", undefined, "Animation preview");
@@ -1943,7 +1953,7 @@ function buildLivePreview(parent) {
         var direction = String(o.direction).toLowerCase(), reverse = /reverse|right|bottom/.test(direction), distance = (Number(o.distance) || 70) * 0.42;
         for (row = 0; row < lines.length; row++) {
             var line = lines[row], widths = [], width = 0;
-            for (j = 0; j < line.length; j++) { var measured = g.measureString(line.charAt(j), font); var advance = Number(measured.width !== undefined ? measured.width : measured[0]); widths[j] = (isFinite(advance) && advance > 0 ? advance : size * 0.6) + tracking; width += widths[j]; }
+            for (j = 0; j < line.length; j++) { widths[j] = bcPreviewAdvance(g, line.charAt(j), font, size) + tracking; width += widths[j]; }
             var x = o.alignment === "Left" ? 18 : o.alignment === "Right" ? w - width - 18 : (w - width) / 2;
             var y = (h - lines.length * leading) / 2 + row * leading;
             for (j = 0; j < line.length; j++, index++) {
