@@ -91,3 +91,45 @@ function bcResponsivePage(parent, host) {
     content.text = parent.text;
     return content;
 }
+// Only the outer viewport is positioned manually. The content keeps AE's native
+// layout manager and is measured at its natural height before scrolling.
+function bcScrollHost(root) {
+    var viewport = root.add("group"); viewport.margins = 0;
+    var content = viewport.add("group"); content.orientation = "column"; content.alignChildren = ["fill", "top"];
+    var bar = root.add("scrollbar", undefined, 0, 0, 100); bar.helpTip = "Scroll the entire panel to reach preview, tabs and tools.";
+    var busy = false;
+    function dimension(size, name, index, fallback) { var n = size ? Number(size[name] !== undefined ? size[name] : size[index]) : NaN; return isFinite(n) && n > 0 ? n : fallback; }
+    function position() { content.location = [0, bar.value ? -bar.value : 0]; }
+    function layout() {
+        if (busy) { return; } busy = true;
+        try {
+            var width = dimension(root.size, "width", 0, 420), height = dimension(root.size, "height", 1, 640);
+            var viewWidth = Math.max(80, width - 22), viewHeight = Math.max(40, height - 8);
+            viewport.bounds = [4, 4, 4 + viewWidth, 4 + viewHeight];
+            bar.bounds = [width - 16, 4, width - 2, height - 4];
+            content.preferredSize.width = viewWidth;
+            // Do not assign a tiny content height: that was the old blank-panel bug.
+            content.layout.layout(true);
+            var naturalHeight = dimension(content.size, "height", 1, dimension(content.preferredSize, "height", 1, viewHeight));
+            var bottom = 0, i;
+            for (i = 0; i < content.children.length; i++) {
+                var child = content.children[i], bounds = child.bounds;
+                if (child.visible && bounds) { var edge = Number(bounds.bottom !== undefined ? bounds.bottom : bounds[3]); if (isFinite(edge)) { bottom = Math.max(bottom, edge); } }
+            }
+            if (bottom > 0) { naturalHeight = bottom + 8; }
+            content.size = [viewWidth, naturalHeight]; content.layout.resize();
+            bar.maxvalue = Math.max(0, naturalHeight - viewHeight);
+            bar.value = Math.max(0, Math.min(Number(bar.value) || 0, bar.maxvalue));
+            bar.enabled = bar.maxvalue > 0; bar.stepdelta = 30; bar.jumpdelta = Math.max(30, viewHeight - 40); position();
+        } finally { busy = false; }
+    }
+    bar.onChanging = bar.onChange = position;
+    root.layout = {layout: layout, resize: layout};
+    // Scrollbar dragging works on all hosts; wheel support is host-dependent.
+    if (root.addEventListener) { root.addEventListener("mousewheel", function (event) {
+        var delta = Number(event.wheelDelta || -event.detail); if (!isFinite(delta) || !delta) { return; }
+        bar.value = Math.max(0, Math.min(bar.maxvalue, bar.value + (delta > 0 ? -40 : 40))); position();
+        if (event.preventDefault) { event.preventDefault(); }
+    }); }
+    return {content: content, layout: layout};
+}

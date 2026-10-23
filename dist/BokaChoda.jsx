@@ -2104,6 +2104,48 @@ function bcResponsivePage(parent, host) {
     content.text = parent.text;
     return content;
 }
+// Only the outer viewport is positioned manually. The content keeps AE's native
+// layout manager and is measured at its natural height before scrolling.
+function bcScrollHost(root) {
+    var viewport = root.add("group"); viewport.margins = 0;
+    var content = viewport.add("group"); content.orientation = "column"; content.alignChildren = ["fill", "top"];
+    var bar = root.add("scrollbar", undefined, 0, 0, 100); bar.helpTip = "Scroll the entire panel to reach preview, tabs and tools.";
+    var busy = false;
+    function dimension(size, name, index, fallback) { var n = size ? Number(size[name] !== undefined ? size[name] : size[index]) : NaN; return isFinite(n) && n > 0 ? n : fallback; }
+    function position() { content.location = [0, bar.value ? -bar.value : 0]; }
+    function layout() {
+        if (busy) { return; } busy = true;
+        try {
+            var width = dimension(root.size, "width", 0, 420), height = dimension(root.size, "height", 1, 640);
+            var viewWidth = Math.max(80, width - 22), viewHeight = Math.max(40, height - 8);
+            viewport.bounds = [4, 4, 4 + viewWidth, 4 + viewHeight];
+            bar.bounds = [width - 16, 4, width - 2, height - 4];
+            content.preferredSize.width = viewWidth;
+            // Do not assign a tiny content height: that was the old blank-panel bug.
+            content.layout.layout(true);
+            var naturalHeight = dimension(content.size, "height", 1, dimension(content.preferredSize, "height", 1, viewHeight));
+            var bottom = 0, i;
+            for (i = 0; i < content.children.length; i++) {
+                var child = content.children[i], bounds = child.bounds;
+                if (child.visible && bounds) { var edge = Number(bounds.bottom !== undefined ? bounds.bottom : bounds[3]); if (isFinite(edge)) { bottom = Math.max(bottom, edge); } }
+            }
+            if (bottom > 0) { naturalHeight = bottom + 8; }
+            content.size = [viewWidth, naturalHeight]; content.layout.resize();
+            bar.maxvalue = Math.max(0, naturalHeight - viewHeight);
+            bar.value = Math.max(0, Math.min(Number(bar.value) || 0, bar.maxvalue));
+            bar.enabled = bar.maxvalue > 0; bar.stepdelta = 30; bar.jumpdelta = Math.max(30, viewHeight - 40); position();
+        } finally { busy = false; }
+    }
+    bar.onChanging = bar.onChange = position;
+    root.layout = {layout: layout, resize: layout};
+    // Scrollbar dragging works on all hosts; wheel support is host-dependent.
+    if (root.addEventListener) { root.addEventListener("mousewheel", function (event) {
+        var delta = Number(event.wheelDelta || -event.detail); if (!isFinite(delta) || !delta) { return; }
+        bar.value = Math.max(0, Math.min(bar.maxvalue, bar.value + (delta > 0 ? -40 : 40))); position();
+        if (event.preventDefault) { event.preventDefault(); }
+    }); }
+    return {content: content, layout: layout};
+}
 
 
 // Source: src/ui/textStudio.jsx
@@ -2405,12 +2447,15 @@ function buildTextStudio(parent, host, libraryTab, preview) {
 // ScriptUI layout and event wiring only.
 function buildPanel(thisObj) {
     var panel = thisObj instanceof Panel ? thisObj : new Window("palette", "BokaChoda", undefined, {resizeable: true});
+    var root = panel;
+    root.minimumSize = [240, 200]; root.preferredSize = [420, 640];
+    var scrollHost = bcScrollHost(root); panel = scrollHost.content;
     panel.orientation = "column";
     panel.alignChildren = ["fill", "top"];
     panel.spacing = 6;
     panel.margins = 8;
-    panel.minimumSize = [320, 480];
-    panel.preferredSize = [420, 640];
+    panel.minimumSize = [0, 0];
+    panel.preferredSize.width = 398;
     panel.helpTip = "Create and automate layers in the active composition.";
     var searchLabel = panel.add("statictext", undefined, "Find an action or preset");
     var search = panel.add("edittext", undefined, ""); search.helpTip = "Search actions, presets, typography and timing. Select a result to navigate.";
@@ -2544,27 +2589,28 @@ function buildPanel(thisObj) {
             if (action.tab === keyframesTab) { animateSections.selection = keyframesTab.nav; } action.button.active = true; }
         tabs.onChange();
     };
-    panel.onClose = function () { live.dispose(); };
+    root.onClose = function () { live.dispose(); };
     var reflowing = false;
     panel.bcReflow = function () {
         if (reflowing) { return; } reflowing = true;
         try {
-            var width = panel.size ? (panel.size.width || panel.size[0] || 420) : 420;
-            var height = panel.size ? (panel.size.height || panel.size[1] || 640) : 640;
+            var width = root.size ? (root.size.width || root.size[0] || 420) : 420;
+            var height = root.size ? (root.size.height || root.size[1] || 640) : 640;
             live.resize(width, height);
             studio.resize(width, height);
             var budget = Math.max(64, height - (live.box.visible ? 350 : 180));
             var i; for (i = 0; i < panel.bcPages.length; i++) { panel.bcPages[i].update(Math.max(64, budget - panel.bcPages[i].reserve)); }
-            panel.layout.layout(true); panel.layout.resize();
+            scrollHost.layout();
         } finally { reflowing = false; }
     };
-    panel.onResizing = panel.onResize = panel.bcReflow;
-    panel.onDeactivate = function () { live.stop(); };
+    root.bcReflow = panel.bcReflow;
+    root.onResizing = root.onResize = panel.bcReflow;
+    root.onDeactivate = function () { live.stop(); };
     bcTheme(panel);
     panel.layout.layout(true);
     panel.bcReflow();
-    if (panel instanceof Window) { panel.center(); panel.show(); }
-    return panel;
+    if (root instanceof Window) { root.center(); root.show(); }
+    return root;
 
     function addTab(title, tip) {
         var tab = tabs.add("tab", undefined, title);

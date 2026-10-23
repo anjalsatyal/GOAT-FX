@@ -1,12 +1,15 @@
 // ScriptUI layout and event wiring only.
 function buildPanel(thisObj) {
     var panel = thisObj instanceof Panel ? thisObj : new Window("palette", "BokaChoda", undefined, {resizeable: true});
+    var root = panel;
+    root.minimumSize = [240, 200]; root.preferredSize = [420, 640];
+    var scrollHost = bcScrollHost(root); panel = scrollHost.content;
     panel.orientation = "column";
     panel.alignChildren = ["fill", "top"];
     panel.spacing = 6;
     panel.margins = 8;
-    panel.minimumSize = [320, 480];
-    panel.preferredSize = [420, 640];
+    panel.minimumSize = [0, 0];
+    panel.preferredSize.width = 398;
     panel.helpTip = "Create and automate layers in the active composition.";
     var searchLabel = panel.add("statictext", undefined, "Find an action or preset");
     var search = panel.add("edittext", undefined, ""); search.helpTip = "Search actions, presets, typography and timing. Select a result to navigate.";
@@ -140,27 +143,28 @@ function buildPanel(thisObj) {
             if (action.tab === keyframesTab) { animateSections.selection = keyframesTab.nav; } action.button.active = true; }
         tabs.onChange();
     };
-    panel.onClose = function () { live.dispose(); };
+    root.onClose = function () { live.dispose(); };
     var reflowing = false;
     panel.bcReflow = function () {
         if (reflowing) { return; } reflowing = true;
         try {
-            var width = panel.size ? (panel.size.width || panel.size[0] || 420) : 420;
-            var height = panel.size ? (panel.size.height || panel.size[1] || 640) : 640;
+            var width = root.size ? (root.size.width || root.size[0] || 420) : 420;
+            var height = root.size ? (root.size.height || root.size[1] || 640) : 640;
             live.resize(width, height);
             studio.resize(width, height);
             var budget = Math.max(64, height - (live.box.visible ? 350 : 180));
             var i; for (i = 0; i < panel.bcPages.length; i++) { panel.bcPages[i].update(Math.max(64, budget - panel.bcPages[i].reserve)); }
-            panel.layout.layout(true); panel.layout.resize();
+            scrollHost.layout();
         } finally { reflowing = false; }
     };
-    panel.onResizing = panel.onResize = panel.bcReflow;
-    panel.onDeactivate = function () { live.stop(); };
+    root.bcReflow = panel.bcReflow;
+    root.onResizing = root.onResize = panel.bcReflow;
+    root.onDeactivate = function () { live.stop(); };
     bcTheme(panel);
     panel.layout.layout(true);
     panel.bcReflow();
-    if (panel instanceof Window) { panel.center(); panel.show(); }
-    return panel;
+    if (root instanceof Window) { root.center(); root.show(); }
+    return root;
 
     function addTab(title, tip) {
         var tab = tabs.add("tab", undefined, title);

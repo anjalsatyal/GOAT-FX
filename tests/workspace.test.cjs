@@ -20,7 +20,7 @@ test('dashboard order roundtrips, invalid IDs are discarded and corrupt settings
 });
 test('five top tabs default to dashboard; search navigates without executing actions',()=>{
   const e=setup(),panel=e.context.buildPanel(new Panel()),all=descendants(panel);
-  const tabs=panel.children.find(x=>x.type==='tabbedpanel');
+  const tabs=descendants(panel).find(x=>x.type==='tabbedpanel');
   assert.deepEqual(tabs.children.map(x=>x.text),['Quick Actions','Layers','Comps','Animate','Presets']);assert.equal(tabs.selection.text,'Quick Actions');
   const search=all.find(x=>x.helpTip&&x.helpTip.startsWith('Search actions'));
   const hits=all.find(x=>x.helpTip&&x.helpTip.startsWith('Search results'));
@@ -83,7 +83,7 @@ test('tool pages keep native layout managers and controls directly under their t
     assert(!tab.children.some(c=>c.type==='panel'),name+' must not wrap content in a clipped viewport');
     assert(tab.children.some(c=>c.nav===tab),name+" native page missing");
   }
-  assert(!all.some(c=>c.type==='scrollbar'),'Broken custom scroll layout must not be constructed');
+  assert.equal(all.filter(c=>c.type==='scrollbar').length,1,'One outer scrollbar must remain accessible');
 });
 test('small and large native pages expose every control without clipping managers',()=>{
   const e=setup(),host=new Panel(),tab=host.add('tab',undefined,'Test'),content=e.context.bcResponsivePage(tab,host);
@@ -97,7 +97,7 @@ test('preview loops after its duration, and preset click starts playback without
   const e=setup();let now=0,id=0,tasks=new Map();
   e.context.Date=class {getTime(){return now;}};
   e.context.app.scheduleTask=(code)=>{tasks.set(++id,code);return id;};e.context.app.cancelTask=id=>tasks.delete(id);
-  const panel=e.context.buildPanel(new Panel()),all=descendants(panel),tabs=panel.children.find(x=>x.type==='tabbedpanel');
+  const panel=e.context.buildPanel(new Panel()),all=descendants(panel),tabs=descendants(panel).find(x=>x.type==='tabbedpanel');
   tabs.selection=tabs.children.find(x=>x.text==='Presets');tabs.onChange();
   const card=all.find(x=>x.type==='button'&&/Typewriter Reveal/.test(x.text));card.onClick();assert.equal(tasks.size,1);
   now=1600;tasks.clear();e.context.$.global.BokaChodaPreview.tick();assert.equal(tasks.size,1,'Must schedule next cycle');
@@ -122,4 +122,14 @@ test('preview rejects implausibly small positive glyph measurements from AE',()=
     assert(e.context.bcPreviewAdvance({measureString:()=>result},'W',{},34)>=34);
   }
   assert(e.context.bcPreviewAdvance({measureString(){throw Error('unavailable');}},'B',{},34)>26);
+});
+
+test('outer scrolling measures natural content and reaches its bottom in a short dock',()=>{
+  const e=setup(),root=new Panel();root.size={width:420,height:300};
+  const scroll=e.context.bcScrollHost(root),native=scroll.content.layout;
+  native.layout=()=>{scroll.content.size={width:398,height:900};};
+  scroll.layout();assert.equal(scroll.content.layout,native);
+  const bar=descendants(root).find(c=>c.type==='scrollbar');assert.equal(bar.maxvalue,608);
+  bar.value=bar.maxvalue;bar.onChanging();assert.equal(scroll.content.location[1],-608);
+  root.size={width:600,height:1000};scroll.layout();assert.equal(bar.maxvalue,0);assert.equal(bar.value,0);assert.equal(scroll.content.location[1],0);
 });

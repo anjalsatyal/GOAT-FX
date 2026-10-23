@@ -77,3 +77,9 @@ Report AE version, dock width/height, preset and exact alert text for any discre
 The native theme now draws all button labels; custom primary-button painting was removed after AE displayed only accent lines. Solid color remains a separate swatch. Preview and thumbnail paths are reset before each shape, and preview glyph spacing accepts native `Dimension.width` measurements as well as array-style mocks. Compatibility explanations are available through **Preset details**, leaving the browser less crowded. The preview sample field is hidden below 560 px height and returns when expanded.
 
 Host checks for this revision: resize through 320×480, 420×640 and 800×900; visit every Back/More page; verify fields retain values across resizing; click several presets and confirm automatic repeated playback; Pause, switch to Layers, and close/reopen the panel to check task cleanup. Check that Play and Apply Animation labels are visible and BokaChoda's letters are spaced normally. The embedded study remains approximate; use Studio's Preview for the actual AE renderer.
+
+## Dock scrolling correction
+
+The whole workspace now has a right-hand scrollbar inside the actual dock bounds. Drag it to reach content below the preview or tabs; wheel scrolling is also wired where the host delivers mouse-wheel events. Native content layout is measured before computing the scroll range, and resizing clamps the scroll position. This outer scrollbar complements the existing Back/More pages. The dock minimum is now 240×200; very narrow controls still benefit from a wider dock.
+
+Manual check: dock into a short area, open Presets, drag the scrollbar to the bottom, access Apply and Back/More, then enlarge the dock and verify scrolling clamps without leaving blank space. Test switching tabs and opening/closing preview at both sizes. Real AE clipping and wheel-event support remain host checks.
