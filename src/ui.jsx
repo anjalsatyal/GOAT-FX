@@ -40,7 +40,37 @@ function buildPanel(thisObj) {
     };
     addButton(layersTab, "Add Null", "Create a null at the center of the active composition.", function () { addNull(); });
     addButton(layersTab, "Add Adjustment Layer", "Create a composition-sized adjustment layer.", function () { addAdjustmentLayer(); });
-    addNote(keyframesTab, "Keyframe tools coming in Step 4.");
+    var durationRow = keyframesTab.add("group");
+    durationRow.helpTip = "Animation length in seconds.";
+    addNote(durationRow, "Duration (seconds)");
+    var durationInput = durationRow.add("edittext", undefined, String(getKeyframeDuration()));
+    durationInput.characters = 7;
+    durationInput.helpTip = "Positive duration in seconds; remembered between sessions. Animation must fit within each layer.";
+    durationInput.onChange = function () { rememberKeyframeDuration(durationInput.text); };
+    var startRow = keyframesTab.add("group");
+    startRow.helpTip = "Choose where animation starts.";
+    addNote(startRow, "Start at");
+    var startInput = startRow.add("dropdownlist", undefined, ["Layer in-point", "Current time"]);
+    startInput.selection = 0;
+    startInput.helpTip = "Layer in-point: Fade Out ends at the out-point. Current time: all actions start at the playhead.";
+    addButton(keyframesTab, "Fade In", "Opacity 0 to 100. Replaces keys within the animation interval.", function () {
+        fadeIn(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current");
+    });
+    addButton(keyframesTab, "Fade Out", "Opacity 100 to 0. Replaces keys within the animation interval.", function () {
+        fadeOut(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current");
+    });
+    var directionRow = keyframesTab.add("group");
+    directionRow.helpTip = "Choose the edge from which the layer enters.";
+    addNote(directionRow, "Slide from");
+    var directionInput = directionRow.add("dropdownlist", undefined, ["left", "right", "top", "bottom"]);
+    directionInput.selection = 0;
+    directionInput.helpTip = "Slide In supports unparented 2D layers, including separated Position dimensions.";
+    addButton(keyframesTab, "Slide In", "Move from off-screen to Position sampled at the playhead. Replaces keys in the interval. Bounds exclude effects.", function () {
+        slideIn(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current", directionInput.selection.text);
+    });
+    addButton(keyframesTab, "Pop Scale", "Scale from zero to 115% of current scale, then settle at current scale. Replaces keys in the interval.", function () {
+        popScale(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current");
+    });
     tabs.selection = layersTab;
     panel.onResizing = panel.onResize = function () { this.layout.resize(); };
     panel.layout.layout(true);
