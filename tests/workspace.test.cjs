@@ -159,3 +159,18 @@ test('preset cards draw actual sample text and reflow to one and three columns',
     let chars='';thumbs[0].graphics.drawString=(s)=>{chars+=s;};thumbs[0].onDraw();assert.equal(chars,'BokaChoda');
   }
 });
+
+test('captured trackpad deltas and Shift-drag scroll without hijacking focused inputs',()=>{
+  const e=setup(),root=new Panel(),events={};root.size={width:420,height:300};
+  root.addEventListener=(name,fn,capture)=>{assert.equal(capture,true);events[name]=fn;};
+  const scroll=e.context.bcScrollHost(root);scroll.content.layout.layout=()=>{scroll.content.size={width:398,height:900};};scroll.layout();
+  const bar=descendants(root).find(c=>c.type==='scrollbar');let consumed=0;
+  function event(extra){return Object.assign({preventDefault(){consumed++;},stopPropagation(){}},extra);}
+  events.mousewheel(event({deltaY:2.5}));assert.equal(bar.value,2.5);
+  events.mousewheel(event({wheelDelta:-120}));assert.equal(bar.value,42.5);
+  events.mousewheel(event({deltaY:30,target:{type:'edittext',active:true}}));assert.equal(bar.value,42.5);
+  events.mousedown(event({shiftKey:true,button:0,screenY:200}));events.mousemove(event({screenY:100}));assert.equal(bar.value,142.5);
+  events.mouseup(event({}));events.mousemove(event({screenY:0}));assert.equal(bar.value,142.5);
+  events.mousedown(event({shiftKey:false,button:0,screenY:200}));events.mousemove(event({screenY:100}));assert.equal(bar.value,142.5);
+  events.mousewheel(event({deltaY:99999}));assert.equal(bar.value,bar.maxvalue);assert(consumed>0);
+});

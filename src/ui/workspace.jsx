@@ -125,11 +125,47 @@ function bcScrollHost(root) {
     }
     bar.onChanging = bar.onChange = position;
     root.layout = {layout: layout, resize: layout};
-    // Scrollbar dragging works on all hosts; wheel support is host-dependent.
-    if (root.addEventListener) { root.addEventListener("mousewheel", function (event) {
-        var delta = Number(event.wheelDelta || -event.detail); if (!isFinite(delta) || !delta) { return; }
-        bar.value = Math.max(0, Math.min(bar.maxvalue, bar.value + (delta > 0 ? -40 : 40))); position();
-        if (event.preventDefault) { event.preventDefault(); }
-    }); }
+    // Capture events above child controls; wheel delivery varies by AE host.
+    function moveBy(delta) {
+        if (!isFinite(delta) || !delta) { return false; }
+        var old = bar.value;
+        bar.value = Math.max(0, Math.min(bar.maxvalue, old + delta)); position();
+        return bar.value !== old;
+    }
+    function consume(event) { if (event.preventDefault) { event.preventDefault(); } if (event.stopPropagation) { event.stopPropagation(); } }
+    function editing(event) { var target = event.target; return target && target.active && /^(edittext|dropdownlist|listbox|slider|scrollbar)$/.test(target.type); }
+    function wheel(event) {
+        if (editing(event)) { return; }
+        var delta = 0;
+        if (event.deltaY !== undefined) {
+            delta = Number(event.deltaY);
+            if (event.deltaMode === 1) { delta *= 20; }
+            else if (event.deltaMode === 2) { delta *= bar.jumpdelta; }
+        } else if (event.wheelDelta !== undefined) { delta = -Number(event.wheelDelta) / 3; }
+        else if (event.detail !== undefined) { delta = Number(event.detail) * 20; }
+        // Preserve small trackpad deltas instead of jumping 40 px every event.
+        if (moveBy(delta)) { consume(event); }
+    }
+    var drag = null;
+    function down(event) {
+        if (!event.shiftKey || editing(event) || event.button > 0) { return; }
+        var y = Number(event.screenY); if (!isFinite(y)) { return; }
+        drag = y; consume(event);
+    }
+    function motion(event) {
+        if (drag === null) { return; }
+        var y = Number(event.screenY); if (!isFinite(y)) { return; }
+        moveBy(drag - y); drag = y; consume(event);
+    }
+    function up(event) { if (drag !== null) { drag = null; consume(event); } }
+    if (root.addEventListener) {
+        // Optional wheel registration must not prevent panel startup.
+        try { root.addEventListener("mousewheel", wheel, true); } catch (wheelError) {}
+        root.addEventListener("mousedown", down, true);
+        root.addEventListener("mousemove", motion, true);
+        root.addEventListener("mouseup", up, true);
+        root.addEventListener("deactivate", function () { drag = null; }, true);
+    }
+    bar.helpTip = "Scroll the panel. Trackpad: hold Shift and click-drag up/down. Two-finger scrolling depends on AE delivering wheel events.";
     return {content: content, layout: layout};
 }

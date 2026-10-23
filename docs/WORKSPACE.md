@@ -93,3 +93,9 @@ Click a card's preview or name once to select it and start looping illustrative 
 Select text in the AE timeline, then double-click the preview or preset name (two clicks within 450 ms) to apply directly to the selected text layer(s). This gesture forces Selected text with duplication off and never creates new text as a fallback. It preserves the ordinary Apply button's target/duplicate settings, existing text content and typography, expression replacement policy, validation, rollback and undo wrapper. Locked/non-text selections, protected expressions and already-animated Studio layers are rejected by the existing engine. Favorites do not apply a preset.
 
 Host checklist: verify single click changes no project layers; double-click a preview with one selected text layer and confirm it animates without increasing layer count; Undo once; test empty, locked and mixed selections; test saved presets and favorites; resize through one/two/three columns and navigate every gallery page. Verify actual Panel click-event delivery in AE. Build, ES3 lint and 57 mock tests pass; real AE event/rendering verification remains required.
+
+## Trackpad scrolling
+
+Hold **Shift**, press the trackpad, and drag up/down over the panel to scroll. Release to stop. The right-hand scrollbar remains available. Two-finger scrolling is best-effort: capture-phase handling now preserves small wheel deltas when AE delivers them, but native ScriptUI does not guarantee these events. Focused text/list/slider controls retain their own input handling. This uses the [ScriptUI event listener model](https://extendscript.docsforadobe.dev/user-interface-tools/event-handling/); it is not a browser wheel implementation.
+
+Verify in AE: Shift-drag over empty panel space; release and move again (no continued scrolling); try two-finger gestures; edit multiline text and confirm its input remains usable. Build, lint and 58 mock tests pass; actual macOS gesture delivery requires host testing.
