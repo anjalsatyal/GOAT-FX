@@ -535,7 +535,69 @@ if (typeof JSON !== "object") {
 
 
 // Source: src/core/utils.jsx
-// Shared action, project, color and settings helpers are added in Step 3.
+// All project-changing actions share one undo group and clear error reporting.
+function runAction(name, fn) {
+    var started = false;
+    try {
+        app.beginUndoGroup("Anime Composer Pro: " + name);
+        started = true;
+        return fn();
+    } catch (error) {
+        alert(name + " could not finish.\n\n" + error.toString() + "\n\nIf any layers were created, use Edit > Undo to remove them.", "Anime Composer Pro");
+    } finally {
+        if (started) { app.endUndoGroup(); }
+    }
+    return null;
+}
+function getActiveComp() {
+    if (!app.project || !(app.project.activeItem instanceof CompItem)) {
+        throw new Error("Open or select a composition first, then try again.");
+    }
+    return app.project.activeItem;
+}
+function getSelectedLayers(comp) {
+    var selected = comp.selectedLayers;
+    var result = [];
+    var locked = 0;
+    var i;
+    if (!selected.length) { throw new Error("Select at least one layer in the active composition."); }
+    for (i = 0; i < selected.length; i++) {
+        if (selected[i].locked) { locked++; }
+        else { result.push(selected[i]); }
+    }
+    if (!result.length) { throw new Error("All selected layers are locked. Unlock a layer and try again."); }
+    if (locked) { alert("Skipped " + locked + " locked layer(s).", "Anime Composer Pro"); }
+    return result;
+}
+function saveSetting(key, value) {
+    try {
+        app.settings.saveSetting("AnimeComposerPro", key, String(value));
+        return true;
+    } catch (error) { return false; }
+}
+function loadSetting(key, fallback) {
+    try {
+        if (app.settings.haveSetting("AnimeComposerPro", key)) {
+            return app.settings.getSetting("AnimeComposerPro", key);
+        }
+    } catch (error) { /* Missing or unavailable preferences use the default. */ }
+    return fallback;
+}
+function colorToRGB(color) {
+    return [((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255];
+}
+function colorToHex(color) {
+    var hex = color.toString(16).toUpperCase();
+    while (hex.length < 6) { hex = "0" + hex; }
+    return "#" + hex;
+}
+function getLastSolidColor() {
+    var color = Number(loadSetting("solidColor", "6724095"));
+    if (!isFinite(color) || color < 0 || color > 16777215 || Math.floor(color) !== color) {
+        return 6724095;
+    }
+    return color;
+}
 
 
 // Source: src/core/comps.jsx
@@ -543,7 +605,47 @@ if (typeof JSON !== "object") {
 
 
 // Source: src/core/layers.jsx
-// Layer creation actions are added in Step 3.
+function addTextLayer(text) {
+    return runAction("Add Text Layer", function () {
+        var comp = getActiveComp();
+        if (!text || !/\S/.test(text)) { throw new Error("Enter some text before adding a text layer."); }
+        var layer = comp.layers.addText(text);
+        // Center visible glyph bounds, not just the text insertion point.
+        var bounds = layer.sourceRectAtTime(comp.time, false);
+        var transform = layer.property("ADBE Transform Group");
+        transform.property("ADBE Anchor Point").setValue([bounds.left + bounds.width / 2, bounds.top + bounds.height / 2]);
+        transform.property("ADBE Position").setValue([comp.width / 2, comp.height / 2]);
+        return layer;
+    });
+}
+function addSolid() {
+    return runAction("Add Solid", function () {
+        var comp = getActiveComp();
+        var color = $.colorPicker(getLastSolidColor());
+        if (color === -1) { return null; }
+        comp.layers.addSolid(colorToRGB(color), "Solid " + colorToHex(color), comp.width, comp.height, comp.pixelAspect, comp.duration);
+        if (!saveSetting("solidColor", color)) {
+            alert("The solid was created, but its color could not be saved to preferences.", "Anime Composer Pro");
+        }
+        return color;
+    });
+}
+function addNull() {
+    return runAction("Add Null", function () {
+        var comp = getActiveComp();
+        var layer = comp.layers.addNull(comp.duration);
+        layer.property("ADBE Transform Group").property("ADBE Position").setValue([comp.width / 2, comp.height / 2]);
+        return layer;
+    });
+}
+function addAdjustmentLayer() {
+    return runAction("Add Adjustment Layer", function () {
+        var comp = getActiveComp();
+        var layer = comp.layers.addSolid([1, 1, 1], "Adjustment Layer", comp.width, comp.height, comp.pixelAspect, comp.duration);
+        layer.adjustmentLayer = true;
+        return layer;
+    });
+}
 
 
 // Source: src/core/keyframes.jsx
@@ -558,7 +660,7 @@ function buildPanel(thisObj) {
     panel.alignChildren = ["fill", "top"];
     panel.spacing = 10;
     panel.margins = 12;
-    panel.minimumSize = [300, 250];
+    panel.minimumSize = [300, 300];
     panel.helpTip = "Create and automate layers in the active composition.";
     var tabs = panel.add("tabbedpanel");
     tabs.alignChildren = ["fill", "fill"];
@@ -568,7 +670,31 @@ function buildPanel(thisObj) {
     var layersTab = addTab("Layers", "Create layers in the active composition.");
     var keyframesTab = addTab("Keyframes", "Animation tools.");
     addNote(compsTab, "Composition tools coming in Step 4.");
-    addNote(layersTab, "Layer creation tools coming in Step 3.");
+    addNote(layersTab, "Text content");
+    var textInput = layersTab.add("edittext", undefined, "Hello world");
+    textInput.helpTip = "Text to create, visually centered in the active composition.";
+    addButton(layersTab, "Add Text Layer", "Create a centered text layer using the text above.", function () {
+        addTextLayer(textInput.text);
+    });
+    var solidColor = getLastSolidColor();
+    var solidButton = addButton(layersTab, "Add Solid", "Choose a color for a composition-sized solid. Last color: " + colorToHex(solidColor), function () {
+        var picked = addSolid();
+        if (picked !== null && picked !== undefined) {
+            solidColor = picked;
+            solidButton.helpTip = "Choose a color for a composition-sized solid. Last color: " + colorToHex(solidColor);
+            solidButton.notify("onDraw");
+        }
+    });
+    solidButton.onDraw = function () {
+        var graphics = this.graphics;
+        graphics.drawOSControl();
+        var rgb = colorToRGB(solidColor);
+        var brush = graphics.newBrush(graphics.BrushType.SOLID_COLOR, [rgb[0], rgb[1], rgb[2], 1]);
+        graphics.rectPath(10, (this.size.height - 12) / 2, 12, 12);
+        graphics.fillPath(brush);
+    };
+    addButton(layersTab, "Add Null", "Create a null at the center of the active composition.", function () { addNull(); });
+    addButton(layersTab, "Add Adjustment Layer", "Create a composition-sized adjustment layer.", function () { addAdjustmentLayer(); });
     addNote(keyframesTab, "Keyframe tools coming in Step 4.");
     tabs.selection = layersTab;
     panel.onResizing = panel.onResize = function () { this.layout.resize(); };

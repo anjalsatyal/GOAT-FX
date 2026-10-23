@@ -5,7 +5,7 @@ function buildPanel(thisObj) {
     panel.alignChildren = ["fill", "top"];
     panel.spacing = 10;
     panel.margins = 12;
-    panel.minimumSize = [300, 250];
+    panel.minimumSize = [300, 300];
     panel.helpTip = "Create and automate layers in the active composition.";
     var tabs = panel.add("tabbedpanel");
     tabs.alignChildren = ["fill", "fill"];
@@ -15,7 +15,31 @@ function buildPanel(thisObj) {
     var layersTab = addTab("Layers", "Create layers in the active composition.");
     var keyframesTab = addTab("Keyframes", "Animation tools.");
     addNote(compsTab, "Composition tools coming in Step 4.");
-    addNote(layersTab, "Layer creation tools coming in Step 3.");
+    addNote(layersTab, "Text content");
+    var textInput = layersTab.add("edittext", undefined, "Hello world");
+    textInput.helpTip = "Text to create, visually centered in the active composition.";
+    addButton(layersTab, "Add Text Layer", "Create a centered text layer using the text above.", function () {
+        addTextLayer(textInput.text);
+    });
+    var solidColor = getLastSolidColor();
+    var solidButton = addButton(layersTab, "Add Solid", "Choose a color for a composition-sized solid. Last color: " + colorToHex(solidColor), function () {
+        var picked = addSolid();
+        if (picked !== null && picked !== undefined) {
+            solidColor = picked;
+            solidButton.helpTip = "Choose a color for a composition-sized solid. Last color: " + colorToHex(solidColor);
+            solidButton.notify("onDraw");
+        }
+    });
+    solidButton.onDraw = function () {
+        var graphics = this.graphics;
+        graphics.drawOSControl();
+        var rgb = colorToRGB(solidColor);
+        var brush = graphics.newBrush(graphics.BrushType.SOLID_COLOR, [rgb[0], rgb[1], rgb[2], 1]);
+        graphics.rectPath(10, (this.size.height - 12) / 2, 12, 12);
+        graphics.fillPath(brush);
+    };
+    addButton(layersTab, "Add Null", "Create a null at the center of the active composition.", function () { addNull(); });
+    addButton(layersTab, "Add Adjustment Layer", "Create a composition-sized adjustment layer.", function () { addAdjustmentLayer(); });
     addNote(keyframesTab, "Keyframe tools coming in Step 4.");
     tabs.selection = layersTab;
     panel.onResizing = panel.onResize = function () { this.layout.resize(); };
