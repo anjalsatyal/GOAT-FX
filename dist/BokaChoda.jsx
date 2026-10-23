@@ -1853,9 +1853,210 @@ function tasHighlightMask(ctx) {
 }
 
 
+// Source: src/core/workspace.jsx
+// Persistent dashboard IDs and search data; no ScriptUI dependencies.
+function bcDefaultShortcuts() { return ["Add Text Layer", "Add Solid", "Add Null", "Add Adjustment Layer", "Fade In", "Fade Out", "Slide In", "Pop Scale", "New Composition", "Pre-compose Selected Layers", "Set Work Area to Selection"]; }
+function bcLoadShortcuts() {
+    var defaults = bcDefaultShortcuts(), result = [], stored, i;
+    try { stored = JSON.parse(loadSetting("workspace.shortcuts", JSON.stringify(defaults))); } catch (e) { return defaults; }
+    if (!(stored instanceof Array)) { return defaults; }
+    for (i = 0; i < stored.length; i++) { if (tasContains(defaults, stored[i]) && !tasContains(result, stored[i])) { result.push(stored[i]); } }
+    return result;
+}
+function bcSaveShortcuts(ids) { return saveSetting("workspace.shortcuts", JSON.stringify(ids)); }
+function bcSearch(query) {
+    var result = [], actions = bcDefaultShortcuts(), presets = tasFilterPresets(query, "All", "All"), i;
+    query = String(query).toLowerCase();
+    if (!/\S/.test(query)) { return result; }
+    for (i = 0; i < actions.length; i++) { if (actions[i].toLowerCase().indexOf(query) >= 0) { result.push({label: "Action · " + actions[i], action: actions[i]}); } }
+    var names = ["Typography", "Timing", "Text and selection", "Advanced timing", "Style controls"];
+    for (i = 0; i < names.length; i++) { if (names[i].toLowerCase().indexOf(query) >= 0) { result.push({label: "Tool · " + names[i], tool: names[i]}); } }
+    for (i = 0; i < presets.length; i++) { result.push({label: "Preset · " + presets[i].name, preset: presets[i]}); }
+    return result;
+}
+
+
+// Source: src/ui/preview.jsx
+// Illustrative ScriptUI playback. Exact AE output remains available via Preview.
+function buildLivePreview(parent) {
+    var box = parent.add("panel", undefined, "LIVE STUDY · illustrative preview");
+    box.orientation = "column"; box.alignChildren = ["fill", "top"]; box.margins = 8; box.spacing = 4;
+    var canvas = box.add("panel"); canvas.preferredSize = [260, 125]; canvas.minimumSize = [180, 90];
+    canvas.helpTip = "Animated approximation. Font shaping, masks, glow, blur, 3D and selected-layer formatting require the exact AE Preview.";
+    var hint = box.add("statictext", undefined, "Approximate motion · use AE Preview for exact effects"); hint.helpTip = canvas.helpTip;
+    var caption = box.add("statictext", undefined, "BokaChoda", {truncate: "end"});
+    var transport = box.add("group"); transport.spacing = 4;
+    var play = button("Play", function () { start(false); });
+    button("Pause", stop); button("Replay", function () { start(true); });
+    var timeline = box.add("slider", undefined, 100, 0, 100); timeline.helpTip = "Scrub the illustrative animation; pauses playback.";
+    timeline.onChanging = function () { stop(); progress = timeline.value / 100; repaint(); };
+    var sample = box.add("edittext", undefined, "BokaChoda", {multiline: true, wantReturn: true});
+    sample.preferredSize.height = 38; sample.helpTip = "Preview sample only; does not replace the Studio text or selected layers. Up to 240 characters shown.";
+    sample.onChanging = function () { repaint(); };
+    var reset = box.add("button", undefined, "Reset Preview"); reset.helpTip = "Restore BokaChoda and show the resting frame.";
+    reset.onClick = function () { stop(); sample.text = "BokaChoda"; progress = 1; repaint(); };
+    var source = null, basic = null, progress = 1, task = null, playing = false, started = 0;
+    var global = $.global || $, registry = global.BokaChodaPreview;
+    if (registry && registry.dispose) { registry.dispose(); }
+    registry = {tick: tick, dispose: stop}; global.BokaChodaPreview = registry;
+    function button(label, fn) { var b = transport.add("button", undefined, label); b.preferredSize = [65, 24]; b.helpTip = label + " illustrative playback (no project changes)."; b.onClick = fn; return b; }
+    function config() {
+        var o = source ? source() : tasDefaults();
+        if (basic) { o.preset = basic.id; o.duration = basic.duration(); o.units = "Seconds"; o.direction = basic.direction(); o.phase = "Entrance"; o.mode = "Whole layer"; }
+        var defaults = tasDefaults(), key;
+        for (key in defaults) { if (defaults.hasOwnProperty(key) && typeof defaults[key] === "number") { o[key] = isFinite(Number(o[key])) ? Number(o[key]) : defaults[key]; } }
+        o.sections = Math.max(1, o.sections); return o;
+    }
+    function seconds(o) { var fps = 30; try { var c = tasActiveComp(); if (c) { fps = c.frameRate; } } catch (e) {} return Math.max(0.05, Math.min(60, Number(o.duration) / (o.units === "Frames" ? fps : 1) || 0.8)); }
+    function stop() { playing = false; if (task !== null) { try { app.cancelTask(task); } catch (e) {} task = null; } }
+    function start(replay) {
+        stop(); if (replay || progress >= 1) { progress = 0; }
+        if (!app.scheduleTask) { caption.text = "Playback unavailable; scrub below or use AE Preview."; return; }
+        playing = true; started = new Date().getTime() - progress * seconds(config()) * 1000; tick();
+    }
+    function tick() {
+        task = null;
+        if (!playing || !box.visible) { stop(); return; }
+        try {
+            progress = Math.min(1, (new Date().getTime() - started) / (seconds(config()) * 1000)); repaint();
+            if (progress < 1) { task = app.scheduleTask("$.global.BokaChodaPreview.tick()", 50, false); } else { stop(); }
+        } catch (e) { stop(); caption.text = "Playback stopped. Use AE Preview for this host."; }
+    }
+    function repaint() { timeline.value = progress * 100; canvas.visible = false; canvas.visible = true; }
+    function rgb(hex) { return /^[0-9a-f]{6}$/i.test(String(hex)) ? colorToRGB(parseInt(hex, 16)) : [1, 1, 1]; }
+    canvas.onDraw = function () {
+        var g = canvas.graphics, w = canvas.size.width, h = canvas.size.height;
+        g.rectPath(0, 0, w, h); g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, [0, 0, 0, 1]));
+        if (!g.drawString) { return; }
+        var o = config(), id = o.preset, p = progress, duration = seconds(o), t = p * duration;
+        caption.text = (basic ? basic.label : tasFindPreset(id).name) + " · " + Math.round(p * 100) + "% · approximate";
+        if (o.phase === "Exit" || id === "fadeOut") { p = 1 - p; }
+        if (o.phase === "Entrance + Exit") { p = progress < 0.5 ? progress * 2 : (1 - progress) * 2; }
+        var lines = sample.text.substr(0, 240).replace(/\r\n?/g, "\n").split("\n"), size = Math.max(5, Math.min(90, Number(o.fontSize) * 0.42 || 34));
+        var font; try { font = ScriptUI.newFont(o.font || g.font.name, o.bold ? "BOLD" : "REGULAR", size); } catch (fontError) { font = g.font; }
+        var tracking = Number(o.tracking) * size / 1000 || 0, leading = Number(o.leading) * 0.42 || size * 1.25;
+        var fill = rgb(o.fill), stroke = rgb(o.stroke), index = 0, total = Math.max(1, sample.text.length), row, j;
+        var direction = String(o.direction).toLowerCase(), reverse = /reverse|right|bottom/.test(direction), distance = (Number(o.distance) || 70) * 0.42;
+        for (row = 0; row < lines.length; row++) {
+            var line = lines[row], widths = [], width = 0;
+            for (j = 0; j < line.length; j++) { widths[j] = g.measureString(line.charAt(j), font)[0] + tracking; width += widths[j]; }
+            var x = o.alignment === "Left" ? 18 : o.alignment === "Right" ? w - width - 18 : (w - width) / 2;
+            var y = (h - lines.length * leading) / 2 + row * leading;
+            for (j = 0; j < line.length; j++, index++) {
+                var order = reverse ? total - index - 1 : index;
+                if (o.mode === "Whole layer") { order = 0; }
+                else if (o.mode === "Lines" || o.mode === "Paragraphs") { order = row; }
+                else if (o.mode === "Words") { order = sample.text.substr(0, index).split(/\s+/).length - 1; }
+                var delay = Math.min(0.8, Math.max(0, Number(o.stagger) * (total - 1) / duration || 0));
+                var u = Math.max(0, Math.min(1, (p - delay * order / total) / (1 - delay)));
+                if (o.easing !== "Linear") { u = u * u * (3 - 2 * u); }
+                var q = 1 - u, dx = 0, dy = 0, scale = 1, alpha = u, ch = line.charAt(j), color = fill;
+                var random = Math.sin((index + 1) * 12.9898 + Number(o.seed)) * 43758.5453; random -= Math.floor(random);
+                var wave = Math.sin(t * (Number(o.frequency) || 1) * Math.PI * 2 + index * 0.7);
+                if (id === "typewriter") { alpha = o.softReveal ? u : u > 0.4 ? 1 : 0; }
+                else if (id === "decoder" || id === "slot") { if (u < 1) { var alphabet = String(o.alphabet || "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"); ch = alphabet.charAt(Math.floor(random * 100 + t * (Number(o.frequency) || 12)) % alphabet.length); } if (id === "slot") { dy = q * distance * Math.sin(u * 12); } }
+                else if (id === "tracking") { dx = (j - line.length / 2) * (Number(o.trackingFrom) * q + Number(o.trackingTo) * u) * size / 1000; dy = q * distance; }
+                else if (id === "mask") { dy = q * distance; alpha = u > 0.15 ? 1 : 0; }
+                else if (id === "split") { dx = (Math.floor(index / Math.max(1, total / Number(o.sections))) % 2 ? 1 : -1) * q * distance; }
+                else if (id === "bounce" || id === "pop") { scale = id === "pop" ? (u < 0.65 ? u / 0.65 * 1.15 : 1.15 - (u - 0.65) / 0.35 * 0.15) : u + Math.sin(u * Math.PI) * Number(o.overshoot) / 100 * Math.exp(-q * Number(o.damping) * 0.1); }
+                else if (id === "cascade") { dy = q * distance; scale = Math.max(0.05, Math.abs(Math.cos(q * Math.PI / 2))); }
+                else if (id === "wiggle" || id === "ransom") { dx = (random - 0.5) * distance * (o.continuous ? 1 : q); dy = id === "wiggle" ? wave * distance * (o.continuous ? 1 : q) : (random - 0.5) * distance * q; }
+                else if (id === "glitch") { dx = Math.sin(Math.floor(t * Number(o.frequency)) + index) * distance * (o.continuous ? 1 : q); alpha *= 0.7 + random * 0.3; }
+                else if (id === "wave") { dy = wave * distance * (o.continuous || o.phase === "Loop" ? 1 : q); }
+                else if (id === "neon") { color = rgb(o.colorA); alpha *= 0.55 + Math.abs(wave) * 0.45; }
+                else if (id === "wipe") { alpha = (reverse ? 1 - index / total : index / total) < p ? 1 : 0; if (o.grid) { alpha = random < p ? 1 : 0; } }
+                else if (id === "scatter" || id === "evaporate") { dx = Math.cos(random * 6.28) * distance * q; dy = Math.sin(random * 6.28) * distance * q; }
+                else if (id === "sphere") { dy = Math.sin(j / Math.max(1, line.length - 1) * Math.PI) * distance * q; scale = 1 + wave * q * 0.3; }
+                else if (id === "ink") { alpha = random < p ? 1 : 0; }
+                else if (id === "aurora") { var palette = [o.colorA, o.colorB, o.colorC, o.colorD]; color = rgb(palette[Math.floor(index / 3 + t * Number(o.frequency)) % 4]); }
+                else if (id === "marquee") { dx = ((t * Number(o.speed) * 0.42) % (w + width)) * (direction === "right" ? 1 : -1); alpha = 1; }
+                else if (id === "slide") { alpha = 1; if (/top|bottom/.test(direction)) { dy = q * h * (direction === "top" ? -1 : 1); } else { dx = q * w * (direction === "left" ? -1 : 1); } }
+                if (!basic && /^(mask|tracking|cascade|slot)$/.test(id)) {
+                    if (direction === "bottom") { dy = -dy; }
+                    if (direction === "left" || direction === "right") { dx += dy * (direction === "left" ? -1 : 1); dy = 0; }
+                }
+                dx *= Number(o.intensity) / 100; dy *= Number(o.intensity) / 100;
+                var glyphFont = font;
+                if (scale !== 1) { try { glyphFont = ScriptUI.newFont(o.font || g.font.name, o.bold ? "BOLD" : "REGULAR", Math.max(1, size * scale)); } catch (scaleError) {} }
+                var pen = g.newPen(g.PenType.SOLID_COLOR, [color[0] * alpha, color[1] * alpha, color[2] * alpha, 1], 1);
+                if (Number(o.strokeWidth) > 0 || o.outline) {
+                    var outline = g.newPen(g.PenType.SOLID_COLOR, [stroke[0] * alpha, stroke[1] * alpha, stroke[2] * alpha, 1], 1), radius = Math.min(4, Math.max(1, Number(o.strokeWidth) * 0.42));
+                    g.drawString(ch, outline, x + dx - radius, y + dy, glyphFont); g.drawString(ch, outline, x + dx + radius, y + dy, glyphFont);
+                    g.drawString(ch, outline, x + dx, y + dy - radius, glyphFont); g.drawString(ch, outline, x + dx, y + dy + radius, glyphFont);
+                }
+                g.drawString(ch, pen, x + dx, y + dy, glyphFont); x += widths[j];
+            }
+        }
+    };
+    return {box: box, bind: function (fn) { source = fn; repaint(); }, studio: function () { basic = null; stop(); progress = 1; repaint(); },
+        basic: function (id, label, duration, direction) { basic = {id: id, label: label, duration: duration, direction: direction}; stop(); progress = 0.5; repaint(); },
+        stop: stop, dispose: stop};
+}
+
+
+// Source: src/ui/workspace.jsx
+// Dashboard and visual helpers. All project actions delegate to existing buttons.
+function bcBuildDashboard(parent, actions, report) {
+    var ids = bcLoadShortcuts(), grid = parent.add("group"); grid.orientation = "column"; grid.alignChildren = ["fill", "top"]; grid.spacing = 4;
+    var tools = parent.add("group"); tools.orientation = "column"; tools.alignChildren = ["fill", "top"];
+    var edit = tools.add("button", undefined, "Customize shortcuts…"); edit.helpTip = "Add, remove or reorder your dashboard. Saved between sessions.";
+    edit.onClick = function () {
+        var draft = ids.slice(0), dialog = new Window("dialog", "Quick Actions"); dialog.orientation = "column"; dialog.alignChildren = ["fill", "top"];
+        var list = dialog.add("listbox"); list.preferredSize = [300, 220]; list.helpTip = "Select a shortcut to move or remove.";
+        var choices = dialog.add("dropdownlist", undefined, bcDefaultShortcuts()); choices.selection = 0; choices.helpTip = "Choose a shortcut to add.";
+        function refresh(index) { list.removeAll(); var i; for (i = 0; i < draft.length; i++) { list.add("item", draft[i]); } if (draft.length) { list.selection = Math.min(Math.max(0, index), draft.length - 1); } }
+        function control(label, fn) { var b = dialog.add("button", undefined, label); b.helpTip = label + " dashboard shortcut."; b.onClick = fn; }
+        control("Add", function () { if (!tasContains(draft, choices.selection.text)) { draft.push(choices.selection.text); refresh(draft.length - 1); } });
+        control("Remove", function () { if (list.selection) { var i = list.selection.index; draft.splice(i, 1); refresh(i); } });
+        function move(delta) { if (!list.selection) { return; } var i = list.selection.index, target = i + delta; if (target < 0 || target >= draft.length) { return; } var old = draft[i]; draft[i] = draft[target]; draft[target] = old; refresh(target); }
+        control("Move Up", function () { move(-1); }); control("Move Down", function () { move(1); });
+        control("Restore Defaults", function () { draft = bcDefaultShortcuts(); refresh(0); });
+        control("Cancel", function () { dialog.close(0); }); control("Save", function () { dialog.close(1); }); refresh(0);
+        if (dialog.show() === 1) { if (bcSaveShortcuts(draft)) { ids = draft; render(); report.text = "Dashboard saved."; } else { report.text = "Could not save dashboard preferences."; } }
+    };
+    function render() {
+        while (grid.children.length) { grid.remove(grid.children[0]); } var i;
+        for (i = 0; i < ids.length; i++) { add(ids[i]); }
+        if (!ids.length) { grid.add("statictext", undefined, "Add shortcuts with Customize below."); }
+        parent.layout.layout(true);
+    }
+    function add(id) { var b = grid.add("button", undefined, id); b.preferredSize.height = 26; b.helpTip = actions[id].button.helpTip + " Uses settings from " + actions[id].tab.text + "."; b.onClick = function () { actions[id].button.onClick(); }; }
+    render();
+}
+function bcTheme(control) {
+    try {
+        var g = control.graphics;
+        if (/panel|tab|group|palette/.test(control.type)) { g.backgroundColor = g.newBrush(g.BrushType.SOLID_COLOR, [0.115, 0.12, 0.14, 1]); }
+        if (control.type === "button" && !control.onDraw && /^(Apply Animation|Play|New Composition|Save)$/.test(control.text)) {
+            control.onDraw = function () { var graphics = this.graphics; graphics.drawOSControl(); graphics.rectPath(5, this.size.height - 3, this.size.width - 10, 2); graphics.fillPath(graphics.newBrush(graphics.BrushType.SOLID_COLOR, [0.48, 0.46, 0.95, 1])); };
+        }
+        if (control.type === "statictext") { g.foregroundColor = g.newPen(g.PenType.SOLID_COLOR, [0.84, 0.85, 0.9, 1], 1); }
+    } catch (e) { /* Native host theme remains the fallback. */ }
+    var i; for (i = 0; i < control.children.length; i++) { bcTheme(control.children[i]); }
+}
+// Fixed viewport prevents long settings pages from forcing the palette taller.
+function bcScroll(parent) {
+    var shell = parent.add("group"); shell.orientation = "row"; shell.alignChildren = ["fill", "fill"]; shell.alignment = ["fill", "fill"]; shell.spacing = 3;
+    var viewport = shell.add("panel"); viewport.margins = 0; viewport.alignment = ["fill", "fill"]; viewport.minimumSize = [230, 100]; viewport.preferredSize = [300, 330];
+    var content = viewport.add("group"); content.orientation = "column"; content.alignChildren = ["fill", "top"]; content.spacing = 5; content.margins = 4;
+    var bar = shell.add("scrollbar", undefined, 0, 0, 100); bar.preferredSize.width = 12; bar.helpTip = "Scroll tool settings when the panel is short.";
+    function position() { content.location = [0, -bar.value]; }
+    function layout() {
+        var width = Math.max(220, viewport.size.width - 2);
+        content.size.width = width; content.layout.layout(true); content.size.width = width;
+        var height = content.size.height;
+        bar.maxvalue = Math.max(0, height - viewport.size.height); bar.value = Math.min(bar.value, bar.maxvalue); bar.enabled = bar.maxvalue > 0;
+        bar.stepdelta = 24; bar.jumpdelta = Math.max(24, viewport.size.height - 24); position();
+    }
+    viewport.layout = {layout: layout, resize: layout}; bar.onChanging = bar.onChange = position;
+    content.nav = parent; content.text = parent.text;
+    return content;
+}
+
+
 // Source: src/ui/textStudio.jsx
 // Native ScriptUI presentation only. Core modules own validation and AE mutations.
-function buildTextStudio(parent, host) {
+function buildTextStudio(parent, host, libraryTab, preview) {
     var options = tasLoadOptions();
     var controls = {};
     var styleControls = {};
@@ -1864,7 +2065,7 @@ function buildTextStudio(parent, host) {
     var results = [];
     var updating = false;
     parent.spacing = 7;
-    parent.minimumSize = [310, 490];
+    parent.minimumSize = [280, 0];
     var heading = parent.add("statictext", undefined, "TEXT ANIMATION STUDIO");
     heading.helpTip = "Editable typography, built directly in After Effects.";
     try { heading.graphics.font = ScriptUI.newFont(heading.graphics.font.name, "BOLD", 14); } catch (fontError) { /* Use host font. */ }
@@ -1874,13 +2075,13 @@ function buildTextStudio(parent, host) {
     sections.alignment = ["fill", "fill"];
     sections.helpTip = "Text, preset library, motion and typography settings.";
     var textTab = tab(sections, "Text");
-    var libraryTab = tab(sections, "Presets");
+    if (!libraryTab) { libraryTab = tab(sections, "Presets"); }
     var motionTab = tab(sections, "Motion");
     var typeTab = tab(sections, "Type");
-    sections.selection = textTab;
+    sections.selection = textTab.nav;
     note(textTab, "Paste text here with Cmd+V. Line breaks are preserved.");
     var editor = textTab.add("edittext", undefined, options.text, {multiline: true, scrolling: true, wantReturn: true});
-    editor.preferredSize = [280, 160]; editor.alignment = ["fill", "fill"];
+    editor.preferredSize = [240, 90]; editor.alignment = ["fill", "fill"];
     editor.helpTip = "Editable multiline text. Use Cmd+V to paste from the clipboard. Maximum 3000 characters per operation.";
     var stats = note(textTab, "");
     editor.onChanging = updateStats;
@@ -1893,6 +2094,7 @@ function buildTextStudio(parent, host) {
     check(textTab, "Create comp if needed", "newComp", "If no comp is active, create a 1920×1080, 30 fps, 10-second comp for new text.");
     note(textTab, "Selected text keeps its formatting. Type settings apply to new text.");
 
+    var libraryStatus = note(libraryTab, "Shared settings with Animate / Text Studio");
     var search = libraryTab.add("edittext", undefined, "");
     search.helpTip = "Search preset name, category, description and keywords.";
     var filters = row(libraryTab);
@@ -1913,8 +2115,10 @@ function buildTextStudio(parent, host) {
     var saveName = saveRow.add("edittext", undefined, "My text preset"); saveName.characters = 16;
     saveName.helpTip = "Name for a reusable copy of the current style and timing settings; text itself is not saved.";
     button(saveRow, "Save as Preset", "Save current controls to the user library.", function () {
-        if (tasSaveUserPreset(saveName.text, collect())) { refreshGallery(); status.text = "Saved preset to your library."; }
+        if (tasSaveUserPreset(saveName.text, collect())) { refreshGallery(); status.text = libraryStatus.text = "Saved preset to your library."; }
     });
+    button(libraryTab, "Style-specific controls…", "Edit the shared selected preset settings.", showStyleDialog);
+    button(libraryTab, "Apply Animation", "Apply the shared Studio settings.", function () { execute("apply"); });
     search.onChanging = category.onChange = filter.onChange = function () { page = 0; refreshGallery(); };
 
     var timingRow = row(motionTab);
@@ -1970,7 +2174,13 @@ function buildTextStudio(parent, host) {
     controls.target.onChange = updateCapabilities;
     syncControls(); updateStats(); refreshGallery(); selectPreset(tasFindPreset(options.preset), false);
 
-    function tab(group, label) { var t = group.add("tab", undefined, label); t.orientation = "column"; t.alignChildren = ["fill", "top"]; t.spacing = 6; t.margins = 9; t.helpTip = label + " settings."; return t; }
+    if (preview) { preview.bind(collect); }
+    return {collect: collect, select: function (p) { selectPreset(p, true); changed(); },
+        navigate: function (name) { sections.selection = (name === "Typography" ? typeTab : name === "Text and selection" ? textTab : motionTab).nav;
+            if (name === "Advanced timing") { advancedToggle.value = true; advancedToggle.onClick(); }
+            if (name === "Style controls") { showStyleDialog(); } }, execute: execute};
+    function changed() { if (preview) { preview.studio(); } }
+    function tab(group, label) { var t = group.add("tab", undefined, label); t.orientation = "column"; t.alignChildren = ["fill", "top"]; t.spacing = 6; t.margins = 9; t.helpTip = label + " settings."; return bcScroll(t); }
     function row(group) { var r = group.add("group"); r.orientation = "row"; r.alignChildren = ["fill", "center"]; r.alignment = ["fill", "top"]; r.spacing = 6; r.helpTip = "Related controls."; return r; }
     function note(group, label) { var n = group.add("statictext", undefined, label, {multiline: true}); n.helpTip = label; return n; }
     function button(group, label, tip, fn) { var b = group.add("button", undefined, label); b.helpTip = tip; b.preferredSize.height = 26; b.alignment = ["fill", "top"]; b.onClick = fn; return b; }
@@ -1980,14 +2190,15 @@ function buildTextStudio(parent, host) {
         var input = values ? dropdown(r, values, tip) : r.add("edittext", undefined, String(options[key]));
         input.helpTip = tip; input.alignment = ["fill", "center"]; if (!values) { input.characters = 12; }
         (registry || controls)[key] = input;
+        input.onChange = changed; if (!values) { input.onChanging = changed; }
         return input;
     }
-    function check(group, label, key, tip, registry) { var c = group.add("checkbox", undefined, label); c.helpTip = tip; c.value = !!options[key]; (registry || controls)[key] = c; return c; }
+    function check(group, label, key, tip, registry) { var c = group.add("checkbox", undefined, label); c.helpTip = tip; c.value = !!options[key]; (registry || controls)[key] = c; c.onClick = changed; return c; }
     function colorField(group, label, key, registry) {
         var r = row(group); var caption = note(r, label); caption.preferredSize.width = 100;
         var input = r.add("edittext", undefined, String(options[key])); input.characters = 8; input.helpTip = "Six-digit RGB hex color.";
-        (registry || controls)[key] = input;
-        button(r, "Pick", "Open the native color picker.", function () { var color = tasChooseColor(input.text); if (color !== null) { input.text = color; } });
+        (registry || controls)[key] = input; input.onChanging = changed;
+        button(r, "Pick", "Open the native color picker.", function () { var color = tasChooseColor(input.text); if (color !== null) { input.text = color; changed(); } });
     }
     function readControl(c) { if (c.type === "checkbox") { return c.value; } if (c.type === "dropdownlist") { return c.selection ? c.selection.text : ""; } return c.text; }
     function writeControl(c, value) {
@@ -1999,14 +2210,14 @@ function buildTextStudio(parent, host) {
     function collect() { var key; for (key in controls) { if (controls.hasOwnProperty(key)) { options[key] = readControl(controls[key]); } } options.text = editor.text; return tasCopy(options); }
     function syncControls() { var key; for (key in controls) { if (controls.hasOwnProperty(key)) { writeControl(controls[key], options[key]); } } }
     function updateStats() { var s = tasTextStats(editor.text); stats.text = s.characters + " characters  •  " + s.words + " words  •  " + s.lines + " lines"; }
-    function setTiming(frames) { setControl("units", "Frames"); setControl("duration", frames); }
+    function setTiming(frames) { setControl("units", "Frames"); setControl("duration", frames); changed(); }
     function relayout() { host.layout.layout(true); host.layout.resize(); }
     function execute(kind) {
         var o = collect();
         if (kind === "create") { o.target = "New text"; }
         status.text = "Building editable text…";
         var result = tasApply(o, kind);
-        status.text = result ? result.message : "No animation committed. See the alert for details.";
+        status.text = libraryStatus.text = result ? result.message : "No animation committed. See the alert for details.";
     }
     function selectPreset(p, changeDefaults) {
         if (updating) { return; }
@@ -2033,7 +2244,7 @@ function buildTextStudio(parent, host) {
         description.text = p.name + " — " + p.description;
         compatibility.text = p.compatibility;
         activePreset.text = "Selected: " + p.name;
-        syncControls(); updateCapabilities(); renderCards();
+        syncControls(); updateCapabilities(); renderCards(); changed();
     }
     function updateCapabilities() {
         var id = options.preset;
@@ -2049,6 +2260,7 @@ function buildTextStudio(parent, host) {
         controls.duplicate.enabled = controls.replace.enabled = readControl(controls.target) === "Selected text";
         controls.newComp.enabled = readControl(controls.target) === "New text";
         applyInButton.enabled = applyOutButton.enabled = id !== "marquee";
+        changed();
     }
     function refreshGallery() { results = tasFilterPresets(search.text, category.selection.text, filter.selection.text); page = Math.min(page, Math.max(0, Math.ceil(results.length / 4) - 1)); renderCards(); }
     function makeCard(group, slot) {
@@ -2084,7 +2296,7 @@ function buildTextStudio(parent, host) {
         var background = g.newBrush(g.BrushType.SOLID_COLOR, [0.10, 0.12, 0.15, 1]);
         g.rectPath(0, 0, canvas.size.width, canvas.size.height); g.fillPath(background);
         if (!item) { return; }
-        var accent = g.newBrush(g.BrushType.SOLID_COLOR, item.id === selectedId ? [0.35, 0.88, 0.9, 1] : [0.54, 0.57, 0.68, 1]);
+        var accent = g.newBrush(g.BrushType.SOLID_COLOR, item.id === selectedId ? [0.48, 0.46, 0.95, 1] : [0.54, 0.57, 0.68, 1]);
         var j;
         for (j = 0; j < 5; j++) {
             var x = 5 + j * 7; var y = 12; var height = 13;
@@ -2124,7 +2336,7 @@ function buildTextStudio(parent, host) {
         var buttons = row(dialog);
         button(buttons, "Cancel", "Discard these style-control edits.", function () { dialog.close(0); });
         button(buttons, "Done", "Use these style settings for the next animation.", function () { dialog.close(1); });
-        if (dialog.show() === 1) { for (key in styleControls) { if (styleControls.hasOwnProperty(key)) { options[key] = readControl(styleControls[key]); } } }
+        if (dialog.show() === 1) { for (key in styleControls) { if (styleControls.hasOwnProperty(key)) { options[key] = readControl(styleControls[key]); } } changed(); }
     }
 }
 
@@ -2135,17 +2347,32 @@ function buildPanel(thisObj) {
     var panel = thisObj instanceof Panel ? thisObj : new Window("palette", "BokaChoda", undefined, {resizeable: true});
     panel.orientation = "column";
     panel.alignChildren = ["fill", "top"];
-    panel.spacing = 10;
-    panel.margins = 12;
-    panel.minimumSize = [300, 300];
+    panel.spacing = 6;
+    panel.margins = 8;
+    panel.minimumSize = [340, 560];
     panel.helpTip = "Create and automate layers in the active composition.";
+    var brand = panel.add("statictext", undefined, "BokaChoda  /  MOTION TOOLS");
+    brand.helpTip = "Native, editable After Effects automation.";
+    var search = panel.add("edittext", undefined, ""); search.helpTip = "Search actions, presets, typography and timing. Select a result to navigate.";
+    var hits = panel.add("dropdownlist"); hits.helpTip = "Search results, grouped by Action, Tool and Preset."; hits.visible = false; hits.maximumSize.height = 0;
+    var live = buildLivePreview(panel); live.box.visible = false; live.box.maximumSize.height = 0;
+    var feedback = panel.add("statictext", undefined, "Ready · Quick Actions uses settings from each tool tab.", {truncate: "end"});
+    feedback.helpTip = "Last action outcome. Errors and skipped-layer details also appear in alerts.";
+    var actions = {};
     var tabs = panel.add("tabbedpanel");
     tabs.alignChildren = ["fill", "fill"];
     tabs.alignment = ["fill", "fill"];
-    tabs.helpTip = "Choose composition, layer or keyframe tools.";
-    var compsTab = addTab("Comps", "Composition tools.");
+    tabs.helpTip = "Quick Actions, Layers, Comps, Animate and Presets.";
+    try { tabs.graphics.font = ScriptUI.newFont(tabs.graphics.font.name, "REGULAR", 10); } catch (tabFontError) {}
+    var quickTab = addTab("Quick Actions", "Your saved shortcuts. Customize below.");
     var layersTab = addTab("Layers", "Create layers in the active composition.");
-    var keyframesTab = addTab("Keyframes", "Animation tools.");
+    var compsTab = addTab("Comps", "Composition tools.");
+    var animateTab = addTab("Animate", "Layer motion and editable text animation.");
+    var presetsTab = addTab("Presets", "Browse the shared text animation library.");
+    var animateSections = animateTab.add("tabbedpanel"); animateSections.alignment = ["fill", "fill"];
+    animateSections.helpTip = "Switch between simple layer keyframes and the full Text Studio.";
+    var keyframesTab = animateSections.add("tab", undefined, "Layer Motion"); keyframesTab.orientation = "column"; keyframesTab.alignChildren = ["fill", "top"]; keyframesTab.spacing = 5; keyframesTab.margins = 8;
+    var studioTab = animateSections.add("tab", undefined, "Text Studio"); studioTab.orientation = "column"; studioTab.alignChildren = ["fill", "top"]; animateSections.selection = studioTab;
     addNote(compsTab, "New composition name");
     var compNameInput = compsTab.add("edittext", undefined, loadSetting("compName", "New Comp"));
     compNameInput.helpTip = "Name for the new composition; remembered after creation.";
@@ -2165,22 +2392,22 @@ function buildPanel(thisObj) {
     compDurationInput.helpTip = "Positive duration in seconds, at least one frame and at most 10800 seconds. Remembered between sessions.";
     compDurationInput.onChange = function () { rememberCompDuration(compDurationInput.text); };
     addButton(compsTab, "New Composition", "Create a composition from the selected preset and open its viewer.", function () {
-        createComp(compNameInput.text, compDurationInput.text, presetInput.selection.index);
+        return createComp(compNameInput.text, compDurationInput.text, presetInput.selection.index);
     });
     addNote(compsTab, "Pre-composition name");
     var precompNameInput = compsTab.add("edittext", undefined, "Pre-comp");
     precompNameInput.helpTip = "Name of the composition containing every selected layer.";
     addButton(compsTab, "Pre-compose Selected Layers", "Move all selected layers and their attributes into a new composition. Unlock selected layers first.", function () {
-        precomposeSelectedLayers(precompNameInput.text);
+        return precomposeSelectedLayers(precompNameInput.text);
     });
     addButton(compsTab, "Set Work Area to Selection", "Span all selected layer in/out points, including locked layers, clamped to the composition duration.", function () {
-        setWorkAreaToSelectedLayers();
+        return setWorkAreaToSelectedLayers();
     });
     addNote(layersTab, "Text content");
     var textInput = layersTab.add("edittext", undefined, "Hello world");
     textInput.helpTip = "Text to create, visually centered in the active composition.";
     addButton(layersTab, "Add Text Layer", "Create a centered text layer using the text above.", function () {
-        addTextLayer(textInput.text);
+        return addTextLayer(textInput.text);
     });
     var solidColor = getLastSolidColor();
     var solidButton = addButton(layersTab, "Add Solid", "Choose a color for a composition-sized solid. Last color: " + colorToHex(solidColor), function () {
@@ -2188,8 +2415,9 @@ function buildPanel(thisObj) {
         if (picked !== null && picked !== undefined) {
             solidColor = picked;
             solidButton.helpTip = "Choose a color for a composition-sized solid. Last color: " + colorToHex(solidColor);
-            solidButton.notify("onDraw");
+            if (solidButton.notify) { solidButton.notify("onDraw"); }
         }
+        return picked;
     });
     solidButton.onDraw = function () {
         var graphics = this.graphics;
@@ -2199,8 +2427,8 @@ function buildPanel(thisObj) {
         graphics.rectPath(10, (this.size.height - 12) / 2, 12, 12);
         graphics.fillPath(brush);
     };
-    addButton(layersTab, "Add Null", "Create a null at the center of the active composition.", function () { addNull(); });
-    addButton(layersTab, "Add Adjustment Layer", "Create a composition-sized adjustment layer.", function () { addAdjustmentLayer(); });
+    addButton(layersTab, "Add Null", "Create a null at the center of the active composition.", function () { return addNull(); });
+    addButton(layersTab, "Add Adjustment Layer", "Create a composition-sized adjustment layer.", function () { return addAdjustmentLayer(); });
     var durationRow = keyframesTab.add("group");
     durationRow.helpTip = "Animation length in seconds.";
     addNote(durationRow, "Duration (seconds)");
@@ -2215,10 +2443,10 @@ function buildPanel(thisObj) {
     startInput.selection = 0;
     startInput.helpTip = "Layer in-point: Fade Out ends at the out-point. Current time: all actions start at the playhead.";
     addButton(keyframesTab, "Fade In", "Opacity 0 to 100. Replaces keys within the animation interval.", function () {
-        fadeIn(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current");
+        return fadeIn(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current");
     });
     addButton(keyframesTab, "Fade Out", "Opacity 100 to 0. Replaces keys within the animation interval.", function () {
-        fadeOut(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current");
+        return fadeOut(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current");
     });
     var directionRow = keyframesTab.add("group");
     directionRow.helpTip = "Choose the edge from which the layer enters.";
@@ -2227,15 +2455,45 @@ function buildPanel(thisObj) {
     directionInput.selection = 0;
     directionInput.helpTip = "Slide In supports unparented 2D layers, including separated Position dimensions.";
     addButton(keyframesTab, "Slide In", "Move from off-screen to Position sampled at the playhead. Replaces keys in the interval. Bounds exclude effects.", function () {
-        slideIn(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current", directionInput.selection.text);
+        return slideIn(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current", directionInput.selection.text);
     });
     addButton(keyframesTab, "Pop Scale", "Scale from zero to 115% of current scale, then settle at current scale. Replaces keys in the interval.", function () {
-        popScale(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current");
+        return popScale(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current");
     });
-    var studioTab = addTab("Text Studio", "Create editable text animation from a library of presets.");
-    buildTextStudio(studioTab, panel);
-    tabs.selection = layersTab;
+    var studio = buildTextStudio(studioTab, panel, presetsTab, live);
+    var previewChoice = keyframesTab.add("dropdownlist", undefined, ["Fade In", "Fade Out", "Slide In", "Pop Scale"]); previewChoice.selection = 0;
+    previewChoice.helpTip = "Choose a layer animation to preview without applying it.";
+    function basicPreview() { live.basic(["fadeIn", "fadeOut", "slide", "pop"][previewChoice.selection.index], previewChoice.selection.text, function () { return durationInput.text; }, function () { return directionInput.selection.text; }); }
+    previewChoice.onChange = directionInput.onChange = basicPreview;
+    durationInput.onChanging = basicPreview;
+    animateSections.onChange = function () { if (animateSections.selection === keyframesTab) { basicPreview(); } else { live.studio(); } };
+    bcBuildDashboard(quickTab, actions, feedback);
+    tabs.selection = quickTab.nav;
+    tabs.onChange = function () {
+        var visible = tabs.selection === animateTab || tabs.selection === presetsTab.nav;
+        live.box.visible = visible; live.box.maximumSize.height = visible ? 280 : 0;
+        live.stop(); panel.layout.layout(true);
+    };
+    var found = [];
+    search.onChanging = function () {
+        found = bcSearch(search.text); hits.removeAll(); var i;
+        for (i = 0; i < found.length; i++) { hits.add("item", found[i].label); }
+        hits.visible = /\S/.test(search.text); hits.maximumSize.height = hits.visible ? 28 : 0;
+        if (!found.length && hits.visible) { hits.add("item", "No matches"); }
+        panel.layout.layout(true);
+    };
+    hits.onChange = function () {
+        if (!hits.selection || !found[hits.selection.index]) { return; }
+        var hit = found[hits.selection.index];
+        if (hit.preset) { studio.select(hit.preset); tabs.selection = presetsTab.nav; }
+        else if (hit.tool) { tabs.selection = animateTab; animateSections.selection = studioTab; studio.navigate(hit.tool); }
+        else { var action = actions[hit.action]; tabs.selection = action.tab === keyframesTab ? animateTab : action.tab.nav;
+            if (action.tab === keyframesTab) { animateSections.selection = keyframesTab; } action.button.active = true; }
+        tabs.onChange();
+    };
+    panel.onClose = function () { live.dispose(); };
     panel.onResizing = panel.onResize = function () { this.layout.resize(); };
+    bcTheme(panel);
     panel.layout.layout(true);
     if (panel instanceof Window) { panel.center(); panel.show(); }
     return panel;
@@ -2244,10 +2502,11 @@ function buildPanel(thisObj) {
         var tab = tabs.add("tab", undefined, title);
         tab.orientation = "column";
         tab.alignChildren = ["fill", "top"];
-        tab.spacing = 8;
-        tab.margins = 12;
+        tab.spacing = 5;
+        tab.margins = 8;
         tab.helpTip = tip;
-        return tab;
+        if (title !== "Animate") { return bcScroll(tab); }
+        tab.nav = tab; return tab;
     }
     function addNote(parent, label) {
         var note = parent.add("statictext", undefined, label, {multiline: true});
@@ -2256,9 +2515,13 @@ function buildPanel(thisObj) {
     }
     function addButton(parent, label, tip, handler) {
         var button = parent.add("button", undefined, label);
-        button.preferredSize = [240, 28];
+        button.preferredSize = [220, 26];
         button.helpTip = tip;
-        button.onClick = handler;
+        button.onClick = function () {
+            var result = handler();
+            feedback.text = result === null ? label + ": canceled or unavailable; see any alert." : typeof result === "number" && label !== "Add Solid" ? label + ": animated " + result + " layer(s)." : label + ": complete.";
+        };
+        actions[label] = {button: button, tab: parent};
         return button;
     }
 }

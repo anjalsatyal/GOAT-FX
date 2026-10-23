@@ -1,3 +1,5 @@
+> Navigation update: Studio controls are now under **Animate → Text Studio**, and the shared library is under **Presets**. See [WORKSPACE.md](WORKSPACE.md) for the embedded illustrative preview and the current host checklist. The engine and exact AE Preview described here are preserved.
+
 # BokaChoda Text Animation Studio
 
 This adds a native ScriptUI **Text Studio** tab to BokaChoda. The existing Comps, Layers and Keyframes tabs keep their implementation. No browser, CEP/UXP bridge, external assets, paid effects or rendered-video substitution is used.

@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const acorn=require('acorn');
 const {makeEnvironment,properties}=require('./ae-mock.cjs');
-const modules=['utils','textCatalog','textStudio','textAnimation','textPresets'];
+const modules=['utils','workspace','textCatalog','textStudio','textAnimation','textPresets'];
 function environment(){const env=makeEnvironment();for(const name of modules)vm.runInContext(fs.readFileSync('src/core/'+name+'.jsx','utf8'),env.context);return env;}
 function options(env,id){const c=env.context;const p=c.tasFindPreset(id);const o=c.tasDefaults();for(const k in p.defaults)o[k]=p.defaults[k];o.preset=id;o.mode=p.modes[0];return o;}
 function expressions(env){for(const comp of env.items)for(const layer of comp._layers)for(const p of properties(layer.groups))if(p.expression){acorn.parse(p.expression,{ecmaVersion:3});new vm.Script(p.expression);}}
@@ -57,9 +57,9 @@ test('grid, cursor, outline, stepped, continuous and highlight variants generate
 test('complete ScriptUI panel constructs; original tabs remain and Studio cards/actions are wired',()=>{
   const {Panel,Window,descendants}=require('./scriptui-mock.cjs');const e=environment();Object.assign(e.context,{Panel,Window,ScriptUI:{newFont:()=>({})}});
   for(const file of ['comps','layers','keyframes'])vm.runInContext(fs.readFileSync('src/core/'+file+'.jsx','utf8'),e.context);
-  vm.runInContext(fs.readFileSync('src/ui/textStudio.jsx','utf8')+fs.readFileSync('src/ui.jsx','utf8'),e.context);
+  vm.runInContext(fs.readFileSync('src/ui/preview.jsx','utf8')+fs.readFileSync('src/ui/workspace.jsx','utf8')+fs.readFileSync('src/ui/textStudio.jsx','utf8')+fs.readFileSync('src/ui.jsx','utf8'),e.context);
   const panel=e.context.buildPanel(new Panel());const all=descendants(panel);
-  for(const tab of ['Comps','Layers','Keyframes','Text Studio'])assert(all.some(c=>c.type==='tab'&&c.text===tab));
+  for(const tab of ['Quick Actions','Layers','Comps','Animate','Presets'])assert(all.some(c=>c.type==='tab'&&c.text===tab));
   for(const action of ['Apply Animation','Create Text','Apply In','Apply Out','Preview','Close Preview','Reset','Save as Preset'])assert.equal(typeof all.find(c=>c.type==='button'&&c.text===action).onClick,'function');
   for(const c of all)if(['button','edittext','dropdownlist','checkbox'].includes(c.type))assert(c.helpTip,'Missing helpTip '+c.text);
   all.find(c=>c.type==='button'&&c.text==='Apply Animation').onClick();assert(e.project.activeItem.numLayers>0,e.alerts.join('\n'));

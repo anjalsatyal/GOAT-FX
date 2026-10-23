@@ -3,17 +3,32 @@ function buildPanel(thisObj) {
     var panel = thisObj instanceof Panel ? thisObj : new Window("palette", "BokaChoda", undefined, {resizeable: true});
     panel.orientation = "column";
     panel.alignChildren = ["fill", "top"];
-    panel.spacing = 10;
-    panel.margins = 12;
-    panel.minimumSize = [300, 300];
+    panel.spacing = 6;
+    panel.margins = 8;
+    panel.minimumSize = [340, 560];
     panel.helpTip = "Create and automate layers in the active composition.";
+    var brand = panel.add("statictext", undefined, "BokaChoda  /  MOTION TOOLS");
+    brand.helpTip = "Native, editable After Effects automation.";
+    var search = panel.add("edittext", undefined, ""); search.helpTip = "Search actions, presets, typography and timing. Select a result to navigate.";
+    var hits = panel.add("dropdownlist"); hits.helpTip = "Search results, grouped by Action, Tool and Preset."; hits.visible = false; hits.maximumSize.height = 0;
+    var live = buildLivePreview(panel); live.box.visible = false; live.box.maximumSize.height = 0;
+    var feedback = panel.add("statictext", undefined, "Ready · Quick Actions uses settings from each tool tab.", {truncate: "end"});
+    feedback.helpTip = "Last action outcome. Errors and skipped-layer details also appear in alerts.";
+    var actions = {};
     var tabs = panel.add("tabbedpanel");
     tabs.alignChildren = ["fill", "fill"];
     tabs.alignment = ["fill", "fill"];
-    tabs.helpTip = "Choose composition, layer or keyframe tools.";
-    var compsTab = addTab("Comps", "Composition tools.");
+    tabs.helpTip = "Quick Actions, Layers, Comps, Animate and Presets.";
+    try { tabs.graphics.font = ScriptUI.newFont(tabs.graphics.font.name, "REGULAR", 10); } catch (tabFontError) {}
+    var quickTab = addTab("Quick Actions", "Your saved shortcuts. Customize below.");
     var layersTab = addTab("Layers", "Create layers in the active composition.");
-    var keyframesTab = addTab("Keyframes", "Animation tools.");
+    var compsTab = addTab("Comps", "Composition tools.");
+    var animateTab = addTab("Animate", "Layer motion and editable text animation.");
+    var presetsTab = addTab("Presets", "Browse the shared text animation library.");
+    var animateSections = animateTab.add("tabbedpanel"); animateSections.alignment = ["fill", "fill"];
+    animateSections.helpTip = "Switch between simple layer keyframes and the full Text Studio.";
+    var keyframesTab = animateSections.add("tab", undefined, "Layer Motion"); keyframesTab.orientation = "column"; keyframesTab.alignChildren = ["fill", "top"]; keyframesTab.spacing = 5; keyframesTab.margins = 8;
+    var studioTab = animateSections.add("tab", undefined, "Text Studio"); studioTab.orientation = "column"; studioTab.alignChildren = ["fill", "top"]; animateSections.selection = studioTab;
     addNote(compsTab, "New composition name");
     var compNameInput = compsTab.add("edittext", undefined, loadSetting("compName", "New Comp"));
     compNameInput.helpTip = "Name for the new composition; remembered after creation.";
@@ -33,22 +48,22 @@ function buildPanel(thisObj) {
     compDurationInput.helpTip = "Positive duration in seconds, at least one frame and at most 10800 seconds. Remembered between sessions.";
     compDurationInput.onChange = function () { rememberCompDuration(compDurationInput.text); };
     addButton(compsTab, "New Composition", "Create a composition from the selected preset and open its viewer.", function () {
-        createComp(compNameInput.text, compDurationInput.text, presetInput.selection.index);
+        return createComp(compNameInput.text, compDurationInput.text, presetInput.selection.index);
     });
     addNote(compsTab, "Pre-composition name");
     var precompNameInput = compsTab.add("edittext", undefined, "Pre-comp");
     precompNameInput.helpTip = "Name of the composition containing every selected layer.";
     addButton(compsTab, "Pre-compose Selected Layers", "Move all selected layers and their attributes into a new composition. Unlock selected layers first.", function () {
-        precomposeSelectedLayers(precompNameInput.text);
+        return precomposeSelectedLayers(precompNameInput.text);
     });
     addButton(compsTab, "Set Work Area to Selection", "Span all selected layer in/out points, including locked layers, clamped to the composition duration.", function () {
-        setWorkAreaToSelectedLayers();
+        return setWorkAreaToSelectedLayers();
     });
     addNote(layersTab, "Text content");
     var textInput = layersTab.add("edittext", undefined, "Hello world");
     textInput.helpTip = "Text to create, visually centered in the active composition.";
     addButton(layersTab, "Add Text Layer", "Create a centered text layer using the text above.", function () {
-        addTextLayer(textInput.text);
+        return addTextLayer(textInput.text);
     });
     var solidColor = getLastSolidColor();
     var solidButton = addButton(layersTab, "Add Solid", "Choose a color for a composition-sized solid. Last color: " + colorToHex(solidColor), function () {
@@ -56,8 +71,9 @@ function buildPanel(thisObj) {
         if (picked !== null && picked !== undefined) {
             solidColor = picked;
             solidButton.helpTip = "Choose a color for a composition-sized solid. Last color: " + colorToHex(solidColor);
-            solidButton.notify("onDraw");
+            if (solidButton.notify) { solidButton.notify("onDraw"); }
         }
+        return picked;
     });
     solidButton.onDraw = function () {
         var graphics = this.graphics;
@@ -67,8 +83,8 @@ function buildPanel(thisObj) {
         graphics.rectPath(10, (this.size.height - 12) / 2, 12, 12);
         graphics.fillPath(brush);
     };
-    addButton(layersTab, "Add Null", "Create a null at the center of the active composition.", function () { addNull(); });
-    addButton(layersTab, "Add Adjustment Layer", "Create a composition-sized adjustment layer.", function () { addAdjustmentLayer(); });
+    addButton(layersTab, "Add Null", "Create a null at the center of the active composition.", function () { return addNull(); });
+    addButton(layersTab, "Add Adjustment Layer", "Create a composition-sized adjustment layer.", function () { return addAdjustmentLayer(); });
     var durationRow = keyframesTab.add("group");
     durationRow.helpTip = "Animation length in seconds.";
     addNote(durationRow, "Duration (seconds)");
@@ -83,10 +99,10 @@ function buildPanel(thisObj) {
     startInput.selection = 0;
     startInput.helpTip = "Layer in-point: Fade Out ends at the out-point. Current time: all actions start at the playhead.";
     addButton(keyframesTab, "Fade In", "Opacity 0 to 100. Replaces keys within the animation interval.", function () {
-        fadeIn(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current");
+        return fadeIn(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current");
     });
     addButton(keyframesTab, "Fade Out", "Opacity 100 to 0. Replaces keys within the animation interval.", function () {
-        fadeOut(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current");
+        return fadeOut(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current");
     });
     var directionRow = keyframesTab.add("group");
     directionRow.helpTip = "Choose the edge from which the layer enters.";
@@ -95,15 +111,45 @@ function buildPanel(thisObj) {
     directionInput.selection = 0;
     directionInput.helpTip = "Slide In supports unparented 2D layers, including separated Position dimensions.";
     addButton(keyframesTab, "Slide In", "Move from off-screen to Position sampled at the playhead. Replaces keys in the interval. Bounds exclude effects.", function () {
-        slideIn(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current", directionInput.selection.text);
+        return slideIn(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current", directionInput.selection.text);
     });
     addButton(keyframesTab, "Pop Scale", "Scale from zero to 115% of current scale, then settle at current scale. Replaces keys in the interval.", function () {
-        popScale(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current");
+        return popScale(durationInput.text, startInput.selection.index === 0 ? "inPoint" : "current");
     });
-    var studioTab = addTab("Text Studio", "Create editable text animation from a library of presets.");
-    buildTextStudio(studioTab, panel);
-    tabs.selection = layersTab;
+    var studio = buildTextStudio(studioTab, panel, presetsTab, live);
+    var previewChoice = keyframesTab.add("dropdownlist", undefined, ["Fade In", "Fade Out", "Slide In", "Pop Scale"]); previewChoice.selection = 0;
+    previewChoice.helpTip = "Choose a layer animation to preview without applying it.";
+    function basicPreview() { live.basic(["fadeIn", "fadeOut", "slide", "pop"][previewChoice.selection.index], previewChoice.selection.text, function () { return durationInput.text; }, function () { return directionInput.selection.text; }); }
+    previewChoice.onChange = directionInput.onChange = basicPreview;
+    durationInput.onChanging = basicPreview;
+    animateSections.onChange = function () { if (animateSections.selection === keyframesTab) { basicPreview(); } else { live.studio(); } };
+    bcBuildDashboard(quickTab, actions, feedback);
+    tabs.selection = quickTab.nav;
+    tabs.onChange = function () {
+        var visible = tabs.selection === animateTab || tabs.selection === presetsTab.nav;
+        live.box.visible = visible; live.box.maximumSize.height = visible ? 280 : 0;
+        live.stop(); panel.layout.layout(true);
+    };
+    var found = [];
+    search.onChanging = function () {
+        found = bcSearch(search.text); hits.removeAll(); var i;
+        for (i = 0; i < found.length; i++) { hits.add("item", found[i].label); }
+        hits.visible = /\S/.test(search.text); hits.maximumSize.height = hits.visible ? 28 : 0;
+        if (!found.length && hits.visible) { hits.add("item", "No matches"); }
+        panel.layout.layout(true);
+    };
+    hits.onChange = function () {
+        if (!hits.selection || !found[hits.selection.index]) { return; }
+        var hit = found[hits.selection.index];
+        if (hit.preset) { studio.select(hit.preset); tabs.selection = presetsTab.nav; }
+        else if (hit.tool) { tabs.selection = animateTab; animateSections.selection = studioTab; studio.navigate(hit.tool); }
+        else { var action = actions[hit.action]; tabs.selection = action.tab === keyframesTab ? animateTab : action.tab.nav;
+            if (action.tab === keyframesTab) { animateSections.selection = keyframesTab; } action.button.active = true; }
+        tabs.onChange();
+    };
+    panel.onClose = function () { live.dispose(); };
     panel.onResizing = panel.onResize = function () { this.layout.resize(); };
+    bcTheme(panel);
     panel.layout.layout(true);
     if (panel instanceof Window) { panel.center(); panel.show(); }
     return panel;
@@ -112,10 +158,11 @@ function buildPanel(thisObj) {
         var tab = tabs.add("tab", undefined, title);
         tab.orientation = "column";
         tab.alignChildren = ["fill", "top"];
-        tab.spacing = 8;
-        tab.margins = 12;
+        tab.spacing = 5;
+        tab.margins = 8;
         tab.helpTip = tip;
-        return tab;
+        if (title !== "Animate") { return bcScroll(tab); }
+        tab.nav = tab; return tab;
     }
     function addNote(parent, label) {
         var note = parent.add("statictext", undefined, label, {multiline: true});
@@ -124,9 +171,13 @@ function buildPanel(thisObj) {
     }
     function addButton(parent, label, tip, handler) {
         var button = parent.add("button", undefined, label);
-        button.preferredSize = [240, 28];
+        button.preferredSize = [220, 26];
         button.helpTip = tip;
-        button.onClick = handler;
+        button.onClick = function () {
+            var result = handler();
+            feedback.text = result === null ? label + ": canceled or unavailable; see any alert." : typeof result === "number" && label !== "Add Solid" ? label + ": animated " + result + " layer(s)." : label + ": complete.";
+        };
+        actions[label] = {button: button, tab: parent};
         return button;
     }
 }

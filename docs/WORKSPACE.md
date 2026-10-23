@@ -1,0 +1,73 @@
+# BokaChoda workspace
+
+## Implemented navigation
+
+| Workspace | Tools |
+|---|---|
+| Quick Actions (home) | Eleven existing actions, using the current inputs in their tool tabs. Customize opens add/remove/up/down controls, with Cancel, Save and Restore Defaults. Order and membership persist under `BokaChoda / workspace.shortcuts`. |
+| Layers | Text input, centered text, solid picker and remembered swatch, null, adjustment. Existing names and label colors remain unchanged. |
+| Comps | Name, all four presets, saved duration, pre-compose name, pre-compose selection, work area from selection. |
+| Animate → Layer Motion | Saved duration, in-point/current-time start, Fade In/Out, directional Slide In, Pop Scale. A separate preview selector inspects these without applying them. |
+| Animate → Text Studio | Text/editor/counts, targets and protection, Motion/advanced timing/style dialog, Type, Apply Animation/Create Text/Apply In/Apply Out/Preview/Close Preview/Reset. |
+| Presets | All 20 presets, search, category and tag/favorite filters, four cards per page, descriptions, compatibility, favorites, save preset, style dialog and Apply Animation. Shares Studio's state rather than copying it. |
+
+Global search updates a results dropdown as you type. Entries say Action, Tool or Preset. Choosing an action navigates to its controls without executing it. Choosing a preset loads its settings and opens Presets. Tool results open Text, Type or Motion, including advanced timing and style controls. Blank searches collapse results; unmatched searches say No matches.
+
+The charcoal treatment uses native ScriptUI controls, native hover/focus behavior, indigo marks on primary buttons and selected preset thumbnails. Long settings pages use a vertical scrollbar. The preview remains visible while moving between Animate and Presets. Native OS controls, font metrics and host theme affect final appearance; this is not a browser-rendered UI.
+
+## Two preview modes
+
+**Live study** is the black canvas shown with Animate and Presets. It defaults to `BokaChoda`, supports multiline sample text, Play/Pause/Replay, a scrubbable timeline and Reset Preview. Sample text is separate from the creation editor and never replaces selected AE text. Changing settings refreshes the study; press Play or Replay to see the updated movement. Studio changes reset to the resting frame; the layer-motion selector initially shows a midpoint.
+
+The canvas uses supported ScriptUI drawing methods and cancelable, one-shot `app.scheduleTask` callbacks at a requested 50 ms interval. Actual repaint rate depends on AE workload. No sleep loop, project items, rendered files, keyframes or undo entries are created by this study. Playback stops after one cycle, on navigation away, Pause, settings changes, replacement of the panel instance, or floating-window close. A docked host may not dispatch close; the outstanding task is still bounded by the preview duration (maximum 60 seconds).
+
+**Preview** under Text Studio is the existing exact animation-generation path: it creates a separate AE comp with native editable text, selectors, expressions, masks and effects. Focus that viewer and press Space or scrub. **Close Preview** removes it and returns to the original comp. Repeated Preview replaces the previous session preview. It uses the Studio editor/selected text, not the study sample. A preview comp saved in a project can survive restarting the panel; delete that clearly named comp manually if needed.
+
+### Fidelity boundaries
+
+The live study is **an animated illustration, not an embedded AE renderer**. It reads the same chosen preset and current controls, but draws separate lightweight motion sketches. The actual 20 preset generators were not rewritten.
+
+- Fade opacity, slide edge, pop scale, reveal order, duration, segmentation, font request, size, fill, alignment, leading and tracking influence the sketch. Font sizes use a miniature-view scale, not composition pixels.
+- All 20 presets have motion sketches: typing, scrambling, tracking spread, peek, alternating split, scale bounce, projected cascade, rolling symbols, wiggle, collage, glitch jitter, sine wave, flicker, wipe/grid, scatter, spherical bend, seeded ink reveal, four-color changes, dispersion and marquee drift.
+- Random sequences, springs, grouping, frame quantization and easing are illustrative, not identical to the engine. Combined entrance/exit compresses both phases into the study cycle; actual exit timing still uses the layer out-point. Offsets, layer limits and composition duration are validated on actual Apply/Preview.
+- Stroke is simulated with offset glyph draws. There is no true glyph outline, rotation, per-character 3D, spatial blur, motion blur, glow, feathered mask, RGB channel echo, physical particle rendering, smooth gradient or accurate box-text wrapping in this canvas. Advanced effect-specific controls are preserved for exact AE output even when the study cannot render them.
+- Fonts can be substituted by ScriptUI; kerning, ligatures, complex-script shaping, selected-layer mixed formatting and effect bounds are not faithfully represented. Selected-layer typography is intentionally not read into the study.
+- Sample rendering is limited to 240 characters and font size to 90 display pixels; project text still supports the existing 3000-character limit. Large/multiline samples can extend beyond the canvas.
+- Static preset thumbnails remain schematic. They are not animated thumbnail players.
+
+Use the exact AE Preview for final judgment. The canvas identifies itself as illustrative, labels its progress approximate, and explains major limitations in its tooltip.
+
+The API investigation used the [ExtendScript graphics reference](https://extendscript.docsforadobe.dev/user-interface-tools/graphic-customization-objects/) for `drawString`, font measurement and drawing helpers, and the [AE Application reference](https://ae-scripting.docsforadobe.dev/general/application/) for scheduling/cancellation. These expose drawing and deferred scripts, not an embedded composition-video control. Adobe links its scripting guide from [Scripts in After Effects](https://helpx.adobe.com/ca/after-effects/desktop/automate-in-after-effects/automate-animation/scripts.html). No undocumented frame export, menu-command IDs, web runtime or new dependency was introduced.
+
+## Safety and code map
+
+Existing engines in `src/core/layers.jsx`, `comps.jsx`, `keyframes.jsx`, `textStudio.jsx`, `textAnimation.jsx` and `textPresets.jsx` are unchanged. All actual actions retain their `runAction` undo/error handling, validation and rollback policies. Simple keyframes overwrite keys only within their interval; Studio retains its protective duplicate/expression policies. Dashboard shortcuts dispatch the same button callbacks, with outcome feedback; no selection bypass exists.
+
+- `src/core/workspace.jsx`: shortcut persistence, validation of stored IDs and search data.
+- `src/ui/workspace.jsx`: dashboard customization, theme and scrolling viewport.
+- `src/ui/preview.jsx`: project-free illustrative drawing, transport and task lifetime.
+- `src/ui/textStudio.jsx`: shared Studio controller and dedicated library wiring.
+- `src/ui.jsx`: shell, five tabs, search, legacy actions and feedback.
+
+## Verification performed
+
+`npm run build`, `npm run lint`, and `npm test` pass: 47 tests. Tests include existing native generator/rollback/expression checks plus dashboard ordering/recovery, customization, search navigation, five-tab construction, handler dispatch, all-preset drawing at multiple progress values, and cancellation/replacement of scheduled preview tasks.
+
+Tests use mocks. They cannot prove actual ScriptUI clipping/repainting, host font rendering, dock closing behavior or AE visual output. No After Effects session was available during implementation.
+
+## After Effects acceptance checklist
+
+1. Run `bash install.sh` (or `sudo bash install.sh` if the application folder needs it), restart AE, open **Window → BokaChoda**. Quick Actions should open with all eleven shortcuts. No `thumb.notify` error should appear.
+2. Dock and resize to approximately 340, 420 and 640 px wide, at 560/700/900 px high. Inspect every tab and the Text/Motion/Type pages. Scroll to the final controls, expand advanced timing, and verify buttons remain reachable. Check native tab labels, preview clipping, and keyboard focus.
+3. Customize: move a shortcut, remove one, add it again, Save, restart the panel and verify order. Test Cancel and Restore Defaults followed by Save. Remove all shortcuts and verify the empty state is recoverable.
+4. Search `Fade`, `Typography`, `Advanced timing`, `bounce`, and an unmatched string. Results should navigate; selecting an action must not modify the project. Search a saved-preset name too.
+5. Create text, solid, null and adjustment via dashboard and Layers. Verify names, colors, center position, solid picker cancellation, and a single Undo per creation. Repeat without an active comp to check clear errors.
+6. Test every comp preset, invalid name/duration, pre-compose with unlocked/locked selections, and work area clamping. Check precomp labels and Undo.
+7. In Animate → Layer Motion, choose each preview option and Play/Pause/Replay/scrub. Change duration and all Slide directions. Apply to ordinary, locked, 3D, parented and already-animated layers; compare with existing skip/overwrite behavior. Fade Out in in-point mode must end at the out-point.
+8. Open Text Studio and verify the canvas displays BokaChoda. Browse each of the 20 presets, Play/Replay, then change sample text to two lines. Change size/fill/alignment/tracking/leading and duration. Confirm Reset Preview restores the sample without changing the creation editor.
+9. Browse Presets while the canvas is visible. Test categories, filters, favorites, page navigation, saved presets, compatibility notes and style controls. Switch back to Animate: the selected preset/settings must match. Apply from both workspaces.
+10. Paste multiline creation text, inspect counts, create styled text, apply Entrance/Exit, and test selected-text duplicate mode. Ensure originals/labels/formatting remain intact and expression replacement still requires opt-in. Test invalid input and rollback.
+11. Use exact **Preview**, focus its AE viewer and press Space. Compare against the illustrative canvas with its documented limitations. Re-preview, Close Preview, and verify no orphan session preview remains and the original comp is unchanged.
+12. Start live playback, Pause, switch to Layers, close/reopen the palette, and reopen the panel while a previous instance was playing. Check for delayed errors or continuing background work. The canvas must never add project items or Undo steps.
+
+Report AE version, dock width/height, preset and exact alert text for any discrepancy.

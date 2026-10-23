@@ -29,7 +29,7 @@ BokaChoda includes layer creation and labels, composition presets/pre-compose/wo
 
 ## Manual After Effects checklist (Steps 2–3)
 
-1. Run `npm run build`, then `bash install.sh`. Restart AE and open the panel from the Window menu. Dock it, resize it and switch among the Comps, Layers, Keyframes and Text Studio tabs. Layers opens by default.
+1. Run `npm run build`, then `bash install.sh`. Restart AE and open the panel from the Window menu. Dock it, resize it and switch among the Quick Actions, Layers, Comps, Animate and Presets tabs. Quick Actions opens by default.
 2. With no active composition (select a footage item or close the composition), click each layer action. Expect a clear “Open or select a composition first” alert and no project changes or color picker.
 3. Create a composition manually, such as 1920×1080, 24 fps, 10 seconds. Enter text and click **Add Text Layer**. Expect one text layer whose visible text is centered. Try blank text: expect an explanatory alert and no added layer.
 4. Click **Add Solid**, choose a color and confirm. Expect a comp-sized solid named `Solid #RRGGBB`, and a matching small swatch on the button. Cancel the picker on a second attempt: expect no new layer and no swatch change. Restart AE and verify the swatch and initial picker color are remembered.
@@ -46,7 +46,7 @@ On first launch, BokaChoda copies the previous panel's solid color, animation du
 
 ## Text Animation Studio
 
-Open **Text Studio** for editable text generation, a searchable 20-preset library, favorites and saved presets, timing/segmentation, typography and isolated previews. Existing tabs remain available.
+Open **Animate → Text Studio** for editable text generation, a searchable 20-preset library, favorites and saved presets, timing/segmentation, typography and isolated previews. The library lives in **Presets** and shares the same settings. Simple keyframes are in **Animate → Layer Motion**.
 
 Read [the Studio guide](docs/TEXT_STUDIO.md) for the full preset implementation table, disclosed compatibility fallbacks, editing model and After Effects acceptance checklist. Visual output still requires host testing.
 
@@ -60,3 +60,7 @@ npm test
 ```
 
 Acorn is a development-only ES3 parser. The shipped panel remains a single dependency-free JSX file. Tests use AE and ScriptUI mocks; they do not run After Effects.
+
+## Redesigned workspace and live study
+
+See [the workspace guide and host test checklist](docs/WORKSPACE.md) for customizable Quick Actions, global search, the five-tab layout, scrolling, and preview controls. The embedded animated canvas is explicitly illustrative; **Preview** in Text Studio still generates a disposable AE composition using the actual engine. Build, ES3 lint and 47 mock tests pass; host rendering and dock layout require manual AE testing.

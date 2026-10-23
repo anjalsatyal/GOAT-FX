@@ -1,5 +1,5 @@
 // Native ScriptUI presentation only. Core modules own validation and AE mutations.
-function buildTextStudio(parent, host) {
+function buildTextStudio(parent, host, libraryTab, preview) {
     var options = tasLoadOptions();
     var controls = {};
     var styleControls = {};
@@ -8,7 +8,7 @@ function buildTextStudio(parent, host) {
     var results = [];
     var updating = false;
     parent.spacing = 7;
-    parent.minimumSize = [310, 490];
+    parent.minimumSize = [280, 0];
     var heading = parent.add("statictext", undefined, "TEXT ANIMATION STUDIO");
     heading.helpTip = "Editable typography, built directly in After Effects.";
     try { heading.graphics.font = ScriptUI.newFont(heading.graphics.font.name, "BOLD", 14); } catch (fontError) { /* Use host font. */ }
@@ -18,13 +18,13 @@ function buildTextStudio(parent, host) {
     sections.alignment = ["fill", "fill"];
     sections.helpTip = "Text, preset library, motion and typography settings.";
     var textTab = tab(sections, "Text");
-    var libraryTab = tab(sections, "Presets");
+    if (!libraryTab) { libraryTab = tab(sections, "Presets"); }
     var motionTab = tab(sections, "Motion");
     var typeTab = tab(sections, "Type");
-    sections.selection = textTab;
+    sections.selection = textTab.nav;
     note(textTab, "Paste text here with Cmd+V. Line breaks are preserved.");
     var editor = textTab.add("edittext", undefined, options.text, {multiline: true, scrolling: true, wantReturn: true});
-    editor.preferredSize = [280, 160]; editor.alignment = ["fill", "fill"];
+    editor.preferredSize = [240, 90]; editor.alignment = ["fill", "fill"];
     editor.helpTip = "Editable multiline text. Use Cmd+V to paste from the clipboard. Maximum 3000 characters per operation.";
     var stats = note(textTab, "");
     editor.onChanging = updateStats;
@@ -37,6 +37,7 @@ function buildTextStudio(parent, host) {
     check(textTab, "Create comp if needed", "newComp", "If no comp is active, create a 1920×1080, 30 fps, 10-second comp for new text.");
     note(textTab, "Selected text keeps its formatting. Type settings apply to new text.");
 
+    var libraryStatus = note(libraryTab, "Shared settings with Animate / Text Studio");
     var search = libraryTab.add("edittext", undefined, "");
     search.helpTip = "Search preset name, category, description and keywords.";
     var filters = row(libraryTab);
@@ -57,8 +58,10 @@ function buildTextStudio(parent, host) {
     var saveName = saveRow.add("edittext", undefined, "My text preset"); saveName.characters = 16;
     saveName.helpTip = "Name for a reusable copy of the current style and timing settings; text itself is not saved.";
     button(saveRow, "Save as Preset", "Save current controls to the user library.", function () {
-        if (tasSaveUserPreset(saveName.text, collect())) { refreshGallery(); status.text = "Saved preset to your library."; }
+        if (tasSaveUserPreset(saveName.text, collect())) { refreshGallery(); status.text = libraryStatus.text = "Saved preset to your library."; }
     });
+    button(libraryTab, "Style-specific controls…", "Edit the shared selected preset settings.", showStyleDialog);
+    button(libraryTab, "Apply Animation", "Apply the shared Studio settings.", function () { execute("apply"); });
     search.onChanging = category.onChange = filter.onChange = function () { page = 0; refreshGallery(); };
 
     var timingRow = row(motionTab);
@@ -114,7 +117,13 @@ function buildTextStudio(parent, host) {
     controls.target.onChange = updateCapabilities;
     syncControls(); updateStats(); refreshGallery(); selectPreset(tasFindPreset(options.preset), false);
 
-    function tab(group, label) { var t = group.add("tab", undefined, label); t.orientation = "column"; t.alignChildren = ["fill", "top"]; t.spacing = 6; t.margins = 9; t.helpTip = label + " settings."; return t; }
+    if (preview) { preview.bind(collect); }
+    return {collect: collect, select: function (p) { selectPreset(p, true); changed(); },
+        navigate: function (name) { sections.selection = (name === "Typography" ? typeTab : name === "Text and selection" ? textTab : motionTab).nav;
+            if (name === "Advanced timing") { advancedToggle.value = true; advancedToggle.onClick(); }
+            if (name === "Style controls") { showStyleDialog(); } }, execute: execute};
+    function changed() { if (preview) { preview.studio(); } }
+    function tab(group, label) { var t = group.add("tab", undefined, label); t.orientation = "column"; t.alignChildren = ["fill", "top"]; t.spacing = 6; t.margins = 9; t.helpTip = label + " settings."; return bcScroll(t); }
     function row(group) { var r = group.add("group"); r.orientation = "row"; r.alignChildren = ["fill", "center"]; r.alignment = ["fill", "top"]; r.spacing = 6; r.helpTip = "Related controls."; return r; }
     function note(group, label) { var n = group.add("statictext", undefined, label, {multiline: true}); n.helpTip = label; return n; }
     function button(group, label, tip, fn) { var b = group.add("button", undefined, label); b.helpTip = tip; b.preferredSize.height = 26; b.alignment = ["fill", "top"]; b.onClick = fn; return b; }
@@ -124,14 +133,15 @@ function buildTextStudio(parent, host) {
         var input = values ? dropdown(r, values, tip) : r.add("edittext", undefined, String(options[key]));
         input.helpTip = tip; input.alignment = ["fill", "center"]; if (!values) { input.characters = 12; }
         (registry || controls)[key] = input;
+        input.onChange = changed; if (!values) { input.onChanging = changed; }
         return input;
     }
-    function check(group, label, key, tip, registry) { var c = group.add("checkbox", undefined, label); c.helpTip = tip; c.value = !!options[key]; (registry || controls)[key] = c; return c; }
+    function check(group, label, key, tip, registry) { var c = group.add("checkbox", undefined, label); c.helpTip = tip; c.value = !!options[key]; (registry || controls)[key] = c; c.onClick = changed; return c; }
     function colorField(group, label, key, registry) {
         var r = row(group); var caption = note(r, label); caption.preferredSize.width = 100;
         var input = r.add("edittext", undefined, String(options[key])); input.characters = 8; input.helpTip = "Six-digit RGB hex color.";
-        (registry || controls)[key] = input;
-        button(r, "Pick", "Open the native color picker.", function () { var color = tasChooseColor(input.text); if (color !== null) { input.text = color; } });
+        (registry || controls)[key] = input; input.onChanging = changed;
+        button(r, "Pick", "Open the native color picker.", function () { var color = tasChooseColor(input.text); if (color !== null) { input.text = color; changed(); } });
     }
     function readControl(c) { if (c.type === "checkbox") { return c.value; } if (c.type === "dropdownlist") { return c.selection ? c.selection.text : ""; } return c.text; }
     function writeControl(c, value) {
@@ -143,14 +153,14 @@ function buildTextStudio(parent, host) {
     function collect() { var key; for (key in controls) { if (controls.hasOwnProperty(key)) { options[key] = readControl(controls[key]); } } options.text = editor.text; return tasCopy(options); }
     function syncControls() { var key; for (key in controls) { if (controls.hasOwnProperty(key)) { writeControl(controls[key], options[key]); } } }
     function updateStats() { var s = tasTextStats(editor.text); stats.text = s.characters + " characters  •  " + s.words + " words  •  " + s.lines + " lines"; }
-    function setTiming(frames) { setControl("units", "Frames"); setControl("duration", frames); }
+    function setTiming(frames) { setControl("units", "Frames"); setControl("duration", frames); changed(); }
     function relayout() { host.layout.layout(true); host.layout.resize(); }
     function execute(kind) {
         var o = collect();
         if (kind === "create") { o.target = "New text"; }
         status.text = "Building editable text…";
         var result = tasApply(o, kind);
-        status.text = result ? result.message : "No animation committed. See the alert for details.";
+        status.text = libraryStatus.text = result ? result.message : "No animation committed. See the alert for details.";
     }
     function selectPreset(p, changeDefaults) {
         if (updating) { return; }
@@ -177,7 +187,7 @@ function buildTextStudio(parent, host) {
         description.text = p.name + " — " + p.description;
         compatibility.text = p.compatibility;
         activePreset.text = "Selected: " + p.name;
-        syncControls(); updateCapabilities(); renderCards();
+        syncControls(); updateCapabilities(); renderCards(); changed();
     }
     function updateCapabilities() {
         var id = options.preset;
@@ -193,6 +203,7 @@ function buildTextStudio(parent, host) {
         controls.duplicate.enabled = controls.replace.enabled = readControl(controls.target) === "Selected text";
         controls.newComp.enabled = readControl(controls.target) === "New text";
         applyInButton.enabled = applyOutButton.enabled = id !== "marquee";
+        changed();
     }
     function refreshGallery() { results = tasFilterPresets(search.text, category.selection.text, filter.selection.text); page = Math.min(page, Math.max(0, Math.ceil(results.length / 4) - 1)); renderCards(); }
     function makeCard(group, slot) {
@@ -228,7 +239,7 @@ function buildTextStudio(parent, host) {
         var background = g.newBrush(g.BrushType.SOLID_COLOR, [0.10, 0.12, 0.15, 1]);
         g.rectPath(0, 0, canvas.size.width, canvas.size.height); g.fillPath(background);
         if (!item) { return; }
-        var accent = g.newBrush(g.BrushType.SOLID_COLOR, item.id === selectedId ? [0.35, 0.88, 0.9, 1] : [0.54, 0.57, 0.68, 1]);
+        var accent = g.newBrush(g.BrushType.SOLID_COLOR, item.id === selectedId ? [0.48, 0.46, 0.95, 1] : [0.54, 0.57, 0.68, 1]);
         var j;
         for (j = 0; j < 5; j++) {
             var x = 5 + j * 7; var y = 12; var height = 13;
@@ -268,6 +279,6 @@ function buildTextStudio(parent, host) {
         var buttons = row(dialog);
         button(buttons, "Cancel", "Discard these style-control edits.", function () { dialog.close(0); });
         button(buttons, "Done", "Use these style settings for the next animation.", function () { dialog.close(1); });
-        if (dialog.show() === 1) { for (key in styleControls) { if (styleControls.hasOwnProperty(key)) { options[key] = readControl(styleControls[key]); } } }
+        if (dialog.show() === 1) { for (key in styleControls) { if (styleControls.hasOwnProperty(key)) { options[key] = readControl(styleControls[key]); } } changed(); }
     }
 }
