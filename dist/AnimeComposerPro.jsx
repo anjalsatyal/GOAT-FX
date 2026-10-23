@@ -601,7 +601,96 @@ function getLastSolidColor() {
 
 
 // Source: src/core/comps.jsx
-// Reserved for Step 4 comp actions, after host testing is confirmed.
+function getCompPresets() {
+    return [
+        {label: "1080p/24", width: 1920, height: 1080, fps: 24},
+        {label: "1080p/30", width: 1920, height: 1080, fps: 30},
+        {label: "9:16 vertical 1080x1920/30", width: 1080, height: 1920, fps: 30},
+        {label: "4K 3840x2160/24", width: 3840, height: 2160, fps: 24}
+    ];
+}
+function validateCompName(value) {
+    var name = String(value).replace(/^\s+|\s+$/g, "");
+    if (!name.length) { throw new Error("Enter a composition name."); }
+    return name;
+}
+function validateCompDuration(value) {
+    var duration = Number(value);
+    if (!isFinite(duration) || duration <= 0 || duration > 10800) {
+        throw new Error("Enter a duration greater than zero and no more than 10800 seconds.");
+    }
+    return duration;
+}
+function getCompDuration() {
+    var duration = Number(loadSetting("compDuration", "10"));
+    return isFinite(duration) && duration > 0 && duration <= 10800 ? duration : 10;
+}
+function rememberCompDuration(value) {
+    return runAction("Set composition duration", function () {
+        var duration = validateCompDuration(value);
+        if (!saveSetting("compDuration", duration)) { throw new Error("The duration could not be saved to preferences."); }
+        return duration;
+    });
+}
+function createComp(name, duration, presetIndex) {
+    return runAction("New Composition", function () {
+        name = validateCompName(name);
+        duration = validateCompDuration(duration);
+        var preset = getCompPresets()[presetIndex];
+        if (!preset) { throw new Error("Choose a composition preset."); }
+        if (duration < 1 / preset.fps) { throw new Error("The composition duration must be at least one frame for the selected preset."); }
+        // Creating a comp does not require an existing active composition.
+        if (!app.project) { throw new Error("Open a project first, then try again."); }
+        var comp = app.project.items.addComp(name, preset.width, preset.height, 1, duration, preset.fps);
+        comp.openInViewer();
+        var nameSaved = saveSetting("compName", name);
+        var durationSaved = saveSetting("compDuration", duration);
+        if (!nameSaved || !durationSaved) { alert("The composition was created, but its defaults could not be saved to preferences.", "Anime Composer Pro"); }
+        return comp;
+    });
+}
+function precomposeSelectedLayers(name) {
+    return runAction("Pre-compose Selected Layers", function () {
+        var comp = getActiveComp();
+        name = validateCompName(name);
+        var selected = comp.selectedLayers;
+        var indices = [];
+        var locked = 0;
+        var i;
+        if (!selected.length) { throw new Error("Select at least one layer to pre-compose."); }
+        // Abort the whole action rather than silently changing the selected set.
+        for (i = 0; i < selected.length; i++) {
+            if (selected[i].locked) { locked++; }
+            indices.push(selected[i].index);
+        }
+        if (locked) { throw new Error("Selection contains " + locked + " locked layer(s). Unlock them before pre-composing. No layers were moved."); }
+        indices.sort(function (a, b) { return a - b; });
+        return comp.layers.precompose(indices, name, true);
+    });
+}
+function setWorkAreaToSelectedLayers() {
+    return runAction("Set Work Area to Selected Layers", function () {
+        var comp = getActiveComp();
+        var selected = comp.selectedLayers;
+        var start = Infinity;
+        var end = -Infinity;
+        var i;
+        if (!selected.length) { throw new Error("Select at least one layer to set the work area."); }
+        // Locked layers are included: this action only changes the comp work area.
+        for (i = 0; i < selected.length; i++) {
+            start = Math.min(start, selected[i].inPoint);
+            end = Math.max(end, selected[i].outPoint);
+        }
+        start = Math.max(0, Math.min(comp.duration, start));
+        end = Math.max(0, Math.min(comp.duration, end));
+        if (end <= start) { throw new Error("The selected layer span does not overlap the composition duration."); }
+        // Keep the intermediate range valid even when the old work area is far away.
+        comp.workAreaStart = 0;
+        comp.workAreaDuration = end - start;
+        comp.workAreaStart = start;
+        return comp;
+    });
+}
 
 
 // Source: src/core/layers.jsx
@@ -825,7 +914,36 @@ function buildPanel(thisObj) {
     var compsTab = addTab("Comps", "Composition tools.");
     var layersTab = addTab("Layers", "Create layers in the active composition.");
     var keyframesTab = addTab("Keyframes", "Animation tools.");
-    addNote(compsTab, "Composition tools coming in Step 4.");
+    addNote(compsTab, "New composition name");
+    var compNameInput = compsTab.add("edittext", undefined, loadSetting("compName", "New Comp"));
+    compNameInput.helpTip = "Name for the new composition; remembered after creation.";
+    var presetInput = compsTab.add("dropdownlist");
+    var compPresets = getCompPresets();
+    var presetIndex;
+    for (presetIndex = 0; presetIndex < compPresets.length; presetIndex++) {
+        presetInput.add("item", compPresets[presetIndex].label);
+    }
+    presetInput.selection = 0;
+    presetInput.helpTip = "Choose composition dimensions and frame rate. All presets use square pixels.";
+    var compDurationRow = compsTab.add("group");
+    compDurationRow.helpTip = "New composition length in seconds.";
+    addNote(compDurationRow, "Duration (seconds)");
+    var compDurationInput = compDurationRow.add("edittext", undefined, String(getCompDuration()));
+    compDurationInput.characters = 7;
+    compDurationInput.helpTip = "Positive duration in seconds, at least one frame and at most 10800 seconds. Remembered between sessions.";
+    compDurationInput.onChange = function () { rememberCompDuration(compDurationInput.text); };
+    addButton(compsTab, "New Composition", "Create a composition from the selected preset and open its viewer.", function () {
+        createComp(compNameInput.text, compDurationInput.text, presetInput.selection.index);
+    });
+    addNote(compsTab, "Pre-composition name");
+    var precompNameInput = compsTab.add("edittext", undefined, "Pre-comp");
+    precompNameInput.helpTip = "Name of the composition containing every selected layer.";
+    addButton(compsTab, "Pre-compose Selected Layers", "Move all selected layers and their attributes into a new composition. Unlock selected layers first.", function () {
+        precomposeSelectedLayers(precompNameInput.text);
+    });
+    addButton(compsTab, "Set Work Area to Selection", "Span all selected layer in/out points, including locked layers, clamped to the composition duration.", function () {
+        setWorkAreaToSelectedLayers();
+    });
     addNote(layersTab, "Text content");
     var textInput = layersTab.add("edittext", undefined, "Hello world");
     textInput.helpTip = "Text to create, visually centered in the active composition.";

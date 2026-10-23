@@ -14,7 +14,36 @@ function buildPanel(thisObj) {
     var compsTab = addTab("Comps", "Composition tools.");
     var layersTab = addTab("Layers", "Create layers in the active composition.");
     var keyframesTab = addTab("Keyframes", "Animation tools.");
-    addNote(compsTab, "Composition tools coming in Step 4.");
+    addNote(compsTab, "New composition name");
+    var compNameInput = compsTab.add("edittext", undefined, loadSetting("compName", "New Comp"));
+    compNameInput.helpTip = "Name for the new composition; remembered after creation.";
+    var presetInput = compsTab.add("dropdownlist");
+    var compPresets = getCompPresets();
+    var presetIndex;
+    for (presetIndex = 0; presetIndex < compPresets.length; presetIndex++) {
+        presetInput.add("item", compPresets[presetIndex].label);
+    }
+    presetInput.selection = 0;
+    presetInput.helpTip = "Choose composition dimensions and frame rate. All presets use square pixels.";
+    var compDurationRow = compsTab.add("group");
+    compDurationRow.helpTip = "New composition length in seconds.";
+    addNote(compDurationRow, "Duration (seconds)");
+    var compDurationInput = compDurationRow.add("edittext", undefined, String(getCompDuration()));
+    compDurationInput.characters = 7;
+    compDurationInput.helpTip = "Positive duration in seconds, at least one frame and at most 10800 seconds. Remembered between sessions.";
+    compDurationInput.onChange = function () { rememberCompDuration(compDurationInput.text); };
+    addButton(compsTab, "New Composition", "Create a composition from the selected preset and open its viewer.", function () {
+        createComp(compNameInput.text, compDurationInput.text, presetInput.selection.index);
+    });
+    addNote(compsTab, "Pre-composition name");
+    var precompNameInput = compsTab.add("edittext", undefined, "Pre-comp");
+    precompNameInput.helpTip = "Name of the composition containing every selected layer.";
+    addButton(compsTab, "Pre-compose Selected Layers", "Move all selected layers and their attributes into a new composition. Unlock selected layers first.", function () {
+        precomposeSelectedLayers(precompNameInput.text);
+    });
+    addButton(compsTab, "Set Work Area to Selection", "Span all selected layer in/out points, including locked layers, clamped to the composition duration.", function () {
+        setWorkAreaToSelectedLayers();
+    });
     addNote(layersTab, "Text content");
     var textInput = layersTab.add("edittext", undefined, "Hello world");
     textInput.helpTip = "Text to create, visually centered in the active composition.";
