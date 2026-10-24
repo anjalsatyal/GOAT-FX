@@ -1,3 +1,5 @@
+> This guide documents the legacy ScriptUI UI. The approved CEP migration is now primary; see [CEP.md](CEP.md) for native browser scrolling and installation.
+
 # BokaChoda workspace
 
 ## Implemented navigation

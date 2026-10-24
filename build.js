@@ -22,3 +22,17 @@ fs.writeFileSync(path.join(root, "dist", "BokaChoda.jsx"), output);
 const legacyFilename = ["Anime", "Composer", "Pro.jsx"].join("");
 fs.rmSync(path.join(root, "dist", legacyFilename), { force: true });
 console.log("Built dist/BokaChoda.jsx (single self-contained file)");
+
+// Ship a separate CEP package; keep the ScriptUI bundle as a fallback.
+const cepDir = path.join(root, "dist", "cep", "BokaChoda");
+fs.mkdirSync(cepDir, { recursive: true });
+fs.cpSync(path.join(root, "cep"), cepDir, { recursive: true });
+const host = inline(path.join(root, "src", "cep", "main.jsx"), []);
+require("acorn").parse(host, { ecmaVersion: 3 });
+fs.writeFileSync(path.join(cepDir, "host.jsx"), host);
+// Reuse the existing illustrative renderer through a browser Canvas adapter.
+const previewSource = fs.readFileSync(path.join(root, "src", "ui", "preview.jsx"), "utf8");
+const advance = previewSource.slice(0, previewSource.indexOf("// Illustrative ScriptUI"));
+const paint = previewSource.slice(previewSource.indexOf("// Shared drawing path"));
+fs.writeFileSync(path.join(cepDir, "preview-engine.js"), advance + "\n" + paint);
+console.log("Built dist/cep/BokaChoda (HTML panel + ES3 host engine)");

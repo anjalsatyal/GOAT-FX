@@ -1,3 +1,20 @@
+# BokaChoda — CEP panel
+
+The primary interface is now **CEP (HTML/CSS)**, with native browser scrolling and the existing ExtendScript animation engine. The older ScriptUI interface is retained as a fallback.
+
+```sh
+npm run build
+bash install.sh
+```
+
+**Run without sudo.** Restart AE, then open **Window → Extensions → BokaChoda** (or Extensions (Legacy)). Close the old **Window → BokaChoda** ScriptUI panel. Installing the new JSX alone will not enable trackpad scrolling.
+
+The installer copies into your user Library and enables CEP 12 unsigned development extensions. This is a local development build, not a signed commercial release. [Read the migration guide, verification results and AE test checklist](docs/CEP.md).
+
+The earlier ScriptUI documentation below is retained for reference. Use `install-scriptui.sh` only if you intentionally want that fallback.
+
+---
+
 # BokaChoda
 
 A dockable ScriptUI automation panel for Adobe After Effects on macOS. This is an ExtendScript panel, with no third-party visual assets.
@@ -11,15 +28,15 @@ cd "/Users/anjalsatyal/CODE/AE PLUGIN"
 npm run build
 ```
 
-No npm dependencies are required. The build expands `src/main.jsx` includes in dependency order into `dist/BokaChoda.jsx`, inside one function scope. Commit the generated distribution alongside source changes. Node build tooling uses modern JavaScript; all shipped panel code uses ES3. The public-domain JSON2 polyfill is vendored from https://github.com/douglascrockford/JSON-js/blob/master/json2.js with its original notice; Studio settings and user presets use the bundled JSON2 polyfill.
+Run `npm ci` to install the development tooling before building a fresh checkout. The legacy build expands `src/main.jsx` includes in dependency order into `dist/BokaChoda.jsx`, inside one function scope. Commit the generated distribution alongside source changes. Node build tooling uses modern JavaScript; the ExtendScript host code uses ES3; the CEP frontend uses browser JavaScript. The public-domain JSON2 polyfill is vendored from https://github.com/douglascrockford/JSON-js/blob/master/json2.js with its original notice; Studio settings and user presets use the bundled JSON2 polyfill.
 
 ## Install
 
 ```sh
-bash install.sh
+bash install-scriptui.sh
 ```
 
-The installer selects the highest application version with a ScriptUI Panels folder under `/Applications/Adobe After Effects*/`. It installs `BokaChoda.jsx` and removes the retired panel file from the same folder to prevent a duplicate Window menu entry. If copying fails with a permissions error, run `sudo bash install.sh`. Restart After Effects and open **Window > BokaChoda** (some versions display the `.jsx` extension). Drag the panel into a dock.
+The installer selects the highest application version with a ScriptUI Panels folder under `/Applications/Adobe After Effects*/`. It installs `BokaChoda.jsx` and removes the retired panel file from the same folder to prevent a duplicate Window menu entry. If copying fails with a permissions error, run `sudo bash install-scriptui.sh`. Restart After Effects and open **Window > BokaChoda** (some versions display the `.jsx` extension). Drag the panel into a dock.
 
 For development, use **File > Scripts > Run Script File** and select `src/main.jsx`; this opens a floating palette. Keep the source tree together for includes to resolve.
 
@@ -29,7 +46,7 @@ BokaChoda includes layer creation and labels, composition presets/pre-compose/wo
 
 ## Manual After Effects checklist (Steps 2–3)
 
-1. Run `npm run build`, then `bash install.sh`. Restart AE and open the panel from the Window menu. Dock it, resize it and switch among the Quick Actions, Layers, Comps, Animate and Presets tabs. Quick Actions opens by default.
+1. Run `npm run build`, then `bash install-scriptui.sh`. Restart AE and open the panel from the Window menu. Dock it, resize it and switch among the Quick Actions, Layers, Comps, Animate and Presets tabs. Quick Actions opens by default.
 2. With no active composition (select a footage item or close the composition), click each layer action. Expect a clear “Open or select a composition first” alert and no project changes or color picker.
 3. Create a composition manually, such as 1920×1080, 24 fps, 10 seconds. Enter text and click **Add Text Layer**. Expect one text layer whose visible text is centered. Try blank text: expect an explanatory alert and no added layer.
 4. Click **Add Solid**, choose a color and confirm. Expect a comp-sized solid named `Solid #RRGGBB`, and a matching small swatch on the button. Cancel the picker on a second attempt: expect no new layer and no swatch change. Restart AE and verify the swatch and initial picker color are remembered.

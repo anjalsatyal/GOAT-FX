@@ -1,0 +1,259 @@
+(function () {
+  'use strict';
+  var data, options, selectedId, workspace = 'Quick Actions', busy = false;
+  var basic = null, scrub = null, pausedProgress = 1;
+  var query = '', category = 'All', filter = 'All';
+  var config = {text: 'Hello world', compName: 'New Comp', compDuration: 10, compPreset: 0, precompName: 'Pre-comp', duration: 0.5, startAt: 'inPoint', direction: 'left'};
+  var labels = {duration:'Duration', units:'Units', phase:'Animation', mode:'Segmentation', direction:'Direction', easing:'Easing', stagger:'Stagger (seconds)', startOffset:'Start offset (seconds)', endOffset:'End offset (seconds)', intensity:'Intensity (%)', seed:'Random seed', motionBlur:'Motion blur', target:'Target', duplicate:'Apply to a duplicate', replace:'Replace touched expressions', newComp:'Create comp if needed', font:'Font (PostScript name)', fontSize:'Font size', bold:'Faux bold', fill:'Fill', stroke:'Stroke', strokeWidth:'Stroke width', tracking:'Tracking', leading:'Leading (0 = auto)', alignment:'Alignment', anchor:'Anchor', box:'Wrap in text box', boxWidth:'Box width', boxHeight:'Box height', distance:'Distance / spread', angle:'Rotation (degrees)', frequency:'Frequency (Hz)', overshoot:'Overshoot (%)', damping:'Damping', depth:'Depth', axis:'Rotation axis', sections:'Section count', trackingFrom:'Tracking start', trackingTo:'Tracking end', softness:'Edge softness', contrast:'Mask contrast', beamWidth:'Highlight width', blur:'Blur amount', cursor:'Blinking cursor', softReveal:'Soft opacity reveal', alphabet:'Scramble alphabet', stepped:'Stepped motion', continuous:'Continuous treatment', rgb:'RGB text echoes', glow:'Glow intensity', outline:'Outline treatment', grid:'Grid reveal', density:'Grid / edge density', highlight:'Highlight pass', colorA:'Color 1', colorB:'Color 2', colorC:'Color 3', colorD:'Color 4', speed:'Speed (px/sec)', spacing:'Copy spacing', repetitions:'Minimum copies', seamless:'Seamless loop'};
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) { var node = document.createElement(tag); if (cls) { node.className = cls; } if (text !== undefined) { node.textContent = text; } return node; }
+  function copy(o) { return JSON.parse(JSON.stringify(o)); }
+  function button(parent, text, fn, primary) { var b = el('button', primary ? 'primary' : '', text); b.type = 'button'; b.addEventListener('click', fn); parent.appendChild(b); return b; }
+  function note(parent, text) { parent.appendChild(el('p', 'muted', text)); }
+  function heading(parent, title, description) { parent.appendChild(el('h1', '', title)); if (description) { note(parent, description); } }
+  function surface(parent, title) { var section = el('section', 'surface'); section.appendChild(el('h3', '', title)); parent.appendChild(section); return section; }
+  function details(parent, title) { var d = el('details'); d.appendChild(el('summary', '', title)); parent.appendChild(d); return d; }
+  function fields(parent) { var f = el('div', 'fields'); parent.appendChild(f); return f; }
+  function feedback(text, error, notices) { $('status').textContent = text; $('status').className = error ? 'error' : 'success'; $('notice-details').hidden = !(notices && notices.length); $('notices').textContent = (notices || []).join('\n\n'); }
+  function activePreset() { return data.catalog.find(function (p) { return p.id === options.preset; }); }
+  function libraryItem(id) { return data.library.find(function (p) { return p.id === id; }); }
+  function choices(key) {
+    var p = activePreset();
+    var choicesByKey = {units:['Seconds','Frames'], phase:p.id === 'marquee' ? ['Loop'] : ['Entrance','Exit','Entrance + Exit'].concat(p.tags.indexOf('Loop') >= 0 ? ['Loop'] : []), mode:p.modes, direction:p.directions, easing:['Smooth','Linear','Snappy'], target:['New text','Selected text'], alignment:['Left','Center','Right'], anchor:['Center','Top left'], axis:['X','Y','Z']};
+    return choicesByKey[key];
+  }
+  function field(parent, key, obj, values, label, onChange) {
+    var wrap = el('label', 'field'), value = obj[key], input;
+    var name = label || labels[key] || key;
+    if (typeof value === 'boolean') { wrap.className = 'check'; input = el('input'); input.type = 'checkbox'; input.checked = value; wrap.appendChild(input); wrap.appendChild(el('span', '', name)); }
+    else {
+      wrap.appendChild(el('span', '', name));
+      if (values) { input = el('select'); values.forEach(function (v) { var item = el('option', '', typeof v === 'object' ? v.label : v); item.value = typeof v === 'object' ? v.value : v; input.appendChild(item); }); input.value = value; }
+      else { input = el('input'); input.type = typeof data.defaults[key] === 'number' && obj === options ? 'number' : 'text'; if (input.type === 'number') { input.step = 'any'; } input.value = value; }
+      wrap.appendChild(input);
+    }
+    input.title = name; input.dataset.key = key;
+    input.addEventListener(values || input.type === 'checkbox' ? 'change' : 'input', function () {
+      obj[key] = input.type === 'checkbox' ? input.checked : input.value;
+      if (obj === options) { basic = null; updateCapabilities(); restartPreview(); }
+      if (onChange) { onChange(); }
+    });
+    parent.appendChild(wrap); return input;
+  }
+  function colorField(parent, key) {
+    var wrap = el('label', 'field'); wrap.appendChild(el('span', '', labels[key])); var row = el('div', 'color-field');
+    var hex = el('input'); hex.type = 'text'; hex.value = options[key]; hex.maxLength = 7; hex.title = 'Six-digit RGB hex';
+    var picker = el('input'); picker.type = 'color'; picker.value = '#' + options[key]; picker.title = labels[key] + ' color';
+    function set(v) { options[key] = v.replace(/^#/, '').toUpperCase(); hex.value = options[key]; if (/^[0-9a-f]{6}$/i.test(options[key])) { picker.value = '#' + options[key]; } basic = null; restartPreview(); }
+    hex.addEventListener('input', function () { set(hex.value); }); picker.addEventListener('input', function () { set(picker.value); });
+    row.appendChild(picker); row.appendChild(hex); wrap.appendChild(row); parent.appendChild(wrap);
+  }
+  function addOptions(parent, keys) { var group = fields(parent); keys.forEach(function (key) { if (/^(fill|stroke|color[A-D])$/.test(key)) { colorField(group, key); } else { field(group, key, options, choices(key)); } }); }
+  function updateCapabilities() {
+    if (!data) { return; }
+    var p = activePreset(), loop = options.phase === 'Loop';
+    var disabled = {duration:loop, units:loop, easing:loop, stagger:loop || options.mode === 'Whole layer', endOffset:options.phase !== 'Entrance + Exit', direction:p.directions.length < 2, intensity:/^(typewriter|wipe|marquee)$/.test(p.id), seed:!/^(decoder|slot|wiggle|ransom|glitch|neon|scatter|ink|evaporate)$/.test(p.id), duplicate:options.target !== 'Selected text', replace:options.target !== 'Selected text', newComp:options.target !== 'New text', softReveal:!!options.cursor, beamWidth:!options.highlight};
+    $('workspace').querySelectorAll('[data-key]').forEach(function (input) { if (input.closest('[data-studio]')) { input.disabled = !!disabled[input.dataset.key]; } });
+    document.querySelectorAll('[data-phase-action]').forEach(function (b) { b.disabled = p.id === 'marquee'; });
+  }
+  function restartPreview() { scrub = null; pausedProgress = 1; if (BokaPreview.playing()) { BokaPreview.play(); } else { BokaPreview.refresh(); } }
+  async function run(command, args, success) {
+    if (busy) { feedback('An After Effects action is still running. Wait for it to finish.', true); return null; }
+    busy = true; document.body.setAttribute('aria-busy', 'true'); feedback('Working in After Effects…');
+    try {
+      var reply = await BokaBridge.call(command, args);
+      if (!reply.ok) { feedback(reply.canceled ? 'Canceled; no change committed.' : reply.error || (reply.notices || [])[0] || 'Action could not finish.', !reply.canceled, reply.notices); return null; }
+      feedback(command === 'action' && typeof reply.value === 'number' ? args.id + ': animated ' + reply.value + ' layer(s).' : success || (reply.value && reply.value.message) || 'Done.', false, reply.notices);
+      if (reply.value && reply.value.solidColor) { data.solidColor = reply.value.solidColor; }
+      return reply.value;
+    } catch (error) { feedback(error.message, true); return null; }
+    finally { busy = false; document.body.removeAttribute('aria-busy'); refreshStatus(); }
+  }
+  async function refreshStatus() {
+    if (busy || !data) { return; }
+    try { var reply = await BokaBridge.call('status'); if (reply.ok) { data.fps = reply.value.fps; $('connection').textContent = reply.value.status; } } catch (error) { $('connection').textContent = error.message; }
+  }
+  async function refreshLibrary() { var reply = await BokaBridge.call('library'); if (reply.ok) { data.library = reply.value; if (workspace === 'Presets') { renderWorkspace(); } } }
+  function actionTab(id) { return /^(Fade|Slide|Pop)/.test(id) ? 'Animate' : /Composition|compose|Work Area/.test(id) ? 'Comps' : 'Layers'; }
+  function action(id) {
+    var a = {id:id, text:config.text, name:id === 'Pre-compose Selected Layers' ? config.precompName : config.compName, duration:/^(Fade|Slide|Pop)/.test(id) ? config.duration : config.compDuration, presetIndex:config.compPreset, startAt:config.startAt, direction:config.direction};
+    return run('action', a, id + ' completed.');
+  }
+  function apply(kind, direct, phase) {
+    var o = copy(options); if (phase) { o.phase = phase; }
+    return run('studio', {options:o, kind:kind, direct:!!direct}, direct ? 'Applied directly to selected text. Undo once to remove.' : undefined);
+  }
+  function selectPreset(item, autoplay) {
+    var text = options.text;
+    if (!item.builtin) { options = Object.assign(copy(data.defaults), copy(item.options)); options.text = text; }
+    else { options.preset = item.id; Object.keys(item.defaults).forEach(function (key) { if (key !== 'duration' && key !== 'stagger') { options[key] = item.defaults[key]; } }); }
+    selectedId = item.id; basic = null;
+    var p = activePreset(); if (p.modes.indexOf(options.mode) < 0) { options.mode = p.modes[0]; }
+    if (p.directions.indexOf(options.direction) < 0) { options.direction = p.directions[0]; }
+    if (choices('phase').indexOf(options.phase) < 0) { options.phase = choices('phase')[0]; }
+    $('preview-name').textContent = item.name;
+    document.querySelectorAll('.preset-card').forEach(function (card) { card.classList.toggle('selected', card.dataset.id === selectedId); });
+    if (workspace === 'Presets') { renderPresetSettings(); }
+    if (workspace === 'Animate') { renderWorkspace(); }
+    scrub = null; if (autoplay) { BokaPreview.play(); } else { BokaPreview.refresh(); }
+  }
+  function studioActions(parent) {
+    var row = el('div', 'actions'); parent.appendChild(row);
+    button(row, 'Apply Animation', function () { apply('apply'); }, true);
+    button(row, 'Create Text', function () { apply('create'); });
+    ['Entrance','Exit'].forEach(function (phase) { var b = button(row, phase === 'Entrance' ? 'Apply In' : 'Apply Out', function () { apply('apply', false, phase); }); b.dataset.phaseAction = phase; });
+    var more = details(parent, 'Exact AE preview & reset');
+    note(more, 'Builds an isolated editable composition. Focus its viewer and press Space to play. Close Preview removes it.');
+    var extra = el('div', 'actions'); more.appendChild(extra);
+    button(extra, 'AE Preview', function () { apply('preview'); });
+    button(extra, 'Close Preview', function () { run('closePreview', {}, 'Preview removed.'); });
+    button(extra, 'Reset Studio', function () { options = copy(data.defaults); selectedId = options.preset; basic = null; renderWorkspace(); restartPreview(); });
+  }
+  function buildStudio(parent) {
+    var section = surface(parent, 'Text animation studio'); section.dataset.studio = 'true';
+    note(section, 'Choose a style in Presets, then edit its timing and typography here.');
+    button(section, 'Browse presets →', function () { navigate('Presets'); });
+    var text = el('textarea'); text.rows = 4; text.value = options.text; text.title = 'Creation text. Line breaks are preserved.'; section.appendChild(text);
+    var count = el('p', 'muted'); section.appendChild(count);
+    function stats() { var t = text.value.replace(/\r\n?/g, '\n'); count.textContent = t.length + ' characters · ' + (t.match(/\S+/g) || []).length + ' words · ' + (t ? t.split('\n').length : 0) + ' lines'; }
+    text.addEventListener('input', function () { options.text = text.value; stats(); }); stats();
+    button(section, 'Clear text', function () { text.value = options.text = ''; stats(); });
+    addOptions(section, ['target']);
+    var safety = details(section, 'Target & protection');
+    addOptions(safety, ['duplicate','replace','newComp']); note(safety, 'Selected text keeps its wording and typography. Double-clicking a preset applies directly, without a duplicate.');
+    var timing = details(section, 'Timing'); timing.open = true; timing.id = 'timing';
+    var speeds = el('div', 'actions'); timing.appendChild(speeds);
+    [['Fast',10],['Standard',20],['Cinematic',40]].forEach(function (v) { button(speeds, v[0], function () { options.units = 'Frames'; options.duration = v[1]; renderWorkspace(); restartPreview(); }); });
+    addOptions(timing, ['duration','units','phase','mode','direction','easing','stagger']);
+    var advanced = details(section, 'Advanced timing'); advanced.id = 'advanced'; addOptions(advanced, ['startOffset','endOffset','intensity','seed','motionBlur']);
+    var type = details(section, 'Typography · new text only'); type.id = 'typography'; addOptions(type, ['font','fontSize','bold','fill','stroke','strokeWidth','tracking','leading','alignment','anchor','box','boxWidth','boxHeight']);
+    var style = details(section, activePreset().name + ' · style controls'); style.id = 'style'; note(style, activePreset().compatibility); addOptions(style, activePreset().controls);
+    studioActions(section);
+  }
+  function buildLayers(parent) {
+    heading(parent, 'Layers', 'Create native layers in the active composition.');
+    var text = surface(parent, 'Text'); field(text, 'text', config, null, 'Text content'); button(text, 'Add Text Layer', function () { action('Add Text Layer'); }, true);
+    var essentials = surface(parent, 'Essentials'), row = el('div', 'actions'); essentials.appendChild(row);
+    ['Add Solid','Add Null','Add Adjustment Layer'].forEach(function (id) { button(row, id, function () { action(id); }); });
+    note(essentials, 'Last solid color: ' + data.solidColor + '. The native picker opens when adding a solid.');
+  }
+  function buildComps(parent) {
+    heading(parent, 'Compositions', 'Create, organize and set your work area.');
+    var section = surface(parent, 'New composition'), group = fields(section);
+    field(group, 'compName', config, null, 'Name'); field(group, 'compPreset', config, data.compPresets.map(function (p,i) { return {label:p.label,value:i}; }), 'Preset'); field(group, 'compDuration', config, null, 'Duration (seconds)');
+    button(section, 'New Composition', function () { action('New Composition'); }, true);
+    var selection = surface(parent, 'Selected layers'); field(selection, 'precompName', config, null, 'Pre-composition name');
+    var row = el('div', 'actions'); selection.appendChild(row); button(row, 'Pre-compose Selected Layers', function () { action('Pre-compose Selected Layers'); }); button(row, 'Set Work Area to Selection', function () { action('Set Work Area to Selection'); });
+  }
+  function buildAnimate(parent) {
+    heading(parent, 'Animate', 'Quick layer motion or fully editable text animation.');
+    var section = surface(parent, 'Layer motion'), group = fields(section);
+    var duration = field(group, 'duration', config, null, 'Duration (seconds)', function () { if (basic) { restartPreview(); } });
+    duration.addEventListener('change', function () { run('duration', {value:config.duration}, 'Duration saved.'); });
+    field(group, 'startAt', config, [{label:'Layer in-point',value:'inPoint'},{label:'Current time',value:'current'}], 'Start at');
+    field(group, 'direction', config, ['left','right','top','bottom'], 'Slide from', restartPreview);
+    var row = el('div', 'actions'); section.appendChild(row);
+    ['Fade In','Fade Out','Slide In','Pop Scale'].forEach(function (id) { button(row, id, function () { action(id); }); });
+    var previews = el('div', 'actions'); section.appendChild(previews);
+    ['Fade In','Fade Out','Slide In','Pop Scale'].forEach(function (id,i) { button(previews, 'Preview ' + id, function () { basic = ['fadeIn','fadeOut','slide','pop'][i]; $('preview-name').textContent = id; scrub = null; BokaPreview.play(); }); });
+    note(section, 'Applies to selected compatible layers; replaces keys inside the interval. In-point Fade Out ends at the out-point.');
+    buildStudio(parent);
+  }
+  function buildQuick(parent) {
+    heading(parent, 'Quick Actions', 'Your tools, one click away. Uses settings from each workspace.');
+    var grid = el('div', 'shortcut-grid'); parent.appendChild(grid);
+    data.shortcuts.forEach(function (id) { button(grid, id, function () { action(id); }); });
+    if (!data.shortcuts.length) { note(grid, 'Add shortcuts below to personalize this page.'); }
+    var edit = details(parent, 'Customize shortcuts');
+    data.shortcuts.forEach(function (id,index) { var row = el('div', 'custom-row'); row.appendChild(el('span', '', id)); edit.appendChild(row);
+      [['↑',-1],['↓',1]].forEach(function (v) { var b = button(row, v[0], function () { var ids = data.shortcuts.slice(), target = index + v[1]; var other = ids[target]; ids[target] = id; ids[index] = other; saveShortcuts(ids); }); b.disabled = index + v[1] < 0 || index + v[1] >= data.shortcuts.length; b.title = v[1] < 0 ? 'Move up' : 'Move down'; b.setAttribute('aria-label', b.title); });
+      button(row, '×', function () { saveShortcuts(data.shortcuts.filter(function (s) { return s !== id; })); }).title = 'Remove shortcut';
+    });
+    var missing = data.actions.filter(function (id) { return data.shortcuts.indexOf(id) < 0; });
+    if (missing.length) { var select = el('select'); missing.forEach(function (id) { select.appendChild(el('option', '', id)); }); edit.appendChild(select); button(edit, 'Add shortcut', function () { saveShortcuts(data.shortcuts.concat(select.value)); }); }
+    button(edit, 'Restore defaults', function () { saveShortcuts(data.actions.slice()); });
+  }
+  async function saveShortcuts(ids) { var saved = await run('shortcuts', {ids:ids}, 'Quick Actions saved.'); if (saved) { data.shortcuts = saved; renderWorkspace(); $('workspace').querySelector('details').open = true; } }
+  function cardOptions(id) {
+    var item = libraryItem(id), o = copy(data.defaults); if (!item) { return o; }
+    if (item.id === selectedId) { return previewOptions(); }
+    Object.assign(o, item.builtin ? item.defaults : item.options); if (item.builtin) { o.preset = item.id; } return normalize(o);
+  }
+  function normalize(o) { Object.keys(data.defaults).forEach(function (k) { if (typeof data.defaults[k] === 'number') { o[k] = isFinite(Number(o[k])) ? Number(o[k]) : data.defaults[k]; } }); o.sections = Math.max(1, o.sections); return o; }
+  function previewOptions() { var o = copy(options); if (basic) { Object.assign(o, {preset:basic,duration:config.duration,units:'Seconds',direction:config.direction,mode:'Whole layer',phase:'Entrance'}); } return normalize(o); }
+  function buildPresets(parent) {
+    heading(parent, 'Text presets', 'Click to loop a preview. Select timeline text, then double-click a card to apply directly.');
+    var tools = el('div', 'library-tools'), search = el('input'); search.type = 'search'; search.placeholder = 'Search text presets…'; search.value = query; search.setAttribute('aria-label','Search presets'); tools.appendChild(search);
+    var tag = el('select'); ['All','Favorites','Entrance','Exit','Loop','Distortion','3D','Minimal'].forEach(function (v) { tag.appendChild(el('option','',v)); }); tag.value = filter; tag.title = 'Filter presets'; tools.appendChild(tag); parent.appendChild(tools);
+    var layout = el('div', 'library'), sidebar = el('aside', 'categories'), grid = el('div', 'preset-grid'); layout.appendChild(sidebar); layout.appendChild(grid); parent.appendChild(layout);
+    var categories = ['All','Clean Typography','Bold Motion','Digital Effects','Cinematic','Creative Loops'];
+    categories.forEach(function (name) { var b = button(sidebar, name, function () { category = name; buildGrid(); Array.from(sidebar.children).forEach(function (child) { child.classList.toggle('selected', child === b); }); }); b.classList.toggle('selected', category === name); });
+    function buildGrid() {
+      grid.textContent = '';
+      var matches = data.library.filter(function (item) { return (category === 'All' || item.category === category) && (filter === 'All' || filter === 'Favorites' && item.favorite || filter !== 'Favorites' && item.tags.indexOf(filter) >= 0) && (item.name+' '+item.description+' '+item.tags).toLowerCase().indexOf(query.toLowerCase()) >= 0; });
+      matches.forEach(function (item) {
+        var card = el('article', 'preset-card'); card.dataset.id = item.id; card.classList.toggle('selected', selectedId === item.id);
+        var preview = button(card, '', function () { selectPreset(item, true); }); preview.className = 'preset-preview'; preview.title = 'Preview ' + item.name + '. Double-click to apply to selected text.'; preview.setAttribute('aria-label', preview.title);
+        var canvas = el('canvas'); canvas.dataset.id = item.id; preview.appendChild(canvas);
+        preview.addEventListener('dblclick', function () { selectPreset(item, true); apply('apply', true); });
+        var title = el('div', 'preset-title'); card.appendChild(title);
+        var name = button(title, item.name, function () { selectPreset(item, true); }); name.className = 'preset-name'; name.title = item.name; name.addEventListener('dblclick', function () { selectPreset(item, true); apply('apply', true); });
+        var star = button(title, item.favorite ? '★' : '☆', async function () { var result = await run('favorite', {id:item.id}, 'Favorite updated.'); if (result) { await refreshLibrary(); } }); star.className = 'favorite'; star.title = 'Toggle favorite for ' + item.name; star.setAttribute('aria-label', star.title);
+        card.appendChild(el('div', 'preset-category', item.category + (item.builtin ? '' : ' · Saved'))); grid.appendChild(card);
+      });
+      if (!matches.length) { grid.appendChild(el('p', 'empty', 'No presets match these filters.')); }
+      BokaPreview.refresh();
+    }
+    search.addEventListener('input', function () { query = search.value; buildGrid(); }); tag.addEventListener('change', function () { filter = tag.value; buildGrid(); }); buildGrid();
+    var settings = el('section'); settings.id = 'preset-settings'; parent.appendChild(settings); renderPresetSettings();
+  }
+  function renderPresetSettings() {
+    var parent = $('preset-settings'); if (!parent) { return; } parent.textContent = ''; parent.dataset.studio = 'true';
+    var item = libraryItem(selectedId) || activePreset(), section = surface(parent, item.name);
+    note(section, item.description); var compatibility = details(section, 'Compatibility & settings'); note(compatibility, item.compatibility); addOptions(compatibility, activePreset().controls);
+    button(section, 'Edit text, timing & typography →', function () { navigate('Animate'); }); studioActions(section);
+    var save = details(section, 'Save this setup as a preset'), name = el('input'); name.value = 'My text preset'; name.maxLength = 60; name.setAttribute('aria-label','Saved preset name'); save.appendChild(name);
+    button(save, 'Save as Preset', async function () { if (await run('savePreset', {name:name.value, options:copy(options)}, 'Preset saved.')) { await refreshLibrary(); } });
+    updateCapabilities();
+  }
+  function renderWorkspace() {
+    if (!data) { return; } var parent = $('workspace'); parent.textContent = '';
+    ({'Quick Actions':buildQuick, Layers:buildLayers, Comps:buildComps, Animate:buildAnimate, Presets:buildPresets})[workspace](parent);
+    $('live').hidden = workspace !== 'Animate' && workspace !== 'Presets'; updateCapabilities(); BokaPreview.refresh();
+  }
+  function navigate(name) {
+    workspace = name; if (name !== 'Animate' && name !== 'Presets') { BokaPreview.pause(); }
+    document.querySelectorAll('#navigation button').forEach(function (b) { if (b.textContent === name) { b.setAttribute('aria-current','page'); } else { b.removeAttribute('aria-current'); } });
+    renderWorkspace(); $('scroll-area').scrollTop = 0;
+  }
+  function searchAll() {
+    var q = $('global-search').value.toLowerCase().trim(), results = $('search-results'); results.textContent = ''; results.hidden = !q; if (!q || !data) { return; }
+    function result(label, fn) { button(results, label, function () { results.hidden = true; $('global-search').value = ''; fn(); }); }
+    data.actions.filter(function (id) { return id.toLowerCase().indexOf(q) >= 0; }).forEach(function (id) { result('Action · ' + id, function () { navigate(actionTab(id)); }); });
+    ['Typography','Timing','Advanced','Style'].filter(function (s) { return s.toLowerCase().indexOf(q) >= 0; }).forEach(function (s) { result('Tool · ' + s, function () { navigate('Animate'); var d = $(s.toLowerCase()); d.open = true; d.scrollIntoView({block:'start'}); }); });
+    data.library.filter(function (p) { return (p.name+' '+p.tags).toLowerCase().indexOf(q) >= 0; }).slice(0,20).forEach(function (p) { result('Preset · ' + p.name, function () { query = ''; category = 'All'; filter = 'All'; navigate('Presets'); selectPreset(p,true); }); });
+    if (!results.children.length) { note(results, 'No matches'); }
+  }
+  async function initialize() {
+    try {
+      var reply = await BokaBridge.call('init'); if (!reply.ok) { throw new Error(reply.error || 'Could not initialize host'); }
+      data = reply.value; options = data.options; selectedId = options.preset;
+      Object.assign(config, {compName:data.compName,compDuration:data.compDuration,duration:data.keyframeDuration});
+      $('connection').textContent = data.status;
+      ['Quick Actions','Layers','Comps','Animate','Presets'].forEach(function (name) { button($('navigation'), name, function () { navigate(name); }); });
+      BokaPreview.bind(function () { return {options:previewOptions(),fps:data.fps,main:$('live-canvas'),sample:$('sample').value,timeline:$('progress'),scrub:scrub,progress:pausedProgress,cardOptions:cardOptions}; });
+      navigate('Quick Actions'); feedback('Ready');
+    } catch (error) { $('connection').textContent = 'After Effects connection unavailable'; feedback(error.message, true); button($('workspace'), 'Retry connection', initialize); }
+  }
+  $('global-search').addEventListener('input', searchAll);
+  $('global-search').addEventListener('keydown', function (e) { if (e.key === 'Escape') { $('search-results').hidden = true; } });
+  $('refresh').addEventListener('click', refreshStatus);
+  $('play').addEventListener('click', function () { scrub = null; BokaPreview.play(); });
+  $('replay').addEventListener('click', function () { scrub = null; BokaPreview.play(); });
+  $('pause').addEventListener('click', function () { pausedProgress = Number($('progress').value) / 100; BokaPreview.pause(); });
+  $('progress').addEventListener('input', function () { BokaPreview.pause(); scrub = Number($('progress').value) / 100; BokaPreview.refresh(); });
+  $('sample').addEventListener('input', function () { BokaPreview.refresh(); });
+  $('reset-preview').addEventListener('click', function () { BokaPreview.pause(); $('sample').value = 'BokaChoda'; scrub = null; pausedProgress = 1; BokaPreview.refresh(); });
+  window.addEventListener('focus', refreshStatus);
+  initialize();
+}());

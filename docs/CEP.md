@@ -1,0 +1,116 @@
+# BokaChoda CEP migration
+
+## Install the new panel
+
+This is the new primary UI. It uses HTML/CSS in Adobe CEP, with the existing native ExtendScript animation engine. The previously installed ScriptUI panel cannot acquire browser scrolling through an update to its JSX file.
+
+From the project folder:
+
+```sh
+npm run build
+bash install.sh
+```
+
+**Do not use sudo.** `install.sh` delegates to `install-cep.sh`, which copies the extension into:
+
+```text
+~/Library/Application Support/Adobe/CEP/extensions/com.bokachoda.panel/
+```
+
+Restart After Effects, close the old ScriptUI panel, and open **Window → Extensions → BokaChoda** (some host versions label the submenu **Extensions (Legacy)**). Dock this new panel. The old **Window → BokaChoda** entry still points to ScriptUI; it is deliberately left available as a fallback.
+
+The installed AE 2026 bundle was inspected read-only and contains CEP **12.0.1.2**. The new manifest requires CEP 12 and allows AE 25 and later; AE 2026 is the intended host-test target. Older hosts without CEP 12 are not supported by this package.
+
+### Unsigned local development build
+
+The installer enables `com.adobe.CSXS.12 / PlayerDebugMode=1` for the current user, as required for an unsigned development extension. It prints that change and preserves the previous value in `.previous-debug-mode` inside the installed extension. Existing installs are moved to a hidden `.bokachoda-backup.*` directory under the CEP extensions folder before replacement.
+
+This is a local development package, **not a signed commercial ZXP**. Commercial distribution still requires signing and real-host acceptance testing. The installer does not modify the AE application folder or delete the legacy ScriptUI panel.
+
+To remove the new UI, close AE and remove only `com.bokachoda.panel` from your user CEP extensions directory. Restore your previous PlayerDebugMode value from `.previous-debug-mode` before deleting that file, if you no longer need unsigned extensions. A blank saved value means the preference was absent and can be removed with `defaults delete com.adobe.CSXS.12 PlayerDebugMode`. If another extension needs development mode, leave it enabled.
+
+The old installer is retained as `install-scriptui.sh`. It still targets the application's ScriptUI Panels folder and may require sudo; it does **not** install the new CEP interface.
+
+## What changed
+
+- Native browser scrolling in one flex-sized, `overflow:auto` content area. No wheel interception, Shift-drag workaround, synthetic smoothing or ScriptUI scroll math. The browser handles trackpad deltas and inertia.
+- Responsive grids and fields, compact wrapped navigation and collapsible advanced sections. The content scrolls even when the dock is short. Tested browser sizes include 240×300, 320×420 and 800×800.
+- Five workspaces: Quick Actions, Layers, Comps, Animate and Presets.
+- Searchable preset grid with a category sidebar on wide panels and category chips on narrow panels; tag/favorites filtering and saved presets remain.
+- Click a preset to loop its preview. Double-click applies directly to currently selected timeline text without duplication. Empty, locked or incompatible selections produce panel feedback; they do not create replacement text.
+- All project mutations still call the existing core handlers and their `runAction` undo wrappers. The bridge converts engine alerts into persistent panel status/details so warnings are not discarded.
+- Existing settings, favorites, saved presets, labels, timing, expression protection, duplicate handling, validation and rollback paths are reused.
+- A separate solid picker still opens through the host. Typography colors use browser color controls with hex inputs.
+- Preview animation runs through `requestAnimationFrame` and pauses when the document is hidden. It makes no AE changes. The same illustrative renderer is adapted to HTML Canvas.
+
+## Feature locations
+
+| Workspace | Included features |
+|---|---|
+| Quick Actions | All 11 shortcuts; add/remove/reorder and restore defaults; shared persisted configuration |
+| Layers | Text content and centered text, solid with remembered color, null, adjustment |
+| Comps | Name, four presets, saved duration, pre-compose name, pre-compose all selected attributes, work area |
+| Animate | Four simple motions, duration, start mode, slide direction and motion previews; full Studio text editor/counts, target/duplicate/expression controls, timing, fast/standard/cinematic, Advanced, Type and preset-specific controls |
+| Presets | All 20 native implementations, search, categories, tags, favorites, saved presets, descriptions and compatibility, style controls, direct double-click apply |
+| Studio actions | Apply Animation, Create Text, Apply In, Apply Out, exact AE Preview, Close Preview, Reset Studio, Save as Preset |
+
+Search results navigate without executing actions. The top refresh button updates active comp/selection; focus and completed operations also refresh it. Native objects never cross the bridge: responses contain only JSON data. Requests are URI-encoded, passed as a quoted argument and dispatched through an explicit command allowlist; text is never evaluated as code.
+
+## Preview fidelity
+
+Canvas playback remains an **illustrative motion sketch**, not an embedded AE composition renderer. Font mapping/shaping, masks, per-character 3D, glow/blur, selected-layer formatting, complex effects, random sequences and easing can differ. The sample field is separate from the creation editor. Cards use `BokaChoda` sample text. Invalid intermediate numeric edits use safe defaults for the sketch, while actual Apply retains strict host validation.
+
+For exact output, expand **Exact AE preview & reset** and use **AE Preview**. It runs the actual generators in a disposable composition; focus that viewer and press Space. **Close Preview** removes it and returns to the source comp. Generated output remains editable native AE text and properties.
+
+## Build and source map
+
+```text
+cep/
+  CSXS/manifest.xml       CEP 12 / AEFT panel declaration
+  index.html             Accessible panel shell
+  styles.css             Native scrolling + responsive layout
+  app.js                 UI and command wiring
+  bridge.js              Queued, encoded evalScript calls
+  preview.js             Browser Canvas adapter and animation transport
+  vendor/                Official Adobe CSInterface.js and license
+src/cep/main.jsx          ES3 host entry + explicit command dispatcher
+src/core/                Existing native engines (unchanged)
+dist/cep/BokaChoda/       Installable extension folder
+```
+
+`npm run build` still creates `dist/BokaChoda.jsx` for the legacy UI and also builds the complete CEP package. The host bundle contains no ScriptUI startup code or includes. The preview sketch is copied from the shared existing renderer at build time. No Node runtime access, remote service, account or CDN is needed by the installed panel.
+
+## Verification
+
+```sh
+npm run build
+npm run lint
+npm test
+npm run test:ui
+```
+
+- **66 Node/mock tests pass**, including 8 CEP bridge tests for serialization, data safety, selection protection, settings, direct apply, undo and preview cleanup.
+- ES3 parsing passes for both host bundles; browser modules parse separately.
+- **Real headless Chrome tests pass** at three sizes, exercising native wheel scrolling, 20 cards, preview transport, double-click through a mocked AE bridge, typography application, preset/global search and dashboard ordering.
+- The UI test uses the installed macOS Chrome by default. Set `BOKACHODA_CHROME` to another Chromium executable if needed. Playwright Core is a development-only dependency; it does not ship in the CEP package.
+- The manifest is well-formed XML and installer shell syntax is checked.
+- No actual AE session or physical trackpad was driven during verification. Chrome tests do not establish that CEP loaded or that every host API works in AE.
+
+## AE acceptance checklist
+
+1. Install **without sudo**, restart AE, open the **Extensions** entry and close the old ScriptUI panel. Confirm Quick Actions and the active-comp status load without a connection error.
+2. Dock into a short panel. Two-finger-scroll over the content and preset cards in both directions, including momentum. Reach the last setting and return to the top. Drag the visible scrollbar too. No Shift key should be required.
+3. Resize narrow/wide and short/tall. Confirm fields remain readable, no horizontal page clipping occurs, the category navigation adapts, and advanced sections remain reachable by scrolling.
+4. Select one unlocked timeline text layer, click a preset once (preview only), then double-click it. Verify the existing layer animates, layer count is unchanged, and Cmd+Z undoes once. Test empty, locked and mixed selections; confirm visible error details.
+5. Test search, category/tag filters, favorite/unfavorite, save a preset, then reload the panel. Existing ScriptUI-saved presets and settings should already appear.
+6. Test creation and undo of text/solid/null/adjustment, all comp presets, pre-compose and work area. Cancel solid picker and verify no layer is added.
+7. Test simple Fade In/Out, directional Slide and Pop, with pre-existing keys and locked layers. Verify interval overwrite/skipped-layer reporting remains intact.
+8. Test multiline Studio creation, counts, all segmentation choices, typography, preset controls, duplicate mode and protected Source Text expressions. Inspect editable AE results and compare with existing engine behavior.
+9. Use AE Preview twice, then Close Preview; verify source comp is unchanged and only the current disposable preview is removed.
+10. Start/pause/scrub/reset illustrative playback. Change settings, select several cards and hide/reopen the panel. Check for host errors and unwanted project mutations.
+
+If the extension is missing, confirm the CEP extension directory, restart AE, check `defaults read com.adobe.CSXS.12 PlayerDebugMode`, and inspect `~/Library/Logs/CSXS/` for load errors. If only the old UI appears, you opened the ScriptUI menu entry.
+
+## References
+
+The manifest, host bridge and local-install approach follow Adobe's [CEP 12 extension cookbook](https://github.com/Adobe-CEP/CEP-Resources/blob/master/CEP_12.x/Documentation/CEP%2012%20HTML%20Extension%20Cookbook.md), [sample manifest](https://github.com/Adobe-CEP/CEP-Resources/blob/master/CEP_12.x/Samples/CEP_HTML_Test_Extension-12.0/CSXS/manifest.xml), and [CSInterface library](https://github.com/Adobe-CEP/CEP-Resources/blob/master/CEP_12.x/CSInterface.js). The accompanying SDK license is included with the vendored library.

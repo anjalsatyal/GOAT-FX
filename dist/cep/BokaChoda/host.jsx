@@ -1,0 +1,1946 @@
+// CEP host entry. The existing engines stay ES3 and run in After Effects.
+(function () {
+
+// Source: src/lib/json2.js
+//  json2.js
+//  2023-05-10
+//  Public Domain.
+//  NO WARRANTY EXPRESSED OR IMPLIED. USE AT YOUR OWN RISK.
+
+//  USE YOUR OWN COPY. IT IS EXTREMELY UNWISE TO LOAD CODE FROM SERVERS YOU DO
+//  NOT CONTROL.
+
+//  This file creates a global JSON object containing two methods: stringify
+//  and parse. This file provides the ES5 JSON capability to ES3 systems.
+//  If a project might run on IE8 or earlier, then this file should be included.
+//  This file does nothing on ES5 systems.
+
+//      JSON.stringify(value, replacer, space)
+//          value       any JavaScript value, usually an object or array.
+//          replacer    an optional parameter that determines how object
+//                      values are stringified for objects. It can be a
+//                      function or an array of strings.
+//          space       an optional parameter that specifies the indentation
+//                      of nested structures. If it is omitted, the text will
+//                      be packed without extra whitespace. If it is a number,
+//                      it will specify the number of spaces to indent at each
+//                      level. If it is a string (such as "\t" or "&nbsp;"),
+//                      it contains the characters used to indent at each level.
+//          This method produces a JSON text from a JavaScript value.
+//          When an object value is found, if the object contains a toJSON
+//          method, its toJSON method will be called and the result will be
+//          stringified. A toJSON method does not serialize: it returns the
+//          value represented by the name/value pair that should be serialized,
+//          or undefined if nothing should be serialized. The toJSON method
+//          will be passed the key associated with the value, and this will be
+//          bound to the value.
+
+//          For example, this would serialize Dates as ISO strings.
+
+//              Date.prototype.toJSON = function (key) {
+//                  function f(n) {
+//                      // Format integers to have at least two digits.
+//                      return (n < 10)
+//                          ? "0" + n
+//                          : n;
+//                  }
+//                  return this.getUTCFullYear()   + "-" +
+//                       f(this.getUTCMonth() + 1) + "-" +
+//                       f(this.getUTCDate())      + "T" +
+//                       f(this.getUTCHours())     + ":" +
+//                       f(this.getUTCMinutes())   + ":" +
+//                       f(this.getUTCSeconds())   + "Z";
+//              };
+
+//          You can provide an optional replacer method. It will be passed the
+//          key and value of each member, with this bound to the containing
+//          object. The value that is returned from your method will be
+//          serialized. If your method returns undefined, then the member will
+//          be excluded from the serialization.
+
+//          If the replacer parameter is an array of strings, then it will be
+//          used to select the members to be serialized. It filters the results
+//          such that only members with keys listed in the replacer array are
+//          stringified.
+
+//          Values that do not have JSON representations, such as undefined or
+//          functions, will not be serialized. Such values in objects will be
+//          dropped; in arrays they will be replaced with null. You can use
+//          a replacer function to replace those with JSON values.
+
+//          JSON.stringify(undefined) returns undefined.
+
+//          The optional space parameter produces a stringification of the
+//          value that is filled with line breaks and indentation to make it
+//          easier to read.
+
+//          If the space parameter is a non-empty string, then that string will
+//          be used for indentation. If the space parameter is a number, then
+//          the indentation will be that many spaces.
+
+//          Example:
+
+//          text = JSON.stringify(["e", {pluribus: "unum"}]);
+//          // text is '["e",{"pluribus":"unum"}]'
+
+//          text = JSON.stringify(["e", {pluribus: "unum"}], null, "\t");
+//          // text is '[\n\t"e",\n\t{\n\t\t"pluribus": "unum"\n\t}\n]'
+
+//          text = JSON.stringify([new Date()], function (key, value) {
+//              return this[key] instanceof Date
+//                  ? "Date(" + this[key] + ")"
+//                  : value;
+//          });
+//          // text is '["Date(---current time---)"]'
+
+//      JSON.parse(text, reviver)
+//          This method parses a JSON text to produce an object or array.
+//          It can throw a SyntaxError exception.
+
+//          The optional reviver parameter is a function that can filter and
+//          transform the results. It receives each of the keys and values,
+//          and its return value is used instead of the original value.
+//          If it returns what it received, then the structure is not modified.
+//          If it returns undefined then the member is deleted.
+
+//          Example:
+
+//          // Parse the text. Values that look like ISO date strings will
+//          // be converted to Date objects.
+
+//          myData = JSON.parse(text, function (key, value) {
+//              var a;
+//              if (typeof value === "string") {
+//                  a =
+//   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2}(?:\.\d*)?)Z$/.exec(value);
+//                  if (a) {
+//                      return new Date(Date.UTC(
+//                         +a[1], +a[2] - 1, +a[3], +a[4], +a[5], +a[6]
+//                      ));
+//                  }
+//                  return value;
+//              }
+//          });
+
+//          myData = JSON.parse(
+//              "[\"Date(09/09/2001)\"]",
+//              function (key, value) {
+//                  var d;
+//                  if (
+//                      typeof value === "string"
+//                      && value.slice(0, 5) === "Date("
+//                      && value.slice(-1) === ")"
+//                  ) {
+//                      d = new Date(value.slice(5, -1));
+//                      if (d) {
+//                          return d;
+//                      }
+//                  }
+//                  return value;
+//              }
+//          );
+
+//  This is a reference implementation. You are free to copy, modify, or
+//  redistribute.
+
+/*jslint
+    eval, for, this
+*/
+
+/*property
+    JSON, apply, call, charCodeAt, getUTCDate, getUTCFullYear, getUTCHours,
+    getUTCMinutes, getUTCMonth, getUTCSeconds, hasOwnProperty, join,
+    lastIndex, length, parse, prototype, push, replace, slice, stringify,
+    test, toJSON, toString, valueOf
+*/
+
+
+// Create a JSON object only if one does not already exist. We create the
+// methods in a closure to avoid creating global variables.
+
+if (typeof JSON !== "object") {
+    JSON = {};
+}
+
+(function () {
+    "use strict";
+
+    var rx_one = /^[\],:{}\s]*$/;
+    var rx_two = /\\(?:["\\\/bfnrt]|u[0-9a-fA-F]{4})/g;
+    var rx_three = /"[^"\\\n\r]*"|true|false|null|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?/g;
+    var rx_four = /(?:^|:|,)(?:\s*\[)+/g;
+    var rx_escapable = /[\\"\u0000-\u001f\u007f-\u009f\u00ad\u0600-\u0604\u070f\u17b4\u17b5\u200c-\u200f\u2028-\u202f\u2060-\u206f\ufeff\ufff0-\uffff]/g;
+    var rx_dangerous = /[\u0000\u00ad\u0600-\u0604\u070f\u17b4\u17b5\u200c-\u200f\u2028-\u202f\u2060-\u206f\ufeff\ufff0-\uffff]/g;
+
+    function f(n) {
+        // Format integers to have at least two digits.
+        return (n < 10)
+            ? "0" + n
+            : n;
+    }
+
+    function this_value() {
+        return this.valueOf();
+    }
+
+    if (typeof Date.prototype.toJSON !== "function") {
+
+        Date.prototype.toJSON = function () {
+
+            return isFinite(this.valueOf())
+                ? (
+                    this.getUTCFullYear()
+                    + "-"
+                    + f(this.getUTCMonth() + 1)
+                    + "-"
+                    + f(this.getUTCDate())
+                    + "T"
+                    + f(this.getUTCHours())
+                    + ":"
+                    + f(this.getUTCMinutes())
+                    + ":"
+                    + f(this.getUTCSeconds())
+                    + "Z"
+                )
+                : null;
+        };
+
+        Boolean.prototype.toJSON = this_value;
+        Number.prototype.toJSON = this_value;
+        String.prototype.toJSON = this_value;
+    }
+
+    var gap;
+    var indent;
+    var meta;
+    var rep;
+
+
+    function quote(string) {
+
+// If the string contains no control characters, no quote characters, and no
+// backslash characters, then we can safely slap some quotes around it.
+// Otherwise we must also replace the offending characters with safe escape
+// sequences.
+
+        rx_escapable.lastIndex = 0;
+        return rx_escapable.test(string)
+            ? "\"" + string.replace(rx_escapable, function (a) {
+                var c = meta[a];
+                return typeof c === "string"
+                    ? c
+                    : "\\u" + ("0000" + a.charCodeAt(0).toString(16)).slice(-4);
+            }) + "\""
+            : "\"" + string + "\"";
+    }
+
+
+    function str(key, holder) {
+
+// Produce a string from holder[key].
+
+        var i;          // The loop counter.
+        var k;          // The member key.
+        var v;          // The member value.
+        var length;
+        var mind = gap;
+        var partial;
+        var value = holder[key];
+
+// If the value has a toJSON method, call it to obtain a replacement value.
+
+        if (
+            value
+            && typeof value === "object"
+            && typeof value.toJSON === "function"
+        ) {
+            value = value.toJSON(key);
+        }
+
+// If we were called with a replacer function, then call the replacer to
+// obtain a replacement value.
+
+        if (typeof rep === "function") {
+            value = rep.call(holder, key, value);
+        }
+
+// What happens next depends on the value's type.
+
+        switch (typeof value) {
+        case "string":
+            return quote(value);
+
+        case "number":
+
+// JSON numbers must be finite. Encode non-finite numbers as null.
+
+            return (isFinite(value))
+                ? String(value)
+                : "null";
+
+        case "boolean":
+        case "null":
+
+// If the value is a boolean or null, convert it to a string. Note:
+// typeof null does not produce "null". The case is included here in
+// the remote chance that this gets fixed someday.
+
+            return String(value);
+
+// If the type is "object", we might be dealing with an object or an array or
+// null.
+
+        case "object":
+
+// Due to a specification blunder in ECMAScript, typeof null is "object",
+// so watch out for that case.
+
+            if (!value) {
+                return "null";
+            }
+
+// Make an array to hold the partial results of stringifying this object value.
+
+            gap += indent;
+            partial = [];
+
+// Is the value an array?
+
+            if (Object.prototype.toString.apply(value) === "[object Array]") {
+
+// The value is an array. Stringify every element. Use null as a placeholder
+// for non-JSON values.
+
+                length = value.length;
+                for (i = 0; i < length; i += 1) {
+                    partial[i] = str(i, value) || "null";
+                }
+
+// Join all of the elements together, separated with commas, and wrap them in
+// brackets.
+
+                v = partial.length === 0
+                    ? "[]"
+                    : gap
+                        ? (
+                            "[\n"
+                            + gap
+                            + partial.join(",\n" + gap)
+                            + "\n"
+                            + mind
+                            + "]"
+                        )
+                        : "[" + partial.join(",") + "]";
+                gap = mind;
+                return v;
+            }
+
+// If the replacer is an array, use it to select the members to be stringified.
+
+            if (rep && typeof rep === "object") {
+                length = rep.length;
+                for (i = 0; i < length; i += 1) {
+                    if (typeof rep[i] === "string") {
+                        k = rep[i];
+                        v = str(k, value);
+                        if (v) {
+                            partial.push(quote(k) + (
+                                (gap)
+                                    ? ": "
+                                    : ":"
+                            ) + v);
+                        }
+                    }
+                }
+            } else {
+
+// Otherwise, iterate through all of the keys in the object.
+
+                for (k in value) {
+                    if (Object.prototype.hasOwnProperty.call(value, k)) {
+                        v = str(k, value);
+                        if (v) {
+                            partial.push(quote(k) + (
+                                (gap)
+                                    ? ": "
+                                    : ":"
+                            ) + v);
+                        }
+                    }
+                }
+            }
+
+// Join all of the member texts together, separated with commas,
+// and wrap them in braces.
+
+            v = partial.length === 0
+                ? "{}"
+                : gap
+                    ? "{\n" + gap + partial.join(",\n" + gap) + "\n" + mind + "}"
+                    : "{" + partial.join(",") + "}";
+            gap = mind;
+            return v;
+        }
+    }
+
+// If the JSON object does not yet have a stringify method, give it one.
+
+    if (typeof JSON.stringify !== "function") {
+        meta = {    // table of character substitutions
+            "\b": "\\b",
+            "\t": "\\t",
+            "\n": "\\n",
+            "\f": "\\f",
+            "\r": "\\r",
+            "\"": "\\\"",
+            "\\": "\\\\"
+        };
+        JSON.stringify = function (value, replacer, space) {
+
+// The stringify method takes a value and an optional replacer, and an optional
+// space parameter, and returns a JSON text. The replacer can be a function
+// that can replace values, or an array of strings that will select the keys.
+// A default replacer method can be provided. Use of the space parameter can
+// produce text that is more easily readable.
+
+            var i;
+            gap = "";
+            indent = "";
+
+// If the space parameter is a number, make an indent string containing that
+// many spaces.
+
+            if (typeof space === "number") {
+                for (i = 0; i < space; i += 1) {
+                    indent += " ";
+                }
+
+// If the space parameter is a string, it will be used as the indent string.
+
+            } else if (typeof space === "string") {
+                indent = space;
+            }
+
+// If there is a replacer, it must be a function or an array.
+// Otherwise, throw an error.
+
+            rep = replacer;
+            if (replacer && typeof replacer !== "function" && (
+                typeof replacer !== "object"
+                || typeof replacer.length !== "number"
+            )) {
+                throw new Error("JSON.stringify");
+            }
+
+// Make a fake root object containing our value under the key of "".
+// Return the result of stringifying the value.
+
+            return str("", {"": value});
+        };
+    }
+
+
+// If the JSON object does not yet have a parse method, give it one.
+
+    if (typeof JSON.parse !== "function") {
+        JSON.parse = function (text, reviver) {
+
+// The parse method takes a text and an optional reviver function, and returns
+// a JavaScript value if the text is a valid JSON text.
+
+            var j;
+
+            function walk(holder, key) {
+
+// The walk method is used to recursively walk the resulting structure so
+// that modifications can be made.
+
+                var k;
+                var v;
+                var value = holder[key];
+                if (value && typeof value === "object") {
+                    for (k in value) {
+                        if (Object.prototype.hasOwnProperty.call(value, k)) {
+                            v = walk(value, k);
+                            if (v !== undefined) {
+                                value[k] = v;
+                            } else {
+                                delete value[k];
+                            }
+                        }
+                    }
+                }
+                return reviver.call(holder, key, value);
+            }
+
+
+// Parsing happens in four stages. In the first stage, we replace certain
+// Unicode characters with escape sequences. JavaScript handles many characters
+// incorrectly, either silently deleting them, or treating them as line endings.
+
+            text = String(text);
+            rx_dangerous.lastIndex = 0;
+            if (rx_dangerous.test(text)) {
+                text = text.replace(rx_dangerous, function (a) {
+                    return (
+                        "\\u"
+                        + ("0000" + a.charCodeAt(0).toString(16)).slice(-4)
+                    );
+                });
+            }
+
+// In the second stage, we run the text against regular expressions that look
+// for non-JSON patterns. We are especially concerned with "()" and "new"
+// because they can cause invocation, and "=" because it can cause mutation.
+// But just to be safe, we want to reject all unexpected forms.
+
+// We split the second stage into 4 regexp operations in order to work around
+// crippling inefficiencies in IE's and Safari's regexp engines. First we
+// replace the JSON backslash pairs with "@" (a non-JSON character). Second, we
+// replace all simple value tokens with "]" characters. Third, we delete all
+// open brackets that follow a colon or comma or that begin the text. Finally,
+// we look to see that the remaining characters are only whitespace or "]" or
+// "," or ":" or "{" or "}". If that is so, then the text is safe for eval.
+
+            if (
+                rx_one.test(
+                    text
+                        .replace(rx_two, "@")
+                        .replace(rx_three, "]")
+                        .replace(rx_four, "")
+                )
+            ) {
+
+// In the third stage we use the eval function to compile the text into a
+// JavaScript structure. The "{" operator is subject to a syntactic ambiguity
+// in JavaScript: it can begin a block or an object literal. We wrap the text
+// in parens to eliminate the ambiguity.
+
+                j = eval("(" + text + ")");
+
+// In the optional fourth stage, we recursively walk the new structure, passing
+// each name/value pair to a reviver function for possible transformation.
+
+                return (typeof reviver === "function")
+                    ? walk({"": j}, "")
+                    : j;
+            }
+
+// If the text is not JSON parseable, then a SyntaxError is thrown.
+
+            throw new SyntaxError("JSON.parse");
+        };
+    }
+}());
+
+    var notices = [];
+    // Keep core alerts visible in the panel's persistent feedback area.
+    function alert(message) { notices.push(String(message)); }
+
+// Source: src/core/utils.jsx
+// AE default labels: text Green, solid Red, null Yellow, adjustment Lavender, precomp Blue.
+var LAYER_LABELS = { text: 9, solid: 1, nullLayer: 2, adjustment: 5, precomp: 8 };
+function applyLabel(layer, key) {
+    try {
+        layer.label = LAYER_LABELS[key];
+    } catch (error) { /* Label assignment must never interrupt an action. */ }
+}
+
+// All project-changing actions share one undo group and clear error reporting.
+function runAction(name, fn) {
+    var started = false;
+    try {
+        app.beginUndoGroup("BokaChoda: " + name);
+        started = true;
+        return fn();
+    } catch (error) {
+        alert(name + " could not finish.\n\n" + error.toString() + "\n\nIf any layers were created, use Edit > Undo to remove them.", "BokaChoda");
+    } finally {
+        if (started) { app.endUndoGroup(); }
+    }
+    return null;
+}
+function getActiveComp() {
+    if (!app.project || !(app.project.activeItem instanceof CompItem)) {
+        throw new Error("Open or select a composition first, then try again.");
+    }
+    return app.project.activeItem;
+}
+function getSelectedLayers(comp) {
+    var selected = comp.selectedLayers;
+    var result = [];
+    var locked = 0;
+    var i;
+    if (!selected.length) { throw new Error("Select at least one layer in the active composition."); }
+    for (i = 0; i < selected.length; i++) {
+        if (selected[i].locked) { locked++; }
+        else { result.push(selected[i]); }
+    }
+    if (!result.length) { throw new Error("All selected layers are locked. Unlock a layer and try again."); }
+    if (locked) { alert("Skipped " + locked + " locked layer(s).", "BokaChoda"); }
+    return result;
+}
+function saveSetting(key, value) {
+    try {
+        app.settings.saveSetting("BokaChoda", key, String(value));
+        return true;
+    } catch (error) { return false; }
+}
+// Copy legacy defaults once, without replacing any BokaChoda preferences.
+var settingsMigrationChecked = false;
+function migrateSettings() {
+    if (settingsMigrationChecked) { return; }
+    try {
+        if (!app.settings.haveSetting("BokaChoda", "legacySettingsMigrated")) {
+            var legacySection = ["Anime", "Composer", "Pro"].join("");
+            var keys = ["solidColor", "keyframeDuration", "compDuration", "compName"];
+            var i;
+            for (i = 0; i < keys.length; i++) {
+                if (!app.settings.haveSetting("BokaChoda", keys[i]) && app.settings.haveSetting(legacySection, keys[i])) {
+                    app.settings.saveSetting("BokaChoda", keys[i], app.settings.getSetting(legacySection, keys[i]));
+                }
+            }
+            app.settings.saveSetting("BokaChoda", "legacySettingsMigrated", "1");
+        }
+        settingsMigrationChecked = true;
+    } catch (error) { /* Retry if preferences become writable; never interrupt an action. */ }
+}
+function loadSetting(key, fallback) {
+    migrateSettings();
+    try {
+        if (app.settings.haveSetting("BokaChoda", key)) {
+            return app.settings.getSetting("BokaChoda", key);
+        }
+    } catch (error) { /* Missing or unavailable preferences use the default. */ }
+    return fallback;
+}
+function colorToRGB(color) {
+    return [((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255];
+}
+function colorToHex(color) {
+    var hex = color.toString(16).toUpperCase();
+    while (hex.length < 6) { hex = "0" + hex; }
+    return "#" + hex;
+}
+function getLastSolidColor() {
+    var color = Number(loadSetting("solidColor", "6724095"));
+    if (!isFinite(color) || color < 0 || color > 16777215 || Math.floor(color) !== color) {
+        return 6724095;
+    }
+    return color;
+}
+
+
+// Source: src/core/comps.jsx
+function getCompPresets() {
+    return [
+        {label: "1080p/24", width: 1920, height: 1080, fps: 24},
+        {label: "1080p/30", width: 1920, height: 1080, fps: 30},
+        {label: "9:16 vertical 1080x1920/30", width: 1080, height: 1920, fps: 30},
+        {label: "4K 3840x2160/24", width: 3840, height: 2160, fps: 24}
+    ];
+}
+function validateCompName(value) {
+    var name = String(value).replace(/^\s+|\s+$/g, "");
+    if (!name.length) { throw new Error("Enter a composition name."); }
+    return name;
+}
+function validateCompDuration(value) {
+    var duration = Number(value);
+    if (!isFinite(duration) || duration <= 0 || duration > 10800) {
+        throw new Error("Enter a duration greater than zero and no more than 10800 seconds.");
+    }
+    return duration;
+}
+function getCompDuration() {
+    var duration = Number(loadSetting("compDuration", "10"));
+    return isFinite(duration) && duration > 0 && duration <= 10800 ? duration : 10;
+}
+function rememberCompDuration(value) {
+    return runAction("Set composition duration", function () {
+        var duration = validateCompDuration(value);
+        if (!saveSetting("compDuration", duration)) { throw new Error("The duration could not be saved to preferences."); }
+        return duration;
+    });
+}
+function createComp(name, duration, presetIndex) {
+    return runAction("New Composition", function () {
+        name = validateCompName(name);
+        duration = validateCompDuration(duration);
+        var preset = getCompPresets()[presetIndex];
+        if (!preset) { throw new Error("Choose a composition preset."); }
+        if (duration < 1 / preset.fps) { throw new Error("The composition duration must be at least one frame for the selected preset."); }
+        // Creating a comp does not require an existing active composition.
+        if (!app.project) { throw new Error("Open a project first, then try again."); }
+        var comp = app.project.items.addComp(name, preset.width, preset.height, 1, duration, preset.fps);
+        comp.openInViewer();
+        var nameSaved = saveSetting("compName", name);
+        var durationSaved = saveSetting("compDuration", duration);
+        if (!nameSaved || !durationSaved) { alert("The composition was created, but its defaults could not be saved to preferences.", "BokaChoda"); }
+        return comp;
+    });
+}
+function precomposeSelectedLayers(name) {
+    return runAction("Pre-compose Selected Layers", function () {
+        var comp = getActiveComp();
+        name = validateCompName(name);
+        var selected = comp.selectedLayers;
+        var indices = [];
+        var locked = 0;
+        var i;
+        if (!selected.length) { throw new Error("Select at least one layer to pre-compose."); }
+        // Abort the whole action rather than silently changing the selected set.
+        for (i = 0; i < selected.length; i++) {
+            if (selected[i].locked) { locked++; }
+            indices.push(selected[i].index);
+        }
+        if (locked) { throw new Error("Selection contains " + locked + " locked layer(s). Unlock them before pre-composing. No layers were moved."); }
+        indices.sort(function (a, b) { return a - b; });
+        var precomp = comp.layers.precompose(indices, name, true);
+        // precompose returns a CompItem; find its new layer by source identity.
+        for (i = 1; i <= comp.numLayers; i++) {
+            if (comp.layer(i).source === precomp) {
+                applyLabel(comp.layer(i), "precomp");
+                break;
+            }
+        }
+        return precomp;
+    });
+}
+function setWorkAreaToSelectedLayers() {
+    return runAction("Set Work Area to Selected Layers", function () {
+        var comp = getActiveComp();
+        var selected = comp.selectedLayers;
+        var start = Infinity;
+        var end = -Infinity;
+        var i;
+        if (!selected.length) { throw new Error("Select at least one layer to set the work area."); }
+        // Locked layers are included: this action only changes the comp work area.
+        for (i = 0; i < selected.length; i++) {
+            start = Math.min(start, selected[i].inPoint);
+            end = Math.max(end, selected[i].outPoint);
+        }
+        start = Math.max(0, Math.min(comp.duration, start));
+        end = Math.max(0, Math.min(comp.duration, end));
+        if (end <= start) { throw new Error("The selected layer span does not overlap the composition duration."); }
+        // Keep the intermediate range valid even when the old work area is far away.
+        comp.workAreaStart = 0;
+        comp.workAreaDuration = end - start;
+        comp.workAreaStart = start;
+        return comp;
+    });
+}
+
+
+// Source: src/core/layers.jsx
+function addTextLayer(text) {
+    return runAction("Add Text Layer", function () {
+        var comp = getActiveComp();
+        if (!text || !/\S/.test(text)) { throw new Error("Enter some text before adding a text layer."); }
+        var layer = comp.layers.addText(text);
+        applyLabel(layer, "text");
+        // Center visible glyph bounds, not just the text insertion point.
+        var bounds = layer.sourceRectAtTime(comp.time, false);
+        var transform = layer.property("ADBE Transform Group");
+        transform.property("ADBE Anchor Point").setValue([bounds.left + bounds.width / 2, bounds.top + bounds.height / 2]);
+        transform.property("ADBE Position").setValue([comp.width / 2, comp.height / 2]);
+        return layer;
+    });
+}
+function addSolid() {
+    return runAction("Add Solid", function () {
+        var comp = getActiveComp();
+        var color = $.colorPicker(getLastSolidColor());
+        if (color === -1) { return null; }
+        var layer = comp.layers.addSolid(colorToRGB(color), "Solid " + colorToHex(color), comp.width, comp.height, comp.pixelAspect, comp.duration);
+        applyLabel(layer, "solid");
+        if (!saveSetting("solidColor", color)) {
+            alert("The solid was created, but its color could not be saved to preferences.", "BokaChoda");
+        }
+        return color;
+    });
+}
+function addNull() {
+    return runAction("Add Null", function () {
+        var comp = getActiveComp();
+        var layer = comp.layers.addNull(comp.duration);
+        applyLabel(layer, "nullLayer");
+        layer.property("ADBE Transform Group").property("ADBE Position").setValue([comp.width / 2, comp.height / 2]);
+        return layer;
+    });
+}
+function addAdjustmentLayer() {
+    return runAction("Add Adjustment Layer", function () {
+        var comp = getActiveComp();
+        var layer = comp.layers.addSolid([1, 1, 1], "Adjustment Layer", comp.width, comp.height, comp.pixelAspect, comp.duration);
+        applyLabel(layer, "adjustment");
+        layer.adjustmentLayer = true;
+        return layer;
+    });
+}
+
+
+// Source: src/core/keyframes.jsx
+// Animation actions replace keys only inside their inclusive time interval.
+function getKeyframeDuration() {
+    var duration = Number(loadSetting("keyframeDuration", "0.5"));
+    return isFinite(duration) && duration > 0 ? duration : 0.5;
+}
+function validateKeyframeDuration(value) {
+    var duration = Number(value);
+    if (!isFinite(duration) || duration <= 0) {
+        throw new Error("Enter a duration greater than zero, in seconds.");
+    }
+    return duration;
+}
+function rememberKeyframeDuration(value) {
+    return runAction("Set animation duration", function () {
+        var duration = validateKeyframeDuration(value);
+        if (!saveSetting("keyframeDuration", duration)) {
+            throw new Error("The duration could not be saved to preferences.");
+        }
+        return duration;
+    });
+}
+function fadeIn(duration, startAt) { return animateSelectedLayers("Fade In", "fadeIn", duration, startAt); }
+function fadeOut(duration, startAt) { return animateSelectedLayers("Fade Out", "fadeOut", duration, startAt); }
+function slideIn(duration, startAt, direction) { return animateSelectedLayers("Slide In", "slide", duration, startAt, direction); }
+function popScale(duration, startAt) { return animateSelectedLayers("Pop Scale", "pop", duration, startAt); }
+
+function animateSelectedLayers(name, type, duration, startAt, direction) {
+    return runAction(name, function () {
+        var comp = getActiveComp();
+        duration = validateKeyframeDuration(duration);
+        var layers = comp.selectedLayers;
+        var locked = 0;
+        var completed = 0;
+        var warnings = [];
+        var i;
+        if (!layers.length) { throw new Error("Select at least one layer in the active composition."); }
+        if (startAt !== "inPoint" && startAt !== "current") { throw new Error("Choose a valid start time."); }
+        if (type === "slide" && direction !== "left" && direction !== "right" && direction !== "top" && direction !== "bottom") {
+            throw new Error("Choose a slide direction.");
+        }
+        if (!saveSetting("keyframeDuration", duration)) { warnings.push("Could not save duration to preferences."); }
+        for (i = 0; i < layers.length; i++) {
+            if (layers[i].locked) { locked++; continue; }
+            try {
+                animateLayer(layers[i], comp, type, duration, startAt, direction);
+                completed++;
+            } catch (error) {
+                warnings.push(layers[i].name + ": " + error.toString());
+            }
+        }
+        if (locked || warnings.length) {
+            alert(name + ": animated " + completed + " layer(s). Skipped " + locked + " locked layer(s)." +
+                (warnings.length ? "\n\n" + warnings.join("\n") + "\n\nIf an unexpected error partially changed a layer, use Edit > Undo." : ""), "BokaChoda");
+        }
+        return completed;
+    });
+}
+function animateLayer(layer, comp, type, duration, startAt, direction) {
+    var start = startAt === "current" ? comp.time : layer.inPoint;
+    if (type === "fadeOut" && startAt === "inPoint") { start = layer.outPoint - duration; }
+    var end = start + duration;
+    if (start < layer.inPoint - 0.0000001 || end > layer.outPoint + 0.0000001) {
+        throw new Error("Skipped: animation must fit between the layer in-point and out-point. Shorten duration or move the playhead.");
+    }
+    var transform = layer.property("ADBE Transform Group");
+    var matchName = type === "slide" ? "ADBE Position" : (type === "pop" ? "ADBE Scale" : "ADBE Opacity");
+    var property = transform ? transform.property(matchName) : null;
+    if (!property || !property.canVaryOverTime) { throw new Error("Skipped: this layer does not support the requested property."); }
+    var properties = [property];
+    var times = [start, end];
+    var values;
+    var current;
+    var i;
+    var j;
+    if (type === "slide") {
+        // Screen edges cannot be mapped reliably to parent/camera space by a simple Position offset.
+        if (layer.parent || layer.threeDLayer) {
+            throw new Error("Skipped: Slide In currently supports unparented 2D layers. Fade and Pop support 3D and parented layers.");
+        }
+        if (property.dimensionsSeparated) {
+            properties = [property.getSeparationFollower(0), property.getSeparationFollower(1)];
+            current = [properties[0].valueAtTime(comp.time, false), properties[1].valueAtTime(comp.time, false)];
+        } else { current = property.valueAtTime(comp.time, false); }
+        values = [getSlideStart(layer, comp, transform, current, direction), current];
+    } else if (type === "pop") {
+        current = property.valueAtTime(comp.time, false);
+        // Preserve every component returned by AE, including Z on 2D Scale.
+        var zero = [];
+        var overshoot = [];
+        for (i = 0; i < current.length; i++) { zero.push(0); overshoot.push(current[i] * 1.15); }
+        times = [start, start + duration * 0.7, end];
+        values = [zero, overshoot, current];
+    } else { values = type === "fadeIn" ? [0, 100] : [100, 0]; }
+    // Validate every component before removing any existing animation.
+    for (i = 0; i < properties.length; i++) {
+        if (!properties[i].canVaryOverTime || properties[i].expressionEnabled) {
+            throw new Error("Skipped: requested property is expression-driven or cannot be animated. Disable its expression first.");
+        }
+    }
+    for (i = 0; i < properties.length; i++) {
+        var componentValues = [];
+        for (j = 0; j < values.length; j++) { componentValues.push(properties.length > 1 ? values[j][i] : values[j]); }
+        writeAnimationKeys(properties[i], times, componentValues);
+    }
+}
+function getSlideStart(layer, comp, transform, current, direction) {
+    var bounds = layer.sourceRectAtTime(comp.time, true);
+    var anchor = transform.property("ADBE Anchor Point").valueAtTime(comp.time, false);
+    var scale = transform.property("ADBE Scale").valueAtTime(comp.time, false);
+    var angle = transform.property("ADBE Rotate Z").valueAtTime(comp.time, false) * Math.PI / 180;
+    var cosine = Math.cos(angle);
+    var sine = Math.sin(angle);
+    var minX = Infinity;
+    var maxX = -Infinity;
+    var minY = Infinity;
+    var maxY = -Infinity;
+    var i;
+    // Rotated, scaled bounds keep the entire source rectangle beyond the chosen edge.
+    for (i = 0; i < 4; i++) {
+        var x = (bounds.left + (i % 2) * bounds.width - anchor[0]) * scale[0] / 100;
+        var y = (bounds.top + (i < 2 ? 0 : bounds.height) - anchor[1]) * scale[1] / 100;
+        var rotatedX = x * cosine - y * sine;
+        var rotatedY = x * sine + y * cosine;
+        minX = Math.min(minX, rotatedX); maxX = Math.max(maxX, rotatedX);
+        minY = Math.min(minY, rotatedY); maxY = Math.max(maxY, rotatedY);
+    }
+    var result = [current[0], current[1]];
+    if (direction === "left") { result[0] = -maxX - 1; }
+    if (direction === "right") { result[0] = comp.width - minX + 1; }
+    if (direction === "top") { result[1] = -maxY - 1; }
+    if (direction === "bottom") { result[1] = comp.height - minY + 1; }
+    return result;
+}
+function writeAnimationKeys(property, times, values) {
+    var i;
+    var j;
+    for (i = property.numKeys; i >= 1; i--) {
+        if (property.keyTime(i) >= times[0] - 0.0000001 && property.keyTime(i) <= times[times.length - 1] + 0.0000001) {
+            property.removeKey(i);
+        }
+    }
+    for (i = 0; i < times.length; i++) { property.setValueAtTime(times[i], values[i]); }
+    for (i = 0; i < times.length; i++) {
+        var index = property.nearestKeyIndex(times[i]);
+        var spatial = property.propertyValueType === PropertyValueType.TwoD_SPATIAL || property.propertyValueType === PropertyValueType.ThreeD_SPATIAL;
+        var count = !spatial && values[i] instanceof Array ? values[i].length : 1;
+        // Keys already exist; optional interpolation must not turn success into failure.
+        try {
+            property.setInterpolationTypeAtKey(index, KeyframeInterpolationType.BEZIER, KeyframeInterpolationType.BEZIER);
+        } catch (interpolationError) { /* Keep the host's interpolation fallback. */ }
+        try {
+            var easeIn = [];
+            var easeOut = [];
+            for (j = 0; j < count; j++) { easeIn.push(new KeyframeEase(0, 33.333)); easeOut.push(new KeyframeEase(0, 33.333)); }
+            property.setTemporalEaseAtKey(index, easeIn, easeOut);
+        } catch (easeError) { /* Keep the created keys even if easing is unavailable. */ }
+        if (spatial) {
+            try {
+                property.setSpatialAutoBezierAtKey(index, false);
+            } catch (spatialError) { /* Spatial smoothing is optional. */ }
+            // A simple slide does not need custom spatial tangents.
+        }
+    }
+}
+
+
+// Source: src/core/textCatalog.jsx
+// Data-only catalog. All renderers live in textPresets.jsx.
+var TAS_PREFIX = "BokaChoda Text / ";
+var TAS_MARKER = "[BokaChoda Text Studio v1]";
+function tasPreset(id, name, category, description, modes, tags, defaults, controls, preview, compatibility) {
+    return {id: id, name: name, category: category, description: description, modes: modes,
+        tags: tags, defaults: defaults, controls: controls, preview: preview, compatibility: compatibility || "Native editable text animators.", builtin: true};
+}
+function tasCatalog() {
+    var all = ["Characters", "Words", "Lines", "Paragraphs", "Whole layer"];
+    return [
+        tasPreset("typewriter", "Typewriter Reveal", "Clean Typography", "Crisp sequential typing with punctuation intact.", all, "Entrance Exit Minimal", {duration: 0.8, stagger: 0.025}, ["cursor", "softReveal"], "type", "Native range selector; cursor uses an editable Source Text expression. Cursor cannot preserve mixed character styling on older AE versions."),
+        tasPreset("decoder", "Decoder / Digital Scramble", "Clean Typography", "Seeded symbols resolve into the original wording.", ["Characters", "Words"], "Entrance Exit Distortion", {frequency: 18}, ["frequency", "alphabet"], "scramble", "Source Text expression leaves underlying text intact. Mixed character styling may become uniform during scrambling."),
+        tasPreset("tracking", "Tracking Expansion", "Clean Typography", "Letter spacing, a soft drift and opacity settle together.", all, "Entrance Exit Minimal", {trackingFrom: -35, trackingTo: 0}, ["trackingFrom", "trackingTo", "distance"], "tracking"),
+        tasPreset("mask", "Mask Reveal / Peek Up", "Clean Typography", "Typography rises through a fitted clipping mask.", all, "Entrance Exit Minimal", {distance: 90}, ["distance", "softness", "blur"], "mask", "Native text animator plus fitted mask. Existing masks are preserved. Effect extents can exceed text bounds."),
+        tasPreset("split", "Split Title Reveal", "Clean Typography", "Alternating sections enter from opposing sides.", ["Characters", "Words", "Lines", "Paragraphs"], "Entrance Exit", {distance: 140, sections: 2}, ["distance", "sections"], "split"),
+        tasPreset("bounce", "Elastic Pop / Bounce", "Bold Motion", "A damped scale spring settles into the original size.", all, "Entrance Exit", {overshoot: 25, damping: 5}, ["overshoot", "damping", "distance"], "bounce"),
+        tasPreset("cascade", "Cascade 3D Rotation", "Bold Motion", "Characters rotate through depth in a timed cascade.", all, "Entrance Exit 3D", {angle: 85, depth: 120, axis: "Y"}, ["axis", "angle", "depth"], "rotate", "Per-character 3D X/Y/Z when supported; explicitly reported Z-rotation fallback otherwise."),
+        tasPreset("slot", "Slot Machine Flip", "Bold Motion", "Rolling glyphs settle on the correct letters and numbers.", ["Characters", "Words"], "Entrance Exit", {frequency: 14, distance: 70}, ["frequency", "distance"], "slot", "Source Text cycling plus per-character vertical rolling. Underlying text remains editable; mixed styling may become uniform while cycling."),
+        tasPreset("wiggle", "Hand-Drawn Wiggle", "Bold Motion", "Seeded position, rotation and scale with optional stepped motion.", all, "Entrance Exit Loop", {frequency: 3, distance: 5, angle: 3, continuous: true}, ["frequency", "distance", "angle", "stepped", "continuous"], "wiggle"),
+        tasPreset("ransom", "Ransom Note / Mixed Typography", "Bold Motion", "Deterministic offset, rotation and scale collage.", ["Characters", "Words"], "Entrance Exit", {distance: 80, angle: 25}, ["distance", "angle"], "ransom", "Consistent-font mode preserves installed typography; randomized transforms provide the collage treatment without missing-font dependencies."),
+        tasPreset("glitch", "Glitch / RGB Split", "Digital Effects", "Stepped digital jitter with optional colored ghost channels.", all, "Entrance Exit Loop Distortion", {frequency: 12, distance: 24, rgb: true}, ["frequency", "distance", "rgb", "continuous"], "glitch", "RGB separation uses two editable colored text echoes, not channel extraction. No third-party plugins."),
+        tasPreset("wave", "Wavy / Turbulent Displacement", "Digital Effects", "A traveling sine deformation resolves to clean text.", all, "Entrance Exit Loop Distortion", {frequency: 2, distance: 35}, ["frequency", "distance", "continuous"], "wave", "Native per-character traveling wave; a typography deformation, not pixel-level turbulence."),
+        tasPreset("neon", "Neon Glow / Flicker", "Digital Effects", "A seeded electrical startup with a persistent glow.", ["Whole layer"], "Entrance Exit Loop", {frequency: 15, glow: 1.8, continuous: true}, ["frequency", "glow", "colorA", "outline", "continuous"], "neon", "Built-in Glow checked at runtime; missing Glow falls back to a blurred editable text halo. Outline requires a stroke on selected text; New text enables it automatically."),
+        tasPreset("wipe", "Light Wipe / Grid Reveal", "Digital Effects", "A soft directional wipe or staggered block reveal.", ["Whole layer"], "Entrance Exit Minimal", {softness: 25, grid: false, density: 8}, ["softness", "grid", "density", "highlight", "beamWidth"], "wipe", "Procedural animated masks. Optional highlight uses an editable bright text pass."),
+        tasPreset("scatter", "Particle Scatter / Reassemble", "Digital Effects", "Seeded glyph fragments scatter and reassemble.", ["Characters", "Words"], "Entrance Exit Distortion", {distance: 240, angle: 100}, ["distance", "angle", "blur"], "scatter", "Deterministic editable glyph-scatter fallback, not a particle simulation. No particle plugin required."),
+        tasPreset("sphere", "3D Sphere / Twist", "Cinematic", "Spherical distortion or a flowing typographic twist.", ["Whole layer", "Characters"], "Entrance Exit 3D Distortion", {angle: 120, distance: 55, frequency: 1}, ["angle", "distance", "frequency"], "sphere", "Built-in Spherize when available (2D spherical distortion, not a lit 3D sphere). Otherwise a clearly reported 2D glyph-twist fallback."),
+        tasPreset("ink", "Ink / Luma Matte Reveal", "Cinematic", "An organic, seeded ink edge grows across the text.", ["Whole layer"], "Entrance Exit Distortion", {softness: 12, density: 12}, ["softness", "density", "contrast"], "ink", "Asset-free procedural alpha-mask ink fallback; no external luma footage or watercolor simulation."),
+        tasPreset("aurora", "Aurora / Gradient Morph", "Cinematic", "Four-color typography with drifting gradient anchors.", ["Whole layer"], "Entrance Exit Loop", {frequency: 0.3, continuous: true}, ["colorA", "colorB", "colorC", "colorD", "frequency", "continuous"], "gradient", "Built-in 4-Color Gradient when available; native per-character color flow fallback if unavailable."),
+        tasPreset("evaporate", "Evaporate / Motion Blur Exit", "Cinematic", "Glyphs drift, soften and disperse into transparency.", all, "Entrance Exit Distortion", {phase: "Exit", distance: 110, blur: 18}, ["distance", "blur", "angle"], "evaporate"),
+        tasPreset("marquee", "Conveyor / Marquee", "Creative Loops", "Repeated editable text moves in a continuous strip.", ["Whole layer"], "Loop", {phase: "Loop", speed: 180, spacing: 60, repetitions: 3, seamless: true}, ["speed", "spacing", "repetitions", "seamless"], "marquee", "Repeats one-line text as editable copies. Multiline, parented or 3D source layers are rejected for reliable tiling; maximum 40 copies.")
+    ];
+}
+function tasFindPreset(id) {
+    var presets = tasCatalog();
+    var i;
+    for (i = 0; i < presets.length; i++) { if (presets[i].id === id) { return presets[i]; } }
+    throw new Error("Unknown text preset. Select a built-in preset again.");
+}
+function tasDefaults() {
+    return {preset: "typewriter", mode: "Characters", duration: 0.8, units: "Seconds", phase: "Entrance", direction: "Forward",
+        easing: "Smooth", stagger: 0.025, startOffset: 0, endOffset: 0, intensity: 100, seed: 1, motionBlur: true,
+        target: "New text", duplicate: true, replace: false, newComp: false, text: "Make every word move.",
+        font: "", fontSize: 80, bold: false, fill: "FFFFFF", stroke: "000000", strokeWidth: 0, tracking: 0, leading: 0,
+        alignment: "Center", anchor: "Center", box: false, boxWidth: 1000, boxHeight: 500,
+        distance: 70, angle: 25, frequency: 3, overshoot: 25, damping: 5, depth: 120, axis: "Y", sections: 2,
+        trackingFrom: -35, trackingTo: 0, softness: 12, contrast: 1, beamWidth: 60, blur: 0, cursor: false, softReveal: false,
+        alphabet: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%", stepped: false, continuous: false,
+        rgb: true, glow: 1.8, outline: false, grid: false, density: 8, highlight: false,
+        colorA: "5CE1E6", colorB: "B168FF", colorC: "FF88C2", colorD: "FFD166", speed: 180, spacing: 60, repetitions: 3, seamless: true};
+}
+function tasCopy(object) { return JSON.parse(JSON.stringify(object)); }
+function tasLoadOptions() {
+    var defaults = tasDefaults();
+    var key;
+    for (key in defaults) {
+        if (defaults.hasOwnProperty(key) && key !== "text") {
+            try {
+                var loaded = JSON.parse(loadSetting("tas." + key, JSON.stringify(defaults[key])));
+                if (typeof defaults[key] === "number" && loaded !== null && String(loaded).length && isFinite(Number(loaded))) { defaults[key] = Number(loaded); }
+                else if (typeof loaded === typeof defaults[key] && loaded !== null) { defaults[key] = loaded; }
+            } catch (error) { /* Retain default. */ }
+        }
+    }
+    try {
+        var preset = tasFindPreset(defaults.preset);
+        if (!tasContains(preset.modes, defaults.mode)) { defaults.mode = preset.modes[0]; }
+    } catch (presetError) { defaults.preset = "typewriter"; defaults.mode = "Characters"; }
+    return defaults;
+}
+function tasSaveOptions(options) {
+    var key;
+    for (key in options) { if (options.hasOwnProperty(key) && key !== "text") { saveSetting("tas." + key, JSON.stringify(options[key])); } }
+}
+function tasFavorites() {
+    try { var favorites = JSON.parse(loadSetting("tas.favorites", "[]")); return favorites instanceof Array ? favorites : []; } catch (error) { return []; }
+}
+function tasContains(list, value) { var i; for (i = 0; i < list.length; i++) { if (list[i] === value) { return true; } } return false; }
+function tasToggleFavorite(id) {
+    var favorites = tasFavorites();
+    var next = [];
+    var i;
+    for (i = 0; i < favorites.length; i++) { if (favorites[i] !== id) { next.push(favorites[i]); } }
+    if (!tasContains(favorites, id)) { next.push(id); }
+    if (!saveSetting("tas.favorites", JSON.stringify(next))) { throw new Error("Could not save favorites."); }
+}
+function tasUserPresets() {
+    var result = [];
+    var count = Number(loadSetting("tas.user.count", "0"));
+    var i;
+    for (i = 0; i < Math.min(count, 30); i++) {
+        try {
+            var json = loadSetting("tas.user." + i + ".a", "") + loadSetting("tas.user." + i + ".b", "");
+            var item = JSON.parse(json);
+            tasFindPreset(item.options.preset);
+            result.push(item);
+        } catch (error) { /* Ignore a damaged saved preset. */ }
+    }
+    return result;
+}
+function tasSaveUserPreset(name, options) {
+    return runAction("Save Text Preset", function () {
+        name = String(name).replace(/^\s+|\s+$/g, "");
+        if (!name || name.length > 60) { throw new Error("Enter a preset name of 1–60 characters."); }
+        var list = tasUserPresets();
+        if (list.length >= 30) { throw new Error("The 30 saved-preset limit is reached. Reuse an existing preset or reset the saved library in preferences."); }
+        var copy = tasCopy(options);
+        delete copy.text;
+        var encoded = JSON.stringify({name: name, options: copy});
+        if (encoded.length > 2800) { throw new Error("Preset settings are too large to save."); }
+        var key = "tas.user." + list.length;
+        if (!saveSetting(key + ".a", encoded.substr(0, 1400)) || !saveSetting(key + ".b", encoded.substr(1400)) ||
+            !saveSetting("tas.user.count", list.length + 1)) { throw new Error("Could not save the preset to preferences."); }
+        return true;
+    });
+}
+function tasFilterPresets(query, category, filter) {
+    var presets = tasCatalog();
+    var saved = tasUserPresets();
+    var favorites = tasFavorites();
+    var i;
+    for (i = 0; i < saved.length; i++) {
+        var custom = tasCopy(tasFindPreset(saved[i].options.preset));
+        custom.id = "user:" + i; custom.name = saved[i].name; custom.builtin = false; custom.options = saved[i].options;
+        presets.push(custom);
+    }
+    var result = [];
+    query = String(query).toLowerCase();
+    for (i = 0; i < presets.length; i++) {
+        var p = presets[i];
+        var searchable = (p.name + " " + p.category + " " + p.description + " " + p.tags).toLowerCase();
+        if (searchable.indexOf(query) < 0 || (category !== "All" && p.category !== category)) { continue; }
+        if (filter === "Favorites" && !tasContains(favorites, p.id)) { continue; }
+        if (filter !== "All" && filter !== "Favorites" && p.tags.indexOf(filter) < 0) { continue; }
+        p.favorite = tasContains(favorites, p.id); result.push(p);
+    }
+    return result;
+}
+function tasTextStats(text) {
+    text = String(text).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    var words = text.match(/\S+/g);
+    return {characters: text.length, words: words ? words.length : 0, lines: text.length ? text.split("\n").length : 0};
+}
+function tasFavoriteAction(id) { return runAction("Favorite Text Preset", function () { tasToggleFavorite(id); return true; }); }
+function tasChooseColor(hex) {
+    return runAction("Choose Text Color", function () {
+        tasColor(hex);
+        var chosen = $.colorPicker(parseInt(String(hex).replace(/^#/, ""), 16));
+        return chosen < 0 ? null : colorToHex(chosen).substr(1);
+    });
+}
+function tasDirections(id) {
+    if (id === "typewriter" || id === "decoder" || id === "aurora") { return ["Forward", "Reverse"]; }
+    if (id === "slot") { return ["Top", "Bottom"]; }
+    if (id === "marquee") { return ["Left", "Right", "Top", "Bottom"]; }
+    if (id === "neon" || id === "wiggle" || id === "ransom" || id === "glitch") { return ["Forward"]; }
+    if (id === "scatter" || id === "evaporate") { return ["Top", "Bottom", "Left", "Right", "Outward", "Inward"]; }
+    return ["Forward", "Reverse", "Left", "Right", "Top", "Bottom"];
+}
+
+
+// Source: src/core/textStudio.jsx
+// Studio orchestration. No ScriptUI objects belong in this module.
+var tasPreviewItem = null;
+var tasPreviewOrigin = null;
+var tasLastApply = null;
+function tasSource(layer) { var text = layer.property("ADBE Text Properties"); return text ? text.property("ADBE Text Document") : null; }
+function tasNumber(value, label, min, max) {
+    var n = Number(value);
+    if (!isFinite(n) || n < min || n > max || String(value).replace(/\s/g, "") === "") { throw new Error(label + " must be between " + min + " and " + max + "."); }
+    return n;
+}
+function tasColor(hex) {
+    hex = String(hex).replace(/^#/, "");
+    if (!/^[0-9a-fA-F]{6}$/.test(hex)) { throw new Error("Use a six-digit hex color, such as 5CE1E6."); }
+    return colorToRGB(parseInt(hex, 16));
+}
+function tasValidate(options, comp, creationOnly) {
+    var o = tasCopy(options);
+    var preset = tasFindPreset(o.preset);
+    if (!tasContains(preset.modes, o.mode)) { throw new Error("Choose a supported segmentation mode for " + preset.name + "."); }
+    var fields = {
+        duration: [0.001, 10800], stagger: [0, 100], startOffset: [-10800, 10800], endOffset: [0, 10800], intensity: [0, 300], seed: [0, 999999],
+        fontSize: [1, 1000], strokeWidth: [0, 100], tracking: [-1000, 1000], leading: [0, 2000], boxWidth: [1, 30000], boxHeight: [1, 30000],
+        distance: [0, 3000], angle: [-720, 720], frequency: [0.01, 60], overshoot: [0, 80], damping: [1, 15], depth: [0, 3000], sections: [2, 20],
+        trackingFrom: [-1000, 1000], trackingTo: [-1000, 1000], softness: [0, 200], contrast: [0.1, 5], beamWidth: [1, 2000], blur: [0, 100], glow: [0, 10], density: [2, 40], speed: [1, 3000], spacing: [0, 2000], repetitions: [2, 40]
+    };
+    var key;
+    for (key in fields) { if (fields.hasOwnProperty(key)) { o[key] = tasNumber(o[key], key, fields[key][0], fields[key][1]); } }
+    var colors = ["fill", "stroke", "colorA", "colorB", "colorC", "colorD"];
+    var i;
+    for (i = 0; i < colors.length; i++) { tasColor(o[colors[i]]); }
+    if (!tasContains(["Seconds", "Frames"], o.units) || !tasContains(["Entrance", "Exit", "Entrance + Exit", "Loop"], o.phase) ||
+        !tasContains(["Forward", "Reverse", "Left", "Right", "Top", "Bottom", "Outward", "Inward"], o.direction) ||
+        !tasContains(["Smooth", "Linear", "Snappy"], o.easing)) { throw new Error("Choose valid timing controls."); }
+    if (!creationOnly && o.phase === "Loop" && preset.tags.indexOf("Loop") < 0) { throw new Error("This preset does not support continuous animation. Choose Entrance or Exit."); }
+    if (!creationOnly && o.preset === "marquee" && o.phase !== "Loop") { throw new Error("Marquee uses Loop timing. Choose Loop."); }
+    if (!String(o.alphabet).length) { throw new Error("The scramble alphabet cannot be empty."); }
+    o.seconds = o.units === "Frames" ? o.duration / comp.frameRate : o.duration;
+    o.seconds = Math.max(comp.frameDuration, Math.round(o.seconds / comp.frameDuration) * comp.frameDuration);
+    o.start = Math.round((comp.time + o.startOffset) / comp.frameDuration) * comp.frameDuration;
+    if (o.start < 0 || o.start >= comp.duration || (!creationOnly && o.phase !== "Loop" && o.start + o.seconds > comp.duration + 0.000001)) { throw new Error("The animation must fit within the active composition. Move the playhead or shorten its duration."); }
+    o.text = String(o.text).replace(/\r\n/g, "\r").replace(/\n/g, "\r");
+    if (o.target === "New text" && !/\S/.test(o.text)) { throw new Error("Paste or type some text first."); }
+    if (o.text.length > 3000) { throw new Error("Use at most 3000 characters per operation to keep text animation responsive."); }
+    return o;
+}
+function tasActiveComp() {
+    var active = app.project ? app.project.activeItem : null;
+    if (active instanceof CompItem) {
+        if (tasPreviewItem && active === tasPreviewItem && tasPreviewOrigin) { return tasPreviewOrigin; }
+        return active;
+    }
+    return null;
+}
+function tasStatus() {
+    try {
+        var comp = tasActiveComp();
+        if (!comp) { return "No active comp • enable Create comp if needed"; }
+        return comp.name + " • " + comp.frameRate + " fps • " + comp.selectedLayers.length + " selected";
+    } catch (error) { return "Select a composition and refresh."; }
+}
+function tasNewTransaction() { return {layers: [], items: [], snapshots: [], notices: [], expressions: []}; }
+function tasSnapshot(tx, layer) {
+    var source = tasSource(layer);
+    var snap = {layer: layer, effects: layer.property("ADBE Effect Parade").numProperties,
+        masks: layer.property("ADBE Mask Parade").numProperties,
+        animators: layer.property("ADBE Text Properties").property("ADBE Text Animators").numProperties,
+        comment: layer.comment, motionBlur: layer.motionBlur, threeD: layer.threeDPerChar, threeDLayer: layer.threeDLayer,
+        sourceExpression: source.expression, sourceEnabled: source.expressionEnabled,
+        positionExpression: layer.property("ADBE Transform Group").property("ADBE Position").expression,
+        positionEnabled: layer.property("ADBE Transform Group").property("ADBE Position").expressionEnabled};
+    tx.snapshots.push(snap);
+}
+function tasRollback(tx) {
+    var i;
+    var j;
+    for (i = tx.snapshots.length - 1; i >= 0; i--) {
+        try {
+            var s = tx.snapshots[i];
+            var groups = [s.layer.property("ADBE Effect Parade"), s.layer.property("ADBE Mask Parade"), s.layer.property("ADBE Text Properties").property("ADBE Text Animators")];
+            var counts = [s.effects, s.masks, s.animators];
+            for (j = 0; j < groups.length; j++) { while (groups[j].numProperties > counts[j]) { groups[j].property(groups[j].numProperties).remove(); } }
+            var source = tasSource(s.layer);
+            source.expression = s.sourceExpression;
+            if (s.sourceExpression) { source.expressionEnabled = s.sourceEnabled; }
+            s.layer.property("ADBE Transform Group").property("ADBE Position").expression = s.positionExpression;
+            if (s.positionExpression) { s.layer.property("ADBE Transform Group").property("ADBE Position").expressionEnabled = s.positionEnabled; }
+            s.layer.comment = s.comment; s.layer.motionBlur = s.motionBlur; s.layer.threeDPerChar = s.threeD; s.layer.threeDLayer = s.threeDLayer;
+        } catch (error) { /* Continue restoring other resources. */ }
+    }
+    for (i = tx.layers.length - 1; i >= 0; i--) { try { tx.layers[i].remove(); } catch (layerError) { /* Already removed. */ } }
+    for (i = tx.items.length - 1; i >= 0; i--) { try { tx.items[i].remove(); } catch (itemError) { /* Already removed. */ } }
+}
+function tasNotice(tx, message) { if (!tasContains(tx.notices, message)) { tx.notices.push(message); } }
+function tasTypography(layer, o, tx) {
+    var source = tasSource(layer);
+    var doc = source.value;
+    doc.text = o.text; doc.fontSize = o.fontSize;
+    if (o.font) {
+        try { doc.font = o.font; } catch (fontError) { tasNotice(tx, "Requested font is unavailable; AE's current font was used."); }
+    }
+    doc.applyFill = true; doc.fillColor = tasColor(o.fill); doc.applyStroke = o.strokeWidth > 0;
+    if (o.strokeWidth > 0) { doc.strokeColor = tasColor(o.stroke); doc.strokeWidth = o.strokeWidth; }
+    if (o.preset === "neon" && o.outline) { doc.applyStroke = true; doc.strokeColor = tasColor(o.colorA); doc.strokeWidth = Math.max(2, o.strokeWidth); }
+    doc.tracking = o.tracking; doc.autoLeading = o.leading === 0;
+    if (o.leading > 0) { doc.leading = o.leading; }
+    doc.justification = o.alignment === "Left" ? ParagraphJustification.LEFT_JUSTIFY : (o.alignment === "Right" ? ParagraphJustification.RIGHT_JUSTIFY : ParagraphJustification.CENTER_JUSTIFY);
+    try { doc.fauxBold = !!o.bold; } catch (weightError) { if (o.bold) { tasNotice(tx, "This AE version cannot set faux bold; choose a bold PostScript font instead."); } }
+    source.setValue(doc);
+    var bounds = layer.sourceRectAtTime(o.start, false);
+    var anchor = o.anchor === "Top left" ? [bounds.left, bounds.top, 0] : [bounds.left + bounds.width / 2, bounds.top + bounds.height / 2, 0];
+    tasSetValue(layer.property("ADBE Transform Group").property("ADBE Anchor Point"), anchor);
+    tasSetValue(layer.property("ADBE Transform Group").property("ADBE Position"), [layer.containingComp.width / 2, layer.containingComp.height / 2, 0]);
+}
+function tasCreateText(comp, o, tx) {
+    var layer = o.box ? comp.layers.addBoxText([o.boxWidth, o.boxHeight], o.text) : comp.layers.addText(o.text);
+    tx.layers.push(layer);
+    layer.name = TAS_PREFIX + o.text.replace(/[\r\n]/g, " ").substr(0, 42);
+    applyLabel(layer, "text");
+    tasTypography(layer, o, tx);
+    return layer;
+}
+function tasGetSelection(comp) {
+    var selected = comp.selectedLayers;
+    var i;
+    if (!selected.length) { throw new Error("Select at least one unlocked text layer, or choose New text."); }
+    if (selected.length > 20) { throw new Error("Animate at most 20 selected text layers per operation."); }
+    for (i = 0; i < selected.length; i++) {
+        if (selected[i].locked || !tasSource(selected[i])) { throw new Error("Selection contains locked or non-text layers. Select only unlocked text layers; no layers were changed."); }
+        if (selected[i].comment.indexOf(TAS_MARKER) >= 0) { throw new Error("This selection already has a Studio animation. Undo it or select the original text layer to avoid stacking duplicate systems."); }
+        var groups = [tasEffects(selected[i]), tasAnimators(selected[i]), selected[i].property("ADBE Mask Parade")];
+        var groupIndex;
+        var propertyIndex;
+        for (groupIndex = 0; groupIndex < groups.length; groupIndex++) {
+            for (propertyIndex = 1; propertyIndex <= groups[groupIndex].numProperties; propertyIndex++) {
+                if (groups[groupIndex].property(propertyIndex).name.indexOf(TAS_PREFIX) === 0) { throw new Error("A selected layer already contains Studio controls. Select the original or undo the prior animation to avoid overwriting named resources."); }
+            }
+        }
+        var text = tasSource(selected[i]).value.text;
+        if (!/\S/.test(text)) { throw new Error("A selected text layer is empty."); }
+        if (text.length > 3000) { throw new Error("A selected text layer exceeds the 3000-character operation limit."); }
+    }
+    return selected;
+}
+function tasCheckWindow(layer, o) {
+    if (o.start < layer.inPoint - 0.000001 || o.start >= layer.outPoint || (o.phase !== "Loop" && o.start + o.seconds > layer.outPoint + 0.000001)) { throw new Error(layer.name + ": animation falls outside the layer in/out points."); }
+    if (o.phase === "Entrance + Exit" && layer.outPoint - o.endOffset - o.seconds < o.start + o.seconds) {
+        throw new Error(layer.name + ": entrance and exit would overlap. Reduce duration or end offset.");
+    }
+}
+function tasTimingKeys(layer, o) {
+    if (o.phase === "Exit") { return [[o.start, 100], [o.start + o.seconds, 0]]; }
+    if (o.phase === "Entrance + Exit") { return [[o.start, 0], [o.start + o.seconds, 100], [layer.outPoint - o.endOffset - o.seconds, 100], [layer.outPoint - o.endOffset, 0]]; }
+    if (o.phase === "Loop") { return [[o.start, 100]]; }
+    return [[o.start, 0], [o.start + o.seconds, 100]];
+}
+function tasApply(options, kind) {
+    return runAction(kind === "preview" ? "Preview Text Animation" : "Text Animation Studio", function () {
+        var tx = tasNewTransaction();
+        var comp = tasActiveComp();
+        var originalComp = comp;
+        try {
+            if (!comp) {
+                if (!options.newComp || options.target !== "New text") { throw new Error("No active composition. Open one, or enable Create comp if needed with New text mode."); }
+                if (!app.project) { throw new Error("Open an After Effects project first."); }
+                comp = app.project.items.addComp("BokaChoda Text Studio", 1920, 1080, 1, 10, 30); tx.items.push(comp);
+            }
+            var o = tasValidate(options, comp, kind === "create");
+            var selected = o.target === "Selected text" ? tasGetSelection(comp) : [];
+            var i;
+            for (i = 0; i < selected.length; i++) { tasCheckWindow(selected[i], o); }
+            if (kind === "preview") {
+                var preview = originalComp ? app.project.items.addComp("BokaChoda Text Preview", comp.width, comp.height, comp.pixelAspect, comp.duration, comp.frameRate) : comp;
+                if (originalComp) { tx.items.push(preview); }
+                preview.name = "BokaChoda Text Preview"; preview.comment = TAS_MARKER + " preview"; preview.time = comp.time;
+                var copied = [];
+                for (i = 0; i < selected.length; i++) { selected[i].copyToComp(preview); copied.push(preview.layer(1)); }
+                selected = copied; comp = preview;
+            }
+            var signature = JSON.stringify(options) + "|" + comp.id + "|" + o.start + "|" + kind;
+            if (kind !== "preview" && tasLastApply && tasLastApply.signature === signature) {
+                var stillExists = false;
+                try { stillExists = tasLastApply.layer.containingComp === comp; } catch (removedError) { /* Undo removed it. */ }
+                if (stillExists) { throw new Error("This exact operation was just applied. Change the text, settings or playhead before applying again; Undo removes the previous result."); }
+            }
+            var targets = [];
+            if (o.target === "New text" || kind === "create") { targets.push(tasCreateText(comp, o, tx)); }
+            else {
+                for (i = 0; i < selected.length; i++) {
+                    var target = selected[i];
+                    if (o.duplicate && kind !== "preview") { target = target.duplicate(); tx.layers.push(target); target.name = TAS_PREFIX + selected[i].name; applyLabel(target, "text"); }
+                    targets.push(target);
+                }
+            }
+            for (i = 0; i < targets.length; i++) {
+                if (kind !== "create") {
+                    tasCheckWindow(targets[i], o);
+                    tasSnapshot(tx, targets[i]);
+                    var ctx = {layer: targets[i], comp: comp, o: o, tx: tx};
+                    tasBuildAnimation(ctx);
+                    targets[i].comment += (targets[i].comment ? "\n" : "") + TAS_MARKER + " " + o.preset;
+                    targets[i].motionBlur = o.motionBlur;
+                }
+            }
+            if (kind === "preview") {
+                var oldPreview = tasPreviewItem;
+                tasPreviewItem = comp; tasPreviewOrigin = originalComp;
+                if (oldPreview && oldPreview !== comp) { try { if (oldPreview.comment === TAS_MARKER + " preview") { oldPreview.remove(); } } catch (oldError) { /* Preview already deleted by user. */ } }
+                comp.workAreaStart = 0;
+                comp.workAreaDuration = Math.min(comp.duration - o.start, Math.max(o.seconds * 3, 3));
+                comp.workAreaStart = o.start;
+            }
+            comp.openInViewer();
+            if (kind === "preview") { comp.time = o.start; }
+            if (kind !== "preview") { tasLastApply = {signature: signature, layer: targets[0]}; }
+            tasSaveOptions(options);
+            if (o.motionBlur && !comp.motionBlur) { tasNotice(tx, "Layer motion blur is enabled. Enable the composition's Motion Blur switch to render it; the comp switch was left unchanged."); }
+            if (tx.notices.length) { alert(tx.notices.join("\n\n"), "BokaChoda Text Studio"); }
+            return {count: targets.length, preview: kind === "preview", message: kind === "preview" ? "Preview comp ready. Press Space in its viewer; Close Preview removes it." : "Created editable text animation. Undo once to remove this operation."};
+        } catch (error) { tasRollback(tx); throw error; }
+    });
+}
+function tasClosePreview() {
+    return runAction("Close Text Preview", function () {
+        if (tasPreviewItem) { try { if (tasPreviewItem.comment === TAS_MARKER + " preview") { tasPreviewItem.remove(); } } catch (error) { /* Already removed. */ } }
+        tasPreviewItem = null;
+        if (tasPreviewOrigin) { try { tasPreviewOrigin.openInViewer(); } catch (originError) { /* Source removed. */ } }
+        tasPreviewOrigin = null;
+    });
+}
+
+
+// Source: src/core/textAnimation.jsx
+// Native property helpers reacquire indexed groups after additions (AE invalidates old handles).
+// Respect the host property's actual vector size (RGB/RGBA and 2D/3D differ).
+function tasSetValue(property, value) {
+    if (value instanceof Array) {
+        var nativeValue = property.value;
+        if (nativeValue && typeof nativeValue.length === "number") {
+            var adjusted = [];
+            var i;
+            for (i = 0; i < nativeValue.length; i++) { adjusted.push(i < value.length ? value[i] : nativeValue[i]); }
+            value = adjusted;
+        }
+    }
+    property.setValue(value);
+}
+function tasEffects(layer) { return layer.property("ADBE Effect Parade"); }
+function tasAnimators(layer) { return layer.property("ADBE Text Properties").property("ADBE Text Animators"); }
+function tasAddEffect(ctx, match, label, optional) {
+    var effects = tasEffects(ctx.layer);
+    if (!effects.canAddProperty(match)) {
+        if (optional) { return null; }
+        throw new Error("This AE installation cannot add " + match + ". No animation was committed.");
+    }
+    try {
+        var effect = effects.addProperty(match);
+        effect.name = TAS_PREFIX + label;
+        return effect.name;
+    } catch (error) { if (optional) { return null; } throw error; }
+}
+function tasEffect(ctx, name) { return tasEffects(ctx.layer).property(name); }
+function tasControl(ctx, label, value) {
+    var name = tasAddEffect(ctx, "ADBE Slider Control", label, false);
+    tasEffect(ctx, name).property("ADBE Slider Control-0001").setValue(value);
+    return name;
+}
+function tasExpression(property, expression, ctx) {
+    if (!property || !property.canSetExpression) { throw new Error("This property cannot host the required expression."); }
+    property.expression = expression;
+    property.expressionEnabled = true;
+    if (property.expressionError) { throw new Error("AE rejected a text expression: " + property.expressionError); }
+}
+function tasKeys(property, pairs, easing) {
+    var i;
+    var j;
+    for (i = 0; i < pairs.length; i++) { property.setValueAtTime(pairs[i][0], pairs[i][1]); }
+    for (i = 1; i <= property.numKeys; i++) {
+        try {
+            if (easing === "Linear") { property.setInterpolationTypeAtKey(i, KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.LINEAR); }
+            else {
+                property.setInterpolationTypeAtKey(i, KeyframeInterpolationType.BEZIER, KeyframeInterpolationType.BEZIER);
+                var v = property.keyValue(i);
+                var count = v instanceof Array ? v.length : 1;
+                if (property.propertyValueType === PropertyValueType.TwoD_SPATIAL || property.propertyValueType === PropertyValueType.ThreeD_SPATIAL) { count = 1; }
+                var ease = [];
+                for (j = 0; j < count; j++) { ease.push(new KeyframeEase(0, easing === "Snappy" ? 65 : 33.333)); }
+                property.setTemporalEaseAtKey(i, ease, ease);
+            }
+        } catch (error) { /* Created keys remain valid if optional easing is unsupported. */ }
+    }
+}
+function tasProgressExpression() { return 'Math.max(0,Math.min(1,effect(' + JSON.stringify(TAS_PREFIX + "Progress") + ')(1)/100))'; }
+function tasExpressionHeader(ctx, mode) {
+    var o = ctx.o;
+    var group = mode || o.mode;
+    var code = 'var p=' + tasProgressExpression() + ';var g=textIndex-1,n=Math.max(1,textTotal);\n';
+    if (group === "Whole layer") { code += 'g=0;n=1;\n'; }
+    if (group === "Paragraphs") {
+        code += 'var ls=text.sourceText.toString().replace(/\\r\\n/g,"\\r").replace(/\\n/g,"\\r").split("\\r"),pg=0,groups=[],prevBlank=false;\n' +
+            'for(var li=0;li<ls.length;li++){var blank=!/\\S/.test(ls[li]);if(!blank&&prevBlank){pg++;}groups.push(pg);prevBlank=blank;}g=groups[Math.min(g,groups.length-1)]||0;n=pg+1;\n';
+    }
+    if (o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom") { code += 'g=n-1-g;\n'; }
+    code += 'var spread=Math.min(0.8,' + o.stagger / o.seconds + '*Math.max(0,n-1));var delay=n>1?g/(n-1)*spread:0;' +
+        'var u=Math.max(0,Math.min(1,(p-delay)/(1-spread)));\n';
+    if (o.easing === "Smooth") { code += 'u=u*u*(3-2*u);\n'; }
+    if (o.easing === "Snappy") { code += 'u=1-Math.pow(1-u,3);\n'; }
+    code += 'var h=1-u;var I=effect(' + JSON.stringify(TAS_PREFIX + "Intensity") + ')(1)/100;var t=time-' + o.start + ';\n' +
+        'function hash(k){var x=Math.sin(k*127.1+' + o.seed + '*311.7)*43758.5453;return x-Math.floor(x);}\n';
+    return code;
+}
+function tasAnimator(ctx, label, properties, body, mode) {
+    var group = tasAnimators(ctx.layer);
+    if (!group.canAddProperty("ADBE Text Animator")) { throw new Error("Native text animators are unavailable on this layer."); }
+    var animator = group.addProperty("ADBE Text Animator");
+    animator.name = TAS_PREFIX + label;
+    var index = animator.propertyIndex;
+    var i;
+    for (i = 0; i < properties.length; i++) {
+        var props = tasAnimators(ctx.layer).property(index).property("ADBE Text Animator Properties");
+        if (!props.canAddProperty(properties[i][0])) { throw new Error("Unsupported text animator property: " + properties[i][0]); }
+        tasSetValue(props.addProperty(properties[i][0]), properties[i][1]);
+    }
+    var selectors = tasAnimators(ctx.layer).property(index).property("ADBE Text Selectors");
+    while (selectors.numProperties) { selectors.property(selectors.numProperties).remove(); }
+    if (!selectors.canAddProperty("ADBE Text Expressible Selector")) { throw new Error("Native expression selectors are unavailable in this AE version."); }
+    var selector = selectors.addProperty("ADBE Text Expressible Selector");
+    var grouping = mode || ctx.o.mode;
+    var based = grouping === "Words" ? 3 : (grouping === "Lines" || grouping === "Paragraphs" ? 4 : 1);
+    selector.property("ADBE Text Range Type2").setValue(based);
+    tasExpression(selector.property("ADBE Text Expressible Amount"), tasExpressionHeader(ctx, grouping) + body, ctx);
+    return index;
+}
+function tasOpacity(ctx, body) { return tasAnimator(ctx, "Visibility", [["ADBE Text Opacity", 0]], body || 'h*100;'); }
+function tasVector(o, amount) {
+    if (o.direction === "Left") { return [-amount, 0, 0]; }
+    if (o.direction === "Right") { return [amount, 0, 0]; }
+    if (o.direction === "Bottom") { return [0, amount, 0]; }
+    return [0, -amount, 0];
+}
+function tasTextExpression(ctx, body) {
+    var source = tasSource(ctx.layer);
+    if ((source.expression || source.numKeys > 0) && !ctx.o.replace) {
+        throw new Error("This preset needs Source Text expression access. Enable Replace touched expressions, or use a fresh text layer. Existing Source Text keys are retained underneath the expression.");
+    }
+    var easing = ctx.o.easing === "Smooth" ? 'p=p*p*(3-2*p);' : (ctx.o.easing === "Snappy" ? 'p=1-Math.pow(1-p,3);' : '');
+    tasExpression(source, 'var s=value.toString();var p=' + tasProgressExpression() + ';' + easing + '\n' + body, ctx);
+}
+function tasMask(ctx, label, vertices, feather) {
+    var masks = ctx.layer.property("ADBE Mask Parade");
+    var mask = masks.addProperty("ADBE Mask Atom");
+    mask.name = TAS_PREFIX + label;
+    mask.maskMode = MaskMode.ADD;
+    var shape = new Shape(); shape.vertices = vertices; shape.closed = true;
+    var zero = []; var i;
+    for (i = 0; i < vertices.length; i++) { zero.push([0, 0]); }
+    shape.inTangents = zero; shape.outTangents = zero;
+    mask.property("ADBE Mask Shape").setValue(shape);
+    mask.property("ADBE Mask Feather").setValue([feather, feather]);
+    return mask.propertyIndex;
+}
+function tasBounds(ctx, padding) {
+    var b = ctx.bounds || ctx.layer.sourceRectAtTime(ctx.o.start, true);
+    return {left: b.left - padding, top: b.top - padding, width: Math.max(1, b.width + padding * 2), height: Math.max(1, b.height + padding * 2)};
+}
+function tasRect(b) { return [[b.left, b.top], [b.left + b.width, b.top], [b.left + b.width, b.top + b.height], [b.left, b.top + b.height]]; }
+function tasEcho(ctx, label, color, offset, blur) {
+    var layer = ctx.layer.duplicate();
+    ctx.tx.layers.push(layer); layer.name = TAS_PREFIX + label;
+    layer.moveAfter(ctx.layer);
+    // Keep original formatting and animation; apply color through a native animator.
+    var echo = {layer: layer, comp: ctx.comp, o: ctx.o, tx: ctx.tx, bounds: ctx.bounds};
+    tasAnimator(echo, "Echo tint", [["ADBE Text Fill Color", color]], '100;', "Whole layer");
+    tasAnimator(echo, "Echo offset", [["ADBE Text Position 3D", offset]], (ctx.o.continuous || ctx.o.phase === "Loop") ? '100;' : 'h*100;', "Whole layer");
+    if (blur > 0) { tasAnimator(echo, "Halo softness", [["ADBE Text Blur", [blur, blur]]], '100;', "Whole layer"); }
+    layer.comment += "\n" + TAS_MARKER + " auxiliary";
+    applyLabel(layer, "text");
+    return layer;
+}
+function tasBuildAnimation(ctx) {
+    var o = ctx.o;
+    // Fit clipping regions to the resting text before any animator changes its bounds.
+    ctx.bounds = ctx.layer.sourceRectAtTime(o.start, true);
+    tasControl(ctx, "Intensity", o.intensity);
+    var progress = tasControl(ctx, "Progress", 0);
+    tasKeys(tasEffect(ctx, progress).property("ADBE Slider Control-0001"), tasTimingKeys(ctx.layer, o), "Linear");
+    var handlers = tasRenderers();
+    if (!handlers[o.preset]) { throw new Error("No animation renderer exists for this preset."); }
+    handlers[o.preset](ctx);
+}
+
+function tasOptionalEffect(ctx, match, label, configure) {
+    var name = tasAddEffect(ctx, match, label, true);
+    if (!name) { return false; }
+    try { configure(name); return true; }
+    catch (error) { try { tasEffect(ctx, name).remove(); } catch (cleanupError) { /* Transaction rollback still tracks additions. */ } return false; }
+}
+
+
+// Source: src/core/textPresets.jsx
+// Twenty distinct native renderers share selectors, timing and rollback helpers.
+function tasRenderers() {
+    return {typewriter: tasTypewriter, decoder: tasDecoder, tracking: tasTracking, mask: tasPeek,
+        split: tasSplit, bounce: tasBounce, cascade: tasCascade, slot: tasSlot, wiggle: tasWiggle,
+        ransom: tasRansom, glitch: tasGlitch, wave: tasWave, neon: tasNeon, wipe: tasWipe,
+        scatter: tasScatter, sphere: tasSphere, ink: tasInk, aurora: tasAurora, evaporate: tasEvaporate, marquee: tasMarquee};
+}
+function tasTypewriter(ctx) {
+    var o = ctx.o;
+    if (o.cursor) {
+        var cursorBody = 'var stops=[],i;for(i=1;i<=s.length;i++){var boundary=';
+        if (o.mode === "Words") { cursorBody += '(/\\s/.test(s.charAt(i-1))&&!/\\s/.test(s.charAt(i)))'; }
+        else if (o.mode === "Lines") { cursorBody += '(s.charAt(i-1)==="\\r"||s.charAt(i-1)==="\\n")'; }
+        else if (o.mode === "Paragraphs") { cursorBody += '(i>1&&/\\r|\\n/.test(s.charAt(i-1))&&/\\r|\\n/.test(s.charAt(i-2)))'; }
+        else { cursorBody += o.mode === "Whole layer" ? 'false' : 'true'; }
+        cursorBody += ';if(boundary||i===s.length){stops.push(i);}}var rate=' + o.seconds + '/Math.min(' + o.seconds + ',Math.max(' + ctx.comp.frameDuration + ',stops.length*' + o.stagger + '));';
+        if (o.stagger === 0) { cursorBody += 'rate=1;'; }
+        cursorBody += 'var count=Math.min(stops.length,Math.floor(p*rate*stops.length)),blink=Math.floor(time*2)%2===0;var part=';
+        cursorBody += o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom" ? 'count===0?"":s.substring(count===stops.length?0:stops[stops.length-count-1]);p>=1?s:(blink?"|":"")+part;' : 'count===0?"":s.substring(0,stops[count-1]);p>=1?s:part+(blink?"|":"");';
+        tasTextExpression(ctx, cursorBody);
+        tasNotice(ctx.tx, "Cursor mode uses an editable Source Text expression. Mixed character styling may become uniform; turn Cursor off to use native opacity selectors.");
+        return;
+    }
+    if (o.mode === "Paragraphs") { tasOpacity(ctx, o.softReveal ? 'h*100;' : 'u>=1?0:100;'); }
+    else {
+        var animator = tasAnimators(ctx.layer).addProperty("ADBE Text Animator");
+        animator.name = TAS_PREFIX + "Typewriter";
+        var index = animator.propertyIndex;
+        animator.property("ADBE Text Animator Properties").addProperty("ADBE Text Opacity").setValue(0);
+        var selectors = tasAnimators(ctx.layer).property(index).property("ADBE Text Selectors");
+        while (selectors.numProperties) { selectors.property(selectors.numProperties).remove(); }
+        var range = selectors.addProperty("ADBE Text Selector");
+        var advanced = range.property("ADBE Text Range Advanced");
+        advanced.property("ADBE Text Range Type2").setValue(o.mode === "Words" ? 3 : (o.mode === "Lines" ? 4 : 1));
+        advanced.property("ADBE Text Selector Smoothness").setValue(o.softReveal ? 100 : 0);
+        var text = tasSource(ctx.layer).value.text;
+        var count = o.mode === "Whole layer" ? 1 : (o.mode === "Words" ? tasTextStats(text).words : (o.mode === "Lines" ? tasTextStats(text).lines : text.length));
+        var rate = o.stagger > 0 ? o.seconds / Math.min(o.seconds, Math.max(ctx.comp.frameDuration, count * o.stagger)) : 1;
+        var progress = 'var p=' + tasProgressExpression() + ';' + (o.easing === "Smooth" ? 'p=p*p*(3-2*p);' : (o.easing === "Snappy" ? 'p=1-Math.pow(1-p,3);' : '')) + 'var v=Math.min(100,p*100*' + rate + ');';
+        if (o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom") {
+            tasExpression(range.property("ADBE Text Percent End"), progress + (o.mode === "Whole layer" ? 'v>=100?0:100;' : '100-v;'), ctx);
+        } else { tasExpression(range.property("ADBE Text Percent Start"), progress + (o.mode === "Whole layer" ? 'v>=100?100:0;' : 'v;'), ctx); }
+    }
+}
+function tasScrambleBody(ctx, slot) {
+    var o = ctx.o;
+    var alphabet = slot ? "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ" : String(o.alphabet);
+    var code = 'var chars=s.split(""),out="",words=s.match(/\\S+/g),n=' + (o.mode === "Words" ? '(words?words.length:1)' : 'chars.length') + ',w=-1,inside=false;\n';
+    code += 'function hash(k){var x=Math.sin(k*127.1+' + o.seed + '*311.7)*43758.5453;return x-Math.floor(x);}\n';
+    code += 'var alphabet=' + JSON.stringify(alphabet) + ',tick=Math.floor(time*' + o.frequency + '),I=effect(' + JSON.stringify(TAS_PREFIX + "Intensity") + ')(1)/100;\n';
+    code += 'for(var i=0;i<chars.length;i++){var c=chars[i],space=/\\s/.test(c);if(!space&&!inside){w++;}inside=!space;var g=' + (o.mode === "Words" ? 'w' : 'i') + ';';
+    if (o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom") { code += 'g=n-1-g;'; }
+    code += 'var spread=Math.min(0.8,' + o.stagger / o.seconds + '*Math.max(0,n-1)),delay=n>1?g/(n-1)*spread:0;var local=Math.max(0,Math.min(1,(p-delay)/(1-spread)));var threshold=(g+1)/Math.max(1,n);var resolved=local>=Math.min(1,threshold*I)||space||I<=0;';
+    code += slot ? 'var index=(tick+g*3)%alphabet.length;' : 'var index=Math.floor(hash(i+tick*997)*alphabet.length);';
+    code += 'out+=resolved?c:alphabet.charAt(index);}out;';
+    return code;
+}
+function tasDecoder(ctx) {
+    tasTextExpression(ctx, tasScrambleBody(ctx, false));
+    tasOpacity(ctx, 'u<=0?100:0;');
+    tasNotice(ctx.tx, "Scramble preserves underlying Source Text; edit it normally. Per-character mixed styling can become uniform while the expression is active.");
+}
+function tasTracking(ctx) {
+    var o = ctx.o;
+    tasAnimator(ctx, "Tracking base", [["ADBE Text Tracking Amount", o.trackingTo]], '100;', "Whole layer");
+    tasAnimator(ctx, "Tracking expansion", [["ADBE Text Tracking Amount", o.trackingFrom - o.trackingTo], ["ADBE Text Position 3D", tasVector(o, o.distance)]], 'h*100*I;');
+    tasOpacity(ctx);
+}
+function tasPeek(ctx) {
+    var o = ctx.o;
+    tasAnimator(ctx, "Peek motion", [["ADBE Text Position 3D", tasVector(o, o.distance)]], 'h*100*I;');
+    if (o.blur > 0) { tasAnimator(ctx, "Peek blur", [["ADBE Text Blur", [o.blur, o.blur]]], 'h*100*I;'); }
+    var b = tasBounds(ctx, Math.max(2, o.softness));
+    tasMask(ctx, "Reveal window", tasRect(b), o.softness);
+    tasOpacity(ctx);
+}
+function tasSplit(ctx) {
+    var o = ctx.o;
+    tasAnimator(ctx, "Opposing sections", [["ADBE Text Position 3D", tasVector(o, o.distance)]], 'var section=Math.min(' + (Math.floor(o.sections) - 1) + ',Math.floor(g/n*' + Math.floor(o.sections) + '));(section%2===0?1:-1)*h*100*I;');
+    tasOpacity(ctx);
+}
+function tasBounce(ctx) {
+    var o = ctx.o;
+    var spring = 'var q=u-1,s=' + o.overshoot / 10 + ';var spring=-((s+1)*q*q*q+s*q*q)+' + o.overshoot / 100 + '*Math.sin(u*Math.PI*4)*Math.exp(-u*' + o.damping + ')*Math.sin(u*Math.PI);u>=1?0:(u<=0?100:spring*100*I);';
+    tasAnimator(ctx, "Elastic scale", [["ADBE Text Scale 3D", [0, 0, 0]]], spring);
+    if (o.distance > 0) { tasAnimator(ctx, "Elastic lift", [["ADBE Text Position 3D", tasVector(o, o.distance * 0.25)]], spring); }
+    tasOpacity(ctx, 'Math.max(0,1-u*4)*100;');
+}
+function tasCascade(ctx) {
+    var o = ctx.o;
+    var axis = o.axis === "X" ? "ADBE Text Rotation X" : (o.axis === "Y" ? "ADBE Text Rotation Y" : "ADBE Text Rotation");
+    var previous3D = ctx.layer.threeDPerChar;
+    var probe = null;
+    try {
+        ctx.layer.threeDPerChar = true;
+        if (!ctx.layer.threeDPerChar) { throw new Error("Unavailable"); }
+        probe = tasAnimators(ctx.layer).addProperty("ADBE Text Animator");
+        if (!probe.property("ADBE Text Animator Properties").canAddProperty(axis)) { throw new Error("Axis unavailable"); }
+    } catch (error) {
+        axis = "ADBE Text Rotation"; ctx.layer.threeDPerChar = previous3D;
+        tasNotice(ctx.tx, "Per-character 3D is unavailable: Cascade uses an editable 2D Z-rotation fallback.");
+    } finally { if (probe) { probe.remove(); } }
+    tasAnimator(ctx, "Rotation cascade", [[axis, o.angle], ["ADBE Text Position 3D", [0, 0, axis === "ADBE Text Rotation" ? 0 : o.depth]]], 'h*100*I;');
+    tasOpacity(ctx);
+}
+function tasSlot(ctx) {
+    var o = ctx.o;
+    tasTextExpression(ctx, tasScrambleBody(ctx, true));
+    tasAnimator(ctx, "Rolling glyphs", [["ADBE Text Position 3D", [0, o.distance, 0]]], 'var roll=(t*' + o.frequency + '+g*0.17)%1;(roll-0.5)*200*h*I*' + (o.direction === "Bottom" || o.direction === "Reverse" ? -1 : 1) + ';');
+    tasMask(ctx, "Slot window", tasRect(tasBounds(ctx, 4)), 2);
+    tasOpacity(ctx);
+}
+function tasWiggle(ctx) {
+    var o = ctx.o;
+    var time = o.stepped ? 'Math.floor(t*' + o.frequency + ')/' + o.frequency : 't';
+    var envelope = o.continuous || o.phase === "Loop" ? 'p' : 'h';
+    var body = 'var w=' + time + ';var phase=hash(g+1)*6.283;var amp=' + envelope + '*I;';
+    tasAnimator(ctx, "Hand-drawn drift", [["ADBE Text Position 3D", [o.distance, o.distance, 0]]], body + '[Math.sin(w*' + o.frequency + '*6.283+phase)*100*amp,Math.cos(w*' + o.frequency * 0.83 + '*6.283+phase)*100*amp,0];');
+    tasAnimator(ctx, "Hand-drawn angle", [["ADBE Text Rotation", o.angle], ["ADBE Text Scale 3D", [103, 103, 100]]], body + 'Math.sin(w*' + o.frequency + '*4+phase)*100*amp;');
+    tasOpacity(ctx);
+}
+function tasRansom(ctx) {
+    var o = ctx.o;
+    tasAnimator(ctx, "Collage placement", [["ADBE Text Position 3D", [o.distance, o.distance, 0]]], '[(hash(g+1)-0.5)*200*h*I,(hash(g+97)-0.5)*200*h*I,0];');
+    tasAnimator(ctx, "Collage rotation", [["ADBE Text Rotation", o.angle]], '(hash(g+43)-0.5)*200*h*I;');
+    tasAnimator(ctx, "Collage scale", [["ADBE Text Scale 3D", [160, 160, 100]]], '(hash(g+7)-0.3)*100*h*I;');
+    tasOpacity(ctx);
+}
+function tasGlitch(ctx) {
+    var o = ctx.o;
+    var envelope = o.continuous || o.phase === "Loop" ? 'p' : 'h';
+    tasAnimator(ctx, "Digital jitter", [["ADBE Text Position 3D", [o.distance, o.distance * 0.2, 0]]], 'var tick=Math.floor(t*' + o.frequency + '),gate=hash(tick+1)>0.35?1:0;[(hash(tick*17+g)-0.5)*200*' + envelope + '*I*gate,(hash(tick*31+g)-0.5)*200*' + envelope + '*I*gate,0];');
+    tasOpacity(ctx, 'Math.min(100,h*100+(hash(Math.floor(t*' + o.frequency + ')+g)>0.8?30*' + envelope + ':0));');
+    if (o.rgb) {
+        tasEcho(ctx, "RGB red echo", [1, 0.05, 0.12], [-o.distance * 0.4, 0, 0], 0);
+        tasEcho(ctx, "RGB cyan echo", [0.05, 0.9, 1], [o.distance * 0.4, 0, 0], 0);
+        tasNotice(ctx.tx, "RGB Split uses two colored, editable text echoes rather than channel extraction.");
+    }
+}
+function tasWave(ctx) {
+    var o = ctx.o;
+    var envelope = o.continuous || o.phase === "Loop" ? 'p' : 'h';
+    var sign = o.direction === "Reverse" || o.direction === "Right" ? -1 : 1;
+    tasAnimator(ctx, "Traveling wave", [["ADBE Text Position 3D", tasVector(o, o.distance)]], 'Math.sin(g*0.65-t*' + o.frequency * sign + '*6.283)*' + envelope + '*100*I;');
+    tasAnimator(ctx, "Wave tilt", [["ADBE Text Rotation", 12]], 'Math.cos(g*0.65-t*' + o.frequency * sign + '*6.283)*' + envelope + '*100*I;');
+    tasOpacity(ctx);
+}
+function tasNeon(ctx) {
+    var o = ctx.o;
+    tasAnimator(ctx, "Neon color", [["ADBE Text Fill Color", tasColor(o.colorA)]], '100;', "Whole layer");
+    if (o.outline) {
+        if (!tasSource(ctx.layer).value.applyStroke) { throw new Error("Neon Outline requires stroke-enabled selected text. Enable a stroke in AE's Character panel, or use New text mode to create it automatically."); }
+        tasAnimator(ctx, "Neon outline", [["ADBE Text Fill Opacity", 0], ["ADBE Text Stroke Color", tasColor(o.colorA)], ["ADBE Text Stroke Width", 2], ["ADBE Text Stroke Opacity", 100]], '100;', "Whole layer");
+    }
+    tasOpacity(ctx, 'var tick=Math.floor(t*' + o.frequency + ');var flicker=h>0.02?(hash(tick)>h?0:85):' + (o.continuous ? '(hash(tick)>0.97?18:0)' : '0') + ';Math.max(h*100,flicker);');
+    var glowReady = tasOptionalEffect(ctx, "ADBE Glo2", "Neon glow", function (name) {
+        tasEffect(ctx, name).property("ADBE Glo2-0002").setValue(35);
+        tasExpression(tasEffect(ctx, name).property("ADBE Glo2-0003"), 'var p=' + tasProgressExpression() + ';' + o.glow + '*p*effect(' + JSON.stringify(TAS_PREFIX + 'Intensity') + ')(1)/100;', ctx);
+    });
+    if (!glowReady) {
+        tasEcho(ctx, "Neon halo", tasColor(o.colorA), [0, 0, 0], 18 * o.glow * o.intensity / 100);
+        tasNotice(ctx.tx, "Glow is unavailable or incompatible. Neon uses a blurred editable text halo.");
+    }
+}
+function tasWipe(ctx) {
+    var o = ctx.o;
+    var b = tasBounds(ctx, o.softness + 2);
+    if (o.grid) {
+        var columns = Math.ceil(Math.sqrt(o.density));
+        var rows = Math.ceil(o.density / columns);
+        var i;
+        for (i = 0; i < Math.floor(o.density); i++) {
+            var cell = {left: b.left + (i % columns) * b.width / columns, top: b.top + Math.floor(i / columns) * b.height / rows, width: b.width / columns + 1, height: b.height / rows + 1};
+            // Last row fills the remaining width so no text cells are omitted.
+            if (i === Math.floor(o.density) - 1) { cell.width = b.left + b.width - cell.left + 1; }
+            var index = tasMask(ctx, "Grid cell " + (i + 1), tasRect(cell), o.softness);
+            var rank = o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom" ? Math.floor(o.density) - 1 - i : i;
+            var expr = 'var p=' + tasProgressExpression() + ';Math.max(0,Math.min(100,(p*' + o.density + '-' + rank + ')*100));';
+            tasExpression(ctx.layer.property("ADBE Mask Parade").property(index).property("ADBE Mask Opacity"), expr, ctx);
+        }
+    } else { tasAnimatedMask(ctx, false); }
+    if (o.highlight) {
+        var echo = tasEcho(ctx, "Wipe highlight", [1, 1, 1], [0, 0, 0], 3);
+        echo.moveBefore(ctx.layer);
+        var highlightCtx = {layer: echo, comp: ctx.comp, o: o, tx: ctx.tx, bounds: ctx.bounds};
+        tasAnimator(highlightCtx, "Highlight envelope", [["ADBE Text Opacity", 0]], '100-Math.sin(p*Math.PI)*55;', "Whole layer");
+        tasHighlightMask(highlightCtx);
+    }
+}
+function tasScatter(ctx) {
+    var o = ctx.o;
+    var direction = tasVector(o, 1);
+    var sign = o.direction === "Inward" ? -1 : 1;
+    tasAnimator(ctx, "Glyph scatter", [["ADBE Text Position 3D", [o.distance, o.distance, 0]]], 'var a=hash(g+1)*6.283,r=0.3+hash(g+73)*0.7;[(Math.cos(a)*r*' + sign + '+' + direction[0] * 0.3 + ')*h*100*I,(Math.sin(a)*r*' + sign + '+' + direction[1] * 0.3 + ')*h*100*I,0];');
+    tasAnimator(ctx, "Fragment rotation", [["ADBE Text Rotation", o.angle]], '(hash(g+91)-0.5)*200*h*I;');
+    tasAnimator(ctx, "Fragment size", [["ADBE Text Scale 3D", [10, 10, 100]]], 'h*100;');
+    if (o.blur > 0) { tasAnimator(ctx, "Fragment blur", [["ADBE Text Blur", [o.blur, o.blur]]], 'h*100;'); }
+    tasOpacity(ctx);
+    tasNotice(ctx.tx, "Scatter is a deterministic editable glyph-scatter treatment, not a particle simulation.");
+}
+function tasSphere(ctx) {
+    var o = ctx.o;
+    var sphereReady = tasOptionalEffect(ctx, "ADBE Spherize", "Spherical distortion", function (name) {
+        var bounds = tasBounds(ctx, 0);
+        tasExpression(tasEffect(ctx, name).property("ADBE Spherize-0001"), 'var p=' + tasProgressExpression() + ';(1-p)*' + o.distance + '*effect(' + JSON.stringify(TAS_PREFIX + "Intensity") + ')(1)/100;', ctx);
+        tasSetValue(tasEffect(ctx, name).property("ADBE Spherize-0002"), [bounds.left + bounds.width / 2, bounds.top + bounds.height / 2]);
+    });
+    tasNotice(ctx.tx, sphereReady ? "Sphere uses native Spherize: 2D spherical distortion, not a lit 3D sphere." : "Spherize is unavailable. Using a native 2D glyph-twist fallback.");
+    tasAnimator(ctx, "Typography twist", [["ADBE Text Rotation", o.angle], ["ADBE Text Position 3D", tasVector(o, o.distance)]], 'Math.sin(g*0.3+t*' + o.frequency + ')*h*100*I;');
+    tasOpacity(ctx);
+}
+function tasInk(ctx) { tasAnimatedMask(ctx, true); tasNotice(ctx.tx, "Ink uses an asset-free organic alpha mask, not external luma footage or a watercolor simulation."); }
+function tasAnimatedMask(ctx, organic) {
+    var o = ctx.o;
+    var b = tasBounds(ctx, o.softness + 4);
+    var horizontal = o.direction === "Left" || o.direction === "Right" || o.direction === "Forward" || o.direction === "Reverse";
+    var reverse = o.direction === "Right" || o.direction === "Bottom" || o.direction === "Reverse";
+    var steps = organic ? Math.floor(o.density) : 2;
+    function vertices(progress) {
+        var points = [[0, 0], [0, 1]];
+        var i;
+        for (i = steps; i >= 0; i--) {
+            var hash = Math.sin((i + o.seed * 17) * 127.1) * 43758.5453;
+            hash -= Math.floor(hash);
+            var x = Math.max(0.0001, Math.min(1, progress + (organic ? (hash - 0.5) * 0.25 * Math.sin(progress * Math.PI) * o.intensity / 100 * o.contrast : 0)));
+            points.push([x, i / steps]);
+        }
+        for (i = 0; i < points.length; i++) {
+            var u = reverse ? 1 - points[i][0] : points[i][0];
+            var v = points[i][1];
+            points[i] = horizontal ? [b.left + u * b.width, b.top + v * b.height] : [b.left + v * b.width, b.top + u * b.height];
+        }
+        return points;
+    }
+    var index = tasMask(ctx, organic ? "Organic ink edge" : "Directional wipe", vertices(0), organic ? o.softness / o.contrast : o.softness);
+    var property = ctx.layer.property("ADBE Mask Parade").property(index).property("ADBE Mask Shape");
+    var timings = tasTimingKeys(ctx.layer, o);
+    var keys = [];
+    var i;
+    var k;
+    for (i = 0; i < timings.length; i++) {
+        var samples = i < timings.length - 1 && timings[i][1] !== timings[i + 1][1] ? 8 : 1;
+        for (k = 0; k < samples; k++) {
+            var f = k / samples;
+            var p = samples > 1 ? (timings[i][1] + (timings[i + 1][1] - timings[i][1]) * f) / 100 : timings[i][1] / 100;
+            var shape = new Shape(); shape.vertices = vertices(p); shape.closed = true;
+            var zeros = []; var j;
+            for (j = 0; j < shape.vertices.length; j++) { zeros.push([0, 0]); }
+            shape.inTangents = zeros; shape.outTangents = zeros;
+            keys.push([samples > 1 ? timings[i][0] + (timings[i + 1][0] - timings[i][0]) * f : timings[i][0], shape]);
+        }
+    }
+    tasKeys(property, keys, o.easing);
+    tasOpacity(ctx);
+}
+function tasAurora(ctx) {
+    var o = ctx.o;
+    var supported = tasOptionalEffect(ctx, "ADBE 4ColorGradient", "Aurora gradient", function (effect) {
+        var b = tasBounds(ctx, 0);
+        var colors = [o.colorA, o.colorB, o.colorC, o.colorD];
+        var i;
+        for (i = 0; i < 4; i++) {
+            var pointKey = "ADBE 4ColorGradient-000" + (i * 2 + 1);
+            var colorKey = "ADBE 4ColorGradient-000" + (i * 2 + 2);
+            tasSetValue(tasEffect(ctx, effect).property(colorKey), tasColor(colors[i]));
+            var x = b.left + (i % 2) * b.width;
+            var y = b.top + (i < 2 ? 0 : b.height);
+            var envelope = o.continuous || o.phase === "Loop" ? '1' : '(1-' + tasProgressExpression() + ')';
+            tasExpression(tasEffect(ctx, effect).property(pointKey), 'var a=(time-' + o.start + ')*' + o.frequency * (o.direction === 'Reverse' || o.direction === 'Right' ? -1 : 1) + '*6.283+' + i * 1.57 + ';var e=(' + envelope + ')*effect(' + JSON.stringify(TAS_PREFIX + 'Intensity') + ')(1)/100;[' + x + '+Math.sin(a)*' + b.width * 0.25 + '*e,' + y + '+Math.cos(a)*' + b.height * 0.5 + '*e];', ctx);
+        }
+    });
+    if (!supported) {
+        tasAnimator(ctx, "Aurora base", [["ADBE Text Fill Color", tasColor(o.colorA)]], '100;', "Whole layer");
+        var fallbackColors = [o.colorA, o.colorB, o.colorC, o.colorD];
+        var colorIndex;
+        for (colorIndex = 1; colorIndex < 4; colorIndex++) {
+            var clock = o.continuous || o.phase === "Loop" ? "t" : "Math.min(Math.max(0,t)," + o.seconds + ")";
+            var sign = o.direction === "Reverse" ? -1 : 1;
+            tasAnimator(ctx, "Aurora color " + (colorIndex + 1), [["ADBE Text Fill Color", tasColor(fallbackColors[colorIndex])]],
+                'var phase=((g/Math.max(1,n)+' + clock + '*' + o.frequency * sign + ')%1+1)%1*4;Math.max(0,1-Math.abs(phase-' + colorIndex + '))*100*Math.min(1,I);', "Characters");
+        }
+        tasNotice(ctx.tx, "4-Color Gradient is unavailable. Aurora uses a four-color per-character flow fallback.");
+    }
+    tasOpacity(ctx);
+}
+function tasEvaporate(ctx) {
+    var o = ctx.o;
+    var v = tasVector(o, o.distance);
+    if (o.direction === "Outward" || o.direction === "Inward") {
+        tasAnimator(ctx, "Radial evaporation", [["ADBE Text Position 3D", [o.distance, o.distance, 0]]], 'var a=hash(g+11)*6.283;var sign=' + (o.direction === "Inward" ? -1 : 1) + ';[Math.cos(a)*h*100*I*sign,Math.sin(a)*h*100*I*sign,0];');
+    } else { tasAnimator(ctx, "Evaporation drift", [["ADBE Text Position 3D", [o.distance, o.distance, 0]]], 'var spread=(hash(g+13)-0.5)*0.8;[' + (v[0] / Math.max(1, o.distance)) + '*h*100*I+spread*h*100*I,' + (v[1] / Math.max(1, o.distance)) + '*h*100*I,0];'); }
+    tasAnimator(ctx, "Evaporation blur", [["ADBE Text Blur", [o.blur, o.blur]]], 'h*100*I;');
+    tasAnimator(ctx, "Evaporation turn", [["ADBE Text Rotation", o.angle]], '(hash(g+37)-0.5)*200*h*I;');
+    tasOpacity(ctx);
+}
+function tasMarquee(ctx) {
+    var o = ctx.o;
+    var sourceText = tasSource(ctx.layer).value.text;
+    if (/[\r\n]/.test(sourceText) || ctx.layer.parent || ctx.layer.threeDLayer) { throw new Error("Marquee requires a single-line, unparented 2D text layer."); }
+    var transform = ctx.layer.property("ADBE Transform Group");
+    var position = transform.property("ADBE Position");
+    if (position.dimensionsSeparated || (position.expression && !o.replace)) { throw new Error("Marquee needs unified Position without an existing expression, or explicit replacement permission."); }
+    if (position.numKeys > 0 && !o.replace) { throw new Error("Marquee needs Position expression access. Duplicate and enable Replace touched expressions, or use unanimated text."); }
+    if (Math.abs(transform.property("ADBE Rotate Z").value) > 0.001) { throw new Error("Marquee requires zero layer rotation for seamless tiling."); }
+    var vertical = o.direction === "Top" || o.direction === "Bottom";
+    var b = tasBounds(ctx, 0);
+    var scale = transform.property("ADBE Scale").value;
+    var tile = (vertical ? b.height * Math.abs(scale[1]) : b.width * Math.abs(scale[0])) / 100 + o.spacing;
+    tile = Math.max(tile, 1);
+    var span = vertical ? ctx.comp.height : ctx.comp.width;
+    var count = o.seamless ? Math.max(Math.ceil(span / tile) + 3, Math.floor(o.repetitions)) : Math.floor(o.repetitions);
+    if (count > 40) { throw new Error("Marquee would need more than 40 copies. Increase text size or spacing."); }
+    var direction = o.direction === "Right" || o.direction === "Bottom" || o.direction === "Reverse" ? 1 : -1;
+    var i;
+    for (i = 0; i < count; i++) {
+        var layer = i === 0 ? ctx.layer : ctx.layer.duplicate();
+        if (i > 0) { ctx.tx.layers.push(layer); layer.name = TAS_PREFIX + "Marquee " + (i + 1); layer.comment += "\n" + TAS_MARKER + " auxiliary"; applyLabel(layer, "text"); }
+        var travel = 'Math.max(0,time-' + o.start + ')*' + o.speed * direction;
+        var offset = o.seamless ? '((' + travel + ')%' + tile + '+' + tile + ')%' + tile : travel;
+        var expr = 'var offset=' + offset + ';var v=value;var axis=' + (vertical ? 1 : 0) + ';v[axis]=' + ((i - 1) * tile) + '+offset;v;';
+        tasExpression(layer.property("ADBE Transform Group").property("ADBE Position"), expr, ctx);
+    }
+}
+
+function tasHighlightMask(ctx) {
+    var o = ctx.o;
+    var b = tasBounds(ctx, o.softness + 4);
+    var vertical = o.direction === "Top" || o.direction === "Bottom";
+    var reverse = o.direction === "Right" || o.direction === "Bottom" || o.direction === "Reverse";
+    var timings = tasTimingKeys(ctx.layer, o);
+    var index = tasMask(ctx, "Moving light band", tasRect(b), o.softness);
+    var mask = ctx.layer.property("ADBE Mask Parade").property(index);
+    mask.maskMode = MaskMode.INTERSECT;
+    var keys = [];
+    var i;
+    for (i = 0; i < timings.length; i++) {
+        var p = timings[i][1] / 100;
+        if (reverse) { p = 1 - p; }
+        var region = vertical ? {left: b.left, top: b.top - o.beamWidth + p * (b.height + o.beamWidth), width: b.width, height: o.beamWidth} :
+            {left: b.left - o.beamWidth + p * (b.width + o.beamWidth), top: b.top, width: o.beamWidth, height: b.height};
+        var shape = new Shape(); shape.vertices = tasRect(region); shape.closed = true;
+        shape.inTangents = [[0,0],[0,0],[0,0],[0,0]]; shape.outTangents = [[0,0],[0,0],[0,0],[0,0]];
+        keys.push([timings[i][0], shape]);
+    }
+    tasKeys(mask.property("ADBE Mask Shape"), keys, o.easing);
+}
+
+
+// Source: src/core/workspace.jsx
+// Persistent dashboard IDs and search data; no ScriptUI dependencies.
+function bcDefaultShortcuts() { return ["Add Text Layer", "Add Solid", "Add Null", "Add Adjustment Layer", "Fade In", "Fade Out", "Slide In", "Pop Scale", "New Composition", "Pre-compose Selected Layers", "Set Work Area to Selection"]; }
+function bcLoadShortcuts() {
+    var defaults = bcDefaultShortcuts(), result = [], stored, i;
+    try { stored = JSON.parse(loadSetting("workspace.shortcuts", JSON.stringify(defaults))); } catch (e) { return defaults; }
+    if (!(stored instanceof Array)) { return defaults; }
+    for (i = 0; i < stored.length; i++) { if (tasContains(defaults, stored[i]) && !tasContains(result, stored[i])) { result.push(stored[i]); } }
+    return result;
+}
+function bcSaveShortcuts(ids) { return saveSetting("workspace.shortcuts", JSON.stringify(ids)); }
+function bcSearch(query) {
+    var result = [], actions = bcDefaultShortcuts(), presets = tasFilterPresets(query, "All", "All"), i;
+    query = String(query).toLowerCase();
+    if (!/\S/.test(query)) { return result; }
+    for (i = 0; i < actions.length; i++) { if (actions[i].toLowerCase().indexOf(query) >= 0) { result.push({label: "Action · " + actions[i], action: actions[i]}); } }
+    var names = ["Typography", "Timing", "Text and selection", "Advanced timing", "Style controls"];
+    for (i = 0; i < names.length; i++) { if (names[i].toLowerCase().indexOf(query) >= 0) { result.push({label: "Tool · " + names[i], tool: names[i]}); } }
+    for (i = 0; i < presets.length; i++) { result.push({label: "Preset · " + presets[i].name, preset: presets[i]}); }
+    return result;
+}
+
+    function state() {
+        var catalog = tasCatalog(), i;
+        for (i = 0; i < catalog.length; i++) { catalog[i].directions = tasDirections(catalog[i].id); }
+        var comp = tasActiveComp();
+        return {catalog: catalog, library: tasFilterPresets("", "All", "All"), defaults: tasDefaults(), options: tasLoadOptions(),
+            shortcuts: bcLoadShortcuts(), actions: bcDefaultShortcuts(), compPresets: getCompPresets(),
+            compName: loadSetting("compName", "New Comp"), compDuration: getCompDuration(), keyframeDuration: getKeyframeDuration(),
+            solidColor: colorToHex(getLastSolidColor()), status: tasStatus(), fps: comp ? comp.frameRate : 30};
+    }
+    function invoke(command, a) {
+        var result, o, i;
+        if (command === "init") { return state(); }
+        if (command === "status") { var comp = tasActiveComp(); return {status: tasStatus(), fps: comp ? comp.frameRate : 30}; }
+        if (command === "library") { return tasFilterPresets("", "All", "All"); }
+        if (command === "favorite") { return tasFavoriteAction(a.id); }
+        if (command === "savePreset") { return tasSaveUserPreset(a.name, a.options); }
+        if (command === "shortcuts") {
+            return runAction("Save Quick Actions", function () {
+                if (!(a.ids instanceof Array)) { throw new Error("Invalid shortcuts."); }
+                var valid = bcDefaultShortcuts(), ids = [];
+                for (i = 0; i < a.ids.length; i++) { if (tasContains(valid, a.ids[i]) && !tasContains(ids, a.ids[i])) { ids.push(a.ids[i]); } }
+                if (!bcSaveShortcuts(ids)) { throw new Error("Could not save shortcuts."); } return ids;
+            });
+        }
+        if (command === "studio") {
+            o = tasCopy(a.options);
+            if (a.direct) { o.target = "Selected text"; o.duplicate = false; o.newComp = false; }
+            if (a.kind === "create") { o.target = "New text"; }
+            if (!tasContains(["apply", "create", "preview"], a.kind)) { throw new Error("Unknown Studio operation."); }
+            return tasApply(o, a.kind);
+        }
+        if (command === "closePreview") { tasClosePreview(); return true; }
+        if (command === "color") { return tasChooseColor(a.hex); }
+        if (command === "duration") { return rememberKeyframeDuration(a.value); }
+        if (command === "action") {
+            if (a.id === "Add Text Layer") { result = addTextLayer(a.text); }
+            else if (a.id === "Add Solid") { result = addSolid(); return result === null ? null : {solidColor: colorToHex(result)}; }
+            else if (a.id === "Add Null") { result = addNull(); }
+            else if (a.id === "Add Adjustment Layer") { result = addAdjustmentLayer(); }
+            else if (a.id === "New Composition") { result = createComp(a.name, a.duration, Number(a.presetIndex)); }
+            else if (a.id === "Pre-compose Selected Layers") { result = precomposeSelectedLayers(a.name); }
+            else if (a.id === "Set Work Area to Selection") { result = setWorkAreaToSelectedLayers(); }
+            else if (a.id === "Fade In") { return fadeIn(a.duration, a.startAt); }
+            else if (a.id === "Fade Out") { return fadeOut(a.duration, a.startAt); }
+            else if (a.id === "Slide In") { return slideIn(a.duration, a.startAt, a.direction); }
+            else if (a.id === "Pop Scale") { return popScale(a.duration, a.startAt); }
+            else { throw new Error("Unknown action."); }
+            // Do not serialize native Layer/Comp objects across the bridge.
+            return result ? {name: result.name} : null;
+        }
+        throw new Error("Unknown panel command.");
+    }
+    $.global.BokaChodaCEP = {
+        version: "1.0.0",
+        dispatch: function (encoded) {
+            notices = [];
+            try {
+                var request = JSON.parse(decodeURIComponent(encoded));
+                if (!request || typeof request.command !== "string") { throw new Error("Invalid panel request."); }
+                var result = invoke(request.command, request.args || {});
+                return JSON.stringify({ok: result !== null, canceled: result === null && !notices.length,
+                    value: result === undefined ? true : result, notices: notices});
+            } catch (error) { return JSON.stringify({ok: false, error: error.toString(), notices: notices}); }
+        }
+    };
+}());

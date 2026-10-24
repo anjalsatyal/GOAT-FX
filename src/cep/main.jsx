@@ -1,0 +1,81 @@
+// CEP host entry. The existing engines stay ES3 and run in After Effects.
+(function () {
+    #include "../lib/json2.js"
+    var notices = [];
+    // Keep core alerts visible in the panel's persistent feedback area.
+    function alert(message) { notices.push(String(message)); }
+    #include "../core/utils.jsx"
+    #include "../core/comps.jsx"
+    #include "../core/layers.jsx"
+    #include "../core/keyframes.jsx"
+    #include "../core/textCatalog.jsx"
+    #include "../core/textStudio.jsx"
+    #include "../core/textAnimation.jsx"
+    #include "../core/textPresets.jsx"
+    #include "../core/workspace.jsx"
+    function state() {
+        var catalog = tasCatalog(), i;
+        for (i = 0; i < catalog.length; i++) { catalog[i].directions = tasDirections(catalog[i].id); }
+        var comp = tasActiveComp();
+        return {catalog: catalog, library: tasFilterPresets("", "All", "All"), defaults: tasDefaults(), options: tasLoadOptions(),
+            shortcuts: bcLoadShortcuts(), actions: bcDefaultShortcuts(), compPresets: getCompPresets(),
+            compName: loadSetting("compName", "New Comp"), compDuration: getCompDuration(), keyframeDuration: getKeyframeDuration(),
+            solidColor: colorToHex(getLastSolidColor()), status: tasStatus(), fps: comp ? comp.frameRate : 30};
+    }
+    function invoke(command, a) {
+        var result, o, i;
+        if (command === "init") { return state(); }
+        if (command === "status") { var comp = tasActiveComp(); return {status: tasStatus(), fps: comp ? comp.frameRate : 30}; }
+        if (command === "library") { return tasFilterPresets("", "All", "All"); }
+        if (command === "favorite") { return tasFavoriteAction(a.id); }
+        if (command === "savePreset") { return tasSaveUserPreset(a.name, a.options); }
+        if (command === "shortcuts") {
+            return runAction("Save Quick Actions", function () {
+                if (!(a.ids instanceof Array)) { throw new Error("Invalid shortcuts."); }
+                var valid = bcDefaultShortcuts(), ids = [];
+                for (i = 0; i < a.ids.length; i++) { if (tasContains(valid, a.ids[i]) && !tasContains(ids, a.ids[i])) { ids.push(a.ids[i]); } }
+                if (!bcSaveShortcuts(ids)) { throw new Error("Could not save shortcuts."); } return ids;
+            });
+        }
+        if (command === "studio") {
+            o = tasCopy(a.options);
+            if (a.direct) { o.target = "Selected text"; o.duplicate = false; o.newComp = false; }
+            if (a.kind === "create") { o.target = "New text"; }
+            if (!tasContains(["apply", "create", "preview"], a.kind)) { throw new Error("Unknown Studio operation."); }
+            return tasApply(o, a.kind);
+        }
+        if (command === "closePreview") { tasClosePreview(); return true; }
+        if (command === "color") { return tasChooseColor(a.hex); }
+        if (command === "duration") { return rememberKeyframeDuration(a.value); }
+        if (command === "action") {
+            if (a.id === "Add Text Layer") { result = addTextLayer(a.text); }
+            else if (a.id === "Add Solid") { result = addSolid(); return result === null ? null : {solidColor: colorToHex(result)}; }
+            else if (a.id === "Add Null") { result = addNull(); }
+            else if (a.id === "Add Adjustment Layer") { result = addAdjustmentLayer(); }
+            else if (a.id === "New Composition") { result = createComp(a.name, a.duration, Number(a.presetIndex)); }
+            else if (a.id === "Pre-compose Selected Layers") { result = precomposeSelectedLayers(a.name); }
+            else if (a.id === "Set Work Area to Selection") { result = setWorkAreaToSelectedLayers(); }
+            else if (a.id === "Fade In") { return fadeIn(a.duration, a.startAt); }
+            else if (a.id === "Fade Out") { return fadeOut(a.duration, a.startAt); }
+            else if (a.id === "Slide In") { return slideIn(a.duration, a.startAt, a.direction); }
+            else if (a.id === "Pop Scale") { return popScale(a.duration, a.startAt); }
+            else { throw new Error("Unknown action."); }
+            // Do not serialize native Layer/Comp objects across the bridge.
+            return result ? {name: result.name} : null;
+        }
+        throw new Error("Unknown panel command.");
+    }
+    $.global.BokaChodaCEP = {
+        version: "1.0.0",
+        dispatch: function (encoded) {
+            notices = [];
+            try {
+                var request = JSON.parse(decodeURIComponent(encoded));
+                if (!request || typeof request.command !== "string") { throw new Error("Invalid panel request."); }
+                var result = invoke(request.command, request.args || {});
+                return JSON.stringify({ok: result !== null, canceled: result === null && !notices.length,
+                    value: result === undefined ? true : result, notices: notices});
+            } catch (error) { return JSON.stringify({ok: false, error: error.toString(), notices: notices}); }
+        }
+    };
+}());

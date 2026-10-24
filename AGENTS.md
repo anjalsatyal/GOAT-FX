@@ -1,5 +1,10 @@
 # Project instructions
 
+## Approved architecture update
+
+The user approved migration to CEP on 2026-10-24 to support native trackpad scrolling. The primary UI now lives in `cep/` (HTML/CSS/browser JavaScript). Existing core animation engines stay ES3 in `src/core/`; `src/cep/main.jsx` exposes an encoded, allowlisted bridge. `npm run build` produces `dist/cep/BokaChoda/` as well as the legacy ScriptUI bundle. Use `bash install-cep.sh` without sudo for the new UI. The ScriptUI-specific rules below apply to the retained legacy UI, not to the approved browser frontend. Core safety, undo, labels and validation rules still apply.
+
+
 You are building a sellable After Effects automation panel (a dockable ScriptUI panel, NOT a C++ effect plugin). The project root is the current folder ("AE PLUGIN", which has a SPACE in its name, so always quote paths in shell commands). I am on macOS. You cannot run After Effects, so write careful code and tell me exactly how to test each step.
 
 ## Product
