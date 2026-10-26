@@ -37,3 +37,43 @@ test('CEP Create animated text runs the actual renderer for every preset',()=>{
     assert.equal(e.begins,1);assert.equal(e.ends,1);
   }
 });
+
+test('every preset applies In, Out and Both to each selected layer edge, ignoring playhead and offsets',()=>{
+ for(const p of host().call('init').value.catalog)for(const edgeTiming of ['in','out','both'])for(const fps of [24,30,60]) {
+  const e=host(),comp=e.project.activeItem;comp.frameRate=fps;comp.frameDuration=1/fps;comp.time=9.9;
+  const first=comp.layers.addText('First'),second=comp.layers.addText('Second');first.inPoint=1;first.outPoint=5;second.inPoint=2;second.outPoint=8;
+  const o=Object.assign(e.call('init').value.defaults,p.defaults,{preset:p.id,units:'Frames',duration:12,startOffset:500,endOffset:500});
+  const r=e.call('studio',{options:o,kind:'apply',direct:true,edgeTiming});assert(r.ok,p.id+' '+edgeTiming+': '+JSON.stringify(r));
+  assert.equal(r.value.count,2);assert.equal(e.begins,1);assert.equal(e.ends,1);assert.equal(comp.time,9.9);
+  for(const layer of [first,second]) {
+   const keys=layer.property('ADBE Effect Parade').property('BokaChoda Text / Progress').property(1).keys,d=12/fps;
+   const expected=edgeTiming==='in'?[[layer.inPoint,0],[layer.inPoint+d,100]]:edgeTiming==='out'?[[layer.outPoint-d,100],[layer.outPoint,0]]:[[layer.inPoint,0],[layer.inPoint+d,100],[layer.outPoint-d,100],[layer.outPoint,0]];
+   assert.deepEqual(keys.map(k=>[k.time,k.value]),expected,p.id+' '+edgeTiming+' wrong edge timing');
+  }
+ }
+});
+test('edge actions validate the full selection and reject overlap or unknown timing without partial changes',()=>{
+ for(const mode of ['short','locked','empty','invalid']) {
+  const e=host(),comp=e.project.activeItem;
+  if(mode!=='empty') {const short=comp.layers.addText('Short');short.inPoint=2;short.outPoint=mode==='short'?2.5:8;short.locked=mode==='locked';comp.layers.addText('Valid first');}
+  const o=e.call('init').value.defaults;o.duration=.8;
+  const r=e.call('studio',{options:o,kind:'apply',direct:true,edgeTiming:mode==='invalid'?'unknown':'both'});
+  assert.equal(r.ok,false,mode);assert.equal(e.begins,e.ends);
+  for(const layer of comp._layers) {assert.equal(layer.property('ADBE Effect Parade').numProperties,0);assert.equal(layer.comment,'');}
+ }
+});
+
+test('the same edge preset can be applied to a different fresh layer in the same comp',()=>{
+ const e=host(),comp=e.project.activeItem,o=e.call('init').value.defaults;
+ const first=comp.layers.addText('First');assert(e.call('studio',{options:o,kind:'apply',edgeTiming:'in'}).ok);
+ first.selected=false;const second=comp.layers.addText('Second');
+ assert(e.call('studio',{options:o,kind:'apply',edgeTiming:'in'}).ok);
+ assert(second.comment.includes('typewriter'));assert.equal(comp.numLayers,2);
+});
+
+test('ordinary duplicate application still blocks an identical repeat on the same source selection',()=>{
+ const e=host(),comp=e.project.activeItem,source=comp.layers.addText('Original'),o=e.call('init').value.defaults;o.target='Selected text';
+ assert(e.call('studio',{options:o,kind:'apply'}).ok);
+ for(const l of comp._layers)l.selected=l===source;
+ const count=comp.numLayers;assert.equal(e.call('studio',{options:o,kind:'apply'}).ok,false);assert.equal(comp.numLayers,count);
+});

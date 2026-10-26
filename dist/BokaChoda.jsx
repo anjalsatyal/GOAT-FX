@@ -1142,7 +1142,7 @@ function tasColor(hex) {
     if (!/^[0-9a-fA-F]{6}$/.test(hex)) { throw new Error("Use a six-digit hex color, such as 5CE1E6."); }
     return colorToRGB(parseInt(hex, 16));
 }
-function tasValidate(options, comp, creationOnly) {
+function tasValidate(options, comp, creationOnly, edgeTiming) {
     var o = tasCopy(options);
     var preset = tasFindPreset(o.preset);
     if (!tasContains(preset.modes, o.mode)) { throw new Error("Choose a supported segmentation mode for " + preset.name + "."); }
@@ -1160,13 +1160,13 @@ function tasValidate(options, comp, creationOnly) {
     if (!tasContains(["Seconds", "Frames"], o.units) || !tasContains(["Entrance", "Exit", "Entrance + Exit", "Loop"], o.phase) ||
         !tasContains(["Forward", "Reverse", "Left", "Right", "Top", "Bottom", "Outward", "Inward"], o.direction) ||
         !tasContains(["Smooth", "Linear", "Snappy"], o.easing)) { throw new Error("Choose valid timing controls."); }
-    if (!creationOnly && o.phase === "Loop" && preset.tags.indexOf("Loop") < 0) { throw new Error("This preset does not support continuous animation. Choose Entrance or Exit."); }
-    if (!creationOnly && o.preset === "marquee" && o.phase !== "Loop") { throw new Error("Marquee uses Loop timing. Choose Loop."); }
+    if (!creationOnly && !edgeTiming && o.phase === "Loop" && preset.tags.indexOf("Loop") < 0) { throw new Error("This preset does not support continuous animation. Choose Entrance or Exit."); }
+    if (!creationOnly && !edgeTiming && o.preset === "marquee" && o.phase !== "Loop") { throw new Error("Marquee uses Loop timing. Choose Loop."); }
     if (!String(o.alphabet).length) { throw new Error("The scramble alphabet cannot be empty."); }
     o.seconds = o.units === "Frames" ? o.duration / comp.frameRate : o.duration;
     o.seconds = Math.max(comp.frameDuration, Math.round(o.seconds / comp.frameDuration) * comp.frameDuration);
     o.start = Math.round((comp.time + o.startOffset) / comp.frameDuration) * comp.frameDuration;
-    if (o.start < 0 || o.start >= comp.duration || (!creationOnly && o.phase !== "Loop" && o.start + o.seconds > comp.duration + 0.000001)) { throw new Error("The animation must fit within the active composition. Move the playhead or shorten its duration."); }
+    if (!edgeTiming && (o.start < 0 || o.start >= comp.duration || (!creationOnly && o.phase !== "Loop" && o.start + o.seconds > comp.duration + 0.000001))) { throw new Error("The animation must fit within the active composition. Move the playhead or shorten its duration."); }
     o.text = String(o.text).replace(/\r\n/g, "\r").replace(/\n/g, "\r");
     if (o.target === "New text" && !/\S/.test(o.text)) { throw new Error("Paste or type some text first."); }
     if (o.text.length > 3000) { throw new Error("Use at most 3000 characters per operation to keep text animation responsive."); }
@@ -1282,21 +1282,41 @@ function tasTimingKeys(layer, o) {
     if (o.phase === "Loop") { return [[o.start, 100]]; }
     return [[o.start, 0], [o.start + o.seconds, 100]];
 }
-function tasApply(options, kind) {
+// Resolve each layer independently; edge actions ignore the playhead and offsets.
+function tasLayerEdgeOptions(layer, options, edge) {
+    var o = tasCopy(options);
+    o.phase = edge === "in" ? "Entrance" : edge === "out" ? "Exit" : "Entrance + Exit";
+    o.start = edge === "out" ? layer.outPoint - o.seconds : layer.inPoint;
+    o.startOffset = 0; o.endOffset = 0;
+    tasCheckWindow(layer, o);
+    return o;
+}
+function tasSameSelection(previous, current) {
+    if (!previous || previous.length !== current.length) { return false; }
+    var i;
+    for (i = 0; i < current.length; i++) { if (previous[i] !== current[i]) { return false; } }
+    return true;
+}
+function tasApply(options, kind, edgeTiming) {
     return runAction(kind === "preview" ? "Preview Text Animation" : "Text Animation Studio", function () {
         var tx = tasNewTransaction();
         var comp = tasActiveComp();
         var originalComp = comp;
         try {
+            if (edgeTiming && (!tasContains(["in", "out", "both"], edgeTiming) || kind !== "apply" || options.target !== "Selected text")) { throw new Error("Choose In, Out or Both for selected text layers."); }
             if (!comp) {
                 if (!options.newComp || options.target !== "New text") { throw new Error("No active composition. Open one, or enable Create comp if needed with New text mode."); }
                 if (!app.project) { throw new Error("Open an After Effects project first."); }
                 comp = app.project.items.addComp("BokaChoda Text Studio", 1920, 1080, 1, 10, 30); tx.items.push(comp);
             }
-            var o = tasValidate(options, comp, kind === "create");
+            var o = tasValidate(options, comp, kind === "create", edgeTiming);
             var selected = o.target === "Selected text" ? tasGetSelection(comp) : [];
-            var i;
-            for (i = 0; i < selected.length; i++) { tasCheckWindow(selected[i], o); }
+            var i, layerOptions = [];
+            // Validate the full selection before changing any layers.
+            for (i = 0; i < selected.length; i++) {
+                layerOptions.push(edgeTiming ? tasLayerEdgeOptions(selected[i], o, edgeTiming) : o);
+                tasCheckWindow(selected[i], layerOptions[i]);
+            }
             if (kind === "preview") {
                 var preview = originalComp ? app.project.items.addComp("BokaChoda Text Preview", comp.width, comp.height, comp.pixelAspect, comp.duration, comp.frameRate) : comp;
                 if (originalComp) { tx.items.push(preview); }
@@ -1305,8 +1325,8 @@ function tasApply(options, kind) {
                 for (i = 0; i < selected.length; i++) { selected[i].copyToComp(preview); copied.push(preview.layer(1)); }
                 selected = copied; comp = preview;
             }
-            var signature = JSON.stringify(options) + "|" + comp.id + "|" + o.start + "|" + kind;
-            if (kind !== "preview" && tasLastApply && tasLastApply.signature === signature) {
+            var signature = JSON.stringify(options) + "|" + comp.id + "|" + o.start + "|" + kind + "|" + (edgeTiming || "");
+            if (kind !== "preview" && tasLastApply && tasLastApply.signature === signature && tasSameSelection(tasLastApply.selection, selected)) {
                 var stillExists = false;
                 try { stillExists = tasLastApply.layer.containingComp === comp; } catch (removedError) { /* Undo removed it. */ }
                 if (stillExists) { throw new Error("This exact operation was just applied. Change the text, settings or playhead before applying again; Undo removes the previous result."); }
@@ -1322,9 +1342,10 @@ function tasApply(options, kind) {
             }
             for (i = 0; i < targets.length; i++) {
                 if (kind !== "create") {
-                    tasCheckWindow(targets[i], o);
+                    var targetOptions = edgeTiming ? layerOptions[i] : o;
+                    tasCheckWindow(targets[i], targetOptions);
                     tasSnapshot(tx, targets[i]);
-                    var ctx = {layer: targets[i], comp: comp, o: o, tx: tx};
+                    var ctx = {layer: targets[i], comp: comp, o: targetOptions, tx: tx};
                     tasBuildAnimation(ctx);
                     targets[i].comment += (targets[i].comment ? "\n" : "") + TAS_MARKER + " " + o.preset;
                     targets[i].motionBlur = o.motionBlur;
@@ -1340,7 +1361,7 @@ function tasApply(options, kind) {
             }
             comp.openInViewer();
             if (kind === "preview") { comp.time = o.start; }
-            if (kind !== "preview") { tasLastApply = {signature: signature, layer: targets[0]}; }
+            if (kind !== "preview") { tasLastApply = {signature: signature, layer: targets[0], selection: selected.slice(0)}; }
             tasSaveOptions(options);
             if (o.motionBlur && !comp.motionBlur) { tasNotice(tx, "Layer motion blur is enabled. Enable the composition's Motion Blur switch to render it; the comp switch was left unchanged."); }
             if (tx.notices.length) { alert(tx.notices.join("\n\n"), "BokaChoda Text Studio"); }
@@ -1839,6 +1860,8 @@ function tasMarquee(ctx) {
     var count = o.seamless ? Math.max(Math.ceil(span / tile) + 3, Math.floor(o.repetitions)) : Math.floor(o.repetitions);
     if (count > 40) { throw new Error("Marquee would need more than 40 copies. Increase text size or spacing."); }
     var direction = o.direction === "Right" || o.direction === "Bottom" || o.direction === "Reverse" ? 1 : -1;
+    // Card edge actions keep the conveyor motion and fade the strip at its edges.
+    if (o.phase !== "Loop") { tasOpacity(ctx); }
     var i;
     for (i = 0; i < count; i++) {
         var layer = i === 0 ? ctx.layer : ctx.layer.duplicate();

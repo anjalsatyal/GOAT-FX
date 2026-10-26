@@ -310,6 +310,8 @@ function tasMarquee(ctx) {
     var count = o.seamless ? Math.max(Math.ceil(span / tile) + 3, Math.floor(o.repetitions)) : Math.floor(o.repetitions);
     if (count > 40) { throw new Error("Marquee would need more than 40 copies. Increase text size or spacing."); }
     var direction = o.direction === "Right" || o.direction === "Bottom" || o.direction === "Reverse" ? 1 : -1;
+    // Card edge actions keep the conveyor motion and fade the strip at its edges.
+    if (o.phase !== "Loop") { tasOpacity(ctx); }
     var i;
     for (i = 0; i < count; i++) {
         var layer = i === 0 ? ctx.layer : ctx.layer.duplicate();

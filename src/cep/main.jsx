@@ -39,11 +39,11 @@
         }
         if (command === "studio") {
             o = tasCopy(a.options);
-            if (a.direct) { o.target = "Selected text"; o.duplicate = false; o.newComp = false; }
+            if (a.direct || a.edgeTiming) { o.target = "Selected text"; o.duplicate = false; o.newComp = false; }
             if (a.kind === "create") { o.target = "New text"; }
             if (!tasContains(["apply", "create", "preview"], a.kind)) { throw new Error("Unknown Studio operation."); }
             // The browser's Create animated text action must run the renderer too.
-            return tasApply(o, a.kind === "create" ? "apply" : a.kind);
+            return tasApply(o, a.kind === "create" ? "apply" : a.kind, a.edgeTiming);
         }
         if (command === "closePreview") { tasClosePreview(); return true; }
         if (command === "color") { return tasChooseColor(a.hex); }

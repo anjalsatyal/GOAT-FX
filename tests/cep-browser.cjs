@@ -96,13 +96,30 @@ const {makeEnvironment}=require('./ae-mock.cjs');
   const catalog=JSON.parse(env.context.$.global.BokaChodaCEP.dispatch(encodeURIComponent(JSON.stringify({command:'init'})))).value.catalog;
   await page.getByRole('button',{name:'Presets',exact:true}).click();
   for(const preset of catalog) {
-   const comp=env.project.items.addComp('Audit '+preset.id,1920,1080,1,10,30);comp.openInViewer();
-   const text=comp.layers.addText('Preset audit');
-   await page.locator('.preset-card[data-id="'+preset.id+'"] .preset-preview').dblclick();
+   const comp=env.project.items.addComp('Audit '+preset.id,1920,1080,1,10,30);comp.openInViewer();comp.time=9.9;
+   const text=comp.layers.addText('Preset audit');text.inPoint=2;text.outPoint=8;
+   const card=page.locator('.preset-card[data-id="'+preset.id+'"]');
+   await card.locator('.preset-preview').click();assert.equal(text.comment,'','Preview click changed the layer');
+   for(const label of ['In','Out','Both'])assert(await card.getByRole('button',{name:label,exact:true}).isVisible());
+   assert.equal(await page.locator('.preset-card:not(.selected) .preset-edges button:visible').count(),0);
+   await card.locator('.preset-preview').dblclick();
    await page.waitForFunction(()=>document.getElementById('status').textContent.includes('Applied directly')&&!document.body.hasAttribute('aria-busy'));
    assert(text.comment.endsWith(' '+preset.id),preset.id+' applied the wrong preset');
    assert(text.property('ADBE Effect Parade').property('BokaChoda Text / Progress'),preset.id+' has no animation');
+   assert.equal(text.property('ADBE Effect Parade').property('BokaChoda Text / Progress').property(1).keyTime(1),2,preset.id+' double-click did not apply at the layer start');
   }
+  for(const id of ['bounce','marquee'])for(const edge of ['In','Out','Both']) {
+   const comp=env.project.items.addComp('Card '+id+' '+edge,1920,1080,1,10,30);comp.openInViewer();comp.time=9.9;
+   const text=comp.layers.addText('Card action');text.inPoint=2;text.outPoint=8;
+   const card=page.locator('.preset-card[data-id="'+id+'"]');await card.locator('.preset-preview').click();
+   await card.getByRole('button',{name:edge,exact:true}).click();
+   await page.waitForFunction(()=>document.getElementById('status').textContent.includes('Applied directly')&&!document.body.hasAttribute('aria-busy'));
+   const progress=text.property('ADBE Effect Parade').property('BokaChoda Text / Progress').property(1);
+   assert.equal(progress.numKeys,edge==='Both'?4:2);assert.equal(progress.keyTime(edge==='In'?1:progress.numKeys),edge==='In'?2:8);
+  }
+  await page.setViewportSize({width:240,height:420});
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Card edge controls overflow a narrow panel');
+  await page.locator('.preset-card.selected').screenshot({path:'/tmp/bokachoda-preset-edge-buttons.png'});
   // Saved styles keep the underlying renderer ID when drawing their cards.
   const savedOptions=Object.assign({},catalog.find(p=>p.id==='wave').defaults,{preset:'wave'});
   const defaults=JSON.parse(env.context.$.global.BokaChodaCEP.dispatch(encodeURIComponent(JSON.stringify({command:'init'})))).value.defaults;

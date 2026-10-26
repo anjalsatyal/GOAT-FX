@@ -83,6 +83,10 @@
     var o = copy(options); if (phase) { o.phase = phase; }
     return run('studio', {options:o, kind:kind, direct:!!direct}, direct ? 'Applied directly to selected text. Undo once to remove.' : undefined);
   }
+  function applyAtLayerEdge(edge) {
+    var placement = edge === 'in' ? 'In at layer start' : edge === 'out' ? 'Out at layer end' : 'Both at layer start and end';
+    return run('studio', {options:copy(options),kind:'apply',direct:true,edgeTiming:edge}, 'Applied directly: ' + placement + '. Undo once to remove.');
+  }
   function selectPreset(item, autoplay) {
     var text = options.text;
     if (!item.builtin) { options = Object.assign(copy(data.defaults), copy(item.options)); options.text = text; }
@@ -224,7 +228,7 @@
   function normalize(o) { Object.keys(data.defaults).forEach(function (k) { if (typeof data.defaults[k] === 'number') { o[k] = isFinite(Number(o[k])) ? Number(o[k]) : data.defaults[k]; } }); o.sections = Math.max(1, o.sections); return o; }
   function previewOptions() { var o = copy(options); if (basic) { Object.assign(o, {preset:basic,duration:config.duration,units:'Seconds',direction:config.direction,mode:'Whole layer',phase:'Entrance'}); } return normalize(o); }
   function buildPresets(parent) {
-    heading(parent, 'Text presets', 'Click to loop a preview. Select timeline text, then double-click a card to apply directly.');
+    heading(parent, 'Text presets', 'Select text layers, click a style, then choose In, Out or Both. Double-click a preview to apply In.');
     var tools = el('div', 'library-tools'), search = el('input'); search.type = 'search'; search.placeholder = 'Search text presets…'; search.value = query; search.setAttribute('aria-label','Search presets'); tools.appendChild(search);
     var tag = el('select'); ['All','Favorites','Entrance','Exit','Loop','Distortion','3D','Minimal'].forEach(function (v) { tag.appendChild(el('option','',v)); }); tag.value = filter; tag.title = 'Filter presets'; tools.appendChild(tag); parent.appendChild(tools);
     var layout = el('div', 'library'), sidebar = el('aside', 'categories'), grid = el('div', 'preset-grid'); layout.appendChild(sidebar); layout.appendChild(grid); parent.appendChild(layout);
@@ -235,13 +239,19 @@
       var matches = data.library.filter(function (item) { return (category === 'All' || item.category === category) && (filter === 'All' || filter === 'Favorites' && item.favorite || filter !== 'Favorites' && item.tags.indexOf(filter) >= 0) && (item.name+' '+item.description+' '+item.tags).toLowerCase().indexOf(query.toLowerCase()) >= 0; });
       matches.forEach(function (item) {
         var card = el('article', 'preset-card'); card.dataset.id = item.id; card.classList.toggle('selected', selectedId === item.id);
-        var preview = button(card, '', function () { selectPreset(item, true); }); preview.className = 'preset-preview'; preview.title = 'Preview ' + item.name + '. Double-click to apply to selected text.'; preview.setAttribute('aria-label', preview.title);
+        var preview = button(card, '', function () { selectPreset(item, true); }); preview.className = 'preset-preview'; preview.title = 'Preview ' + item.name + '. Double-click to apply at the start of selected text layers.'; preview.setAttribute('aria-label', preview.title);
         var canvas = el('canvas'); canvas.dataset.id = item.id; preview.appendChild(canvas);
-        preview.addEventListener('dblclick', function () { selectPreset(item, true); apply('apply', true); });
+        preview.addEventListener('dblclick', function () { selectPreset(item, true); applyAtLayerEdge('in'); });
         var title = el('div', 'preset-title'); card.appendChild(title);
-        var name = button(title, item.name, function () { selectPreset(item, true); }); name.className = 'preset-name'; name.title = item.name; name.addEventListener('dblclick', function () { selectPreset(item, true); apply('apply', true); });
+        var name = button(title, item.name, function () { selectPreset(item, true); }); name.className = 'preset-name'; name.title = item.name; name.addEventListener('dblclick', function () { selectPreset(item, true); applyAtLayerEdge('in'); });
         var star = button(title, item.favorite ? '★' : '☆', async function () { var result = await run('favorite', {id:item.id}, 'Favorite updated.'); if (result) { await refreshLibrary(); } }); star.className = 'favorite'; star.title = 'Toggle favorite for ' + item.name; star.setAttribute('aria-label', star.title);
-        card.appendChild(el('div', 'preset-category', item.category + (item.builtin ? '' : ' · Saved'))); grid.appendChild(card);
+        card.appendChild(el('div', 'preset-category', item.category + (item.builtin ? '' : ' · Saved')));
+        var edges = el('div', 'preset-edges'); edges.setAttribute('role','group'); edges.setAttribute('aria-label','Apply ' + item.name + ' to selected text'); card.appendChild(edges);
+        [['In','in','layer start'],['Out','out','layer end'],['Both','both','layer start and end']].forEach(function (choice) {
+          var b = button(edges, choice[0], function () { if (selectedId !== item.id) { selectPreset(item, false); } applyAtLayerEdge(choice[1]); });
+          b.dataset.edgeTiming = choice[1]; b.title = 'Apply ' + item.name + ' at ' + choice[2] + ' using the current duration';
+        });
+        grid.appendChild(card);
       });
       if (!matches.length) { grid.appendChild(el('p', 'empty', 'No presets match these filters.')); }
       BokaPreview.refresh();
