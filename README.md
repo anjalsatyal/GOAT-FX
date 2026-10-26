@@ -65,7 +65,7 @@ On first launch, BokaChoda copies the previous panel's solid color, animation du
 
 ## Text Animation Studio
 
-Open **Animate → Text Studio** for editable text generation, a searchable 20-preset library, favorites and saved presets, timing/segmentation, typography and isolated previews. The library lives in **Presets** and shares the same settings. Simple keyframes are in **Animate → Layer Motion**.
+In the CEP **Animate** workspace, choose **Layers** for a fade, slide or pop: select timeline layers, choose an effect and duration, then click **Apply to selected layers**. **More layer options** contains the start-time setting. Choose **Text** for animated words and letters: pick a style, use selected text or type new text, then click **Apply to text** or **Create animated text**. Timing, copies, typography and style controls are tucked into **More text options**. **Browse styles** opens the visual preset library. Previewing an effect does not change your project. The legacy ScriptUI panel retains its Text Studio and Layer Motion sections.
 
 Read [the Studio guide](docs/TEXT_STUDIO.md) for the full preset implementation table, disclosed compatibility fallbacks, editing model and After Effects acceptance checklist. Visual output still requires host testing.
 

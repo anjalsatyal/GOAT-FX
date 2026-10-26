@@ -3,7 +3,7 @@
   var data, options, selectedId, workspace = 'Quick Actions', busy = false;
   var basic = null, scrub = null, pausedProgress = 1;
   var query = '', category = 'All', filter = 'All';
-  var config = {text: 'Hello world', compName: 'New Comp', compDuration: 10, compFormat: 'youtube', compResolution: '1080', compFrameRate: '24', precompName: 'Pre-comp', duration: 0.5, startAt: 'inPoint', direction: 'left'};
+  var config = {text: 'Hello world', compName: 'New Comp', compDuration: 10, animateMode: 'layers', motion: 'Fade In', compFormat: 'youtube', compResolution: '1080', compFrameRate: '24', precompName: 'Pre-comp', duration: 0.5, startAt: 'inPoint', direction: 'left'};
   var labels = {duration:'Duration', units:'Units', phase:'Animation', mode:'Segmentation', direction:'Direction', easing:'Easing', stagger:'Stagger (seconds)', startOffset:'Start offset (seconds)', endOffset:'End offset (seconds)', intensity:'Intensity (%)', seed:'Random seed', motionBlur:'Motion blur', target:'Target', duplicate:'Apply to a duplicate', replace:'Replace touched expressions', newComp:'Create comp if needed', font:'Font (PostScript name)', fontSize:'Font size', bold:'Faux bold', fill:'Fill', stroke:'Stroke', strokeWidth:'Stroke width', tracking:'Tracking', leading:'Leading (0 = auto)', alignment:'Alignment', anchor:'Anchor', box:'Wrap in text box', boxWidth:'Box width', boxHeight:'Box height', distance:'Distance / spread', angle:'Rotation (degrees)', frequency:'Frequency (Hz)', overshoot:'Overshoot (%)', damping:'Damping', depth:'Depth', axis:'Rotation axis', sections:'Section count', trackingFrom:'Tracking start', trackingTo:'Tracking end', softness:'Edge softness', contrast:'Mask contrast', beamWidth:'Highlight width', blur:'Blur amount', cursor:'Blinking cursor', softReveal:'Soft opacity reveal', alphabet:'Scramble alphabet', stepped:'Stepped motion', continuous:'Continuous treatment', rgb:'RGB text echoes', glow:'Glow intensity', outline:'Outline treatment', grid:'Grid reveal', density:'Grid / edge density', highlight:'Highlight pass', colorA:'Color 1', colorB:'Color 2', colorC:'Color 3', colorD:'Color 4', speed:'Speed (px/sec)', spacing:'Copy spacing', repetitions:'Minimum copies', seamless:'Seamless loop'};
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var node = document.createElement(tag); if (cls) { node.className = cls; } if (text !== undefined) { node.textContent = text; } return node; }
@@ -94,7 +94,7 @@
     $('preview-name').textContent = item.name;
     document.querySelectorAll('.preset-card').forEach(function (card) { card.classList.toggle('selected', card.dataset.id === selectedId); });
     if (workspace === 'Presets') { renderPresetSettings(); }
-    if (workspace === 'Animate') { renderWorkspace(); }
+    if (workspace === 'Animate') { config.animateMode = 'text'; renderWorkspace(); }
     scrub = null; if (autoplay) { BokaPreview.play(); } else { BokaPreview.refresh(); }
   }
   function studioActions(parent) {
@@ -110,12 +110,39 @@
     button(extra, 'Reset Studio', function () { options = copy(data.defaults); selectedId = options.preset; basic = null; renderWorkspace(); restartPreview(); });
   }
   function buildStudio(parent) {
-    var section = surface(parent, 'Text animation studio'); section.dataset.studio = 'true';
-    note(section, 'Choose a style in Presets, then edit its timing and typography here.');
-    button(section, 'Browse presets →', function () { navigate('Presets'); });
-    var text = el('textarea'); text.rows = 4; text.value = options.text; text.title = 'Creation text. Line breaks are preserved.'; section.appendChild(text);
-    var count = el('p', 'muted'); section.appendChild(count);
-    function stats() { var t = text.value.replace(/\r\n?/g, '\n'); count.textContent = t.length + ' characters · ' + (t.match(/\S+/g) || []).length + ' words · ' + (t ? t.split('\n').length : 0) + ' lines'; }
+    $('preview-name').textContent = activePreset().name;
+    var section = surface(parent, 'Animate text'); section.dataset.studio = 'true';
+    var group = fields(section);
+    field(group, 'preset', options, data.catalog.map(function (p) { return {label:p.name,value:p.id}; }), 'Style', function () {
+      selectPreset(libraryItem(options.preset) || activePreset(), true);
+    });
+    field(group, 'target', options, [{label:'Selected text layers',value:'Selected text'},{label:'Create new text',value:'New text'}], 'Use', renderWorkspace);
+    if (options.target === 'New text') {
+      var wrap = el('label', 'field'); wrap.appendChild(el('span', '', 'Your text'));
+      var text = el('textarea'); text.rows = 3; text.value = options.text; text.title = 'Your text';
+      text.addEventListener('input', function () { options.text = text.value; }); wrap.appendChild(text); section.appendChild(wrap);
+    } else { note(section, options.duplicate ? 'Select text in the timeline. Your original stays safe; the animation goes on a copy.' : 'Select text in the timeline. The animation will change those layers.'); }
+    var timing = fields(section);
+    field(timing, 'duration', options, null, 'Duration');
+    field(timing, 'units', options, ['Seconds','Frames'], 'Measured in');
+    var row = el('div', 'actions'); section.appendChild(row);
+    button(row, options.target === 'New text' ? 'Create animated text' : 'Apply to text', function () { apply(options.target === 'New text' ? 'create' : 'apply'); }, true);
+    button(row, 'Browse styles', function () { navigate('Presets'); });
+    var more = details(section, 'More text options'); more.id = 'text-options';
+    var safety = details(more, 'Copies & protection'); addOptions(safety, ['duplicate','replace','newComp']);
+    var timingOptions = details(more, 'Timing'); timingOptions.id = 'timing';
+    addOptions(timingOptions, ['phase','mode','direction','easing','stagger']);
+    var advanced = details(more, 'Advanced timing'); advanced.id = 'advanced'; addOptions(advanced, ['startOffset','endOffset','intensity','seed','motionBlur']);
+    var type = details(more, 'Typography · new text only'); type.id = 'typography'; addOptions(type, ['font','fontSize','bold','fill','stroke','strokeWidth','tracking','leading','alignment','anchor','box','boxWidth','boxHeight']);
+    var style = details(more, activePreset().name + ' · style controls'); style.id = 'style'; note(style, activePreset().compatibility); addOptions(style, activePreset().controls);
+    var extra = details(more, 'AE preview & reset');
+    note(extra, 'Creates a separate preview composition. Focus its viewer and press Space to play.');
+    var actions = el('div', 'actions'); extra.appendChild(actions);
+    button(actions, 'AE Preview', function () { apply('preview'); });
+    button(actions, 'Close Preview', function () { run('closePreview', {}, 'Preview removed.'); });
+    button(actions, 'Reset text settings', function () { options = copy(data.defaults); selectedId = options.preset; basic = null; renderWorkspace(); restartPreview(); });
+  }
+  function stats() { var t = text.value.replace(/\r\n?/g, '\n'); count.textContent = t.length + ' characters · ' + (t.match(/\S+/g) || []).length + ' words · ' + (t ? t.split('\n').length : 0) + ' lines'; }
     text.addEventListener('input', function () { options.text = text.value; stats(); }); stats();
     button(section, 'Clear text', function () { text.value = options.text = ''; stats(); });
     addOptions(section, ['target']);
@@ -150,19 +177,30 @@
     var row = el('div', 'actions'); selection.appendChild(row); button(row, 'Pre-compose Selected Layers', function () { action('Pre-compose Selected Layers'); }); button(row, 'Set Work Area to Selection', function () { action('Set Work Area to Selection'); });
   }
   function buildAnimate(parent) {
-    heading(parent, 'Animate', 'Quick layer motion or fully editable text animation.');
-    var section = surface(parent, 'Layer motion'), group = fields(section);
-    var duration = field(group, 'duration', config, null, 'Duration (seconds)', function () { if (basic) { restartPreview(); } });
-    duration.addEventListener('change', function () { run('duration', {value:config.duration}, 'Duration saved.'); });
-    field(group, 'startAt', config, [{label:'Layer in-point',value:'inPoint'},{label:'Current time',value:'current'}], 'Start at');
-    field(group, 'direction', config, ['left','right','top','bottom'], 'Slide from', restartPreview);
+    heading(parent, 'Animate', 'Choose what to animate, pick a style, then apply.');
+    field(parent, 'animateMode', config, [{label:'Layers — text, images & shapes',value:'layers'},{label:'Text — animated words & letters',value:'text'}], 'Animate', function () {
+      basic = config.animateMode === 'layers' ? motionPreviewId() : null;
+      renderWorkspace(); restartPreview();
+    });
+    if (config.animateMode === 'text') { basic = null; buildStudio(parent); return; }
+    basic = motionPreviewId();
+    $('preview-name').textContent = config.motion;
+    var section = surface(parent, 'Animate layers'), group = fields(section);
+    field(group, 'motion', config, [{label:'Fade in',value:'Fade In'},{label:'Fade out',value:'Fade Out'},{label:'Slide in',value:'Slide In'},{label:'Pop',value:'Pop Scale'}], 'Effect', function () {
+      basic = motionPreviewId(); renderWorkspace(); restartPreview();
+    });
+    var duration = field(group, 'duration', config, null, 'Duration (seconds)', restartPreview);
+    duration.type = 'number'; duration.min = '0.01'; duration.step = '0.1';
+    if (config.motion === 'Slide In') { field(group, 'direction', config, [{label:'Left',value:'left'},{label:'Right',value:'right'},{label:'Top',value:'top'},{label:'Bottom',value:'bottom'}], 'Slide from', restartPreview); }
+    note(section, 'Select layers in the timeline, then click Apply.');
     var row = el('div', 'actions'); section.appendChild(row);
-    ['Fade In','Fade Out','Slide In','Pop Scale'].forEach(function (id) { button(row, id, function () { action(id); }); });
-    var previews = el('div', 'actions'); section.appendChild(previews);
-    ['Fade In','Fade Out','Slide In','Pop Scale'].forEach(function (id,i) { button(previews, 'Preview ' + id, function () { basic = ['fadeIn','fadeOut','slide','pop'][i]; $('preview-name').textContent = id; scrub = null; BokaPreview.play(); }); });
-    note(section, 'Applies to selected compatible layers; replaces keys inside the interval. In-point Fade Out ends at the out-point.');
-    buildStudio(parent);
+    button(row, 'Apply to selected layers', function () { action(config.motion); }, true);
+    button(row, 'Preview effect', function () { $('preview-name').textContent = config.motion; scrub = null; BokaPreview.play(); $('live').scrollIntoView({block:'nearest'}); });
+    var more = details(section, 'More layer options');
+    field(more, 'startAt', config, [{label:'Layer beginning',value:'inPoint'},{label:'Playhead (current time)',value:'current'}], 'Start animation at');
+    note(more, 'Fade out at the layer beginning setting ends at the layer’s end. Applying replaces animation keys within the chosen duration. Undo once to restore.');
   }
+  function motionPreviewId() { return {'Fade In':'fadeIn','Fade Out':'fadeOut','Slide In':'slide','Pop Scale':'pop'}[config.motion]; }
   function buildQuick(parent) {
     heading(parent, 'Quick Actions', 'Your tools, one click away. Uses settings from each workspace.');
     var grid = el('div', 'shortcut-grid'); parent.appendChild(grid);
@@ -215,7 +253,7 @@
     var parent = $('preset-settings'); if (!parent) { return; } parent.textContent = ''; parent.dataset.studio = 'true';
     var item = libraryItem(selectedId) || activePreset(), section = surface(parent, item.name);
     note(section, item.description); var compatibility = details(section, 'Compatibility & settings'); note(compatibility, item.compatibility); addOptions(compatibility, activePreset().controls);
-    button(section, 'Edit text, timing & typography →', function () { navigate('Animate'); }); studioActions(section);
+    button(section, 'Edit text, timing & typography →', function () { config.animateMode = 'text'; navigate('Animate'); }); studioActions(section);
     var save = details(section, 'Save this setup as a preset'), name = el('input'); name.value = 'My text preset'; name.maxLength = 60; name.setAttribute('aria-label','Saved preset name'); save.appendChild(name);
     button(save, 'Save as Preset', async function () { if (await run('savePreset', {name:name.value, options:copy(options)}, 'Preset saved.')) { await refreshLibrary(); } });
     updateCapabilities();
@@ -223,6 +261,7 @@
   function renderWorkspace() {
     if (!data) { return; } var parent = $('workspace'); parent.textContent = '';
     ({'Quick Actions':buildQuick, Layers:buildLayers, Comps:buildComps, Animate:buildAnimate, Presets:buildPresets})[workspace](parent);
+    if (workspace === 'Animate') { parent.parentNode.appendChild($('live')); } else { parent.parentNode.insertBefore($('live'), parent); }
     $('live').hidden = workspace !== 'Animate' && workspace !== 'Presets'; updateCapabilities(); BokaPreview.refresh();
   }
   function navigate(name) {
@@ -233,8 +272,8 @@
   function searchAll() {
     var q = $('global-search').value.toLowerCase().trim(), results = $('search-results'); results.textContent = ''; results.hidden = !q; if (!q || !data) { return; }
     function result(label, fn) { button(results, label, function () { results.hidden = true; $('global-search').value = ''; fn(); }); }
-    data.actions.filter(function (id) { return id.toLowerCase().indexOf(q) >= 0; }).forEach(function (id) { result('Action · ' + id, function () { navigate(actionTab(id)); }); });
-    ['Typography','Timing','Advanced','Style'].filter(function (s) { return s.toLowerCase().indexOf(q) >= 0; }).forEach(function (s) { result('Tool · ' + s, function () { navigate('Animate'); var d = $(s.toLowerCase()); d.open = true; d.scrollIntoView({block:'start'}); }); });
+    data.actions.filter(function (id) { return id.toLowerCase().indexOf(q) >= 0; }).forEach(function (id) { result('Action · ' + id, function () { if (/^(Fade|Slide|Pop)/.test(id)) { config.animateMode = 'layers'; config.motion = id; } navigate(actionTab(id)); }); });
+    ['Typography','Timing','Advanced','Style'].filter(function (s) { return s.toLowerCase().indexOf(q) >= 0; }).forEach(function (s) { result('Tool · ' + s, function () { config.animateMode = 'text'; navigate('Animate'); var d = $(s.toLowerCase()); $('text-options').open = true; d.open = true; d.scrollIntoView({block:'start'}); }); });
     data.library.filter(function (p) { return (p.name+' '+p.tags).toLowerCase().indexOf(q) >= 0; }).slice(0,20).forEach(function (p) { result('Preset · ' + p.name, function () { query = ''; category = 'All'; filter = 'All'; navigate('Presets'); selectPreset(p,true); }); });
     if (!results.children.length) { note(results, 'No matches'); }
   }
