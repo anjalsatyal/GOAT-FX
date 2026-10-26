@@ -44,6 +44,8 @@ For development, use **File > Scripts > Run Script File** and select `src/main.j
 
 BokaChoda includes layer creation and labels, composition presets/pre-compose/work-area tools, keyframe actions, and Text Animation Studio. After Effects cannot be run in the development environment, so build success is not proof of host compatibility. See the manual checklists below.
 
+In the CEP **Comps** workspace, choose **Format** (Reel / TikTok 9:16 or YouTube 16:9), **Resolution** (1080p or 4K), and **Frame rate** (24, 30, or 60 fps). Vertical dimensions are 1080×1920 or 2160×3840; horizontal dimensions are 1920×1080 or 3840×2160. Enter a name and duration, then click **New Composition**. Quick Actions uses these same choices.
+
 ## Manual After Effects checklist (Steps 2–3)
 
 1. Run `npm run build`, then `bash install-scriptui.sh`. Restart AE and open the panel from the Window menu. Dock it, resize it and switch among the Quick Actions, Layers, Comps, Animate and Presets tabs. Quick Actions opens by default.

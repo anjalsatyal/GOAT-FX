@@ -3,7 +3,7 @@
   var data, options, selectedId, workspace = 'Quick Actions', busy = false;
   var basic = null, scrub = null, pausedProgress = 1;
   var query = '', category = 'All', filter = 'All';
-  var config = {text: 'Hello world', compName: 'New Comp', compDuration: 10, compPreset: 0, precompName: 'Pre-comp', duration: 0.5, startAt: 'inPoint', direction: 'left'};
+  var config = {text: 'Hello world', compName: 'New Comp', compDuration: 10, compFormat: 'youtube', compResolution: '1080', compFrameRate: '24', precompName: 'Pre-comp', duration: 0.5, startAt: 'inPoint', direction: 'left'};
   var labels = {duration:'Duration', units:'Units', phase:'Animation', mode:'Segmentation', direction:'Direction', easing:'Easing', stagger:'Stagger (seconds)', startOffset:'Start offset (seconds)', endOffset:'End offset (seconds)', intensity:'Intensity (%)', seed:'Random seed', motionBlur:'Motion blur', target:'Target', duplicate:'Apply to a duplicate', replace:'Replace touched expressions', newComp:'Create comp if needed', font:'Font (PostScript name)', fontSize:'Font size', bold:'Faux bold', fill:'Fill', stroke:'Stroke', strokeWidth:'Stroke width', tracking:'Tracking', leading:'Leading (0 = auto)', alignment:'Alignment', anchor:'Anchor', box:'Wrap in text box', boxWidth:'Box width', boxHeight:'Box height', distance:'Distance / spread', angle:'Rotation (degrees)', frequency:'Frequency (Hz)', overshoot:'Overshoot (%)', damping:'Damping', depth:'Depth', axis:'Rotation axis', sections:'Section count', trackingFrom:'Tracking start', trackingTo:'Tracking end', softness:'Edge softness', contrast:'Mask contrast', beamWidth:'Highlight width', blur:'Blur amount', cursor:'Blinking cursor', softReveal:'Soft opacity reveal', alphabet:'Scramble alphabet', stepped:'Stepped motion', continuous:'Continuous treatment', rgb:'RGB text echoes', glow:'Glow intensity', outline:'Outline treatment', grid:'Grid reveal', density:'Grid / edge density', highlight:'Highlight pass', colorA:'Color 1', colorB:'Color 2', colorC:'Color 3', colorD:'Color 4', speed:'Speed (px/sec)', spacing:'Copy spacing', repetitions:'Minimum copies', seamless:'Seamless loop'};
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var node = document.createElement(tag); if (cls) { node.className = cls; } if (text !== undefined) { node.textContent = text; } return node; }
@@ -76,7 +76,7 @@
   async function refreshLibrary() { var reply = await BokaBridge.call('library'); if (reply.ok) { data.library = reply.value; if (workspace === 'Presets') { renderWorkspace(); } } }
   function actionTab(id) { return /^(Fade|Slide|Pop)/.test(id) ? 'Animate' : /Composition|compose|Work Area/.test(id) ? 'Comps' : 'Layers'; }
   function action(id) {
-    var a = {id:id, text:config.text, name:id === 'Pre-compose Selected Layers' ? config.precompName : config.compName, duration:/^(Fade|Slide|Pop)/.test(id) ? config.duration : config.compDuration, presetIndex:config.compPreset, startAt:config.startAt, direction:config.direction};
+    var a = {id:id, text:config.text, name:id === 'Pre-compose Selected Layers' ? config.precompName : config.compName, duration:/^(Fade|Slide|Pop)/.test(id) ? config.duration : config.compDuration, compSettings:{format:config.compFormat,resolution:config.compResolution,frameRate:config.compFrameRate}, startAt:config.startAt, direction:config.direction};
     return run('action', a, id + ' completed.');
   }
   function apply(kind, direct, phase) {
@@ -140,7 +140,11 @@
   function buildComps(parent) {
     heading(parent, 'Compositions', 'Create, organize and set your work area.');
     var section = surface(parent, 'New composition'), group = fields(section);
-    field(group, 'compName', config, null, 'Name'); field(group, 'compPreset', config, data.compPresets.map(function (p,i) { return {label:p.label,value:i}; }), 'Preset'); field(group, 'compDuration', config, null, 'Duration (seconds)');
+    field(group, 'compName', config, null, 'Name');
+    field(group, 'compFormat', config, [{label:'Reel / TikTok (9:16)',value:'vertical'},{label:'YouTube (16:9)',value:'youtube'}], 'Format');
+    field(group, 'compResolution', config, [{label:'1080p',value:'1080'},{label:'4K',value:'4k'}], 'Resolution');
+    field(group, 'compFrameRate', config, [{label:'24 fps',value:'24'},{label:'30 fps',value:'30'},{label:'60 fps',value:'60'}], 'Frame rate');
+    field(group, 'compDuration', config, null, 'Duration (seconds)');
     button(section, 'New Composition', function () { action('New Composition'); }, true);
     var selection = surface(parent, 'Selected layers'); field(selection, 'precompName', config, null, 'Pre-composition name');
     var row = el('div', 'actions'); selection.appendChild(row); button(row, 'Pre-compose Selected Layers', function () { action('Pre-compose Selected Layers'); }); button(row, 'Set Work Area to Selection', function () { action('Set Work Area to Selection'); });

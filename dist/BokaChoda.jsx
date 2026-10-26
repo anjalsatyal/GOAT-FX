@@ -660,11 +660,21 @@ function rememberCompDuration(value) {
         return duration;
     });
 }
-function createComp(name, duration, presetIndex) {
+// Resolve the independent format, resolution and frame-rate choices.
+function getCompSettings(format, resolution, frameRate) {
+    if (format !== "vertical" && format !== "youtube") { throw new Error("Choose Reel / TikTok or YouTube format."); }
+    if (resolution !== "1080" && resolution !== "4k") { throw new Error("Choose 1080p or 4K resolution."); }
+    var fps = Number(frameRate);
+    if (fps !== 24 && fps !== 30 && fps !== 60) { throw new Error("Choose 24, 30 or 60 fps."); }
+    var shortSide = resolution === "4k" ? 2160 : 1080;
+    var longSide = resolution === "4k" ? 3840 : 1920;
+    return {width: format === "vertical" ? shortSide : longSide, height: format === "vertical" ? longSide : shortSide, fps: fps};
+}
+function createComp(name, duration, presetIndex, settings) {
     return runAction("New Composition", function () {
         name = validateCompName(name);
         duration = validateCompDuration(duration);
-        var preset = getCompPresets()[presetIndex];
+        var preset = settings ? getCompSettings(settings.format, settings.resolution, settings.frameRate) : getCompPresets()[presetIndex];
         if (!preset) { throw new Error("Choose a composition preset."); }
         if (duration < 1 / preset.fps) { throw new Error("The composition duration must be at least one frame for the selected preset."); }
         // Creating a comp does not require an existing active composition.

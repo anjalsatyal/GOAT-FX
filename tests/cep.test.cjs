@@ -4,6 +4,21 @@ const vm=require('node:vm');
 const fs=require('node:fs');
 const {makeEnvironment}=require('./ae-mock.cjs');
 function host(){const e=makeEnvironment();e.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/BokaChoda/host.jsx','utf8'),e.context);e.call=(command,args={})=>JSON.parse(e.context.$.global.BokaChodaCEP.dispatch(encodeURIComponent(JSON.stringify({command,args}))));return e;}
+test('CEP creates all 12 format, resolution and frame-rate combinations',()=>{
+ for(const format of ['vertical','youtube']) for(const resolution of ['1080','4k']) for(const frameRate of [24,30,60]) {
+  const e=host(),r=e.call('action',{id:'New Composition',name:'Social video',duration:10,compSettings:{format,resolution,frameRate}});
+  assert(r.ok,JSON.stringify(r));const comp=e.project.activeItem;
+  const dimensions=resolution==='4k'?[3840,2160]:[1920,1080];if(format==='vertical')dimensions.reverse();
+  assert.deepEqual([comp.width,comp.height],dimensions);assert.equal(comp.frameRate,frameRate);assert.equal(comp.duration,10);assert.equal(e.begins,1);assert.equal(e.ends,1);
+ }
+});
+test('CEP rejects invalid comp choices and durations without creating a comp',()=>{
+ for(const settings of [{format:'square'},{resolution:'720'},{frameRate:25},{duration:0.001}]) {
+  const e=host(),count=e.items.length,compSettings=Object.assign({format:'vertical',resolution:'4k',frameRate:60},settings);
+  const r=e.call('action',{id:'New Composition',name:'Invalid',duration:settings.duration||10,compSettings});
+  assert.equal(r.ok,false);assert.equal(e.items.length,count);assert.equal(e.begins,e.ends);assert(r.notices.length);
+ }
+});
 test('CEP initializes all presets and shared settings without creating a ScriptUI window',()=>{const e=host(),r=e.call('init');assert(r.ok);assert.equal(r.value.catalog.length,20);assert.equal(r.value.shortcuts.length,11);assert.equal(r.value.options.duplicate,true);assert.equal(e.begins,0);});
 test('CEP direct application modifies selected text, preserves wording, and uses one undo group',()=>{const e=host(),layer=e.project.activeItem.layers.addText('Original');const o=e.call('init').value.options;o.preset='bounce';const r=e.call('studio',{options:o,kind:'apply',direct:true});assert(r.ok,JSON.stringify(r));assert.equal(e.project.activeItem.numLayers,1);assert.equal(layer.property('ADBE Text Properties').property('ADBE Text Document').value.text,'Original');assert.equal(e.begins,1);assert.equal(e.ends,1);assert.equal(r.value.count,1);});
 test('CEP direct application rejects no selection, locked selection and protected expressions',()=>{for(const mode of ['empty','locked','expression']){const e=host(),o=e.call('init').value.options;if(mode!=='empty'){const l=e.project.activeItem.layers.addText('Protect');l.locked=mode==='locked';if(mode==='expression')l.property('ADBE Text Properties').property('ADBE Text Document').expression='value';}o.preset='decoder';const r=e.call('studio',{options:o,kind:'apply',direct:true});assert.equal(r.ok,false);assert(r.notices.length);assert.equal(e.project.activeItem.numLayers,mode==='empty'?0:1);assert.equal(e.begins,e.ends);}});

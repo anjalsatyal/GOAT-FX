@@ -26,6 +26,18 @@ const {makeEnvironment}=require('./ae-mock.cjs');
    assert(await page.locator('#scroll-area').evaluate(el=>el.scrollHeight>el.clientHeight));
   }
   await page.setViewportSize({width:480,height:640});
+  await page.getByRole('button',{name:'Comps',exact:true}).click();
+  assert.equal(await page.locator('[data-key="compFormat"] option').count(),2);
+  assert.equal(await page.locator('[data-key="compResolution"] option').count(),2);
+  assert.equal(await page.locator('[data-key="compFrameRate"] option').count(),3);
+  assert.equal(await page.locator('[data-key="compPreset"]').count(),0);
+  await page.locator('[data-key="compFormat"]').selectOption('vertical');
+  await page.locator('[data-key="compResolution"]').selectOption('4k');
+  await page.locator('[data-key="compFrameRate"]').selectOption('60');
+  await page.getByRole('button',{name:'New Composition',exact:true}).click();
+  await page.waitForFunction(()=>document.getElementById('status').textContent.includes('New Composition completed'));
+  assert.deepEqual([env.project.activeItem.width,env.project.activeItem.height,env.project.activeItem.frameRate],[2160,3840,60]);
+  await page.getByRole('button',{name:'Presets',exact:true}).click();
   const card=page.locator('.preset-card').filter({has:page.locator('[data-id="bounce"]')}).first();
   const preview=page.locator('.preset-card[data-id="bounce"] .preset-preview');
   await preview.click();assert.equal(env.project.activeItem.numLayers,0,'Preview cannot change project');

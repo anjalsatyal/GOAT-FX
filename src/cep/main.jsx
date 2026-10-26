@@ -52,7 +52,7 @@
             else if (a.id === "Add Solid") { result = addSolid(); return result === null ? null : {solidColor: colorToHex(result)}; }
             else if (a.id === "Add Null") { result = addNull(); }
             else if (a.id === "Add Adjustment Layer") { result = addAdjustmentLayer(); }
-            else if (a.id === "New Composition") { result = createComp(a.name, a.duration, Number(a.presetIndex)); }
+            else if (a.id === "New Composition") { result = createComp(a.name, a.duration, Number(a.presetIndex), a.compSettings); }
             else if (a.id === "Pre-compose Selected Layers") { result = precomposeSelectedLayers(a.name); }
             else if (a.id === "Set Work Area to Selection") { result = setWorkAreaToSelectedLayers(); }
             else if (a.id === "Fade In") { return fadeIn(a.duration, a.startAt); }
