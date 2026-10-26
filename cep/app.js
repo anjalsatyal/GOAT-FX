@@ -146,21 +146,6 @@
     button(actions, 'Close Preview', function () { run('closePreview', {}, 'Preview removed.'); });
     button(actions, 'Reset text settings', function () { options = copy(data.defaults); selectedId = options.preset; basic = null; renderWorkspace(); restartPreview(); });
   }
-  function stats() { var t = text.value.replace(/\r\n?/g, '\n'); count.textContent = t.length + ' characters · ' + (t.match(/\S+/g) || []).length + ' words · ' + (t ? t.split('\n').length : 0) + ' lines'; }
-    text.addEventListener('input', function () { options.text = text.value; stats(); }); stats();
-    button(section, 'Clear text', function () { text.value = options.text = ''; stats(); });
-    addOptions(section, ['target']);
-    var safety = details(section, 'Target & protection');
-    addOptions(safety, ['duplicate','replace','newComp']); note(safety, 'Selected text keeps its wording and typography. Double-clicking a preset applies directly, without a duplicate.');
-    var timing = details(section, 'Timing'); timing.open = true; timing.id = 'timing';
-    var speeds = el('div', 'actions'); timing.appendChild(speeds);
-    [['Fast',10],['Standard',20],['Cinematic',40]].forEach(function (v) { button(speeds, v[0], function () { options.units = 'Frames'; options.duration = v[1]; renderWorkspace(); restartPreview(); }); });
-    addOptions(timing, ['duration','units','phase','mode','direction','easing','stagger']);
-    var advanced = details(section, 'Advanced timing'); advanced.id = 'advanced'; addOptions(advanced, ['startOffset','endOffset','intensity','seed','motionBlur']);
-    var type = details(section, 'Typography · new text only'); type.id = 'typography'; addOptions(type, ['font','fontSize','bold','fill','stroke','strokeWidth','tracking','leading','alignment','anchor','box','boxWidth','boxHeight']);
-    var style = details(section, activePreset().name + ' · style controls'); style.id = 'style'; note(style, activePreset().compatibility); addOptions(style, activePreset().controls);
-    studioActions(section);
-  }
   function buildLayers(parent) {
     heading(parent, 'Layers', 'Create native layers in the active composition.');
     var text = surface(parent, 'Text'); field(text, 'text', config, null, 'Text content'); button(text, 'Add Text Layer', function () { action('Add Text Layer'); }, true);
@@ -270,7 +255,7 @@
   }
   function renderWorkspace() {
     if (!data) { return; } var parent = $('workspace'); parent.textContent = '';
-    ({'Quick Actions':buildQuick, Layers:buildLayers, Comps:buildComps, Animate:buildAnimate, Presets:buildPresets})[workspace](parent);
+    ({'Quick Actions':buildQuick, Layers:buildLayers, Comps:buildComps, Animate:buildAnimate, Presets:buildPresets, Captions:BokaCaptions.build})[workspace](parent);
     if (workspace === 'Animate') { parent.parentNode.appendChild($('live')); } else { parent.parentNode.insertBefore($('live'), parent); }
     $('live').hidden = workspace !== 'Animate' && workspace !== 'Presets'; updateCapabilities(); BokaPreview.refresh();
   }
@@ -293,7 +278,7 @@
       data = reply.value; options = data.options; selectedId = options.preset;
       Object.assign(config, {compName:data.compName,compDuration:data.compDuration,duration:data.keyframeDuration});
       $('connection').textContent = data.status;
-      ['Quick Actions','Layers','Comps','Animate','Presets'].forEach(function (name) { button($('navigation'), name, function () { navigate(name); }); });
+      ['Quick Actions','Layers','Comps','Animate','Presets','Captions'].forEach(function (name) { button($('navigation'), name, function () { navigate(name); }); });
       BokaPreview.bind(function () { return {options:previewOptions(),fps:data.fps,main:$('live-canvas'),sample:$('sample').value,timeline:$('progress'),scrub:scrub,progress:pausedProgress,cardOptions:cardOptions}; });
       navigate('Quick Actions'); feedback('Ready');
     } catch (error) { $('connection').textContent = 'After Effects connection unavailable'; feedback(error.message, true); button($('workspace'), 'Retry connection', initialize); }

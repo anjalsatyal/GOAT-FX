@@ -13,6 +13,7 @@
     #include "../core/textAnimation.jsx"
     #include "../core/textPresets.jsx"
     #include "../core/workspace.jsx"
+    #include "../core/captions.jsx"
     function state() {
         var catalog = tasCatalog(), i;
         for (i = 0; i < catalog.length; i++) { catalog[i].directions = tasDirections(catalog[i].id); }
@@ -25,6 +26,9 @@
     function invoke(command, a) {
         var result, o, i;
         if (command === "init") { return state(); }
+        if (command === "captionContext") { return bcCaptionContext(); }
+        if (command === "captionSource") { return bcCaptionSource(); }
+        if (command === "createCaptions") { return bcCreateCaptions(a.cues, a.anchor, a.style); }
         if (command === "status") { var comp = tasActiveComp(); return {status: tasStatus(), fps: comp ? comp.frameRate : 30}; }
         if (command === "library") { return tasFilterPresets("", "All", "All"); }
         if (command === "favorite") { return tasFavoriteAction(a.id); }
