@@ -15,7 +15,18 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
       newBrush: function (_, c) { return color(c); }, fillPath: function (brush) { ctx.fillStyle = brush; ctx.fill(); },
       newPen: function (_, c) { return color(c); },
       measureString: function (text, font) { ctx.font = cssFont(font); return {width: ctx.measureText(text).width}; },
-      drawString: function (text, pen, x, y, font) { ctx.font = cssFont(font); ctx.fillStyle = pen; ctx.fillText(text, x, y); }};
+      drawString: function (text, pen, x, y, font) { ctx.font = cssFont(font); ctx.fillStyle = pen; ctx.fillText(text, x, y); },
+      drawGlyph: function (text, pen, x, y, font, style) {
+        ctx.save();
+        if (style.clip) { ctx.beginPath(); ctx.rect(style.clip.x, style.clip.y, style.clip.width, style.clip.height); ctx.clip(); }
+        ctx.font = cssFont(font); ctx.fillStyle = pen;
+        ctx.translate(x, y); ctx.rotate(style.rotation * Math.PI / 180); ctx.scale(style.scaleX, style.scaleY);
+        if (style.blur > 0) { ctx.filter = 'blur(' + Math.min(30, style.blur) + 'px)'; }
+        if (style.glow > 0) { ctx.shadowColor = pen; ctx.shadowBlur = style.glow; }
+        if (style.outline || style.strokeWidth > 0) { ctx.strokeStyle = style.outline ? pen : color(style.stroke); ctx.lineWidth = Math.max(1, style.strokeWidth); ctx.strokeText(text, 0, 0); }
+        if (!style.outline) { ctx.fillText(text, 0, 0); }
+        ctx.restore();
+      }};
     bcPaintPreview({graphics: graphics, size: {width: rect.width, height: rect.height}}, options, progress, sample, seconds);
   }
   var playing = false, start = 0, elapsed = 0, frame = null, read = null;

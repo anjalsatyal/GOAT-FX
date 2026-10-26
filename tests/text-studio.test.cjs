@@ -82,3 +82,84 @@ test('mask bounds are captured before animator motion changes the source rectang
   assert(c.tasApply(o,'apply'));const shape=layer.property('ADBE Mask Parade').property(1).property('ADBE Mask Shape').value;
   assert.equal(shape.vertices[0][1],-2,'Mask followed the hidden animator position rather than the resting text');
 });
+
+test('every preset resets style state, has valid default grouping and supported direction',()=>{
+  const e=environment(),c=e.context;
+  let state=c.tasDefaults();
+  for(const p of c.tasCatalog().reverse()) {
+    Object.assign(state,p.defaults,{preset:p.id});
+    const clean=options(e,p.id);
+    for(const key of Object.keys(p.defaults))assert.deepEqual(state[key],clean[key],p.id+' inherited '+key);
+    assert(p.modes.includes(state.mode));assert(c.tasDirections(p.id).includes(state.direction));
+  }
+});
+test('all 20 presets build across supported grouping, directions and in/out/loop timing',()=>{
+  for(const preset of environment().context.tasCatalog()) {
+    const phases=preset.id==='marquee'?['Loop']:['Entrance','Exit','Entrance + Exit'].concat(preset.tags.includes('Loop')?['Loop']:[]);
+    for(const mode of preset.modes) for(const phase of phases) for(const direction of environment().context.tasDirections(preset.id)) {
+      const e=environment(),o=Object.assign(options(e,preset.id),{mode,phase,direction});
+      o.text=preset.id==='marquee'?'One, two!':'One, two!\nSecond line.\n\nLast paragraph.';
+      const r=e.context.tasApply(o,'apply');assert(r,preset.id+' '+mode+' '+phase+' '+direction+': '+e.alerts.join('\n'));
+      assert.equal(e.begins,e.ends);
+      const layer=e.project.activeItem._layers.find(l=>l.comment.endsWith(' '+preset.id));assert(layer,preset.id);
+      const visibility=e.context.tasAnimators(layer).property('BokaChoda Text / Visibility');
+      for(const prop of properties(layer.groups))if(prop.expression)for(const time of [1,1.4,1.8,9.6,10]) {
+        const result=evaluate(layer,prop,time,1,mode==='Whole layer'?1:8);
+        for(const value of Array.isArray(result)?result:[result])if(typeof value==='number')assert(Number.isFinite(value),preset.id+' '+prop.matchName);
+      }
+      if(visibility&&!['glitch','neon'].includes(preset.id)) {
+        const amount=visibility.property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
+        assert.equal(evaluate(layer,amount,1,1,1),phase==='Entrance'||phase==='Entrance + Exit'?100:0,preset.id+' start visibility');
+        assert.equal(evaluate(layer,amount,phase==='Entrance + Exit'?10:1.8,1,1),phase==='Exit'||phase==='Entrance + Exit'?100:0,preset.id+' end visibility');
+      }
+    }
+  }
+});
+test('typewriter uses the requested duration, and cursor never splits an emoji',()=>{
+  for(const reverse of [false,true]) {
+    const e=environment(),o=options(e,'typewriter');o.duration=2;o.text='Hello world!';o.direction=reverse?'Reverse':'Forward';
+    assert(e.context.tasApply(o,'apply'));
+    const layer=e.project.activeItem.layer(1),range=e.context.tasAnimators(layer).property(1).property('ADBE Text Selectors').property(1);
+    const amount=range.property(reverse?'ADBE Text Percent End':'ADBE Text Percent Start');
+    assert(Math.abs(evaluate(layer,amount,2)-50)<1e-6,'Typing finished before the requested duration');
+  }
+  const e=environment(),o=options(e,'typewriter');o.cursor=true;o.text='A🐈B';assert(e.context.tasApply(o,'apply'));
+  const layer=e.project.activeItem.layer(1),source=e.context.tasSource(layer);
+  for(let i=0;i<=100;i++)assert(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(evaluate(layer,source,1+i*.008)),'Split surrogate pair');
+});
+test('decoder and slot resolve exact source at high intensity in both directions',()=>{
+  for(const id of ['decoder','slot'])for(const direction of ['Forward','Reverse'])for(const intensity of [0,100,300]) {
+    const e=environment(),o=Object.assign(options(e,id),{intensity,direction,text:'Hello, 🐈!\nLine 2.'});
+    assert(e.context.tasApply(o,'apply'));const layer=e.project.activeItem.layer(1);
+    assert.equal(evaluate(layer,e.context.tasSource(layer),2),o.text.replace(/\n/g,'\r'));
+  }
+});
+test('glow intensity animates the brightness property while radius stays fixed',()=>{
+  const e=environment(),o=options(e,'neon');o.glow=2.4;assert(e.context.tasApply(o,'apply'));
+  const layer=e.project.activeItem.layer(1),glow=e.context.tasEffects(layer).property('BokaChoda Text / Neon glow');
+  assert.equal(glow.property('ADBE Glo2-0003').value,35);
+  assert.equal(evaluate(layer,glow.property('ADBE Glo2-0004'),2),2.4);
+});
+test('transient RGB echoes vanish at rest and reveal/slot masks intersect existing masks',()=>{
+  const e=environment(),o=options(e,'glitch');o.continuous=false;assert(e.context.tasApply(o,'apply'));
+  for(const layer of e.project.activeItem._layers.filter(l=>l.name.includes('echo'))) {
+    const amount=e.context.tasAnimators(layer).property('BokaChoda Text / Echo visibility').property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
+    assert.equal(evaluate(layer,amount,2,1,1),100,'Echo remains visible at rest');
+  }
+  for(const id of ['mask','slot']) {
+    const e=environment(),layer=e.project.activeItem.layers.addText('Masked');layer.property('ADBE Mask Parade').addProperty('ADBE Mask Atom');
+    const o=options(e,id);o.target='Selected text';o.duplicate=false;
+    assert(e.context.tasApply(o,'apply'));assert.equal(layer.property('ADBE Mask Parade').property(2).maskMode,e.context.MaskMode.INTERSECT);
+  }
+});
+
+test('every preset converts frame durations at 24, 30 and 60 fps',()=>{
+ for(const preset of environment().context.tasCatalog())for(const fps of [24,30,60]) {
+  const e=environment(),comp=e.project.activeItem;comp.frameRate=fps;comp.frameDuration=1/fps;
+  const o=options(e,preset.id);o.units='Frames';o.duration=12;
+  assert(e.context.tasApply(o,'apply'),preset.id+' '+fps+' fps');
+  const layer=comp._layers.find(l=>l.comment.endsWith(' '+preset.id));
+  const keys=e.context.tasEffects(layer).property('BokaChoda Text / Progress').property(1);
+  if(o.phase!=='Loop')assert(Math.abs(keys.keyTime(2)-keys.keyTime(1)-12/fps)<1e-6,preset.id+' wrong frame duration');
+ }
+});

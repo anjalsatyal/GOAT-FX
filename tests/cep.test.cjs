@@ -27,3 +27,13 @@ test('CEP strings are data and malformed commands do not execute code',()=>{cons
 test('CEP favorites, saved presets, and dashboard persistence reuse existing settings',()=>{const e=host(),o=e.call('init').value.options;assert(e.call('favorite',{id:'bounce'}).ok);assert(e.call('savePreset',{name:'Saved',options:o}).ok);assert(e.call('shortcuts',{ids:['Fade In','missing','Fade In']}).ok);const r=e.call('init').value;assert.equal(r.library.length,21);assert.equal(r.library.find(p=>p.id==='bounce').favorite,true);assert.deepEqual(r.shortcuts,['Fade In']);});
 test('CEP exact preview is replaceable and close removes only its temporary comp',()=>{const e=host(),o=e.call('init').value.options;assert(e.call('studio',{options:o,kind:'preview'}).ok);assert.equal(e.items.length,2);assert(e.call('studio',{options:o,kind:'preview'}).ok);assert.equal(e.items.length,2);assert(e.call('closePreview').ok);assert.equal(e.items.length,1);});
 test('browser bridge queues host calls and quotes encoded payloads safely',async()=>{const calls=[],window={__adobe_cep__:{}};function CSInterface(){}CSInterface.prototype.evalScript=(script,callback)=>calls.push({script,callback});const context=vm.createContext({window,CSInterface,Promise,JSON,encodeURIComponent});vm.runInContext(fs.readFileSync('cep/bridge.js','utf8'),context);const first=window.BokaBridge.call('studio',{text:'";evil();\n🐈'}),second=window.BokaBridge.call('status');await new Promise(r=>setImmediate(r));assert.equal(calls.length,1);assert(!calls[0].script.includes('evil();'));new vm.Script(calls[0].script);calls[0].callback('{"ok":true,"value":1}');assert.equal((await first).value,1);await new Promise(r=>setImmediate(r));assert.equal(calls.length,2);calls[1].callback('EvalScript error.');await assert.rejects(second,/bridge did not respond/);});
+
+test('CEP Create animated text runs the actual renderer for every preset',()=>{
+  for(const p of host().call('init').value.catalog) {
+    const e=host(),o=Object.assign(e.call('init').value.defaults,p.defaults,{preset:p.id,text:'Animation test'});
+    const r=e.call('studio',{options:o,kind:'create'});assert(r.ok,p.id+': '+JSON.stringify(r));
+    const layer=e.project.activeItem._layers.find(l=>l.comment.endsWith(' '+p.id));assert(layer,p.id+' created plain text');
+    assert(layer.property('ADBE Effect Parade').property('BokaChoda Text / Progress'),p.id+' missing progress');
+    assert.equal(e.begins,1);assert.equal(e.ends,1);
+  }
+});

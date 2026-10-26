@@ -29,16 +29,16 @@ The panel uses AE's native dark styling and compact controls, with dark schemati
 | 05 | Split Title Reveal | A selector partitions the text into editable groups and drives adjacent sections in opposite directions. Section count, distance and stagger are adjustable. |
 | 06 | Elastic Pop / Bounce | Native Scale animator with a back/oscillating spring expression, overshoot and damping; optional lift and visibility ramp. A regression test verifies actual overshoot and exact settling. |
 | 07 | Cascade 3D Rotation | Enables per-character 3D and adds native X/Y/Z rotation plus depth. Runtime axis capability check; unavailable 3D uses a disclosed Z-rotation fallback. |
-| 08 | Slot Machine Flip | Deterministic glyph cycling plus per-character vertical rolling behind a fitted mask. Direction, frequency and distance control the roll. Original text resolves exactly. |
+| 08 | Slot Machine / Rolling Glyphs | Deterministic glyph cycling plus per-character vertical rolling behind a fitted mask. Direction, frequency and distance control the roll. Original text resolves exactly. |
 | 09 | Hand-Drawn Wiggle | Seeded position, rotation and scale oscillations. Continuous or settling motion, adjustable frequency/intensity and optional stepped sampling. |
-| 10 | Ransom Note / Mixed Typography | Seeded per-character/word offsets, rotations and scales settle into readable text. Deliberately uses a consistent font rather than relying on unknown installed fonts. |
+| 10 | Ransom Note / Collage | Seeded per-character/word offsets, rotations and scales settle into readable text. Deliberately uses a consistent font rather than relying on unknown installed fonts. |
 | 11 | Glitch / RGB Split | Stepped seeded jitter and opacity interruptions. Optional red/cyan editable text echoes create a colored separation treatment; they are not true channel extraction. Continuous mode is available. |
-| 12 | Wavy / Turbulent Displacement | Native per-character traveling sine deformation and tilt, with a clean endpoint or continuous mode. This is a text deformation, not pixel-level turbulent displacement. |
+| 12 | Traveling Text Wave | Native per-character traveling sine deformation and tilt, with a clean endpoint or continuous mode. This is a text deformation, not pixel-level turbulent displacement. |
 | 13 | Neon Glow / Flicker | Seeded opacity flicker, native color/optional outline animators and built-in Glow. Outline enables stroke for new text; selected text must already have a stroke. Glow is checked and configured at runtime; failure uses a blurred editable text halo and displays a notice. |
 | 14 | Light Wipe / Grid Reveal | Directional animated masks or a grid of native mask cells, with adjustable feather and density. Optional masked bright text pass supplies a moving highlight with adjustable width. |
-| 15 | Particle Scatter / Reassemble | Deterministic glyph/word offsets, rotation, scale, blur and opacity. This is explicitly a glyph-scatter fallback, **not a particle simulation**. No particle plugin is required. |
-| 16 | 3D Sphere / Twist | Native Spherize when available plus typographic twist. Spherize is **2D spherical distortion, not a lit 3D sphere**. Missing/incompatible effect uses a disclosed native 2D twist. |
-| 17 | Ink / Luma Matte Reveal | A seeded jagged mask edge expands across the text with adjustable contrast and feathering. Asset-free **procedural alpha-mask fallback**, not external luma footage or a watercolor-fluid simulation. |
+| 15 | Glyph Scatter / Reassemble | Deterministic glyph/word offsets, rotation, scale, blur and opacity. This is explicitly a glyph-scatter fallback, **not a particle simulation**. No particle plugin is required. |
+| 16 | Spherical Distortion / Twist | Native Spherize when available plus typographic twist. Spherize is **2D spherical distortion, not a lit 3D sphere**. Missing/incompatible effect uses a disclosed native 2D twist. |
+| 17 | Organic Ink Reveal | A seeded jagged mask edge expands across the text with adjustable contrast and feathering. Asset-free **procedural alpha-mask fallback**, not external luma footage or a watercolor-fluid simulation. |
 | 18 | Aurora / Gradient Morph | Native 4-Color Gradient with drifting anchor expressions. Effect availability/property configuration checked; failure uses disclosed four-color per-character flow. |
 | 19 | Evaporate / Motion Blur Exit | Text animators combine directional/radial drift, random rotation, blur and opacity. Exit is the preset default; entrance and combined modes also work. |
 | 20 | Conveyor / Marquee | Repeated editable text copies driven by Position expressions. Speed, spacing, copy count, direction and seamless/non-wrapping movement are adjustable. One-line, unparented, unrotated 2D text with unified Position is required. |
@@ -99,3 +99,7 @@ Use a scratch AE project. Record AE version, macOS version, expression engine an
 - [Adobe: Text expression-selector examples](https://helpx.adobe.com/after-effects/desktop/animating-text/text-animation-examples/examples-resources-text-animation.html)
 - [Adobe: Expression engines and language compatibility](https://helpx.adobe.com/after-effects/desktop/work-with-expressions/expression-language-reference/expression-language-reference.html)
 - [Scripting reference: text match names](https://ae-scripting.docsforadobe.dev/matchnames/layer/textlayer/), [built-in effect match names](https://ae-scripting.docsforadobe.dev/matchnames/effects/firstparty/), [per-character 3D](https://ae-scripting.docsforadobe.dev/layer/avlayer/), [text-layer creation](https://ae-scripting.docsforadobe.dev/layer/layercollection/)
+
+## Preset audit
+
+See [the preset audit](PRESET_AUDIT.md) for the per-preset corrections and current verification limits. In CEP, Create Text/Create animated text now generates the chosen animation. The legacy ScriptUI Create Text action retains its plain-text behavior.

@@ -1,0 +1,36 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const context=vm.createContext({JSON,ScriptUI:{newFont:(name,style,size)=>({name,style,size})},colorToRGB:n=>[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]});
+vm.runInContext(fs.readFileSync('src/core/textCatalog.jsx','utf8')+fs.readFileSync('src/ui/preview.jsx','utf8'),context);
+function options(p){return Object.assign(context.tasDefaults(),p.defaults,{preset:p.id});}
+function render(o,p,text='BOKACHODA'){
+ const calls=[],g={font:{size:24},BrushType:{SOLID_COLOR:0},PenType:{SOLID_COLOR:0},newPath(){},rectPath(){},fillPath(){},newBrush:(_,c)=>c,newPen:(_,c)=>c,measureString:(t,f)=>({width:t.length*f.size*.7}),drawString(){},drawGlyph:(ch,color,x,y,font,style)=>calls.push({ch,color,x,y,font,style})};
+ context.bcPaintPreview({graphics:g,size:{width:260,height:120}},o,p,text,.8);return calls;
+}
+function visible(calls){return calls.filter(c=>c.color.slice(0,3).some(v=>v>1e-6));}
+for(const p of context.tasCatalog())test('preview timing and finite geometry: '+p.id,()=>{
+ for(const phase of p.id==='marquee'?['Loop']:['Entrance','Exit','Entrance + Exit'].concat(p.tags.includes('Loop')?['Loop']:[])) {
+  const o=Object.assign(options(p),{phase,continuous:false});
+  for(const time of [0,.25,.5,.75,1])for(const c of render(o,time)) {
+   for(const n of [c.x,c.y,c.font.size,c.style.rotation,c.style.scaleX,c.style.scaleY,c.style.blur,c.style.glow,...c.color])assert(Number.isFinite(n),p.id+' nonfinite drawing');
+  }
+  if(phase!=='Loop') {
+   assert.equal(visible(render(o,phase==='Exit'?1:0)).length,0,p.id+' hidden endpoint');
+   assert(visible(render(o,phase==='Entrance + Exit'?.5:phase==='Exit'?0:1)).length>0,p.id+' visible endpoint');
+  } else {assert(visible(render(o,0)).length>0,p.id+' loop faded out at the start');}
+ }
+});
+test('typewriter preview types in order, reverses correctly and keeps spaces',()=>{
+ const o=options(context.tasFindPreset('typewriter'));o.easing='Linear';
+ const forward=visible(render(o,.5,'AB CD'));assert(forward.length>0&&forward.length<5);assert.equal(forward[0].ch,'A');
+ o.direction='Reverse';const reverse=visible(render(o,.5,'AB CD'));assert.equal(reverse.at(-1).ch,'D');
+});
+test('bounce preview overshoots and non-continuous wiggle settles',()=>{
+ const o=options(context.tasFindPreset('bounce')),rest=render(o,1)[0].font.size;
+ assert(Array.from({length:101},(_,i)=>render(o,i/100)[0].font.size).some(size=>size>rest*1.01));
+ const wiggle=options(context.tasFindPreset('wiggle'));wiggle.continuous=false;
+ const a=render(wiggle,1),plain=render(Object.assign({},wiggle,{distance:0,angle:0}),1);
+ assert.deepEqual(a.map(c=>[c.x,c.y]),plain.map(c=>[c.x,c.y]));
+});

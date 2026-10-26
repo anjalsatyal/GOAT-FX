@@ -114,6 +114,7 @@ test('preview supports native width measurements and advances glyph positions',(
 test('preview rejects implausibly small positive glyph measurements from AE',()=>{
   const e=setup(),root=new Panel();e.context.buildLivePreview(root);
   const canvas=descendants(root).find(x=>x.type==='panel'&&x.onDraw),xs=[];
+  canvas.size={width:260,height:125};
   canvas.graphics.measureString=()=>({width:2,height:32});
   canvas.graphics.drawString=(t,p,x)=>xs.push(x);canvas.onDraw();
   assert.equal(xs.length,9);

@@ -2,8 +2,15 @@
 var TAS_PREFIX = "BokaChoda Text / ";
 var TAS_MARKER = "[BokaChoda Text Studio v1]";
 function tasPreset(id, name, category, description, modes, tags, defaults, controls, preview, compatibility) {
+    // A style starts from its own defaults, never the previously selected style.
+    var base = tasDefaults(), key;
+    var styleKeys = "distance angle frequency overshoot damping depth axis sections trackingFrom trackingTo softness contrast beamWidth blur cursor softReveal alphabet stepped continuous rgb glow outline grid density highlight colorA colorB colorC colorD speed spacing repetitions seamless".split(" ");
+    var resolved = {phase: "Entrance", mode: modes[0], direction: tasDirections(id)[0]};
+    var i;
+    for (i = 0; i < styleKeys.length; i++) { resolved[styleKeys[i]] = base[styleKeys[i]]; }
+    for (key in defaults) { if (defaults.hasOwnProperty(key)) { resolved[key] = defaults[key]; } }
     return {id: id, name: name, category: category, description: description, modes: modes,
-        tags: tags, defaults: defaults, controls: controls, preview: preview, compatibility: compatibility || "Native editable text animators.", builtin: true};
+        tags: tags, defaults: resolved, controls: controls, preview: preview, compatibility: compatibility || "Native editable text animators.", builtin: true};
 }
 function tasCatalog() {
     var all = ["Characters", "Words", "Lines", "Paragraphs", "Whole layer"];
@@ -15,16 +22,16 @@ function tasCatalog() {
         tasPreset("split", "Split Title Reveal", "Clean Typography", "Alternating sections enter from opposing sides.", ["Characters", "Words", "Lines", "Paragraphs"], "Entrance Exit", {distance: 140, sections: 2}, ["distance", "sections"], "split"),
         tasPreset("bounce", "Elastic Pop / Bounce", "Bold Motion", "A damped scale spring settles into the original size.", all, "Entrance Exit", {overshoot: 25, damping: 5}, ["overshoot", "damping", "distance"], "bounce"),
         tasPreset("cascade", "Cascade 3D Rotation", "Bold Motion", "Characters rotate through depth in a timed cascade.", all, "Entrance Exit 3D", {angle: 85, depth: 120, axis: "Y"}, ["axis", "angle", "depth"], "rotate", "Per-character 3D X/Y/Z when supported; explicitly reported Z-rotation fallback otherwise."),
-        tasPreset("slot", "Slot Machine Flip", "Bold Motion", "Rolling glyphs settle on the correct letters and numbers.", ["Characters", "Words"], "Entrance Exit", {frequency: 14, distance: 70}, ["frequency", "distance"], "slot", "Source Text cycling plus per-character vertical rolling. Underlying text remains editable; mixed styling may become uniform while cycling."),
+        tasPreset("slot", "Slot Machine / Rolling Glyphs", "Bold Motion", "Rolling glyphs settle on the correct letters and numbers.", ["Characters", "Words"], "Entrance Exit", {frequency: 14, distance: 70}, ["frequency", "distance"], "slot", "Source Text cycling plus per-character vertical rolling. Underlying text remains editable; mixed styling may become uniform while cycling."),
         tasPreset("wiggle", "Hand-Drawn Wiggle", "Bold Motion", "Seeded position, rotation and scale with optional stepped motion.", all, "Entrance Exit Loop", {frequency: 3, distance: 5, angle: 3, continuous: true}, ["frequency", "distance", "angle", "stepped", "continuous"], "wiggle"),
-        tasPreset("ransom", "Ransom Note / Mixed Typography", "Bold Motion", "Deterministic offset, rotation and scale collage.", ["Characters", "Words"], "Entrance Exit", {distance: 80, angle: 25}, ["distance", "angle"], "ransom", "Consistent-font mode preserves installed typography; randomized transforms provide the collage treatment without missing-font dependencies."),
+        tasPreset("ransom", "Ransom Note / Collage", "Bold Motion", "Deterministic offset, rotation and scale collage.", ["Characters", "Words"], "Entrance Exit", {distance: 80, angle: 25}, ["distance", "angle"], "ransom", "Consistent-font mode preserves installed typography; randomized transforms provide the collage treatment without missing-font dependencies."),
         tasPreset("glitch", "Glitch / RGB Split", "Digital Effects", "Stepped digital jitter with optional colored ghost channels.", all, "Entrance Exit Loop Distortion", {frequency: 12, distance: 24, rgb: true}, ["frequency", "distance", "rgb", "continuous"], "glitch", "RGB separation uses two editable colored text echoes, not channel extraction. No third-party plugins."),
-        tasPreset("wave", "Wavy / Turbulent Displacement", "Digital Effects", "A traveling sine deformation resolves to clean text.", all, "Entrance Exit Loop Distortion", {frequency: 2, distance: 35}, ["frequency", "distance", "continuous"], "wave", "Native per-character traveling wave; a typography deformation, not pixel-level turbulence."),
+        tasPreset("wave", "Traveling Text Wave", "Digital Effects", "A traveling sine deformation resolves to clean text.", all, "Entrance Exit Loop Distortion", {frequency: 2, distance: 35}, ["frequency", "distance", "continuous"], "wave", "Native per-character traveling wave; a typography deformation, not pixel-level turbulence."),
         tasPreset("neon", "Neon Glow / Flicker", "Digital Effects", "A seeded electrical startup with a persistent glow.", ["Whole layer"], "Entrance Exit Loop", {frequency: 15, glow: 1.8, continuous: true}, ["frequency", "glow", "colorA", "outline", "continuous"], "neon", "Built-in Glow checked at runtime; missing Glow falls back to a blurred editable text halo. Outline requires a stroke on selected text; New text enables it automatically."),
         tasPreset("wipe", "Light Wipe / Grid Reveal", "Digital Effects", "A soft directional wipe or staggered block reveal.", ["Whole layer"], "Entrance Exit Minimal", {softness: 25, grid: false, density: 8}, ["softness", "grid", "density", "highlight", "beamWidth"], "wipe", "Procedural animated masks. Optional highlight uses an editable bright text pass."),
-        tasPreset("scatter", "Particle Scatter / Reassemble", "Digital Effects", "Seeded glyph fragments scatter and reassemble.", ["Characters", "Words"], "Entrance Exit Distortion", {distance: 240, angle: 100}, ["distance", "angle", "blur"], "scatter", "Deterministic editable glyph-scatter fallback, not a particle simulation. No particle plugin required."),
-        tasPreset("sphere", "3D Sphere / Twist", "Cinematic", "Spherical distortion or a flowing typographic twist.", ["Whole layer", "Characters"], "Entrance Exit 3D Distortion", {angle: 120, distance: 55, frequency: 1}, ["angle", "distance", "frequency"], "sphere", "Built-in Spherize when available (2D spherical distortion, not a lit 3D sphere). Otherwise a clearly reported 2D glyph-twist fallback."),
-        tasPreset("ink", "Ink / Luma Matte Reveal", "Cinematic", "An organic, seeded ink edge grows across the text.", ["Whole layer"], "Entrance Exit Distortion", {softness: 12, density: 12}, ["softness", "density", "contrast"], "ink", "Asset-free procedural alpha-mask ink fallback; no external luma footage or watercolor simulation."),
+        tasPreset("scatter", "Glyph Scatter / Reassemble", "Digital Effects", "Seeded glyph fragments scatter and reassemble.", ["Characters", "Words"], "Entrance Exit Distortion", {distance: 240, angle: 100}, ["distance", "angle", "blur"], "scatter", "Deterministic editable glyph-scatter fallback, not a particle simulation. No particle plugin required."),
+        tasPreset("sphere", "Spherical Distortion / Twist", "Cinematic", "Spherical distortion or a flowing typographic twist.", ["Whole layer", "Characters"], "Entrance Exit Distortion", {angle: 120, distance: 55, frequency: 1}, ["angle", "distance", "frequency"], "sphere", "Built-in Spherize when available (2D spherical distortion, not a lit 3D sphere). Otherwise a clearly reported 2D glyph-twist fallback."),
+        tasPreset("ink", "Organic Ink Reveal", "Cinematic", "An organic, seeded ink edge grows across the text.", ["Whole layer"], "Entrance Exit Distortion", {softness: 12, density: 12}, ["softness", "density", "contrast"], "ink", "Asset-free procedural alpha-mask ink fallback; no external luma footage or watercolor simulation."),
         tasPreset("aurora", "Aurora / Gradient Morph", "Cinematic", "Four-color typography with drifting gradient anchors.", ["Whole layer"], "Entrance Exit Loop", {frequency: 0.3, continuous: true}, ["colorA", "colorB", "colorC", "colorD", "frequency", "continuous"], "gradient", "Built-in 4-Color Gradient when available; native per-character color flow fallback if unavailable."),
         tasPreset("evaporate", "Evaporate / Motion Blur Exit", "Cinematic", "Glyphs drift, soften and disperse into transparency.", all, "Entrance Exit Distortion", {phase: "Exit", distance: 110, blur: 18}, ["distance", "blur", "angle"], "evaporate"),
         tasPreset("marquee", "Conveyor / Marquee", "Creative Loops", "Repeated editable text moves in a continuous strip.", ["Whole layer"], "Loop", {phase: "Loop", speed: 180, spacing: 60, repetitions: 3, seamless: true}, ["speed", "spacing", "repetitions", "seamless"], "marquee", "Repeats one-line text as editable copies. Multiline, parented or 3D source layers are rejected for reliable tiling; maximum 40 copies.")
@@ -64,6 +71,9 @@ function tasLoadOptions() {
     try {
         var preset = tasFindPreset(defaults.preset);
         if (!tasContains(preset.modes, defaults.mode)) { defaults.mode = preset.modes[0]; }
+        if (!tasContains(tasDirections(preset.id), defaults.direction)) { defaults.direction = tasDirections(preset.id)[0]; }
+        if (preset.id === "marquee") { defaults.phase = "Loop"; }
+        else if (defaults.phase === "Loop" && preset.tags.indexOf("Loop") < 0) { defaults.phase = "Entrance"; }
     } catch (presetError) { defaults.preset = "typewriter"; defaults.mode = "Characters"; }
     return defaults;
 }
@@ -149,6 +159,7 @@ function tasChooseColor(hex) {
     });
 }
 function tasDirections(id) {
+    if (id === "mask") { return ["Bottom", "Top", "Left", "Right"]; }
     if (id === "typewriter" || id === "decoder" || id === "aurora") { return ["Forward", "Reverse"]; }
     if (id === "slot") { return ["Top", "Bottom"]; }
     if (id === "marquee") { return ["Left", "Right", "Top", "Bottom"]; }

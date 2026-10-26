@@ -218,7 +218,7 @@
   async function saveShortcuts(ids) { var saved = await run('shortcuts', {ids:ids}, 'Quick Actions saved.'); if (saved) { data.shortcuts = saved; renderWorkspace(); $('workspace').querySelector('details').open = true; } }
   function cardOptions(id) {
     var item = libraryItem(id), o = copy(data.defaults); if (!item) { return o; }
-    if (item.id === selectedId) { return previewOptions(); }
+    if (item.id === selectedId) { return normalize(copy(options)); }
     Object.assign(o, item.builtin ? item.defaults : item.options); if (item.builtin) { o.preset = item.id; } return normalize(o);
   }
   function normalize(o) { Object.keys(data.defaults).forEach(function (k) { if (typeof data.defaults[k] === 'number') { o[k] = isFinite(Number(o[k])) ? Number(o[k]) : data.defaults[k]; } }); o.sections = Math.max(1, o.sections); return o; }

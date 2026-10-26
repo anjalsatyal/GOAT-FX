@@ -131,7 +131,7 @@ function tasBounds(ctx, padding) {
     return {left: b.left - padding, top: b.top - padding, width: Math.max(1, b.width + padding * 2), height: Math.max(1, b.height + padding * 2)};
 }
 function tasRect(b) { return [[b.left, b.top], [b.left + b.width, b.top], [b.left + b.width, b.top + b.height], [b.left, b.top + b.height]]; }
-function tasEcho(ctx, label, color, offset, blur) {
+function tasEcho(ctx, label, color, offset, blur, hideAtRest) {
     var layer = ctx.layer.duplicate();
     ctx.tx.layers.push(layer); layer.name = TAS_PREFIX + label;
     layer.moveAfter(ctx.layer);
@@ -139,6 +139,7 @@ function tasEcho(ctx, label, color, offset, blur) {
     var echo = {layer: layer, comp: ctx.comp, o: ctx.o, tx: ctx.tx, bounds: ctx.bounds};
     tasAnimator(echo, "Echo tint", [["ADBE Text Fill Color", color]], '100;', "Whole layer");
     tasAnimator(echo, "Echo offset", [["ADBE Text Position 3D", offset]], (ctx.o.continuous || ctx.o.phase === "Loop") ? '100;' : 'h*100;', "Whole layer");
+    if (hideAtRest && !ctx.o.continuous && ctx.o.phase !== "Loop") { tasAnimator(echo, "Echo visibility", [["ADBE Text Opacity", 0]], 'u*100;', "Whole layer"); }
     if (blur > 0) { tasAnimator(echo, "Halo softness", [["ADBE Text Blur", [blur, blur]]], '100;', "Whole layer"); }
     layer.comment += "\n" + TAS_MARKER + " auxiliary";
     applyLabel(layer, "text");

@@ -13,9 +13,8 @@ function tasTypewriter(ctx) {
         else if (o.mode === "Lines") { cursorBody += '(s.charAt(i-1)==="\\r"||s.charAt(i-1)==="\\n")'; }
         else if (o.mode === "Paragraphs") { cursorBody += '(i>1&&/\\r|\\n/.test(s.charAt(i-1))&&/\\r|\\n/.test(s.charAt(i-2)))'; }
         else { cursorBody += o.mode === "Whole layer" ? 'false' : 'true'; }
-        cursorBody += ';if(boundary||i===s.length){stops.push(i);}}var rate=' + o.seconds + '/Math.min(' + o.seconds + ',Math.max(' + ctx.comp.frameDuration + ',stops.length*' + o.stagger + '));';
-        if (o.stagger === 0) { cursorBody += 'rate=1;'; }
-        cursorBody += 'var count=Math.min(stops.length,Math.floor(p*rate*stops.length)),blink=Math.floor(time*2)%2===0;var part=';
+        cursorBody += ';var low=s.charCodeAt(i);if((boundary||i===s.length)&&!(low>=56320&&low<=57343)){stops.push(i);}}';
+        cursorBody += 'var count=Math.min(stops.length,Math.floor(p*stops.length)),blink=Math.floor(time*2)%2===0;var part=';
         cursorBody += o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom" ? 'count===0?"":s.substring(count===stops.length?0:stops[stops.length-count-1]);p>=1?s:(blink?"|":"")+part;' : 'count===0?"":s.substring(0,stops[count-1]);p>=1?s:part+(blink?"|":"");';
         tasTextExpression(ctx, cursorBody);
         tasNotice(ctx.tx, "Cursor mode uses an editable Source Text expression. Mixed character styling may become uniform; turn Cursor off to use native opacity selectors.");
@@ -33,10 +32,7 @@ function tasTypewriter(ctx) {
         var advanced = range.property("ADBE Text Range Advanced");
         advanced.property("ADBE Text Range Type2").setValue(o.mode === "Words" ? 3 : (o.mode === "Lines" ? 4 : 1));
         advanced.property("ADBE Text Selector Smoothness").setValue(o.softReveal ? 100 : 0);
-        var text = tasSource(ctx.layer).value.text;
-        var count = o.mode === "Whole layer" ? 1 : (o.mode === "Words" ? tasTextStats(text).words : (o.mode === "Lines" ? tasTextStats(text).lines : text.length));
-        var rate = o.stagger > 0 ? o.seconds / Math.min(o.seconds, Math.max(ctx.comp.frameDuration, count * o.stagger)) : 1;
-        var progress = 'var p=' + tasProgressExpression() + ';' + (o.easing === "Smooth" ? 'p=p*p*(3-2*p);' : (o.easing === "Snappy" ? 'p=1-Math.pow(1-p,3);' : '')) + 'var v=Math.min(100,p*100*' + rate + ');';
+        var progress = 'var p=' + tasProgressExpression() + ';' + (o.easing === "Smooth" ? 'p=p*p*(3-2*p);' : (o.easing === "Snappy" ? 'p=1-Math.pow(1-p,3);' : '')) + 'var v=p*100;';
         if (o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom") {
             tasExpression(range.property("ADBE Text Percent End"), progress + (o.mode === "Whole layer" ? 'v>=100?0:100;' : '100-v;'), ctx);
         } else { tasExpression(range.property("ADBE Text Percent Start"), progress + (o.mode === "Whole layer" ? 'v>=100?100:0;' : 'v;'), ctx); }
@@ -50,7 +46,7 @@ function tasScrambleBody(ctx, slot) {
     code += 'var alphabet=' + JSON.stringify(alphabet) + ',tick=Math.floor(time*' + o.frequency + '),I=effect(' + JSON.stringify(TAS_PREFIX + "Intensity") + ')(1)/100;\n';
     code += 'for(var i=0;i<chars.length;i++){var c=chars[i],space=/\\s/.test(c);if(!space&&!inside){w++;}inside=!space;var g=' + (o.mode === "Words" ? 'w' : 'i') + ';';
     if (o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom") { code += 'g=n-1-g;'; }
-    code += 'var spread=Math.min(0.8,' + o.stagger / o.seconds + '*Math.max(0,n-1)),delay=n>1?g/(n-1)*spread:0;var local=Math.max(0,Math.min(1,(p-delay)/(1-spread)));var threshold=(g+1)/Math.max(1,n);var resolved=local>=Math.min(1,threshold*I)||space||I<=0;';
+    code += 'var spread=Math.min(0.8,' + o.stagger / o.seconds + '*Math.max(0,n-1)),delay=n>1?g/(n-1)*spread:0;var local=Math.max(0,Math.min(1,(p-delay)/(1-spread)));var threshold=(g+1)/Math.max(1,n);var resolved=p>=1||local>=threshold*Math.min(1,I)||space||I<=0;';
     code += slot ? 'var index=(tick+g*3)%alphabet.length;' : 'var index=Math.floor(hash(i+tick*997)*alphabet.length);';
     code += 'out+=resolved?c:alphabet.charAt(index);}out;';
     return code;
@@ -71,7 +67,8 @@ function tasPeek(ctx) {
     tasAnimator(ctx, "Peek motion", [["ADBE Text Position 3D", tasVector(o, o.distance)]], 'h*100*I;');
     if (o.blur > 0) { tasAnimator(ctx, "Peek blur", [["ADBE Text Blur", [o.blur, o.blur]]], 'h*100*I;'); }
     var b = tasBounds(ctx, Math.max(2, o.softness));
-    tasMask(ctx, "Reveal window", tasRect(b), o.softness);
+    var windowIndex = tasMask(ctx, "Reveal window", tasRect(b), o.softness);
+    ctx.layer.property("ADBE Mask Parade").property(windowIndex).maskMode = MaskMode.INTERSECT;
     tasOpacity(ctx);
 }
 function tasSplit(ctx) {
@@ -107,7 +104,8 @@ function tasSlot(ctx) {
     var o = ctx.o;
     tasTextExpression(ctx, tasScrambleBody(ctx, true));
     tasAnimator(ctx, "Rolling glyphs", [["ADBE Text Position 3D", [0, o.distance, 0]]], 'var roll=(t*' + o.frequency + '+g*0.17)%1;(roll-0.5)*200*h*I*' + (o.direction === "Bottom" || o.direction === "Reverse" ? -1 : 1) + ';');
-    tasMask(ctx, "Slot window", tasRect(tasBounds(ctx, 4)), 2);
+    var windowIndex = tasMask(ctx, "Slot window", tasRect(tasBounds(ctx, 4)), 2);
+    ctx.layer.property("ADBE Mask Parade").property(windowIndex).maskMode = MaskMode.INTERSECT;
     tasOpacity(ctx);
 }
 function tasWiggle(ctx) {
@@ -132,8 +130,8 @@ function tasGlitch(ctx) {
     tasAnimator(ctx, "Digital jitter", [["ADBE Text Position 3D", [o.distance, o.distance * 0.2, 0]]], 'var tick=Math.floor(t*' + o.frequency + '),gate=hash(tick+1)>0.35?1:0;[(hash(tick*17+g)-0.5)*200*' + envelope + '*I*gate,(hash(tick*31+g)-0.5)*200*' + envelope + '*I*gate,0];');
     tasOpacity(ctx, 'Math.min(100,h*100+(hash(Math.floor(t*' + o.frequency + ')+g)>0.8?30*' + envelope + ':0));');
     if (o.rgb) {
-        tasEcho(ctx, "RGB red echo", [1, 0.05, 0.12], [-o.distance * 0.4, 0, 0], 0);
-        tasEcho(ctx, "RGB cyan echo", [0.05, 0.9, 1], [o.distance * 0.4, 0, 0], 0);
+        tasEcho(ctx, "RGB red echo", [1, 0.05, 0.12], [-o.distance * 0.4, 0, 0], 0, true);
+        tasEcho(ctx, "RGB cyan echo", [0.05, 0.9, 1], [o.distance * 0.4, 0, 0], 0, true);
         tasNotice(ctx.tx, "RGB Split uses two colored, editable text echoes rather than channel extraction.");
     }
 }
@@ -155,7 +153,8 @@ function tasNeon(ctx) {
     tasOpacity(ctx, 'var tick=Math.floor(t*' + o.frequency + ');var flicker=h>0.02?(hash(tick)>h?0:85):' + (o.continuous ? '(hash(tick)>0.97?18:0)' : '0') + ';Math.max(h*100,flicker);');
     var glowReady = tasOptionalEffect(ctx, "ADBE Glo2", "Neon glow", function (name) {
         tasEffect(ctx, name).property("ADBE Glo2-0002").setValue(35);
-        tasExpression(tasEffect(ctx, name).property("ADBE Glo2-0003"), 'var p=' + tasProgressExpression() + ';' + o.glow + '*p*effect(' + JSON.stringify(TAS_PREFIX + 'Intensity') + ')(1)/100;', ctx);
+        tasEffect(ctx, name).property("ADBE Glo2-0003").setValue(35);
+        tasExpression(tasEffect(ctx, name).property("ADBE Glo2-0004"), 'var p=' + tasProgressExpression() + ';' + o.glow + '*p*effect(' + JSON.stringify(TAS_PREFIX + 'Intensity') + ')(1)/100;', ctx);
     });
     if (!glowReady) {
         tasEcho(ctx, "Neon halo", tasColor(o.colorA), [0, 0, 0], 18 * o.glow * o.intensity / 100);
@@ -189,7 +188,7 @@ function tasWipe(ctx) {
 }
 function tasScatter(ctx) {
     var o = ctx.o;
-    var direction = tasVector(o, 1);
+    var direction = o.direction === "Outward" || o.direction === "Inward" ? [0, 0, 0] : tasVector(o, 1);
     var sign = o.direction === "Inward" ? -1 : 1;
     tasAnimator(ctx, "Glyph scatter", [["ADBE Text Position 3D", [o.distance, o.distance, 0]]], 'var a=hash(g+1)*6.283,r=0.3+hash(g+73)*0.7;[(Math.cos(a)*r*' + sign + '+' + direction[0] * 0.3 + ')*h*100*I,(Math.sin(a)*r*' + sign + '+' + direction[1] * 0.3 + ')*h*100*I,0];');
     tasAnimator(ctx, "Fragment rotation", [["ADBE Text Rotation", o.angle]], '(hash(g+91)-0.5)*200*h*I;');

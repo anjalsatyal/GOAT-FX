@@ -42,7 +42,8 @@
             if (a.direct) { o.target = "Selected text"; o.duplicate = false; o.newComp = false; }
             if (a.kind === "create") { o.target = "New text"; }
             if (!tasContains(["apply", "create", "preview"], a.kind)) { throw new Error("Unknown Studio operation."); }
-            return tasApply(o, a.kind);
+            // The browser's Create animated text action must run the renderer too.
+            return tasApply(o, a.kind === "create" ? "apply" : a.kind);
         }
         if (command === "closePreview") { tasClosePreview(); return true; }
         if (command === "color") { return tasChooseColor(a.hex); }

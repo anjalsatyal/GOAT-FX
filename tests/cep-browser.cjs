@@ -16,7 +16,7 @@ const {makeEnvironment}=require('./ae-mock.cjs');
   await page.addInitScript(()=>{window.__adobe_cep__={getHostEnvironment:()=>JSON.stringify({appId:'AEFT'}),evalScript:(script,callback)=>window.__testEvalScript(script).then(callback)};});
   await page.goto(pathToFileURL(path.resolve('dist/cep/BokaChoda/index.html')).href);
   await page.getByRole('button',{name:'Quick Actions',exact:true}).waitFor();
-  assert.equal(await page.locator('#navigation button').count(),4);
+  for(const workspace of ['Quick Actions','Comps','Animate','Presets'])assert(await page.locator('#navigation').getByRole('button',{name:workspace,exact:true}).isVisible());
   for(const size of [{width:240,height:300},{width:320,height:420},{width:800,height:800}]){
    await page.setViewportSize(size);await page.getByRole('button',{name:'Presets',exact:true}).click();
    await page.locator('.preset-card').first().waitFor();assert.equal(await page.locator('.preset-card').count(),20);
@@ -92,6 +92,28 @@ const {makeEnvironment}=require('./ae-mock.cjs');
   await page.getByRole('button',{name:'Quick Actions',exact:true}).click();await page.getByText('Customize shortcuts',{exact:true}).click();
   await page.getByRole('button',{name:'Move down',exact:true}).first().click();await page.waitForFunction(()=>document.getElementById('status').textContent.includes('saved'));
   const saved=JSON.parse(env.settings['BokaChoda.workspace.shortcuts']);assert.equal(saved[0],'Add Solid');
+  // Each gallery card must apply its own native renderer to a fresh selection.
+  const catalog=JSON.parse(env.context.$.global.BokaChodaCEP.dispatch(encodeURIComponent(JSON.stringify({command:'init'})))).value.catalog;
+  await page.getByRole('button',{name:'Presets',exact:true}).click();
+  for(const preset of catalog) {
+   const comp=env.project.items.addComp('Audit '+preset.id,1920,1080,1,10,30);comp.openInViewer();
+   const text=comp.layers.addText('Preset audit');
+   await page.locator('.preset-card[data-id="'+preset.id+'"] .preset-preview').dblclick();
+   await page.waitForFunction(()=>document.getElementById('status').textContent.includes('Applied directly')&&!document.body.hasAttribute('aria-busy'));
+   assert(text.comment.endsWith(' '+preset.id),preset.id+' applied the wrong preset');
+   assert(text.property('ADBE Effect Parade').property('BokaChoda Text / Progress'),preset.id+' has no animation');
+  }
+  // Saved styles keep the underlying renderer ID when drawing their cards.
+  const savedOptions=Object.assign({},catalog.find(p=>p.id==='wave').defaults,{preset:'wave'});
+  const defaults=JSON.parse(env.context.$.global.BokaChodaCEP.dispatch(encodeURIComponent(JSON.stringify({command:'init'})))).value.defaults;
+  const response=JSON.parse(env.context.$.global.BokaChodaCEP.dispatch(encodeURIComponent(JSON.stringify({command:'savePreset',args:{name:'Saved wave',options:Object.assign(defaults,savedOptions)}}))));assert(response.ok);
+  await page.reload();await page.getByRole('button',{name:'Presets',exact:true}).click();
+  await page.setViewportSize({width:1200,height:1500});
+  await page.evaluate(()=>{window.__previewIds=[];const paint=window.bcPaintPreview;window.bcPaintPreview=function(canvas,o,p,text,seconds){window.__previewIds.push(o.preset);return paint(canvas,o,.55,text,seconds);};BokaPreview.refresh();});
+  await page.locator('.preset-card[data-id="user:0"]').scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=>window.__previewIds.includes('wave'));
+  assert.equal(await page.evaluate(()=>window.__previewIds.some(id=>/^user:/.test(id))),false,'Saved card lost its renderer ID');
+  await page.screenshot({path:'/tmp/bokachoda-preset-audit.png'});
   await page.getByRole('button',{name:'Presets',exact:true}).click();await page.locator('#scroll-area').evaluate(el=>el.scrollTop=0);
   await page.screenshot({path:'/tmp/bokachoda-cep-480.png'});
   assert.deepEqual(errors,[]);console.log('PASS: Chromium UI at 240/320/800 px, native wheel scrolling, all 20 cards, preview transport, double-click direct apply, typography, search and saved shortcut ordering. AE is mocked.');

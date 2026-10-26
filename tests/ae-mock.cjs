@@ -37,7 +37,7 @@ class Group extends Prop {
     else if(name==='ADBE Text Selector'){g.append(new Prop('ADBE Text Percent Start',0));g.append(new Prop('ADBE Text Percent End',100));const a=g.append(new Group('ADBE Text Range Advanced',this.env));a.append(new Prop('ADBE Text Range Type2',1));a.append(new Prop('ADBE Text Selector Smoothness',100));}
     else if(name==='ADBE Mask Atom'){g.append(new Prop('ADBE Mask Shape',new Shape()));g.append(new Prop('ADBE Mask Feather',[0,0]));g.append(new Prop('ADBE Mask Opacity',100));}
     else if(name==='ADBE Slider Control')g.append(new Prop(name+'-0001',0));
-    else if(name==='ADBE Glo2'){for(let i=1;i<=3;i++)g.append(new Prop(name+'-000'+i,1));}
+    else if(name==='ADBE Glo2'){for(let i=1;i<=4;i++)g.append(new Prop(name+'-000'+i,1));}
     else if(name==='ADBE Spherize'){g.append(new Prop(name+'-0001',0));g.append(new Prop(name+'-0002',[0,0]));}
     else if(name==='ADBE 4ColorGradient'){for(let i=1;i<=8;i++)g.append(new Prop(name+'-000'+i,i%2?[0,0]:[1,1,1]));}
     return g;

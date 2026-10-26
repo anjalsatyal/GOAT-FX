@@ -959,8 +959,15 @@ function writeAnimationKeys(property, times, values) {
 var TAS_PREFIX = "BokaChoda Text / ";
 var TAS_MARKER = "[BokaChoda Text Studio v1]";
 function tasPreset(id, name, category, description, modes, tags, defaults, controls, preview, compatibility) {
+    // A style starts from its own defaults, never the previously selected style.
+    var base = tasDefaults(), key;
+    var styleKeys = "distance angle frequency overshoot damping depth axis sections trackingFrom trackingTo softness contrast beamWidth blur cursor softReveal alphabet stepped continuous rgb glow outline grid density highlight colorA colorB colorC colorD speed spacing repetitions seamless".split(" ");
+    var resolved = {phase: "Entrance", mode: modes[0], direction: tasDirections(id)[0]};
+    var i;
+    for (i = 0; i < styleKeys.length; i++) { resolved[styleKeys[i]] = base[styleKeys[i]]; }
+    for (key in defaults) { if (defaults.hasOwnProperty(key)) { resolved[key] = defaults[key]; } }
     return {id: id, name: name, category: category, description: description, modes: modes,
-        tags: tags, defaults: defaults, controls: controls, preview: preview, compatibility: compatibility || "Native editable text animators.", builtin: true};
+        tags: tags, defaults: resolved, controls: controls, preview: preview, compatibility: compatibility || "Native editable text animators.", builtin: true};
 }
 function tasCatalog() {
     var all = ["Characters", "Words", "Lines", "Paragraphs", "Whole layer"];
@@ -972,16 +979,16 @@ function tasCatalog() {
         tasPreset("split", "Split Title Reveal", "Clean Typography", "Alternating sections enter from opposing sides.", ["Characters", "Words", "Lines", "Paragraphs"], "Entrance Exit", {distance: 140, sections: 2}, ["distance", "sections"], "split"),
         tasPreset("bounce", "Elastic Pop / Bounce", "Bold Motion", "A damped scale spring settles into the original size.", all, "Entrance Exit", {overshoot: 25, damping: 5}, ["overshoot", "damping", "distance"], "bounce"),
         tasPreset("cascade", "Cascade 3D Rotation", "Bold Motion", "Characters rotate through depth in a timed cascade.", all, "Entrance Exit 3D", {angle: 85, depth: 120, axis: "Y"}, ["axis", "angle", "depth"], "rotate", "Per-character 3D X/Y/Z when supported; explicitly reported Z-rotation fallback otherwise."),
-        tasPreset("slot", "Slot Machine Flip", "Bold Motion", "Rolling glyphs settle on the correct letters and numbers.", ["Characters", "Words"], "Entrance Exit", {frequency: 14, distance: 70}, ["frequency", "distance"], "slot", "Source Text cycling plus per-character vertical rolling. Underlying text remains editable; mixed styling may become uniform while cycling."),
+        tasPreset("slot", "Slot Machine / Rolling Glyphs", "Bold Motion", "Rolling glyphs settle on the correct letters and numbers.", ["Characters", "Words"], "Entrance Exit", {frequency: 14, distance: 70}, ["frequency", "distance"], "slot", "Source Text cycling plus per-character vertical rolling. Underlying text remains editable; mixed styling may become uniform while cycling."),
         tasPreset("wiggle", "Hand-Drawn Wiggle", "Bold Motion", "Seeded position, rotation and scale with optional stepped motion.", all, "Entrance Exit Loop", {frequency: 3, distance: 5, angle: 3, continuous: true}, ["frequency", "distance", "angle", "stepped", "continuous"], "wiggle"),
-        tasPreset("ransom", "Ransom Note / Mixed Typography", "Bold Motion", "Deterministic offset, rotation and scale collage.", ["Characters", "Words"], "Entrance Exit", {distance: 80, angle: 25}, ["distance", "angle"], "ransom", "Consistent-font mode preserves installed typography; randomized transforms provide the collage treatment without missing-font dependencies."),
+        tasPreset("ransom", "Ransom Note / Collage", "Bold Motion", "Deterministic offset, rotation and scale collage.", ["Characters", "Words"], "Entrance Exit", {distance: 80, angle: 25}, ["distance", "angle"], "ransom", "Consistent-font mode preserves installed typography; randomized transforms provide the collage treatment without missing-font dependencies."),
         tasPreset("glitch", "Glitch / RGB Split", "Digital Effects", "Stepped digital jitter with optional colored ghost channels.", all, "Entrance Exit Loop Distortion", {frequency: 12, distance: 24, rgb: true}, ["frequency", "distance", "rgb", "continuous"], "glitch", "RGB separation uses two editable colored text echoes, not channel extraction. No third-party plugins."),
-        tasPreset("wave", "Wavy / Turbulent Displacement", "Digital Effects", "A traveling sine deformation resolves to clean text.", all, "Entrance Exit Loop Distortion", {frequency: 2, distance: 35}, ["frequency", "distance", "continuous"], "wave", "Native per-character traveling wave; a typography deformation, not pixel-level turbulence."),
+        tasPreset("wave", "Traveling Text Wave", "Digital Effects", "A traveling sine deformation resolves to clean text.", all, "Entrance Exit Loop Distortion", {frequency: 2, distance: 35}, ["frequency", "distance", "continuous"], "wave", "Native per-character traveling wave; a typography deformation, not pixel-level turbulence."),
         tasPreset("neon", "Neon Glow / Flicker", "Digital Effects", "A seeded electrical startup with a persistent glow.", ["Whole layer"], "Entrance Exit Loop", {frequency: 15, glow: 1.8, continuous: true}, ["frequency", "glow", "colorA", "outline", "continuous"], "neon", "Built-in Glow checked at runtime; missing Glow falls back to a blurred editable text halo. Outline requires a stroke on selected text; New text enables it automatically."),
         tasPreset("wipe", "Light Wipe / Grid Reveal", "Digital Effects", "A soft directional wipe or staggered block reveal.", ["Whole layer"], "Entrance Exit Minimal", {softness: 25, grid: false, density: 8}, ["softness", "grid", "density", "highlight", "beamWidth"], "wipe", "Procedural animated masks. Optional highlight uses an editable bright text pass."),
-        tasPreset("scatter", "Particle Scatter / Reassemble", "Digital Effects", "Seeded glyph fragments scatter and reassemble.", ["Characters", "Words"], "Entrance Exit Distortion", {distance: 240, angle: 100}, ["distance", "angle", "blur"], "scatter", "Deterministic editable glyph-scatter fallback, not a particle simulation. No particle plugin required."),
-        tasPreset("sphere", "3D Sphere / Twist", "Cinematic", "Spherical distortion or a flowing typographic twist.", ["Whole layer", "Characters"], "Entrance Exit 3D Distortion", {angle: 120, distance: 55, frequency: 1}, ["angle", "distance", "frequency"], "sphere", "Built-in Spherize when available (2D spherical distortion, not a lit 3D sphere). Otherwise a clearly reported 2D glyph-twist fallback."),
-        tasPreset("ink", "Ink / Luma Matte Reveal", "Cinematic", "An organic, seeded ink edge grows across the text.", ["Whole layer"], "Entrance Exit Distortion", {softness: 12, density: 12}, ["softness", "density", "contrast"], "ink", "Asset-free procedural alpha-mask ink fallback; no external luma footage or watercolor simulation."),
+        tasPreset("scatter", "Glyph Scatter / Reassemble", "Digital Effects", "Seeded glyph fragments scatter and reassemble.", ["Characters", "Words"], "Entrance Exit Distortion", {distance: 240, angle: 100}, ["distance", "angle", "blur"], "scatter", "Deterministic editable glyph-scatter fallback, not a particle simulation. No particle plugin required."),
+        tasPreset("sphere", "Spherical Distortion / Twist", "Cinematic", "Spherical distortion or a flowing typographic twist.", ["Whole layer", "Characters"], "Entrance Exit Distortion", {angle: 120, distance: 55, frequency: 1}, ["angle", "distance", "frequency"], "sphere", "Built-in Spherize when available (2D spherical distortion, not a lit 3D sphere). Otherwise a clearly reported 2D glyph-twist fallback."),
+        tasPreset("ink", "Organic Ink Reveal", "Cinematic", "An organic, seeded ink edge grows across the text.", ["Whole layer"], "Entrance Exit Distortion", {softness: 12, density: 12}, ["softness", "density", "contrast"], "ink", "Asset-free procedural alpha-mask ink fallback; no external luma footage or watercolor simulation."),
         tasPreset("aurora", "Aurora / Gradient Morph", "Cinematic", "Four-color typography with drifting gradient anchors.", ["Whole layer"], "Entrance Exit Loop", {frequency: 0.3, continuous: true}, ["colorA", "colorB", "colorC", "colorD", "frequency", "continuous"], "gradient", "Built-in 4-Color Gradient when available; native per-character color flow fallback if unavailable."),
         tasPreset("evaporate", "Evaporate / Motion Blur Exit", "Cinematic", "Glyphs drift, soften and disperse into transparency.", all, "Entrance Exit Distortion", {phase: "Exit", distance: 110, blur: 18}, ["distance", "blur", "angle"], "evaporate"),
         tasPreset("marquee", "Conveyor / Marquee", "Creative Loops", "Repeated editable text moves in a continuous strip.", ["Whole layer"], "Loop", {phase: "Loop", speed: 180, spacing: 60, repetitions: 3, seamless: true}, ["speed", "spacing", "repetitions", "seamless"], "marquee", "Repeats one-line text as editable copies. Multiline, parented or 3D source layers are rejected for reliable tiling; maximum 40 copies.")
@@ -1021,6 +1028,9 @@ function tasLoadOptions() {
     try {
         var preset = tasFindPreset(defaults.preset);
         if (!tasContains(preset.modes, defaults.mode)) { defaults.mode = preset.modes[0]; }
+        if (!tasContains(tasDirections(preset.id), defaults.direction)) { defaults.direction = tasDirections(preset.id)[0]; }
+        if (preset.id === "marquee") { defaults.phase = "Loop"; }
+        else if (defaults.phase === "Loop" && preset.tags.indexOf("Loop") < 0) { defaults.phase = "Entrance"; }
     } catch (presetError) { defaults.preset = "typewriter"; defaults.mode = "Characters"; }
     return defaults;
 }
@@ -1106,6 +1116,7 @@ function tasChooseColor(hex) {
     });
 }
 function tasDirections(id) {
+    if (id === "mask") { return ["Bottom", "Top", "Left", "Right"]; }
     if (id === "typewriter" || id === "decoder" || id === "aurora") { return ["Forward", "Reverse"]; }
     if (id === "slot") { return ["Top", "Bottom"]; }
     if (id === "marquee") { return ["Left", "Right", "Top", "Bottom"]; }
@@ -1481,7 +1492,7 @@ function tasBounds(ctx, padding) {
     return {left: b.left - padding, top: b.top - padding, width: Math.max(1, b.width + padding * 2), height: Math.max(1, b.height + padding * 2)};
 }
 function tasRect(b) { return [[b.left, b.top], [b.left + b.width, b.top], [b.left + b.width, b.top + b.height], [b.left, b.top + b.height]]; }
-function tasEcho(ctx, label, color, offset, blur) {
+function tasEcho(ctx, label, color, offset, blur, hideAtRest) {
     var layer = ctx.layer.duplicate();
     ctx.tx.layers.push(layer); layer.name = TAS_PREFIX + label;
     layer.moveAfter(ctx.layer);
@@ -1489,6 +1500,7 @@ function tasEcho(ctx, label, color, offset, blur) {
     var echo = {layer: layer, comp: ctx.comp, o: ctx.o, tx: ctx.tx, bounds: ctx.bounds};
     tasAnimator(echo, "Echo tint", [["ADBE Text Fill Color", color]], '100;', "Whole layer");
     tasAnimator(echo, "Echo offset", [["ADBE Text Position 3D", offset]], (ctx.o.continuous || ctx.o.phase === "Loop") ? '100;' : 'h*100;', "Whole layer");
+    if (hideAtRest && !ctx.o.continuous && ctx.o.phase !== "Loop") { tasAnimator(echo, "Echo visibility", [["ADBE Text Opacity", 0]], 'u*100;', "Whole layer"); }
     if (blur > 0) { tasAnimator(echo, "Halo softness", [["ADBE Text Blur", [blur, blur]]], '100;', "Whole layer"); }
     layer.comment += "\n" + TAS_MARKER + " auxiliary";
     applyLabel(layer, "text");
@@ -1530,9 +1542,8 @@ function tasTypewriter(ctx) {
         else if (o.mode === "Lines") { cursorBody += '(s.charAt(i-1)==="\\r"||s.charAt(i-1)==="\\n")'; }
         else if (o.mode === "Paragraphs") { cursorBody += '(i>1&&/\\r|\\n/.test(s.charAt(i-1))&&/\\r|\\n/.test(s.charAt(i-2)))'; }
         else { cursorBody += o.mode === "Whole layer" ? 'false' : 'true'; }
-        cursorBody += ';if(boundary||i===s.length){stops.push(i);}}var rate=' + o.seconds + '/Math.min(' + o.seconds + ',Math.max(' + ctx.comp.frameDuration + ',stops.length*' + o.stagger + '));';
-        if (o.stagger === 0) { cursorBody += 'rate=1;'; }
-        cursorBody += 'var count=Math.min(stops.length,Math.floor(p*rate*stops.length)),blink=Math.floor(time*2)%2===0;var part=';
+        cursorBody += ';var low=s.charCodeAt(i);if((boundary||i===s.length)&&!(low>=56320&&low<=57343)){stops.push(i);}}';
+        cursorBody += 'var count=Math.min(stops.length,Math.floor(p*stops.length)),blink=Math.floor(time*2)%2===0;var part=';
         cursorBody += o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom" ? 'count===0?"":s.substring(count===stops.length?0:stops[stops.length-count-1]);p>=1?s:(blink?"|":"")+part;' : 'count===0?"":s.substring(0,stops[count-1]);p>=1?s:part+(blink?"|":"");';
         tasTextExpression(ctx, cursorBody);
         tasNotice(ctx.tx, "Cursor mode uses an editable Source Text expression. Mixed character styling may become uniform; turn Cursor off to use native opacity selectors.");
@@ -1550,10 +1561,7 @@ function tasTypewriter(ctx) {
         var advanced = range.property("ADBE Text Range Advanced");
         advanced.property("ADBE Text Range Type2").setValue(o.mode === "Words" ? 3 : (o.mode === "Lines" ? 4 : 1));
         advanced.property("ADBE Text Selector Smoothness").setValue(o.softReveal ? 100 : 0);
-        var text = tasSource(ctx.layer).value.text;
-        var count = o.mode === "Whole layer" ? 1 : (o.mode === "Words" ? tasTextStats(text).words : (o.mode === "Lines" ? tasTextStats(text).lines : text.length));
-        var rate = o.stagger > 0 ? o.seconds / Math.min(o.seconds, Math.max(ctx.comp.frameDuration, count * o.stagger)) : 1;
-        var progress = 'var p=' + tasProgressExpression() + ';' + (o.easing === "Smooth" ? 'p=p*p*(3-2*p);' : (o.easing === "Snappy" ? 'p=1-Math.pow(1-p,3);' : '')) + 'var v=Math.min(100,p*100*' + rate + ');';
+        var progress = 'var p=' + tasProgressExpression() + ';' + (o.easing === "Smooth" ? 'p=p*p*(3-2*p);' : (o.easing === "Snappy" ? 'p=1-Math.pow(1-p,3);' : '')) + 'var v=p*100;';
         if (o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom") {
             tasExpression(range.property("ADBE Text Percent End"), progress + (o.mode === "Whole layer" ? 'v>=100?0:100;' : '100-v;'), ctx);
         } else { tasExpression(range.property("ADBE Text Percent Start"), progress + (o.mode === "Whole layer" ? 'v>=100?100:0;' : 'v;'), ctx); }
@@ -1567,7 +1575,7 @@ function tasScrambleBody(ctx, slot) {
     code += 'var alphabet=' + JSON.stringify(alphabet) + ',tick=Math.floor(time*' + o.frequency + '),I=effect(' + JSON.stringify(TAS_PREFIX + "Intensity") + ')(1)/100;\n';
     code += 'for(var i=0;i<chars.length;i++){var c=chars[i],space=/\\s/.test(c);if(!space&&!inside){w++;}inside=!space;var g=' + (o.mode === "Words" ? 'w' : 'i') + ';';
     if (o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom") { code += 'g=n-1-g;'; }
-    code += 'var spread=Math.min(0.8,' + o.stagger / o.seconds + '*Math.max(0,n-1)),delay=n>1?g/(n-1)*spread:0;var local=Math.max(0,Math.min(1,(p-delay)/(1-spread)));var threshold=(g+1)/Math.max(1,n);var resolved=local>=Math.min(1,threshold*I)||space||I<=0;';
+    code += 'var spread=Math.min(0.8,' + o.stagger / o.seconds + '*Math.max(0,n-1)),delay=n>1?g/(n-1)*spread:0;var local=Math.max(0,Math.min(1,(p-delay)/(1-spread)));var threshold=(g+1)/Math.max(1,n);var resolved=p>=1||local>=threshold*Math.min(1,I)||space||I<=0;';
     code += slot ? 'var index=(tick+g*3)%alphabet.length;' : 'var index=Math.floor(hash(i+tick*997)*alphabet.length);';
     code += 'out+=resolved?c:alphabet.charAt(index);}out;';
     return code;
@@ -1588,7 +1596,8 @@ function tasPeek(ctx) {
     tasAnimator(ctx, "Peek motion", [["ADBE Text Position 3D", tasVector(o, o.distance)]], 'h*100*I;');
     if (o.blur > 0) { tasAnimator(ctx, "Peek blur", [["ADBE Text Blur", [o.blur, o.blur]]], 'h*100*I;'); }
     var b = tasBounds(ctx, Math.max(2, o.softness));
-    tasMask(ctx, "Reveal window", tasRect(b), o.softness);
+    var windowIndex = tasMask(ctx, "Reveal window", tasRect(b), o.softness);
+    ctx.layer.property("ADBE Mask Parade").property(windowIndex).maskMode = MaskMode.INTERSECT;
     tasOpacity(ctx);
 }
 function tasSplit(ctx) {
@@ -1624,7 +1633,8 @@ function tasSlot(ctx) {
     var o = ctx.o;
     tasTextExpression(ctx, tasScrambleBody(ctx, true));
     tasAnimator(ctx, "Rolling glyphs", [["ADBE Text Position 3D", [0, o.distance, 0]]], 'var roll=(t*' + o.frequency + '+g*0.17)%1;(roll-0.5)*200*h*I*' + (o.direction === "Bottom" || o.direction === "Reverse" ? -1 : 1) + ';');
-    tasMask(ctx, "Slot window", tasRect(tasBounds(ctx, 4)), 2);
+    var windowIndex = tasMask(ctx, "Slot window", tasRect(tasBounds(ctx, 4)), 2);
+    ctx.layer.property("ADBE Mask Parade").property(windowIndex).maskMode = MaskMode.INTERSECT;
     tasOpacity(ctx);
 }
 function tasWiggle(ctx) {
@@ -1649,8 +1659,8 @@ function tasGlitch(ctx) {
     tasAnimator(ctx, "Digital jitter", [["ADBE Text Position 3D", [o.distance, o.distance * 0.2, 0]]], 'var tick=Math.floor(t*' + o.frequency + '),gate=hash(tick+1)>0.35?1:0;[(hash(tick*17+g)-0.5)*200*' + envelope + '*I*gate,(hash(tick*31+g)-0.5)*200*' + envelope + '*I*gate,0];');
     tasOpacity(ctx, 'Math.min(100,h*100+(hash(Math.floor(t*' + o.frequency + ')+g)>0.8?30*' + envelope + ':0));');
     if (o.rgb) {
-        tasEcho(ctx, "RGB red echo", [1, 0.05, 0.12], [-o.distance * 0.4, 0, 0], 0);
-        tasEcho(ctx, "RGB cyan echo", [0.05, 0.9, 1], [o.distance * 0.4, 0, 0], 0);
+        tasEcho(ctx, "RGB red echo", [1, 0.05, 0.12], [-o.distance * 0.4, 0, 0], 0, true);
+        tasEcho(ctx, "RGB cyan echo", [0.05, 0.9, 1], [o.distance * 0.4, 0, 0], 0, true);
         tasNotice(ctx.tx, "RGB Split uses two colored, editable text echoes rather than channel extraction.");
     }
 }
@@ -1672,7 +1682,8 @@ function tasNeon(ctx) {
     tasOpacity(ctx, 'var tick=Math.floor(t*' + o.frequency + ');var flicker=h>0.02?(hash(tick)>h?0:85):' + (o.continuous ? '(hash(tick)>0.97?18:0)' : '0') + ';Math.max(h*100,flicker);');
     var glowReady = tasOptionalEffect(ctx, "ADBE Glo2", "Neon glow", function (name) {
         tasEffect(ctx, name).property("ADBE Glo2-0002").setValue(35);
-        tasExpression(tasEffect(ctx, name).property("ADBE Glo2-0003"), 'var p=' + tasProgressExpression() + ';' + o.glow + '*p*effect(' + JSON.stringify(TAS_PREFIX + 'Intensity') + ')(1)/100;', ctx);
+        tasEffect(ctx, name).property("ADBE Glo2-0003").setValue(35);
+        tasExpression(tasEffect(ctx, name).property("ADBE Glo2-0004"), 'var p=' + tasProgressExpression() + ';' + o.glow + '*p*effect(' + JSON.stringify(TAS_PREFIX + 'Intensity') + ')(1)/100;', ctx);
     });
     if (!glowReady) {
         tasEcho(ctx, "Neon halo", tasColor(o.colorA), [0, 0, 0], 18 * o.glow * o.intensity / 100);
@@ -1706,7 +1717,7 @@ function tasWipe(ctx) {
 }
 function tasScatter(ctx) {
     var o = ctx.o;
-    var direction = tasVector(o, 1);
+    var direction = o.direction === "Outward" || o.direction === "Inward" ? [0, 0, 0] : tasVector(o, 1);
     var sign = o.direction === "Inward" ? -1 : 1;
     tasAnimator(ctx, "Glyph scatter", [["ADBE Text Position 3D", [o.distance, o.distance, 0]]], 'var a=hash(g+1)*6.283,r=0.3+hash(g+73)*0.7;[(Math.cos(a)*r*' + sign + '+' + direction[0] * 0.3 + ')*h*100*I,(Math.sin(a)*r*' + sign + '+' + direction[1] * 0.3 + ')*h*100*I,0];');
     tasAnimator(ctx, "Fragment rotation", [["ADBE Text Rotation", o.angle]], '(hash(g+91)-0.5)*200*h*I;');
@@ -1959,72 +1970,140 @@ function buildLivePreview(parent) {
         play: function () { start(true); }, stop: stop, dispose: stop};
 }
 
-// Shared drawing path for the main study and the gallery text thumbnails.
+// Shared drawing path for the main study and gallery thumbnails.
+// These sketches mirror native timing and transforms; AE Preview remains the exact render.
+function bcPreviewProgress(o, progress) {
+    var p = Math.max(0, Math.min(1, progress));
+    if (o.phase === "Loop") { return 1; }
+    if (o.phase === "Entrance + Exit") { return progress < 0.5 ? progress * 2 : (1 - progress) * 2; }
+    return o.phase === "Exit" || o.preset === "fadeOut" ? 1 - p : p;
+}
+function bcPreviewEase(p, easing) { return easing === "Linear" ? p : easing === "Snappy" ? 1 - Math.pow(1 - p, 3) : p * p * (3 - 2 * p); }
 function bcPaintPreview(canvas, o, progress, sampleText, duration) {
     function rgb(hex) { return /^[0-9a-f]{6}$/i.test(String(hex)) ? colorToRGB(parseInt(hex, 16)) : [1, 1, 1]; }
-        var g = canvas.graphics, w = canvas.size.width, h = canvas.size.height;
-        g.newPath(); g.rectPath(0, 0, w, h); g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, [0, 0, 0, 1]));
-        if (!g.drawString) { return; }
-        var id = o.preset, p = progress, t = p * duration;
-        var basic = /^(fadeIn|fadeOut|slide|pop)$/.test(id);
-        if (o.phase === "Exit" || id === "fadeOut") { p = 1 - p; }
-        if (o.phase === "Entrance + Exit") { p = progress < 0.5 ? progress * 2 : (1 - progress) * 2; }
-        var lines = sampleText.substr(0, 240).replace(/\r\n?/g, "\n").split("\n"), size = Math.max(5, Math.min(90, Number(o.fontSize) * 0.42 || 34));
-        var font; try { font = ScriptUI.newFont(o.font || g.font.name, o.bold ? "BOLD" : "REGULAR", size); } catch (fontError) { font = g.font; }
-        g.font = font;
-        var tracking = Number(o.tracking) * size / 1000 || 0, leading = Number(o.leading) * 0.42 || size * 1.25;
-        var fill = rgb(o.fill), stroke = rgb(o.stroke), index = 0, total = Math.max(1, sampleText.length), row, j;
-        var direction = String(o.direction).toLowerCase(), reverse = /reverse|right|bottom/.test(direction), distance = (Number(o.distance) || 70) * 0.42;
-        for (row = 0; row < lines.length; row++) {
-            var line = lines[row], widths = [], width = 0;
-            for (j = 0; j < line.length; j++) { widths[j] = bcPreviewAdvance(g, line.charAt(j), font, size) + tracking; width += widths[j]; }
-            var x = o.alignment === "Left" ? 18 : o.alignment === "Right" ? w - width - 18 : (w - width) / 2;
-            var y = (h - lines.length * leading) / 2 + row * leading;
-            for (j = 0; j < line.length; j++, index++) {
-                var order = reverse ? total - index - 1 : index;
-                if (o.mode === "Whole layer") { order = 0; }
-                else if (o.mode === "Lines" || o.mode === "Paragraphs") { order = row; }
-                else if (o.mode === "Words") { order = sampleText.substr(0, index).split(/\s+/).length - 1; }
-                var delay = Math.min(0.8, Math.max(0, Number(o.stagger) * (total - 1) / duration || 0));
-                var u = Math.max(0, Math.min(1, (p - delay * order / total) / (1 - delay)));
-                if (o.easing !== "Linear") { u = u * u * (3 - 2 * u); }
-                var q = 1 - u, dx = 0, dy = 0, scale = 1, alpha = u, ch = line.charAt(j), color = fill;
-                var random = Math.sin((index + 1) * 12.9898 + Number(o.seed)) * 43758.5453; random -= Math.floor(random);
-                var wave = Math.sin(t * (Number(o.frequency) || 1) * Math.PI * 2 + index * 0.7);
-                if (id === "typewriter") { alpha = o.softReveal ? u : u > 0.4 ? 1 : 0; }
-                else if (id === "decoder" || id === "slot") { if (u < 1) { var alphabet = String(o.alphabet || "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"); ch = alphabet.charAt(Math.floor(random * 100 + t * (Number(o.frequency) || 12)) % alphabet.length); } if (id === "slot") { dy = q * distance * Math.sin(u * 12); } }
-                else if (id === "tracking") { dx = (j - line.length / 2) * (Number(o.trackingFrom) * q + Number(o.trackingTo) * u) * size / 1000; dy = q * distance; }
-                else if (id === "mask") { dy = q * distance; alpha = u > 0.15 ? 1 : 0; }
-                else if (id === "split") { dx = (Math.floor(index / Math.max(1, total / Number(o.sections))) % 2 ? 1 : -1) * q * distance; }
-                else if (id === "bounce" || id === "pop") { scale = id === "pop" ? (u < 0.65 ? u / 0.65 * 1.15 : 1.15 - (u - 0.65) / 0.35 * 0.15) : u + Math.sin(u * Math.PI) * Number(o.overshoot) / 100 * Math.exp(-q * Number(o.damping) * 0.1); }
-                else if (id === "cascade") { dy = q * distance; scale = Math.max(0.05, Math.abs(Math.cos(q * Math.PI / 2))); }
-                else if (id === "wiggle" || id === "ransom") { dx = (random - 0.5) * distance * (o.continuous ? 1 : q); dy = id === "wiggle" ? wave * distance * (o.continuous ? 1 : q) : (random - 0.5) * distance * q; }
-                else if (id === "glitch") { dx = Math.sin(Math.floor(t * Number(o.frequency)) + index) * distance * (o.continuous ? 1 : q); alpha *= 0.7 + random * 0.3; }
-                else if (id === "wave") { dy = wave * distance * (o.continuous || o.phase === "Loop" ? 1 : q); }
-                else if (id === "neon") { color = rgb(o.colorA); alpha *= 0.55 + Math.abs(wave) * 0.45; }
-                else if (id === "wipe") { alpha = (reverse ? 1 - index / total : index / total) < p ? 1 : 0; if (o.grid) { alpha = random < p ? 1 : 0; } }
-                else if (id === "scatter" || id === "evaporate") { dx = Math.cos(random * 6.28) * distance * q; dy = Math.sin(random * 6.28) * distance * q; }
-                else if (id === "sphere") { dy = Math.sin(j / Math.max(1, line.length - 1) * Math.PI) * distance * q; scale = 1 + wave * q * 0.3; }
-                else if (id === "ink") { alpha = random < p ? 1 : 0; }
-                else if (id === "aurora") { var palette = [o.colorA, o.colorB, o.colorC, o.colorD]; color = rgb(palette[Math.floor(index / 3 + t * Number(o.frequency)) % 4]); }
-                else if (id === "marquee") { dx = ((t * Number(o.speed) * 0.42) % (w + width)) * (direction === "right" ? 1 : -1); alpha = 1; }
-                else if (id === "slide") { alpha = 1; if (/top|bottom/.test(direction)) { dy = q * h * (direction === "top" ? -1 : 1); } else { dx = q * w * (direction === "left" ? -1 : 1); } }
-                if (!basic && /^(mask|tracking|cascade|slot)$/.test(id)) {
-                    if (direction === "bottom") { dy = -dy; }
-                    if (direction === "left" || direction === "right") { dx += dy * (direction === "left" ? -1 : 1); dy = 0; }
-                }
-                dx *= Number(o.intensity) / 100; dy *= Number(o.intensity) / 100;
-                var glyphFont = font;
-                if (scale !== 1) { try { glyphFont = ScriptUI.newFont(o.font || g.font.name, o.bold ? "BOLD" : "REGULAR", Math.max(1, size * scale)); } catch (scaleError) {} }
-                var pen = g.newPen(g.PenType.SOLID_COLOR, [color[0] * alpha, color[1] * alpha, color[2] * alpha, 1], 1);
-                if (Number(o.strokeWidth) > 0 || o.outline) {
-                    var outline = g.newPen(g.PenType.SOLID_COLOR, [stroke[0] * alpha, stroke[1] * alpha, stroke[2] * alpha, 1], 1), radius = Math.min(4, Math.max(1, Number(o.strokeWidth) * 0.42));
-                    g.drawString(ch, outline, x + dx - radius, y + dy, glyphFont); g.drawString(ch, outline, x + dx + radius, y + dy, glyphFont);
-                    g.drawString(ch, outline, x + dx, y + dy - radius, glyphFont); g.drawString(ch, outline, x + dx, y + dy + radius, glyphFont);
-                }
-                g.drawString(ch, pen, x + dx, y + dy, glyphFont); x += widths[j];
-            }
+    function hash(k) { var v = Math.sin(k * 127.1 + Number(o.seed) * 311.7) * 43758.5453; return v - Math.floor(v); }
+    function fontAt(size, paired) { try { return ScriptUI.newFont(paired ? "Cormorant Garamond" : (o.fontPair ? "Poppins" : (o.font || "Arial")), paired ? "ITALIC" : (o.bold ? "BOLD" : "REGULAR"), size); } catch (error) { return g.font; } }
+    function glyph(ch, color, alpha, x, y, font, style) {
+        var pen = g.newPen(g.PenType.SOLID_COLOR, [color[0] * alpha, color[1] * alpha, color[2] * alpha, 1], 1);
+        if (g.drawGlyph) { g.drawGlyph(ch, pen, x, y, font, style); }
+        else { g.drawString(ch, pen, x, y, font); }
+    }
+    var g = canvas.graphics, w = canvas.size.width, h = canvas.size.height;
+    g.newPath(); g.rectPath(0, 0, w, h); g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, [0, 0, 0, 1]));
+    if (!g.drawString) { return; }
+    var text = String(sampleText).substr(0, 240).replace(/\r\n?/g, "\n"), lines = text.split("\n");
+    var id = o.preset, p = bcPreviewProgress(o, progress), t = progress * duration;
+    var size = Math.max(5, Math.min(90, Number(o.fontSize) * 0.42 || 34)), font = fontAt(size, false), pairFont = fontAt(size * 1.08, true);
+    var tracking = o.fontPair ? 0 : Number(o.tracking) * size / 1000 || 0;
+    var widths = [], maxWidth = 1, row, j;
+    for (row = 0; row < lines.length; row++) {
+        var measured = 0;
+        for (j = 0; j < lines[row].length; j++) { measured += bcPreviewAdvance(g, lines[row].charAt(j), o.fontPair && j >= 4 ? pairFont : font, size) + tracking; }
+        widths.push(measured); maxWidth = Math.max(maxWidth, measured);
+    }
+    var fit = Math.min(1, Math.max(1, w - 28) / maxWidth, Math.max(1, h - 20) / (size * 1.25 * lines.length));
+    size *= fit; tracking *= fit; font = fontAt(size, false); pairFont = fontAt(size * 1.08, true); g.font = font;
+    var leading = Number(o.leading) > 0 ? Number(o.leading) * 0.42 * fit : size * 1.25;
+    var top = (h - lines.length * leading) / 2, fill = rgb(o.fill), index = 0, word = -1, inWord = false, paragraph = 0, previousBlank = false;
+    var total = Math.max(1, text.replace(/\n/g, "").length), words = text.match(/\S+/g), paragraphs = text.split(/\n\s*\n/).length;
+    var count = o.mode === "Whole layer" ? 1 : o.mode === "Words" ? Math.max(1, words ? words.length : 0) : o.mode === "Lines" ? lines.length : o.mode === "Paragraphs" ? paragraphs : total;
+    var direction = String(o.direction).toLowerCase(), reverse = /^(reverse|right|bottom)$/.test(direction);
+    var distance = Number(o.distance) * 0.42 * fit, intensity = Number(o.intensity) / 100, frequency = Number(o.frequency);
+    var clip = {x: 10, y: top - 2, width: w - 20, height: lines.length * leading + 4};
+    for (row = 0; row < lines.length; row++) {
+        var line = lines[row], width = widths[row] * fit;
+        var blank = !/\S/.test(line); if (!blank && previousBlank) { paragraph++; } previousBlank = blank;
+        var x = o.alignment === "Left" ? 14 : o.alignment === "Right" ? w - width - 14 : (w - width) / 2, y = top + row * leading;
+        inWord = false;
+        for (j = 0; j < line.length; j++, index++) {
+            var ch = line.charAt(j), space = /\s/.test(ch); if (!space && !inWord) { word++; } inWord = !space;
+            var group = o.mode === "Whole layer" ? 0 : o.mode === "Words" ? Math.max(0, word) : o.mode === "Lines" ? row : o.mode === "Paragraphs" ? paragraph : index;
+            var order = reverse ? count - group - 1 : group;
+            var spread = Math.min(0.8, Number(o.stagger) / duration * Math.max(0, count - 1));
+            var delay = count > 1 ? order / (count - 1) * spread : 0;
+            var u = bcPreviewEase(Math.max(0, Math.min(1, (p - delay) / (1 - spread))), o.easing), q = 1 - u;
+            var alpha = u, dx = 0, dy = 0, scale = 1, rotation = 0, scaleX = 1, scaleY = 1, blur = 0, glow = 0, color = fill, clipping = null;
+            var env = o.continuous || o.phase === "Loop" ? p : q;
+            var tick = Math.floor(t * frequency), phase = hash(group + 1) * Math.PI * 2;
+            var vx = direction === "left" ? -1 : direction === "right" ? 1 : 0;
+            var vy = direction === "bottom" ? 1 : -1;
+            if (id === "typewriter") {
+                var typed = bcPreviewEase(p, o.easing) * count - order;
+                alpha = o.mode === "Paragraphs" ? (o.softReveal ? u : u >= 1 ? 1 : 0) : o.softReveal ? Math.max(0, Math.min(1, typed)) : typed >= 1 ? 1 : 0;
+            } else if (id === "decoder" || id === "slot") {
+                var threshold = (order + 1) / count * Math.min(1, intensity);
+                var resolved = p >= 1 || u >= threshold || space || intensity <= 0;
+                if (!resolved) { var alphabet = id === "slot" ? "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ" : String(o.alphabet); ch = alphabet.charAt(id === "slot" ? (tick + order * 3) % alphabet.length : Math.floor(hash(index + tick * 997) * alphabet.length)); }
+                if (id === "slot") { dy = (((t * frequency + order * 0.17) % 1) - 0.5) * 2 * q * distance * (direction === "bottom" ? -1 : 1); clipping = clip; }
+                else { alpha = u <= 0 ? 0 : 1; }
+            } else if (id === "tracking") {
+                dx = (j - line.length / 2) * (Number(o.trackingTo) + (Number(o.trackingFrom) - Number(o.trackingTo)) * q * intensity) * size / 1000;
+                if (vx) { dx += vx * distance * q; } else { dy = vy * distance * q; }
+            } else if (id === "mask") {
+                dx = vx * distance * q; dy = vx ? 0 : vy * distance * q; clipping = clip; blur = Number(o.blur) * q * 0.42;
+            } else if (id === "split") {
+                var sign = Math.floor(group / count * Math.floor(o.sections)) % 2 ? -1 : 1;
+                dx = vx * distance * q * sign; dy = vx ? 0 : vy * distance * q * sign;
+            } else if (id === "bounce" || id === "pop") {
+                if (id === "pop") { scale = u < 0.65 ? u / 0.65 * 1.15 : 1.15 - (u - 0.65) / 0.35 * 0.15; }
+                else { var z = u - 1, s = Number(o.overshoot) / 10; var spring = -((s + 1) * z * z * z + s * z * z) + Number(o.overshoot) / 100 * Math.sin(u * Math.PI * 4) * Math.exp(-u * Number(o.damping)) * Math.sin(u * Math.PI); scale = u <= 0 ? 0 : u >= 1 ? 1 : 1 - spring * intensity; dx = vx * distance * spring * 0.25; dy = vx ? 0 : vy * distance * spring * 0.25; alpha = Math.min(1, u * 4); }
+            } else if (id === "cascade") {
+                var angle = Number(o.angle) * q * intensity;
+                if (o.axis === "Z") { rotation = angle; } else if (o.axis === "X") { scaleY = Math.cos(angle * Math.PI / 180); } else { scaleX = Math.cos(angle * Math.PI / 180); }
+            } else if (id === "wiggle") {
+                var clock = o.stepped ? Math.floor(t * frequency) / frequency : t;
+                dx = Math.sin(clock * frequency * Math.PI * 2 + phase) * distance * env;
+                dy = Math.cos(clock * frequency * 0.83 * Math.PI * 2 + phase) * distance * env;
+                var wobble = Math.sin(clock * frequency * 4 + phase) * env; rotation = wobble * Number(o.angle); scale = 1 + 0.03 * wobble;
+            } else if (id === "ransom") {
+                dx = (hash(group + 1) - 0.5) * 2 * distance * q; dy = (hash(group + 97) - 0.5) * 2 * distance * q;
+                rotation = (hash(group + 43) - 0.5) * 2 * Number(o.angle) * q; scale = 1 + (hash(group + 7) - 0.3) * 0.6 * q;
+            } else if (id === "glitch") {
+                var gate = hash(tick + 1) > 0.35 ? 1 : 0;
+                dx = (hash(tick * 17 + group) - 0.5) * 2 * distance * env * gate; dy = (hash(tick * 31 + group) - 0.5) * 0.4 * distance * env * gate;
+                alpha = Math.max(0, 1 - Math.min(1, q + (hash(tick + group) > 0.8 ? 0.3 * env : 0)));
+            } else if (id === "wave") {
+                var wave = Math.sin(order * 0.65 - t * frequency * (reverse ? -1 : 1) * Math.PI * 2);
+                dx = vx * wave * distance * env; dy = vx ? 0 : vy * wave * distance * env;
+                rotation = Math.cos(order * 0.65 - t * frequency * (reverse ? -1 : 1) * Math.PI * 2) * env * 12;
+            } else if (id === "neon") {
+                color = rgb(o.colorA); alpha = 1 - Math.max(q, q > 0.02 ? (hash(tick) > q ? 0 : 0.85) : o.continuous && hash(tick) > 0.97 ? 0.18 : 0); glow = Number(o.glow) * p * 8;
+            } else if (id === "wipe" || id === "ink") {
+                var fraction = vx || /^(forward|reverse)$/.test(direction) ? (x - 10) / Math.max(1, w - 20) : row / Math.max(1, lines.length);
+                if (reverse) { fraction = 1 - fraction; }
+                if (id === "ink") { fraction += (hash(row + 1) - 0.5) * 0.25 * Math.sin(p * Math.PI) * Number(o.contrast); }
+                if (o.grid && id === "wipe") { var cols = Math.ceil(Math.sqrt(o.density)), rows = Math.ceil(o.density / cols); var cell = Math.min(Math.floor(o.density) - 1, Math.floor(row / lines.length * rows) * cols + Math.min(cols - 1, Math.floor((x - 10) / Math.max(1, w - 20) * cols))); fraction = (reverse ? Math.floor(o.density) - 1 - cell : cell) / o.density; }
+                alpha = p >= 1 ? 1 : p <= 0 ? 0 : fraction < p ? u : 0;
+                if (o.highlight && Math.abs(fraction - p) < Number(o.beamWidth) / Math.max(1, maxWidth) && id === "wipe") { glow = 8 * Math.sin(p * Math.PI); }
+            } else if (id === "scatter" || id === "evaporate") {
+                var radial = direction === "outward" || direction === "inward", radialSign = direction === "inward" ? -1 : 1;
+                var a = hash(group + (id === "scatter" ? 1 : 11)) * Math.PI * 2;
+                if (id === "scatter") { var radius = 0.3 + hash(group + 73) * 0.7; dx = (Math.cos(a) * radius * radialSign + (radial ? 0 : vx * 0.3)) * distance * q; dy = (Math.sin(a) * radius * radialSign + (radial ? 0 : vy * 0.3)) * distance * q; scale = 0.1 + 0.9 * u; }
+                else { dx = (radial ? Math.cos(a) * radialSign : vx + (hash(group + 13) - 0.5) * 0.8) * distance * q; dy = (radial ? Math.sin(a) * radialSign : vx ? 0 : vy) * distance * q; }
+                rotation = (hash(group + (id === "scatter" ? 91 : 37)) - 0.5) * 2 * Number(o.angle) * q; blur = Number(o.blur) * q * 0.42;
+            } else if (id === "sphere") {
+                var twist = Math.sin(order * 0.3 + t * frequency) * q; rotation = twist * Number(o.angle); dx = vx * distance * twist; dy = vx ? 0 : vy * distance * twist; scale = 1 + Math.sin(j / Math.max(1, line.length - 1) * Math.PI) * q * 0.3;
+            } else if (id === "aurora") {
+                var palette = [o.colorA, o.colorB, o.colorC, o.colorD], colorTime = o.continuous || o.phase === "Loop" ? t : Math.min(t, duration);
+                var colorPhase = ((index / Math.max(1, total) + colorTime * frequency * (reverse ? -1 : 1)) % 1 + 1) % 1 * 4, c1 = Math.floor(colorPhase), mix = colorPhase - c1, ca = rgb(palette[c1]), cb = rgb(palette[(c1 + 1) % 4]);
+                color = [ca[0] + (cb[0] - ca[0]) * mix, ca[1] + (cb[1] - ca[1]) * mix, ca[2] + (cb[2] - ca[2]) * mix];
+            } else if (id === "slide") { alpha = 1; dx = vx * w * q; dy = vx ? 0 : vy * h * q; }
+            if (id === "marquee") { alpha = 1; }
+            dx *= intensity; dy *= intensity; rotation *= intensity;
+            alpha = Math.max(0, Math.min(1, alpha));
+            var glyphFont = o.fontPair && j >= 4 ? pairFont : font;
+            if (Math.abs(scale - 1) > 0.001) { glyphFont = fontAt(Math.max(0.01, size * Math.abs(scale)), o.fontPair && j >= 4); }
+            var style = {rotation: rotation, scaleX: scaleX, scaleY: scaleY, blur: blur, glow: glow, clip: clipping, outline: !!o.outline, stroke: rgb(o.stroke), strokeWidth: Number(o.strokeWidth) * 0.42};
+            if (id === "glitch" && o.rgb) { var echoAlpha = alpha * (o.continuous || o.phase === "Loop" ? 1 : q); glyph(ch, [1, 0.05, 0.12], echoAlpha, x + dx - distance * 0.4 * env, y + dy, glyphFont, style); glyph(ch, [0.05, 0.9, 1], echoAlpha, x + dx + distance * 0.4 * env, y + dy, glyphFont, style); }
+            if (id === "marquee") {
+                var vertical = direction === "top" || direction === "bottom", tile = (vertical ? lines.length * leading : width) + Number(o.spacing) * 0.42, span = vertical ? h : w;
+                var travel = t * Number(o.speed) * 0.42 * (direction === "right" || direction === "bottom" ? 1 : -1), offset = o.seamless ? ((travel % tile) + tile) % tile : travel;
+                var copies = o.seamless ? Math.ceil(span / Math.max(1, tile)) + 3 : Math.floor(o.repetitions), copyIndex;
+                for (copyIndex = -1; copyIndex < copies - 1; copyIndex++) { glyph(ch, color, alpha, vertical ? x : x + copyIndex * tile + offset, vertical ? y + copyIndex * tile + offset : y, glyphFont, style); }
+            } else { glyph(ch, color, alpha, x + dx, y + dy, glyphFont, style); }
+            x += bcPreviewAdvance(g, line.charAt(j), o.fontPair && j >= 4 ? pairFont : font, size) + tracking;
         }
+    }
 }
 
 
