@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'">
-<title>BokaChoda</title><link rel="stylesheet" href="styles.css"></head>
+<title>BokaChoda</title><link rel="stylesheet" href="styles.css?v=3c5cf16868907f0e"></head>
 <body>
-<header><div class="brand">BokaChoda <span>Motion tools</span></div><button id="refresh" aria-label="Refresh selection" title="Refresh active composition and selection">↻</button></header>
+<header><div class="brand">BokaChoda <span id="build-version" class="build-version"></span></div><div class="header-actions"><button id="reload-panel" title="Reload panel tools. AE project changes stay intact; panel forms reset, and an engine update resets session restore state.">Reload</button><button id="refresh" aria-label="Refresh selection" title="Refresh active composition and selection">↻</button></div></header>
 <div id="connection" role="status">Connecting to After Effects…</div>
 <div class="search-wrap"><input id="global-search" type="search" placeholder="Find actions, presets, typography…" aria-label="Search all tools"><div id="search-results" hidden></div></div>
 <nav aria-label="Workspaces" id="navigation"></nav>
@@ -17,5 +17,5 @@
   <section id="workspace" aria-label="Workspace controls"></section>
 </main>
 <footer><div id="status" role="status" aria-live="polite">Ready</div><details id="notice-details" hidden><summary>Details</summary><pre id="notices"></pre></details></footer>
-<script src="vendor/CSInterface.js"></script><script src="bridge.js"></script><script src="preview-engine.js"></script><script src="preview.js"></script><script src="captions-data.js"></script><script src="captions.js"></script><script src="documentary-data.js"></script><script src="documentary.js"></script><script src="transition-data.js"></script><script src="transitions.js"></script><script src="organizer.js"></script><script src="selects.js"></script><script src="app.js"></script>
+<script src="build-info.js?v=3c5cf16868907f0e"></script><script src="updates.js?v=3c5cf16868907f0e"></script><script src="vendor/CSInterface.js?v=3c5cf16868907f0e"></script><script src="bridge.js?v=3c5cf16868907f0e"></script><script src="preview-engine.js?v=3c5cf16868907f0e"></script><script src="preview.js?v=3c5cf16868907f0e"></script><script src="captions-data.js?v=3c5cf16868907f0e"></script><script src="captions.js?v=3c5cf16868907f0e"></script><script src="documentary-data.js?v=3c5cf16868907f0e"></script><script src="documentary.js?v=3c5cf16868907f0e"></script><script src="transition-data.js?v=3c5cf16868907f0e"></script><script src="transitions.js?v=3c5cf16868907f0e"></script><script src="organizer.js?v=3c5cf16868907f0e"></script><script src="selects.js?v=3c5cf16868907f0e"></script><script src="app.js?v=3c5cf16868907f0e"></script>
 </body></html>

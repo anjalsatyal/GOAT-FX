@@ -2,6 +2,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const root = __dirname;
+const crypto = require("node:crypto");
 function inline(file, stack) {
     if (stack.includes(file)) throw new Error("Circular include: " + file);
     const source = fs.readFileSync(file, "utf8");
@@ -27,7 +28,26 @@ console.log("Built dist/BokaChoda.jsx (single self-contained file)");
 const cepDir = path.join(root, "dist", "cep", "BokaChoda");
 fs.mkdirSync(cepDir, { recursive: true });
 fs.cpSync(path.join(root, "cep"), cepDir, { recursive: true });
-const host = inline(path.join(root, "src", "cep", "main.jsx"), []);
+const hostTemplate = inline(path.join(root, "src", "cep", "main.jsx"), []);
+const fingerprint = crypto.createHash("sha256");
+function hashTree(directory) {
+    for (const entry of fs.readdirSync(directory, {withFileTypes: true}).sort((a, b) => a.name.localeCompare(b.name))) {
+        const file = path.join(directory, entry.name);
+        if (entry.isDirectory()) hashTree(file);
+        else { fingerprint.update(path.relative(root, file)); fingerprint.update(fs.readFileSync(file)); }
+    }
+}
+hashTree(path.join(root, "cep"));
+fingerprint.update(hostTemplate);
+for (const relative of ["src/ui/preview.jsx", "src/lib/documentary-data.js", "src/lib/transition-data.js"]) fingerprint.update(fs.readFileSync(path.join(root, relative)));
+const buildId = fingerprint.digest("hex").slice(0, 16);
+const hostId = crypto.createHash("sha256").update(hostTemplate).digest("hex").slice(0, 16);
+const manifest = fs.readFileSync(path.join(root, "cep", "CSXS", "manifest.xml"), "utf8");
+const version = /ExtensionBundleVersion="([^"]+)"/.exec(manifest)[1];
+const host = hostTemplate.replace('"__BOKACHODA_BUILD_ID__"', JSON.stringify(hostId));
+fs.writeFileSync(path.join(cepDir, "build-info.js"), "window.BokaBuild = " + JSON.stringify({id: buildId, hostId: hostId, version: version}) + ";\n");
+const html = fs.readFileSync(path.join(cepDir, "index.html"), "utf8").replace(/(src|href)="([^"?]+\.(?:js|css))(?:\?[^"]*)?"/g, (_, attribute, file) => attribute + '="' + file + '?v=' + buildId + '"');
+fs.writeFileSync(path.join(cepDir, "index.html"), html);
 require("acorn").parse(host, { ecmaVersion: 3 });
 fs.writeFileSync(path.join(cepDir, "host.jsx"), host);
 fs.copyFileSync(path.join(root, "src", "lib", "documentary-data.js"), path.join(cepDir, "documentary-data.js"));

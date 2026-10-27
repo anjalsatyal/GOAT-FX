@@ -3,7 +3,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'">
 <title>BokaChoda</title><link rel="stylesheet" href="styles.css"></head>
 <body>
-<header><div class="brand">BokaChoda <span>Motion tools</span></div><button id="refresh" aria-label="Refresh selection" title="Refresh active composition and selection">↻</button></header>
+<header><div class="brand">BokaChoda <span id="build-version" class="build-version"></span></div><div class="header-actions"><button id="reload-panel" title="Reload panel tools. AE project changes stay intact; panel forms reset, and an engine update resets session restore state.">Reload</button><button id="refresh" aria-label="Refresh selection" title="Refresh active composition and selection">↻</button></div></header>
 <div id="connection" role="status">Connecting to After Effects…</div>
 <div class="search-wrap"><input id="global-search" type="search" placeholder="Find actions, presets, typography…" aria-label="Search all tools"><div id="search-results" hidden></div></div>
 <nav aria-label="Workspaces" id="navigation"></nav>
@@ -17,5 +17,5 @@
   <section id="workspace" aria-label="Workspace controls"></section>
 </main>
 <footer><div id="status" role="status" aria-live="polite">Ready</div><details id="notice-details" hidden><summary>Details</summary><pre id="notices"></pre></details></footer>
-<script src="vendor/CSInterface.js"></script><script src="bridge.js"></script><script src="preview-engine.js"></script><script src="preview.js"></script><script src="captions-data.js"></script><script src="captions.js"></script><script src="documentary-data.js"></script><script src="documentary.js"></script><script src="transition-data.js"></script><script src="transitions.js"></script><script src="organizer.js"></script><script src="selects.js"></script><script src="app.js"></script>
+<script src="build-info.js"></script><script src="updates.js"></script><script src="vendor/CSInterface.js"></script><script src="bridge.js"></script><script src="preview-engine.js"></script><script src="preview.js"></script><script src="captions-data.js"></script><script src="captions.js"></script><script src="documentary-data.js"></script><script src="documentary.js"></script><script src="transition-data.js"></script><script src="transitions.js"></script><script src="organizer.js"></script><script src="selects.js"></script><script src="app.js"></script>
 </body></html>

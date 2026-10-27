@@ -17,6 +17,8 @@ bash install.sh
 
 The installer copies into your user Library and enables CEP 12 unsigned development extensions. This is a local development build, not a signed commercial release. [Read the migration guide, verification results and AE test checklist](docs/CEP.md).
 
+From **v1.2.2**, the header shows the loaded version and a **Reload / Update** button. Builds avoid stale browser assets and verify the AE engine before sending actions. An older open panel needs one restart to receive this mechanism. [Updating and troubleshooting](docs/UPDATES.md).
+
 The earlier ScriptUI documentation below is retained for reference. Use `install-scriptui.sh` only if you intentionally want that fallback.
 
 ---

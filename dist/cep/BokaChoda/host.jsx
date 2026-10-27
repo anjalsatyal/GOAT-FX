@@ -2780,7 +2780,7 @@ function bcTrRemove(){return runAction('Remove Transition',function(){var c=getA
         throw new Error("Unknown panel command.");
     }
     $.global.BokaChodaCEP = {
-        version: "1.0.0",
+        version: "16da558bc2f9abba",
         dispatch: function (encoded) {
             notices = [];
             try {

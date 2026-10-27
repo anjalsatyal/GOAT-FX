@@ -87,7 +87,7 @@
         throw new Error("Unknown panel command.");
     }
     $.global.BokaChodaCEP = {
-        version: "1.0.0",
+        version: "__BOKACHODA_BUILD_ID__",
         dispatch: function (encoded) {
             notices = [];
             try {

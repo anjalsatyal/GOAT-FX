@@ -34,6 +34,8 @@ defaults write com.adobe.CSXS.12 PlayerDebugMode -string 1
 echo "Installed CEP panel: $target_dir"
 echo "Enabled CEP 12 unsigned development panels (PlayerDebugMode=1)."
 if [[ -n "$backup_dir" ]]; then echo "Previous build retained: $backup_dir/previous"; fi
-echo "Restart After Effects. Open Window > Extensions > BokaChoda (Extensions (Legacy) on some hosts)."
+echo "Open Window > Extensions > BokaChoda (Extensions (Legacy) on some hosts)."
+echo "Click Reload (or Update) in the panel to load updated tools."
+echo "If the old panel has no Reload button, save your work and restart After Effects once."
 echo "The old Window > BokaChoda entry is ScriptUI. Close it and use the Extensions entry."
 echo "Two-finger scrolling now uses the browser's native scroll area. No Shift key is needed."
