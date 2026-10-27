@@ -8,5 +8,5 @@ console.log('PASS: generated panel parses as ES3 and contains no include directi
 const host=fs.readFileSync('dist/cep/BokaChoda/host.jsx','utf8');
 acorn.parse(host,{ecmaVersion:3});
 if(/^\s*#include/m.test(host))throw new Error('Unresolved CEP host include');
-for(const name of ['app','bridge','preview','preview-engine','captions','captions-data'])acorn.parse(fs.readFileSync('dist/cep/BokaChoda/'+name+'.js','utf8'),{ecmaVersion:2020});
+for(const name of ['app','bridge','preview','preview-engine','captions','captions-data','documentary','documentary-data'])acorn.parse(fs.readFileSync('dist/cep/BokaChoda/'+name+'.js','utf8'),{ecmaVersion:2020});
 console.log('PASS: CEP host parses as ES3 and browser modules parse successfully.');

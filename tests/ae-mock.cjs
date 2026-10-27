@@ -26,13 +26,17 @@ class Group extends Prop {
   get numProperties(){return this.children.length;}
   property(name){return typeof name==='number'?this.children[name-1]||null:this.children.find(p=>p.name===name||p.matchName===name)||null;}
   append(p){p.parent=this;this.children.push(p);return p;}
-  canAddProperty(name){return !this.env.unavailable.has(name)&&(['ADBE Slider Control','ADBE Glo2','ADBE Spherize','ADBE 4ColorGradient','ADBE Text Animator','ADBE Text Selector','ADBE Text Expressible Selector','ADBE Mask Atom'].includes(name)||name in animatorValues);}
+  canAddProperty(name){return !this.env.unavailable.has(name)&&(['ADBE Vector Group','ADBE Vector Shape - Rect','ADBE Vector Graphic - Fill','ADBE Vector Graphic - Stroke','ADBE Slider Control','ADBE Glo2','ADBE Spherize','ADBE 4ColorGradient','ADBE Text Animator','ADBE Text Selector','ADBE Text Expressible Selector','ADBE Mask Atom'].includes(name)||name in animatorValues);}
   addProperty(name){
     if(!this.canAddProperty(name))throw Error('Unsupported '+name);
     if(this.env.failOn===name)throw Error('Injected creation failure: '+name);
     if(name in animatorValues)return this.append(new Prop(name,animatorValues[name]));
     const g=this.append(new Group(name,this.env));
-    if(name==='ADBE Text Animator'){g.append(new Group('ADBE Text Animator Properties',this.env));g.append(new Group('ADBE Text Selectors',this.env));}
+    if(name==='ADBE Vector Group'){g.append(new Group('ADBE Vectors Group',this.env));}
+    else if(name==='ADBE Vector Shape - Rect'){g.append(new Prop('ADBE Vector Rect Size',[100,100]));g.append(new Prop('ADBE Vector Rect Position',[0,0]));g.append(new Prop('ADBE Vector Rect Roundness',0));}
+    else if(name==='ADBE Vector Graphic - Fill'){g.append(new Prop('ADBE Vector Fill Color',[1,1,1,1]));g.append(new Prop('ADBE Vector Fill Opacity',100));}
+    else if(name==='ADBE Vector Graphic - Stroke'){g.append(new Prop('ADBE Vector Stroke Color',[1,1,1,1]));g.append(new Prop('ADBE Vector Stroke Width',2));}
+    else if(name==='ADBE Text Animator'){g.append(new Group('ADBE Text Animator Properties',this.env));g.append(new Group('ADBE Text Selectors',this.env));}
     else if(name==='ADBE Text Expressible Selector'){g.append(new Prop('ADBE Text Range Type2',1));g.append(new Prop('ADBE Text Expressible Amount',100));}
     else if(name==='ADBE Text Selector'){g.append(new Prop('ADBE Text Percent Start',0));g.append(new Prop('ADBE Text Percent End',100));const a=g.append(new Group('ADBE Text Range Advanced',this.env));a.append(new Prop('ADBE Text Range Type2',1));a.append(new Prop('ADBE Text Selector Smoothness',100));}
     else if(name==='ADBE Mask Atom'){g.append(new Prop('ADBE Mask Shape',new Shape()));g.append(new Prop('ADBE Mask Feather',[0,0]));g.append(new Prop('ADBE Mask Opacity',100));}
@@ -52,15 +56,24 @@ class Layer {
   }
   get index(){return this.containingComp._layers.indexOf(this)+1;}
   property(name){return this.groups.property(name);}
-  sourceRectAtTime(){const d=this.property('ADBE Text Properties').property('ADBE Text Document').value;return {left:0,top:-60,width:Math.max(1,d.text.length*35),height:90};}
+  sourceRectAtTime(){const d=this.property('ADBE Text Properties').property('ADBE Text Document').value;
+    if(this.containingComp.name.startsWith('BokaChoda Documentary / ')){
+      const charWidth=d.fontSize*.55,lines=d.text.replace(/\r\n?/g,'\n').split('\n'),limit=this.boxSize?this.boxSize[0]:Infinity;
+      const width=Math.max(1,Math.min(limit,Math.max(...lines.map(line=>line.length*charWidth))));
+      const rows=lines.reduce((n,line)=>n+Math.max(1,Math.ceil(line.length*charWidth/limit)),0);
+      return {left:0,top:-d.fontSize*.8,width,height:rows*(d.leading||d.fontSize*1.22)};
+    }
+    return {left:0,top:-60,width:Math.max(1,d.text.length*35),height:90};}
   duplicate(){const result=new Layer(this.containingComp,'');copyTree(this.groups,result.groups);for(const k of ['name','comment','locked','motionBlur','threeDPerChar','threeDLayer','parent','inPoint','outPoint','label'])result[k]=this[k];this.containingComp._layers.unshift(result);return result;}
   copyToComp(comp){const copy=new Layer(comp,'');copyTree(this.groups,copy.groups);comp._layers.unshift(copy);}
-  moveAfter(){}moveBefore(){}
+  moveAfter(){}moveBefore(){}moveToEnd(){const list=this.containingComp._layers;list.splice(list.indexOf(this),1);list.push(this);}
+  replaceSource(source){if(this.env.failReplace){this.env.failReplace=false;throw Error('Injected replaceSource failure');}this.source=source;}
   remove(){if(!this.containingComp)throw Error('Removed');const comp=this.containingComp;comp._layers.splice(comp._layers.indexOf(this),1);this.containingComp=null;}
 }
 class CompItem {
-  constructor(env,name='Comp',width=1920,height=1080,aspect=1,duration=10,fps=30){Object.assign(this,{env,name,width,height,pixelAspect:aspect,duration,frameRate:fps,frameDuration:1/fps,time:1,comment:'',motionBlur:false,id:nextId++});this._layers=[];this._workStart=0;this._workDuration=duration;this.layers={addText:text=>{const layer=new Layer(this,text);this._layers.unshift(layer);return layer;},addBoxText:(size,text)=>{const layer=new Layer(this,text);layer.boxSize=size;this._layers.unshift(layer);return layer;}};}
-  get selectedLayers(){return this._layers.filter(l=>l.selected);}get numLayers(){return this._layers.length;}layer(i){return this._layers[i-1];}
+  constructor(env,name='Comp',width=1920,height=1080,aspect=1,duration=10,fps=30){Object.assign(this,{env,name,width,height,pixelAspect:aspect,duration,frameRate:fps,frameDuration:1/fps,time:1,comment:'',motionBlur:false,id:nextId++});this._layers=[];this._workStart=0;this._workDuration=duration;this.layers={addText:text=>{const layer=new Layer(this,text);this._layers.unshift(layer);return layer;},addBoxText:(size,text)=>{const layer=new Layer(this,text);layer.boxSize=size;this._layers.unshift(layer);return layer;},add:source=>{const layer=new Layer(this,'');layer.property('ADBE Text Properties').remove();layer.source=source;layer.startTime=0;layer.stretch=100;this._layers.unshift(layer);return layer;},addShape:()=>{const layer=new Layer(this,'');layer.property('ADBE Text Properties').remove();layer.groups.append(new Group('ADBE Root Vectors Group',this.env));this._layers.unshift(layer);return layer;}};}
+  get selectedLayers(){return this._layers.filter(l=>l.selected);}get numLayers(){return this._layers.length;}layer(i){return typeof i==='string'?this._layers.find(l=>l.name===i):this._layers[i-1];}
+  get usedIn(){return this.env.items.filter(c=>c._layers.some(l=>l.source===this));}
   get workAreaStart(){return this._workStart;}set workAreaStart(v){if(v<0||v+this._workDuration>this.duration+1e-6)throw Error('Invalid work area start');this._workStart=v;}
   get workAreaDuration(){return this._workDuration;}set workAreaDuration(v){if(v<=0||v+this._workStart>this.duration+1e-6)throw Error('Invalid work area duration');this._workDuration=v;}
   openInViewer(){this.env.project.activeItem=this;}

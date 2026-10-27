@@ -214,6 +214,7 @@
   function previewOptions() { var o = copy(options); if (basic) { Object.assign(o, {preset:basic,duration:config.duration,units:'Seconds',direction:config.direction,mode:'Whole layer',phase:'Entrance'}); } return normalize(o); }
   function buildPresets(parent) {
     heading(parent, 'Text presets', 'Select text layers, click a style, then choose In, Out or Both. Double-click a preview to apply In.');
+    button(parent, 'Documentary / Explainer collection →', function () { navigate('Documentary'); });
     var tools = el('div', 'library-tools'), search = el('input'); search.type = 'search'; search.placeholder = 'Search text presets…'; search.value = query; search.setAttribute('aria-label','Search presets'); tools.appendChild(search);
     var tag = el('select'); ['All','Favorites','Entrance','Exit','Loop','Distortion','3D','Minimal'].forEach(function (v) { tag.appendChild(el('option','',v)); }); tag.value = filter; tag.title = 'Filter presets'; tools.appendChild(tag); parent.appendChild(tools);
     var layout = el('div', 'library'), sidebar = el('aside', 'categories'), grid = el('div', 'preset-grid'); layout.appendChild(sidebar); layout.appendChild(grid); parent.appendChild(layout);
@@ -255,11 +256,12 @@
   }
   function renderWorkspace() {
     if (!data) { return; } var parent = $('workspace'); parent.textContent = '';
-    ({'Quick Actions':buildQuick, Layers:buildLayers, Comps:buildComps, Animate:buildAnimate, Presets:buildPresets, Captions:BokaCaptions.build})[workspace](parent);
+    ({'Quick Actions':buildQuick, Layers:buildLayers, Comps:buildComps, Animate:buildAnimate, Presets:buildPresets, Captions:BokaCaptions.build, Documentary:BokaDocumentary.build})[workspace](parent);
     if (workspace === 'Animate') { parent.parentNode.appendChild($('live')); } else { parent.parentNode.insertBefore($('live'), parent); }
     $('live').hidden = workspace !== 'Animate' && workspace !== 'Presets'; updateCapabilities(); BokaPreview.refresh();
   }
   function navigate(name) {
+    if (name !== 'Documentary') { BokaDocumentary.pause(); }
     workspace = name; if (name !== 'Animate' && name !== 'Presets') { BokaPreview.pause(); }
     document.querySelectorAll('#navigation button').forEach(function (b) { if (b.textContent === name) { b.setAttribute('aria-current','page'); } else { b.removeAttribute('aria-current'); } });
     renderWorkspace(); $('scroll-area').scrollTop = 0;
@@ -269,6 +271,7 @@
     function result(label, fn) { button(results, label, function () { results.hidden = true; $('global-search').value = ''; fn(); }); }
     data.actions.filter(function (id) { return id.toLowerCase().indexOf(q) >= 0; }).forEach(function (id) { result('Action · ' + id, function () { if (/^(Fade|Slide|Pop)/.test(id)) { config.animateMode = 'layers'; config.motion = id; } navigate(actionTab(id)); }); });
     ['Typography','Timing','Advanced','Style'].filter(function (s) { return s.toLowerCase().indexOf(q) >= 0; }).forEach(function (s) { result('Tool · ' + s, function () { config.animateMode = 'text'; navigate('Animate'); var d = $(s.toLowerCase()); $('text-options').open = true; d.open = true; d.scrollIntoView({block:'start'}); }); });
+    [['statistic','Number counter / statistic'],['highlight','Phrase highlight / evidence'],['quote','Quote / attribution'],['lowerThird','Name / role lower third'],['date','Date / event']].forEach(function (tool) { if (tool[1].toLowerCase().indexOf(q) >= 0) { result('Documentary · ' + tool[1], function () { navigate('Documentary'); BokaDocumentary.select(tool[0]); }); } });
     data.library.filter(function (p) { return (p.name+' '+p.tags).toLowerCase().indexOf(q) >= 0; }).slice(0,20).forEach(function (p) { result('Preset · ' + p.name, function () { query = ''; category = 'All'; filter = 'All'; navigate('Presets'); selectPreset(p,true); }); });
     if (!results.children.length) { note(results, 'No matches'); }
   }
@@ -278,7 +281,7 @@
       data = reply.value; options = data.options; selectedId = options.preset;
       Object.assign(config, {compName:data.compName,compDuration:data.compDuration,duration:data.keyframeDuration});
       $('connection').textContent = data.status;
-      ['Quick Actions','Layers','Comps','Animate','Presets','Captions'].forEach(function (name) { button($('navigation'), name, function () { navigate(name); }); });
+      ['Quick Actions','Layers','Comps','Animate','Presets','Documentary','Captions'].forEach(function (name) { button($('navigation'), name, function () { navigate(name); }); });
       BokaPreview.bind(function () { return {options:previewOptions(),fps:data.fps,main:$('live-canvas'),sample:$('sample').value,timeline:$('progress'),scrub:scrub,progress:pausedProgress,cardOptions:cardOptions}; });
       navigate('Quick Actions'); feedback('Ready');
     } catch (error) { $('connection').textContent = 'After Effects connection unavailable'; feedback(error.message, true); button($('workspace'), 'Retry connection', initialize); }

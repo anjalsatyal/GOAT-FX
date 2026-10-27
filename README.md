@@ -2,6 +2,8 @@
 
 The primary interface is now **CEP (HTML/CSS)**, with native browser scrolling and the existing ExtendScript animation engine. The older ScriptUI interface is retained as a fallback.
 
+The **Documentary** workspace adds editable statistic counters, phrase highlights, quotes, lower thirds and date callouts. [Usage and AE verification checklist](docs/DOCUMENTARY.md).
+
 ```sh
 npm run build
 bash install.sh

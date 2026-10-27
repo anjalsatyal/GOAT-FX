@@ -1998,6 +1998,359 @@ function bcCreateCaptions(cues, anchor, style) {
     });
 }
 
+
+// Source: src/lib/documentary-data.js
+/* Shared ES3 data/validation/number formatting for the host and browser sketch. */
+var BokaDocData = (function () {
+    function defaults(kind) {
+        return {kind: kind || "statistic", placement: kind === "statistic" ? "center" : "left", style: "clean", motion: "lift", duration: 0.55, onScreen: 6,
+            font: "", fontSize: 0, width: 78, padding: 14, accent: "FFD166", color: "FFFFFF", background: "121A20", travel: 16,
+            start: "0", end: "1250000", countDuration: 1.8, decimals: 0, grouping: "western", prefix: "", suffix: "", label: "People reached", source: "",
+            text: "This is the evidence that matters.\nMake the key detail clear.", phrase: "key detail", occurrence: 1, highlight: "marker",
+            quote: "Good stories make complex ideas easier to understand.", speaker: "Speaker name", role: "Role / organisation", emphasis: "", date: "2026", event: "An important milestone", nextDate: "", nextEvent: "", marker: true, name: "Name Surname", location: ""};
+    }
+    // Decimal strings avoid floating-point surprises at the exact first/last value.
+    function format(value, decimals, grouping, prefix, suffix) {
+        var text = String(value), negative = text.charAt(0) === "-";
+        text = text.replace(/^[+-]/, "");
+        var parts = text.split("."), whole = (parts[0] || "0").replace(/^0+(?=\d)/g, ""), fraction = parts[1] || "", i;
+        while (fraction.length <= decimals) { fraction += "0"; }
+        var digits = whole + fraction.substr(0, decimals);
+        if (Number(fraction.charAt(decimals)) >= 5) {
+            var carry = 1, rounded = "";
+            for (i = digits.length - 1; i >= 0; i--) { var n = Number(digits.charAt(i)) + carry; rounded = (n % 10) + rounded; carry = n >= 10 ? 1 : 0; }
+            digits = (carry ? "1" : "") + rounded;
+        }
+        whole = decimals ? digits.substr(0, digits.length - decimals) : digits;
+        fraction = decimals ? digits.substr(digits.length - decimals) : "";
+        if (grouping !== "none") {
+            var tail = whole.substr(Math.max(0, whole.length - 3)), head = whole.substr(0, Math.max(0, whole.length - 3)), groups = [], size = grouping === "indian" ? 2 : 3;
+            while (head.length) { groups.unshift(head.substr(Math.max(0, head.length - size))); head = head.substr(0, Math.max(0, head.length - size)); }
+            if (groups.length) { whole = groups.join(",") + "," + tail; }
+        }
+        var sign = negative && /[1-9]/.test(digits) ? "-" : "";
+        return String(prefix || "") + sign + whole + (decimals ? "." + fraction : "") + String(suffix || "");
+    }
+    function matches(text, phrase) {
+        var all = [], from = 0, at;
+        text = String(text).toLowerCase(); phrase = String(phrase).toLowerCase();
+        if (!phrase.length) { return all; }
+        while ((at = text.indexOf(phrase, from)) >= 0) { all.push(at); from = at + phrase.length; }
+        return all;
+    }
+    function highlightLines(text, phrase, occurrence) {
+        text = String(text).replace(/\r\n?/g, "\n"); phrase = String(phrase).replace(/\r\n?/g, "\n");
+        var found = matches(text, phrase), selected = found[occurrence - 1];
+        if (selected === undefined) { throw new Error("Choose an existing occurrence of the target phrase (1–" + found.length + ")."); }
+        var lines = text.split("\n"), offset = 0, result = [], i;
+        for (i = 0; i < lines.length; i++) {
+            var left = Math.max(0, selected - offset), right = Math.min(lines[i].length, selected + phrase.length - offset), parts = [];
+            if (right > left) { if (left) { parts.push({text: lines[i].substr(0, left), marked: false}); } parts.push({text: lines[i].substring(left, right), marked: true}); if (right < lines[i].length) { parts.push({text: lines[i].substr(right), marked: false}); } }
+            else { parts.push({text: lines[i], marked: false}); }
+            result.push(parts); offset += lines[i].length + 1;
+        }
+        return result;
+    }
+    function validate(input) {
+        var o = defaults(input && input.kind), key;
+        for (key in o) { if (o.hasOwnProperty(key) && input && input[key] !== undefined) { o[key] = input[key]; } }
+        if (!/^(statistic|highlight|quote|lowerThird|date)$/.test(o.kind)) { throw new Error("Choose a documentary tool."); }
+        if (!/^(left|center|right)$/.test(o.placement) || !/^(clean|accent|panel)$/.test(o.style) || !/^(lift|peek|tracking)$/.test(o.motion) || !/^(marker|underline|box)$/.test(o.highlight) || !/^(none|western|indian)$/.test(o.grouping)) { throw new Error("Choose valid style and placement controls."); }
+        var limits = {duration: [0.1, 3], onScreen: [2, 120], countDuration: [0.1, 30], decimals: [0, 6], width: [25, 88], padding: [0, 100], travel: [0, 80], fontSize: [0, 200], occurrence: [1, 100]};
+        for (key in limits) { if (limits.hasOwnProperty(key)) { if (String(o[key]).replace(/\s/g, "") === "" || !isFinite(Number(o[key])) || Number(o[key]) < limits[key][0] || Number(o[key]) > limits[key][1]) { throw new Error(key + " must be between " + limits[key][0] + " and " + limits[key][1] + "."); } o[key] = Number(o[key]); } }
+        if (o.decimals !== Math.floor(o.decimals) || o.occurrence !== Math.floor(o.occurrence)) { throw new Error("Decimals and occurrence must be whole numbers."); }
+        if (o.onScreen < 3 * o.duration + 0.8 || (o.kind === "statistic" && o.onScreen < 2 * o.duration + o.countDuration + 0.8) || (o.kind === "date" && o.nextDate && o.onScreen < 4 * o.duration + 1.6)) { throw new Error("Increase the on-screen time or shorten the motion to leave a readable hold."); }
+        var fields = ["name", "role", "location", "speaker", "quote", "text", "phrase", "emphasis", "label", "source", "date", "event", "nextDate", "nextEvent", "prefix", "suffix", "font"];
+        for (var i = 0; i < fields.length; i++) { key = fields[i]; o[key] = String(o[key]).replace(/\r\n?/g, "\n"); if (o[key].length > (key === "quote" ? 1200 : key === "text" ? 600 : 240)) { throw new Error(key + " is too long. Shorten it or use another callout."); } }
+        if (o.prefix.length > 24 || o.suffix.length > 24) { throw new Error("Use at most 24 characters for a numeric prefix/suffix."); }
+        for (key in {accent: 1, color: 1, background: 1}) { if (!/^[0-9a-fA-F]{6}$/.test(String(o[key]))) { throw new Error("Use six-digit hex theme colors."); } }
+        if (o.kind === "statistic") { for (key in {start: 1, end: 1}) { o[key] = String(o[key]).replace(/^\s+|\s+$/g, ""); if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(o[key]) || Math.abs(Number(o[key])) > 1000000000000) { throw new Error("Enter plain start/end numbers between -1 trillion and 1 trillion, without separators."); } } }
+        if (o.kind === "highlight") { if (!/\S/.test(o.phrase) || !/\S/.test(o.text)) { throw new Error("Enter evidence text and a target phrase."); } if (o.text.split("\n").length > 8) { throw new Error("Use up to eight explicit evidence lines."); } highlightLines(o.text, o.phrase, o.occurrence); }
+        if (o.kind === "quote" && (!/\S/.test(o.quote) || !/\S/.test(o.speaker))) { throw new Error("Enter a quote and its speaker."); }
+        if (o.kind === "quote" && o.emphasis && !matches(o.quote, o.emphasis).length) { throw new Error("The emphasized phrase must appear in the quote."); }
+        if (o.kind === "lowerThird" && (!/\S/.test(o.name) || !/\S/.test(o.role))) { throw new Error("Enter a name and role."); }
+        if (o.kind === "date" && (!/\S/.test(o.date) || !/\S/.test(o.event))) { throw new Error("Enter a date and event description."); }
+        o.marker = !!o.marker; return o;
+    }
+    return {defaults: defaults, format: format, matches: matches, highlightLines: highlightLines, validate: validate};
+}());
+if (typeof module !== "undefined" && module.exports) { module.exports = BokaDocData; }
+
+
+// Source: src/core/documentary.jsx
+// Original documentary/explainer layouts. Native editable text, shapes and expressions.
+var BC_DOC_MARKER = "[BokaChoda Documentary v1]";
+var bcDocLastCreate = null;
+function bcDocString(value) { return JSON.stringify(String(value)); }
+function bcDocColor(hex) { return colorToRGB(parseInt(hex, 16)); }
+function bcDocSelected() {
+    var comp = getActiveComp(), selected = comp.selectedLayers;
+    if (selected.length !== 1 || selected[0].locked || !(selected[0].source instanceof CompItem) || selected[0].comment.indexOf(BC_DOC_MARKER + "\n") !== 0) { throw new Error("Select one unlocked Documentary layout layer in its parent composition."); }
+    var layer = selected[0], meta;
+    try { meta = JSON.parse(layer.comment.substr(BC_DOC_MARKER.length + 1)); } catch (error) { throw new Error("The selected layout's saved setup is damaged. Create a new layout."); }
+    if (!meta.id || layer.source.comment !== BC_DOC_MARKER + " " + meta.id) { throw new Error("The selected layer no longer refers to its original generated layout."); }
+    return {comp: comp, layer: layer, meta: meta};
+}
+function bcDocRead() { var selected = bcDocSelected(); return {options: selected.meta.options, message: "Stored setup loaded. Update replaces this generated precomp; manual source edits are not read back into the form."}; }
+function bcDocContext() { var comp = getActiveComp(); return {width: comp.width, height: comp.height, fps: comp.frameRate, name: comp.name}; }
+function bcDocOpen() { var selected = bcDocSelected(); selected.layer.source.openInViewer(); return {message: "Layout opened. Edit its text layers; linked backing shapes and stacked positions follow their text bounds."}; }
+function bcDocBounds(name) { return 'thisComp.layer(' + bcDocString(name) + ').sourceRectAtTime(time,false)'; }
+function bcDocX(ctx, name, extra) {
+    var margin = ctx.comp.width * 0.07, w = bcDocBounds(name) + '.width';
+    return (ctx.o.placement === "right" ? ctx.comp.width - margin + '-(' + w + ')' : ctx.o.placement === "center" ? '(' + ctx.comp.width + '-(' + w + '))/2' : String(margin)) + (extra ? '+(' + extra + ')' : '');
+}
+function bcDocMotion(layer, ctx, x, y, delay) {
+    var o = ctx.o, d = o.duration, start = delay || 0;
+    var transform = layer.property("ADBE Transform Group");
+    tasKeys(transform.property("ADBE Opacity"), [[start, 0], [start + d, 100], [o.onScreen - d, 100], [o.onScreen, 0]], "Smooth");
+    var main = /^(Quote|Name|Date|Next date)$/.test(layer.name), entry = o.motion === "tracking" || (o.motion === "peek" && main) ? 0 : o.travel;
+    var expression = 'var x=' + x + ',y=' + y + ';var a=Math.max(0,Math.min(1,(time-' + start + ')/' + d + '));a=a*a*(3-2*a);var z=Math.max(0,Math.min(1,(time-' + (o.onScreen - d) + ')/' + d + '));z=z*z*(3-2*z);y+=(1-a)*' + entry + '+z*' + (o.motion === "tracking" ? 0 : o.travel) + ';value.length>2?[x,y,0]:[x,y];';
+    tasExpression(transform.property("ADBE Position"), expression, ctx);
+}
+function bcDocFit(layer, maxWidth, maxHeight) {
+    var source = tasSource(layer), doc = source.value, tries = 0, b;
+    while (tries++ < 12) {
+        b = layer.sourceRectAtTime(0, false);
+        if (b.width <= maxWidth + 1 && b.height <= maxHeight + 1) { return; }
+        var factor = Math.min(maxWidth / Math.max(1, b.width), maxHeight / Math.max(1, b.height), 0.92);
+        doc.fontSize *= factor;
+        doc.leading = doc.fontSize * 1.22;
+        if (doc.fontSize < 14) { throw new Error("This text would become too small to read. Add line breaks, shorten it, or increase the layout width."); }
+        source.setValue(doc);
+    }
+    throw new Error("The text could not fit safely. Shorten it or add line breaks.");
+}
+function bcDocText(ctx, name, text, size, y, delay, point) {
+    size = Math.max(14, size);
+    var layer = point ? ctx.comp.layers.addText(String(text).replace(/\n/g, "\r")) : ctx.comp.layers.addBoxText([ctx.width, ctx.comp.height * 0.72], String(text).replace(/\n/g, "\r"));
+    layer.name = name; applyLabel(layer, "text");
+    var source = tasSource(layer), doc = source.value;
+    doc.fontSize = size; doc.justification = ctx.o.kind === "highlight" || ctx.o.placement === "left" ? ParagraphJustification.LEFT_JUSTIFY : ctx.o.placement === "right" ? ParagraphJustification.RIGHT_JUSTIFY : ParagraphJustification.CENTER_JUSTIFY; doc.applyFill = true; doc.fillColor = bcDocColor(ctx.o.color); doc.applyStroke = false;
+    try { doc.fauxBold = name === "Name" || name === "Number" || name === "Date" || name === "Next date"; } catch (weightError) {}
+    doc.autoLeading = false; doc.leading = size * 1.22;
+    if (ctx.o.font) { try { doc.font = ctx.o.font; if (doc.font !== ctx.o.font) { ctx.fontFallback = true; } } catch (fontError) { ctx.fontFallback = true; } }
+    source.setValue(doc);
+    bcDocFit(layer, ctx.width, ctx.comp.height * (name === "Quote" ? 0.43 : 0.42));
+    tasExpression(layer.property("ADBE Transform Group").property("ADBE Anchor Point"), 'var b=sourceRectAtTime(time,false);value.length>2?[b.left,b.top,0]:[b.left,b.top];', ctx);
+    bcDocMotion(layer, ctx, bcDocX(ctx, name), y, delay);
+    layer.inPoint = 0; layer.outPoint = ctx.o.onScreen;
+    if (/^(Quote|Name|Date|Next date)$/.test(name)) { if (ctx.o.motion === "peek") { bcDocPeek(ctx, layer, delay || 0); } bcDocTracking(ctx, layer, delay || 0); }
+    return layer;
+}
+function bcDocPeek(ctx, layer, delay) {
+    var bounds = layer.sourceRectAtTime(0, false), mask = tasMask({layer: layer}, "Documentary reveal window", tasRect({left: bounds.left - 2, top: bounds.top - 2, width: bounds.width + 4, height: bounds.height + 4}), 0);
+    var rest = ctx.o.onScreen - ctx.o.duration;
+    var animator = tasAnimators(layer).addProperty("ADBE Text Animator"); animator.name = "Documentary peek up"; var index = animator.propertyIndex;
+    tasSetValue(animator.property("ADBE Text Animator Properties").addProperty("ADBE Text Position 3D"), [0, ctx.o.travel, 0]);
+    var selectors = tasAnimators(layer).property(index).property("ADBE Text Selectors"); while (selectors.numProperties) { selectors.property(selectors.numProperties).remove(); }
+    var selector = selectors.addProperty("ADBE Text Expressible Selector"); selector.property("ADBE Text Range Type2").setValue(1);
+    tasExpression(selector.property("ADBE Text Expressible Amount"), 'var p=Math.max(0,Math.min(1,(time-' + delay + ')/' + ctx.o.duration + '));p=p*p*(3-2*p);(1-p)*100;', ctx);
+    tasExpression(layer.property("ADBE Transform Group").property("ADBE Anchor Point"), 'var b=sourceRectAtTime(' + rest + ',false);value.length>2?[b.left,b.top,0]:[b.left,b.top];', ctx);
+    tasExpression(layer.property("ADBE Mask Parade").property(mask).property("ADBE Mask Shape"), 'var b=sourceRectAtTime(' + rest + ',false);createPath([[b.left-2,b.top-2],[b.left+b.width+2,b.top-2],[b.left+b.width+2,b.top+b.height+2],[b.left-2,b.top+b.height+2]],[],[],true);', ctx);
+}
+function bcDocTracking(ctx, layer, delay) {
+    var animator = tasAnimators(layer).addProperty("ADBE Text Animator"); animator.name = "Restrained tracking";
+    var index = animator.propertyIndex;
+    animator.property("ADBE Text Animator Properties").addProperty("ADBE Text Tracking Amount").setValue(8);
+    var selectors = tasAnimators(layer).property(index).property("ADBE Text Selectors"); while (selectors.numProperties) { selectors.property(selectors.numProperties).remove(); }
+    var selector = selectors.addProperty("ADBE Text Expressible Selector"); selector.property("ADBE Text Range Type2").setValue(1);
+    tasExpression(selector.property("ADBE Text Expressible Amount"), 'var p=Math.max(0,Math.min(1,(time-' + delay + ')/' + ctx.o.duration + '));p=p*p*(3-2*p);(1-p)*100;', ctx);
+}
+function bcDocUnion(names, padding) {
+    return 'var names=' + JSON.stringify(names) + ',L=1e9,T=1e9,R=-1e9,B=-1e9;for(var i=0;i<names.length;i++){var a=thisComp.layer(names[i]),b=a.sourceRectAtTime(time,false),p=a.transform.position,q=a.transform.anchorPoint,s=a.transform.scale;var x=p[0]+(b.left-q[0])*s[0]/100,y=p[1]+(b.top-q[1])*s[1]/100;L=Math.min(L,x);T=Math.min(T,y);R=Math.max(R,x+b.width*s[0]/100);B=Math.max(B,y+b.height*s[1]/100);}var pad=' + padding + ',w=Math.max(1,R-L+2*pad),h=Math.max(1,B-T+2*pad);';
+}
+function bcDocRect(ctx, name, names, mode, delay) {
+    var layer = ctx.comp.layers.addShape(); layer.name = name; layer.moveToEnd(); applyLabel(layer, "solid");
+    var contents = layer.property("ADBE Root Vectors Group"), group = contents.addProperty("ADBE Vector Group"); group.name = "Editable backing";
+    var idx = group.propertyIndex;
+    var rect = contents.property(idx).property("ADBE Vectors Group").addProperty("ADBE Vector Shape - Rect"); rect.name = "Bounds";
+    var base = bcDocUnion(names, ctx.o.padding), sweep = mode === "panel" || mode === "accent" || mode === "dot" ? '1' : 'Math.max(0,Math.min(1,(time-' + (delay || 0) + ')/' + ctx.o.duration + '))';
+    var width = mode === "accent" ? '4' : mode === "dot" ? '14' : 'w*e';
+    var height = mode === "underline" ? String(Math.max(3, ctx.size * 0.055)) : mode === "marker" ? 'h*0.72' : mode === "dot" ? '14' : 'h';
+    var gx = mode === "accent" || mode === "dot" ? 'L-pad-12' : 'L-pad+(' + width + ')/2';
+    var gy = mode === "underline" ? 'B+pad*0.4' : '(T+B)/2';
+    var vectors = contents.property(idx).property("ADBE Vectors Group");
+    tasExpression(vectors.property("Bounds").property("ADBE Vector Rect Size"), base + 'var e=' + sweep + ';[Math.max(0.01,' + width + '),' + height + '];', ctx);
+    tasExpression(vectors.property("Bounds").property("ADBE Vector Rect Position"), base + 'var e=' + sweep + ';[' + gx + ',' + gy + '];', ctx);
+    vectors.property("Bounds").property("ADBE Vector Rect Roundness").setValue(mode === "dot" ? 7 : mode === "panel" ? 8 : 0);
+    var fill = contents.property(idx).property("ADBE Vectors Group").addProperty("ADBE Vector Graphic - Fill"); fill.name = "Fill";
+    tasSetValue(contents.property(idx).property("ADBE Vectors Group").property("Fill").property("ADBE Vector Fill Color"), bcDocColor(mode === "panel" ? ctx.o.background : ctx.o.accent));
+    contents.property(idx).property("ADBE Vectors Group").property("Fill").property("ADBE Vector Fill Opacity").setValue(mode === "box" ? 0 : mode === "marker" ? 38 : 100);
+    if (mode === "box") {
+        var stroke = contents.property(idx).property("ADBE Vectors Group").addProperty("ADBE Vector Graphic - Stroke"); stroke.name = "Outline";
+        tasSetValue(contents.property(idx).property("ADBE Vectors Group").property("Outline").property("ADBE Vector Stroke Color"), bcDocColor(ctx.o.accent));
+        contents.property(idx).property("ADBE Vectors Group").property("Outline").property("ADBE Vector Stroke Width").setValue(3);
+    }
+    tasSetValue(layer.property("ADBE Transform Group").property("ADBE Position"), [0, 0, 0]);
+    tasKeys(layer.property("ADBE Transform Group").property("ADBE Opacity"), [[delay || 0, 0], [(delay || 0) + Math.min(0.15, ctx.o.duration), 100], [ctx.o.onScreen - ctx.o.duration, 100], [ctx.o.onScreen, 0]], "Smooth");
+    return layer;
+}
+function bcDocBacking(ctx, names) {
+    if (ctx.o.style === "panel") { bcDocRect(ctx, "Auto-fit panel", names, "panel", 0); }
+    if (ctx.o.style === "accent") { bcDocRect(ctx, "Accent line", names, "accent", 0); }
+}
+function bcDocMeasurement(ctx, name) {
+    // Guard glyphs make trailing spaces measurable. Copy native text style at runtime.
+    var labels = ["Measure / " + name, "Guard / " + name], i;
+    for (i = 0; i < labels.length; i++) {
+        var helper = ctx.comp.layers.addText("|"); helper.name = labels[i]; helper.guideLayer = true; helper.shy = true;
+        helper.property("ADBE Transform Group").property("ADBE Opacity").setValue(0);
+        tasSetValue(helper.property("ADBE Transform Group").property("ADBE Position"), [0, 0, 0]);
+        tasExpression(tasSource(helper), 'var s=thisComp.layer(' + bcDocString(name) + ').text.sourceText;s.getStyleAt(0,time).setText(' + (i === 0 ? 's.toString()+"|"' : '"|"') + ');', ctx);
+        helper.inPoint = 0; helper.outPoint = ctx.o.onScreen;
+    }
+}
+function bcDocAdvance(name) {
+    var measured = bcDocBounds("Measure / " + name), guard = bcDocBounds("Guard / " + name);
+    return 'Math.max(0,(' + measured + '.left+' + measured + '.width)-(' + guard + '.left+' + guard + '.width))';
+}
+function bcDocEmphasis(ctx, layer, fullText, phrase) {
+    if (!phrase) { return; }
+    var start = BokaDocData.matches(fullText, phrase)[0];
+    if (start === undefined) { throw new Error("The emphasized phrase is missing from the quote."); }
+    var before = fullText.substr(0, start).replace(/[\r\n]/g, "").length, length = phrase.replace(/[\r\n]/g, "").length;
+    var animator = tasAnimators(layer).addProperty("ADBE Text Animator"); animator.name = "Emphasized phrase";
+    var index = animator.propertyIndex;
+    tasSetValue(animator.property("ADBE Text Animator Properties").addProperty("ADBE Text Fill Color"), bcDocColor(ctx.o.accent));
+    var selectors = tasAnimators(layer).property(index).property("ADBE Text Selectors"); while (selectors.numProperties) { selectors.property(selectors.numProperties).remove(); }
+    var selector = selectors.addProperty("ADBE Text Expressible Selector"); selector.property("ADBE Text Range Type2").setValue(1);
+    tasExpression(selector.property("ADBE Text Expressible Amount"), 'textIndex>' + before + '&&textIndex<=' + (before + length) + '?100:0;', ctx);
+}
+function bcDocBuild(ctx) {
+    var o = ctx.o, size = ctx.size, gap = size * 0.28, y = ctx.comp.height * (o.kind === "lowerThird" ? 0.65 : o.kind === "quote" ? 0.25 : 0.34), names = [], layer;
+    if (o.kind === "statistic") {
+        var end = BokaDocData.format(o.end, o.decimals, o.grouping, o.prefix, o.suffix), first = BokaDocData.format(o.start, o.decimals, o.grouping, o.prefix, o.suffix);
+        layer = bcDocText(ctx, "Number", first.length > end.length ? first : end, size * 1.4, String(y), 0, true); names.push("Number");
+        var expression = 'var format=' + BokaDocData.format.toString() + ';var u=Math.max(0,Math.min(1,(time-' + o.duration + ')/' + o.countDuration + '));u=u*u*(3-2*u);var n=u<=0?' + bcDocString(o.start) + ':u>=1?' + bcDocString(o.end) + ':(' + Number(o.start) + '+(' + (Number(o.end) - Number(o.start)) + ')*u).toFixed(' + (o.decimals + 3) + ');format(n,' + o.decimals + ',' + bcDocString(o.grouping) + ',' + bcDocString(o.prefix) + ',' + bcDocString(o.suffix) + ');';
+        tasExpression(tasSource(layer), expression, ctx);
+        var nextY = y + '+' + bcDocBounds("Number") + '.height+' + gap;
+        if (o.label) { bcDocText(ctx, "Label", o.label, size * 0.55, nextY, 0, false); names.push("Label"); nextY += '+' + bcDocBounds("Label") + '.height+' + gap; }
+        if (o.source) { bcDocText(ctx, "Source", o.source, size * 0.35, nextY, 0, false); names.push("Source"); }
+        var total = bcDocBounds("Number") + '.height' + (o.label ? '+' + bcDocBounds("Label") + '.height+' + gap : '') + (o.source ? '+' + bcDocBounds("Source") + '.height+' + gap : '');
+        var numberY = '(' + ctx.comp.height + '-(' + total + '))/2';
+        bcDocMotion(ctx.comp.layer("Number"), ctx, bcDocX(ctx, "Number"), numberY, 0);
+        var labelY = numberY + '+' + bcDocBounds("Number") + '.height+' + gap;
+        if (o.label) { bcDocMotion(ctx.comp.layer("Label"), ctx, bcDocX(ctx, "Label"), labelY, 0); labelY += '+' + bcDocBounds("Label") + '.height+' + gap; }
+        if (o.source) { bcDocMotion(ctx.comp.layer("Source"), ctx, bcDocX(ctx, "Source"), labelY, 0); }
+    } else if (o.kind === "lowerThird") {
+        bcDocText(ctx, "Name", o.name, size, String(y), 0, false); names.push("Name");
+        var roleY = y + '+' + bcDocBounds("Name") + '.height+' + gap;
+        bcDocText(ctx, "Role", o.role, size * 0.55, roleY, 0, false); names.push("Role");
+        if (o.location) { bcDocText(ctx, "Location", o.location, size * 0.4, roleY + '+' + bcDocBounds("Role") + '.height+' + gap, 0, false); names.push("Location"); }
+        var stack = bcDocBounds("Name") + '.height+' + bcDocBounds("Role") + '.height+' + gap + (o.location ? '+' + bcDocBounds("Location") + '.height+' + gap : '');
+        var nameY = ctx.comp.height * 0.86 + '-(' + stack + ')';
+        bcDocMotion(ctx.comp.layer("Name"), ctx, bcDocX(ctx, "Name"), nameY, 0);
+        roleY = nameY + '+' + bcDocBounds("Name") + '.height+' + gap;
+        bcDocMotion(ctx.comp.layer("Role"), ctx, bcDocX(ctx, "Role"), roleY, 0);
+        if (o.location) { bcDocMotion(ctx.comp.layer("Location"), ctx, bcDocX(ctx, "Location"), roleY + '+' + bcDocBounds("Role") + '.height+' + gap, 0); }
+    } else if (o.kind === "quote") {
+        var quoteText = '\u201c' + o.quote + '\u201d';
+        layer = bcDocText(ctx, "Quote", quoteText, size * 0.78, String(y), 0, false); names.push("Quote"); bcDocEmphasis(ctx, layer, quoteText, o.emphasis);
+        var attrY = y + '+' + bcDocBounds("Quote") + '.height+' + gap * 1.5;
+        bcDocText(ctx, "Speaker", '\u2014 ' + o.speaker, size * 0.5, attrY, o.duration * 0.8, false); names.push("Speaker");
+        if (o.role) { bcDocText(ctx, "Role", o.role, size * 0.36, attrY + '+' + bcDocBounds("Speaker") + '.height+' + gap * 0.5, o.duration * 0.9, false); names.push("Role"); }
+        if (o.source) { bcDocText(ctx, "Source", o.source, size * 0.3, attrY + '+' + bcDocBounds("Speaker") + '.height+' + (o.role ? bcDocBounds("Role") + '.height+' : '') + gap * 2, o.duration, false); names.push("Source"); }
+    } else if (o.kind === "date") {
+        layer = bcDocText(ctx, "Date", o.date, size, String(y), 0, false); names.push("Date");
+        var eventY = y + '+' + bcDocBounds("Date") + '.height+' + gap;
+        var eventLayer = bcDocText(ctx, "Event", o.event, size * 0.55, eventY, o.duration * 0.35, false); names.push("Event");
+        if (o.marker) { bcDocRect(ctx, "Date marker", ["Date"], "dot", 0); }
+        if (o.nextDate) {
+            var mid = o.onScreen / 2, keys = [[0, 0], [o.duration, 100], [mid - o.duration / 2, 100], [mid + o.duration / 2, 0]];
+            var oldDateOpacity = layer.property("ADBE Transform Group").property("ADBE Opacity"), oldEventOpacity = eventLayer.property("ADBE Transform Group").property("ADBE Opacity");
+            while (oldDateOpacity.numKeys) { oldDateOpacity.removeKey(oldDateOpacity.numKeys); }
+            while (oldEventOpacity.numKeys) { oldEventOpacity.removeKey(oldEventOpacity.numKeys); }
+            tasKeys(layer.property("ADBE Transform Group").property("ADBE Opacity"), keys, "Smooth");
+            tasKeys(eventLayer.property("ADBE Transform Group").property("ADBE Opacity"), keys, "Smooth");
+            bcDocText(ctx, "Next date", o.nextDate, size, String(y), mid - o.duration / 2, false);
+            bcDocText(ctx, "Next event", o.nextEvent || o.event, size * 0.55, y + '+' + bcDocBounds("Next date") + '.height+' + gap, mid - o.duration / 2, false);
+            names.push("Next date"); names.push("Next event");
+        }
+    } else if (o.kind === "highlight") {
+        var lines = BokaDocData.highlightLines(o.text, o.phrase, o.occurrence), row, i, lineHeads = [];
+        for (row = 0; row < lines.length; row++) {
+            var preceding = [], rowNames = [], rowY = String(y), head;
+            for (head = 0; head < lineHeads.length; head++) { rowY += lineHeads[head] ? '+' + bcDocBounds(lineHeads[head]) + '.height+' + gap * 0.5 : '+' + size; }
+            for (i = 0; i < lines[row].length; i++) {
+                var part = lines[row][i]; if (!part.text.length) { continue; }
+                var name = "Evidence " + (row + 1) + "." + (i + 1);
+                layer = bcDocText(ctx, name, part.text, size * 0.72, rowY, 0, true); names.push(name); rowNames.push(name);
+                bcDocMeasurement(ctx, name);
+                var left = String(ctx.comp.width * 0.07), j;
+                for (j = 0; j < preceding.length; j++) { left += '+' + bcDocBounds(preceding[j]) + '.width'; }
+                bcDocMotion(layer, ctx, left, rowY, 0); preceding.push(name);
+                if (part.marked) { bcDocRect(ctx, "Phrase highlight " + (row + 1), [name], o.highlight, 0); }
+            }
+            // A line is kept as explicit editable fragments. Reapply to reflow or retarget.
+            var width = 0; for (i = 0; i < rowNames.length; i++) { width += ctx.comp.layer(rowNames[i]).sourceRectAtTime(0, false).width; }
+            if (width > ctx.width) { throw new Error("Evidence line " + (row + 1) + " is too wide. Add a line break or reduce font size."); }
+            var rowWidth = '0'; for (i = 0; i < rowNames.length; i++) { rowWidth += '+' + bcDocAdvance(rowNames[i]); }
+            var rowLeft = o.placement === "right" ? ctx.comp.width * 0.93 + '-(' + rowWidth + ')' : o.placement === "center" ? '(' + ctx.comp.width + '-(' + rowWidth + '))/2' : String(ctx.comp.width * 0.07);
+            for (i = 0; i < rowNames.length; i++) { bcDocMotion(ctx.comp.layer(rowNames[i]), ctx, rowLeft + '+' + bcDocBounds(rowNames[i]) + '.left', rowY, 0); rowLeft += '+' + bcDocAdvance(rowNames[i]); }
+            lineHeads.push(rowNames.length ? rowNames[0] : null);
+        }
+    }
+    bcDocBacking(ctx, names);
+    // Fit the whole stack vertically, retaining dynamic spacing and a readable minimum.
+    var pass, k, fits = false;
+    for (pass = 0; pass < 10; pass++) {
+        var maxBottom = 0, minTop = ctx.comp.height;
+        for (k = 1; k <= ctx.comp.numLayers; k++) {
+            var item = ctx.comp.layer(k); if (item.guideLayer || !tasSource(item)) { continue; }
+            var pos = item.property("ADBE Transform Group").property("ADBE Position").valueAtTime(o.onScreen / 2, false), bounds = item.sourceRectAtTime(o.onScreen / 2, false);
+            maxBottom = Math.max(maxBottom, pos[1] + bounds.height);
+            minTop = Math.min(minTop, pos[1]);
+        }
+        if (maxBottom <= ctx.comp.height * 0.94 && minTop >= ctx.comp.height * 0.06) { fits = true; break; }
+        var scale = minTop < ctx.comp.height * 0.06 ? Math.min(0.9, ctx.comp.height * 0.88 / Math.max(1, maxBottom - minTop)) : Math.min(0.9, (ctx.comp.height * 0.94 - y) / Math.max(1, maxBottom - y));
+        for (k = 1; k <= ctx.comp.numLayers; k++) {
+            var textSource = tasSource(ctx.comp.layer(k)); if (ctx.comp.layer(k).guideLayer || !textSource) { continue; }
+            var document = textSource.value; document.fontSize = Math.max(14, document.fontSize * scale); document.leading = document.fontSize * 1.22; textSource.setValue(document);
+        }
+    }
+    if (!fits) { throw new Error("This layout cannot fit at a readable size. Shorten the text or use fewer lines."); }
+}
+function bcDocCreate(input, mode) {
+    return runAction(mode === "update" ? "Update Documentary Layout" : "Create Documentary Layout", function () {
+        var comp = getActiveComp(), existing = null, previous = null;
+        if (mode !== "new" && mode !== "update") { throw new Error("Choose Create new or Update selected."); }
+        if (mode === "update") {
+            existing = bcDocSelected().layer;
+            if (existing.timeRemapEnabled || Math.abs(existing.stretch - 100) > 0.000001 || Math.abs(existing.inPoint - existing.startTime) > 0.000001) { throw new Error("Update needs the generated layout at 100% speed with its in-point at its start time. Restore its trim or create a new layout."); }
+        }
+        var o = BokaDocData.validate(input), frame = comp.frameDuration;
+        o.duration = Math.max(Math.ceil(0.1 / frame) * frame, Math.round(o.duration / frame) * frame); o.countDuration = Math.max(Math.ceil(0.1 / frame) * frame, Math.round(o.countDuration / frame) * frame); o.onScreen = Math.round(o.onScreen / frame) * frame;
+        o = BokaDocData.validate(o);
+        var start = existing ? existing.startTime : Math.round(comp.time / frame) * frame;
+        if (start < 0 || start + o.onScreen > comp.duration + 0.000001) { throw new Error("The layout must fit in the active composition. Move the playhead earlier or reduce on-screen time."); }
+        var signature = JSON.stringify(o) + "|" + comp.id + "|" + start;
+        if (mode === "new" && bcDocLastCreate && bcDocLastCreate.signature === signature) {
+            var alive = false; try { alive = bcDocLastCreate.layer.containingComp === comp; } catch (deletedError) {}
+            if (alive) { throw new Error("This exact layout was just created here. Update selected, change the content, move the playhead, or Undo before creating it again."); }
+        }
+        var source = null, master = null, id = String(new Date().getTime()) + "-" + Math.floor(Math.random() * 1000000), ctx;
+        try {
+            source = app.project.items.addComp("BokaChoda Documentary / " + o.kind, comp.width, comp.height, comp.pixelAspect, o.onScreen, comp.frameRate); source.comment = BC_DOC_MARKER + " " + id;
+            ctx = {comp: source, o: o, width: comp.width * o.width / 100, size: o.fontSize || Math.max(22, Math.min(180, comp.width * 0.045)), fontFallback: false};
+            bcDocBuild(ctx);
+            if (existing) {
+                previous = {source: existing.source, comment: existing.comment, outPoint: existing.outPoint, name: existing.name}; master = existing;
+                master.replaceSource(source, false);
+            } else { master = comp.layers.add(source); master.startTime = start; master.inPoint = start; applyLabel(master, "precomp"); }
+            master.outPoint = start + o.onScreen; master.name = "Documentary / " + o.kind;
+            master.comment = BC_DOC_MARKER + "\n" + JSON.stringify({id: id, options: o});
+            if (previous && previous.source.usedIn && previous.source.usedIn.length === 0) { try { previous.source.remove(); } catch (cleanupError) { /* Keep a recoverable old source if AE prevents deletion. */ } }
+            if (mode === "new") { bcDocLastCreate = {signature: signature, layer: master}; }
+            return {message: (existing ? "Updated selected" : "Created") + " editable documentary layout. Open its precomp to edit text. Undo once to restore." + (ctx.fontFallback ? " Requested font was unavailable; AE used its current font." : ""), name: master.name};
+        } catch (error) {
+            if (previous && master) { try { master.replaceSource(previous.source, false); master.comment = previous.comment; master.outPoint = previous.outPoint; master.name = previous.name; } catch (restoreError) { /* Undo is the recovery path if AE prevents restoration. */ } }
+            else if (master) { try { master.remove(); } catch (masterError) {} }
+            if (source) { try { source.remove(); } catch (sourceError) {} }
+            throw error;
+        }
+    });
+}
+
     function state() {
         var catalog = tasCatalog(), i;
         for (i = 0; i < catalog.length; i++) { catalog[i].directions = tasDirections(catalog[i].id); }
@@ -2013,6 +2366,10 @@ function bcCreateCaptions(cues, anchor, style) {
         if (command === "captionContext") { return bcCaptionContext(); }
         if (command === "captionSource") { return bcCaptionSource(); }
         if (command === "createCaptions") { return bcCreateCaptions(a.cues, a.anchor, a.style); }
+        if (command === "documentary") { return bcDocCreate(a.options, a.mode); }
+        if (command === "documentaryRead") { return bcDocRead(); }
+        if (command === "documentaryContext") { return bcDocContext(); }
+        if (command === "documentaryOpen") { return bcDocOpen(); }
         if (command === "status") { var comp = tasActiveComp(); return {status: tasStatus(), fps: comp ? comp.frameRate : 30}; }
         if (command === "library") { return tasFilterPresets("", "All", "All"); }
         if (command === "favorite") { return tasFavoriteAction(a.id); }
