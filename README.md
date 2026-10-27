@@ -6,6 +6,8 @@ The **Documentary** workspace adds editable statistic counters, phrase highlight
 
 **Quick Actions → Organize Project** reviews and sorts project items while preserving protected plugin folders. **Undo Organization** restores the latest organization in the current session. [Workflow and AE test checklist](docs/ORGANIZER.md).
 
+**Presets → Transitions** includes 20 original two-shot transitions with A/B sketches, cut/footage-handle checks, editable native resources and one-step undo. [Usage and AE verification](docs/TRANSITIONS.md).
+
 ```sh
 npm run build
 bash install.sh

@@ -17,6 +17,8 @@
     #include "../lib/documentary-data.js"
     #include "../core/documentary.jsx"
     #include "../core/organizer.jsx"
+    #include "../lib/transition-data.js"
+    #include "../core/transitions.jsx"
     function state() {
         var catalog = tasCatalog(), i;
         for (i = 0; i < catalog.length; i++) { catalog[i].directions = tasDirections(catalog[i].id); }
@@ -28,6 +30,9 @@
     }
     function invoke(command, a) {
         var result, o, i;
+        if (command === "transitionInspect") { return bcTrInspect(a.options); }
+        if (command === "transitionApply") { return bcTrApply(a.options); }
+        if (command === "transitionRemove") { return bcTrRemove(); }
         if (command === "organizerContext") { return bcOrgContext(); }
         if (command === "organizerPreview") { return bcOrgPreview(a.options); }
         if (command === "organizerApply") { return bcOrgApply(a.token); }

@@ -39,7 +39,7 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
     var p = state.scrub === null ? (playing ? progress(elapsed, duration) : state.progress) : state.scrub;
     if (state.main && !state.main.closest('[hidden]')) { draw(state.main, o, p, state.sample, duration); }
     if (state.timeline) { state.timeline.value = Math.round(p * 100); }
-    document.querySelectorAll('.preset-preview canvas').forEach(function (canvas) {
+    document.querySelectorAll('.preset-preview canvas[data-id]').forEach(function (canvas) {
       var rect = canvas.getBoundingClientRect(); if (rect.bottom < 0 || rect.top > window.innerHeight) { return; }
       var cardOptions = state.cardOptions(canvas.dataset.id); cardOptions.fontSize = 30;
       cardOptions.distance = Math.min(70, Number(cardOptions.distance) || 0);

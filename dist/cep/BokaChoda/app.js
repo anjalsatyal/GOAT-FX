@@ -2,6 +2,7 @@
   'use strict';
   var data, options, selectedId, workspace = 'Quick Actions', busy = false;
   var basic = null, scrub = null, pausedProgress = 1;
+  var presetSection = 'text';
   var query = '', category = 'All', filter = 'All';
   var config = {text: 'Hello world', compName: 'New Comp', compDuration: 10, animateMode: 'layers', motion: 'Fade In', compFormat: 'youtube', compResolution: '1080', compFrameRate: '24', precompName: 'Pre-comp', duration: 0.5, startAt: 'inPoint', direction: 'left'};
   var labels = {duration:'Duration', units:'Units', phase:'Animation', mode:'Segmentation', direction:'Direction', easing:'Easing', stagger:'Stagger (seconds)', startOffset:'Start offset (seconds)', endOffset:'End offset (seconds)', intensity:'Intensity (%)', seed:'Random seed', motionBlur:'Motion blur', target:'Target', duplicate:'Apply to a duplicate', replace:'Replace touched expressions', newComp:'Create comp if needed', font:'Font (PostScript name)', fontSize:'Font size', bold:'Faux bold', fill:'Fill', stroke:'Stroke', strokeWidth:'Stroke width', tracking:'Tracking', leading:'Leading (0 = auto)', alignment:'Alignment', anchor:'Anchor', box:'Wrap in text box', boxWidth:'Box width', boxHeight:'Box height', distance:'Distance / spread', angle:'Rotation (degrees)', frequency:'Frequency (Hz)', overshoot:'Overshoot (%)', damping:'Damping', depth:'Depth', axis:'Rotation axis', sections:'Section count', trackingFrom:'Tracking start', trackingTo:'Tracking end', softness:'Edge softness', contrast:'Mask contrast', beamWidth:'Highlight width', blur:'Blur amount', cursor:'Blinking cursor', softReveal:'Soft opacity reveal', alphabet:'Scramble alphabet', stepped:'Stepped motion', continuous:'Continuous treatment', rgb:'RGB text echoes', glow:'Glow intensity', outline:'Outline treatment', grid:'Grid reveal', density:'Grid / edge density', highlight:'Highlight pass', colorA:'Color 1', colorB:'Color 2', colorC:'Color 3', colorD:'Color 4', speed:'Speed (px/sec)', spacing:'Copy spacing', repetitions:'Minimum copies', seamless:'Seamless loop'};
@@ -214,6 +215,9 @@
   function normalize(o) { Object.keys(data.defaults).forEach(function (k) { if (typeof data.defaults[k] === 'number') { o[k] = isFinite(Number(o[k])) ? Number(o[k]) : data.defaults[k]; } }); o.sections = Math.max(1, o.sections); return o; }
   function previewOptions() { var o = copy(options); if (basic) { Object.assign(o, {preset:basic,duration:config.duration,units:'Seconds',direction:config.direction,mode:'Whole layer',phase:'Entrance'}); } return normalize(o); }
   function buildPresets(parent) {
+    var sections = el('div', 'preset-sections'); sections.setAttribute('role','group'); sections.setAttribute('aria-label','Preset collection'); parent.appendChild(sections);
+    [['text','Text animations'],['transitions','Transitions']].forEach(function (v) { var b = button(sections, v[1], function () { presetSection = v[0]; BokaPreview.pause(); renderWorkspace(); }); b.setAttribute('aria-pressed', presetSection === v[0] ? 'true' : 'false'); });
+    if (presetSection === 'transitions') { var body = el('div'); parent.appendChild(body); BokaTransitions.build(body); return; }
     heading(parent, 'Text presets', 'Select text layers, click a style, then choose In, Out or Both. Double-click a preview to apply In.');
     button(parent, 'Documentary / Explainer collection →', function () { navigate('Documentary'); });
     var tools = el('div', 'library-tools'), search = el('input'); search.type = 'search'; search.placeholder = 'Search text presets…'; search.value = query; search.setAttribute('aria-label','Search presets'); tools.appendChild(search);
@@ -256,10 +260,10 @@
     updateCapabilities();
   }
   function renderWorkspace() {
-    if (!data) { return; } var parent = $('workspace'); parent.textContent = '';
+    if (!data) { return; } BokaTransitions.pause(); var parent = $('workspace'), live = $('live'); if (live) { parent.parentNode.insertBefore(live, parent); } parent.textContent = '';
     ({'Quick Actions':buildQuick, Layers:buildLayers, Comps:buildComps, Animate:buildAnimate, Presets:buildPresets, Captions:BokaCaptions.build, Documentary:BokaDocumentary.build})[workspace](parent);
-    if (workspace === 'Animate') { parent.parentNode.appendChild($('live')); } else { parent.parentNode.insertBefore($('live'), parent); }
-    $('live').hidden = workspace !== 'Animate' && workspace !== 'Presets'; updateCapabilities(); BokaPreview.refresh();
+    if (workspace === 'Presets') { var sections = parent.querySelector('.preset-sections'); parent.insertBefore(live, sections.nextSibling); } else if (workspace === 'Animate') { parent.parentNode.appendChild(live); } else { parent.parentNode.insertBefore(live, parent); }
+    $('live').hidden = workspace !== 'Animate' && (workspace !== 'Presets' || presetSection === 'transitions'); updateCapabilities(); BokaPreview.refresh();
   }
   function navigate(name) {
     if (name !== 'Documentary') { BokaDocumentary.pause(); }
@@ -273,7 +277,8 @@
     data.actions.filter(function (id) { return id.toLowerCase().indexOf(q) >= 0; }).forEach(function (id) { result('Action · ' + id, function () { if (/^(Fade|Slide|Pop)/.test(id)) { config.animateMode = 'layers'; config.motion = id; } navigate(actionTab(id)); }); });
     ['Typography','Timing','Advanced','Style'].filter(function (s) { return s.toLowerCase().indexOf(q) >= 0; }).forEach(function (s) { result('Tool · ' + s, function () { config.animateMode = 'text'; navigate('Animate'); var d = $(s.toLowerCase()); $('text-options').open = true; d.open = true; d.scrollIntoView({block:'start'}); }); });
     [['statistic','Number counter / statistic'],['highlight','Phrase highlight / evidence'],['quote','Quote / attribution'],['lowerThird','Name / role lower third'],['date','Date / event']].forEach(function (tool) { if (tool[1].toLowerCase().indexOf(q) >= 0) { result('Documentary · ' + tool[1], function () { navigate('Documentary'); BokaDocumentary.select(tool[0]); }); } });
-    data.library.filter(function (p) { return (p.name+' '+p.tags).toLowerCase().indexOf(q) >= 0; }).slice(0,20).forEach(function (p) { result('Preset · ' + p.name, function () { query = ''; category = 'All'; filter = 'All'; navigate('Presets'); selectPreset(p,true); }); });
+    BokaTransitionData.catalog.filter(function (p) { return (p[1]+' transition '+p[2]).toLowerCase().indexOf(q) >= 0; }).forEach(function (p) { result('Transition · ' + p[1], function () { presetSection = 'transitions'; navigate('Presets'); BokaTransitions.select(p[0]); }); });
+    data.library.filter(function (p) { return (p.name+' '+p.tags).toLowerCase().indexOf(q) >= 0; }).slice(0,20).forEach(function (p) { result('Preset · ' + p.name, function () { query = ''; category = 'All'; filter = 'All'; presetSection = 'text'; navigate('Presets'); selectPreset(p,true); }); });
     if (!results.children.length) { note(results, 'No matches'); }
   }
   async function initialize() {
