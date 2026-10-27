@@ -151,3 +151,5 @@ select[aria-expanded=true] { border-color:var(--accent); }
 .dropdown-option.is-active { background:#3d506d; color:#fff; }
 .dropdown-option[aria-disabled=true] { opacity:.4; cursor:default; }
 .dropdown-check { flex:none; width:12px; color:#bad5ff; font-size:12px; }
+
+.organizer{margin-top:14px}.organizer .check{align-items:flex-start;overflow-wrap:anywhere}.organizer .check input{flex:none;margin-top:3px}.organizer-groups{border:1px solid var(--border);border-radius:7px;overflow:hidden}.organizer-group{display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border-bottom:1px solid #ffffff08;font-size:11px}.organizer-group:last-child{border:0}.organizer-moves{max-height:260px;overflow:auto}.organizer-move{display:flex;flex-direction:column;padding:8px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}.organizer-move .muted{margin:2px 0}.organizer #organizer-apply{width:100%;margin-top:12px}

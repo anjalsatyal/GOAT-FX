@@ -4,6 +4,8 @@ The primary interface is now **CEP (HTML/CSS)**, with native browser scrolling a
 
 The **Documentary** workspace adds editable statistic counters, phrase highlights, quotes, lower thirds and date callouts. [Usage and AE verification checklist](docs/DOCUMENTARY.md).
 
+**Quick Actions → Organize Project** reviews and sorts project items while preserving protected plugin folders. **Undo Organization** restores the latest organization in the current session. [Workflow and AE test checklist](docs/ORGANIZER.md).
+
 ```sh
 npm run build
 bash install.sh

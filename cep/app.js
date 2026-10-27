@@ -194,6 +194,7 @@
     heading(parent, 'Quick Actions', 'Your tools, one click away. Uses settings from each workspace.');
     var grid = el('div', 'shortcut-grid'); parent.appendChild(grid);
     data.shortcuts.forEach(function (id) { button(grid, id, function () { action(id); }); });
+    BokaOrganizer.attach(parent, grid);
     if (!data.shortcuts.length) { note(grid, 'Add shortcuts below to personalize this page.'); }
     var edit = details(parent, 'Customize shortcuts');
     data.shortcuts.forEach(function (id,index) { var row = el('div', 'custom-row'); row.appendChild(el('span', '', id)); edit.appendChild(row);
