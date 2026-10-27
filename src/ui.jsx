@@ -56,7 +56,7 @@ function buildPanel(thisObj) {
     addNote(compsTab, "Pre-composition name");
     var precompNameInput = compsTab.add("edittext", undefined, "Pre-comp");
     precompNameInput.helpTip = "Name of the composition containing every selected layer.";
-    addButton(compsTab, "Pre-compose Selected Layers", "Move all selected layers and their attributes into a new composition. Unlock selected layers first.", function () {
+    addButton(compsTab, "Pre-compose Selected Layers", "Move all attributes into a new composition and fit its duration to the selected layers’ time span. Unlock selected layers first.", function () {
         return precomposeSelectedLayers(precompNameInput.text);
     });
     addButton(compsTab, "Set Work Area to Selection", "Span all selected layer in/out points, including locked layers, clamped to the composition duration.", function () {

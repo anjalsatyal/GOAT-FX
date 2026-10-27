@@ -60,26 +60,69 @@ function precomposeSelectedLayers(name) {
     return runAction("Pre-compose Selected Layers", function () {
         var comp = getActiveComp();
         name = validateCompName(name);
-        var selected = comp.selectedLayers;
-        var indices = [];
-        var locked = 0;
-        var i;
+        var selected = comp.selectedLayers, indices = [], locked = 0;
+        var start = Infinity, end = -Infinity, i, layer;
         if (!selected.length) { throw new Error("Select at least one layer to pre-compose."); }
-        // Abort the whole action rather than silently changing the selected set.
+        // Validate the full selection before the native move; never silently skip layers.
         for (i = 0; i < selected.length; i++) {
             if (selected[i].locked) { locked++; }
             indices.push(selected[i].index);
+            start = Math.min(start, selected[i].inPoint);
+            end = Math.max(end, selected[i].outPoint);
         }
         if (locked) { throw new Error("Selection contains " + locked + " locked layer(s). Unlock them before pre-composing. No layers were moved."); }
-        indices.sort(function (a, b) { return a - b; });
-        var precomp = comp.layers.precompose(indices, name, true);
-        // precompose returns a CompItem; find its new layer by source identity.
-        for (i = 1; i <= comp.numLayers; i++) {
-            if (comp.layer(i).source === precomp) {
-                applyLabel(comp.layer(i), "precomp");
-                break;
-            }
+        // Round outward only when an audio/subframe edge falls between video frames.
+        var frame = comp.frameDuration;
+        start = Math.floor(start / frame + 0.0000001) * frame;
+        end = Math.ceil(end / frame - 0.0000001) * frame;
+        var duration = end - start;
+        if (!isFinite(duration) || duration < frame * 0.999999 || duration > 10800) { throw new Error("The selected layer span must fit a composition between one frame and 10800 seconds."); }
+        for (i = 0; i < selected.length; i++) {
+            var shifted = selected[i].startTime - start;
+            if (!isFinite(shifted) || shifted < -10800 || shifted > 10800) { throw new Error("The selected layer timing is outside After Effects' supported range. Shorten or reposition the layers first."); }
         }
+        indices.sort(function (a, b) { return a - b; });
+        // true is AE's Move all attributes option. The API has no duration checkbox.
+        var precomp = comp.layers.precompose(indices, name, true), root = null;
+        for (i = 1; i <= comp.numLayers; i++) { if (comp.layer(i).source === precomp) { root = comp.layer(i); break; } }
+        if (!root) { throw new Error("The new precomp layer could not be found. Use Edit > Undo to restore the original layers."); }
+        var original = {duration:precomp.duration, workStart:precomp.workAreaStart, workDuration:precomp.workAreaDuration, start:root.startTime, inPoint:root.inPoint, outPoint:root.outPoint};
+        var shiftedLayers = [], failedRestore = false;
+        try {
+            // Sliding startTime moves source timing AND its keyframes together, including
+            // masks/effects. Moving the outer layer back by the same span preserves the edit.
+            for (i = 1; i <= precomp.numLayers; i++) {
+                layer = precomp.layer(i);
+                shiftedLayers.push({layer:layer, start:layer.startTime});
+                layer.startTime = layer.startTime - start;
+            }
+            // Keep work-area ranges valid while either growing or shrinking the comp.
+            precomp.duration = Math.max(original.duration, duration);
+            precomp.workAreaStart = 0;
+            precomp.workAreaDuration = duration;
+            precomp.duration = duration;
+            root.inPoint = 0;
+            root.outPoint = duration;
+            root.startTime = start;
+            root.inPoint = start;
+            root.outPoint = end;
+        } catch (error) {
+            // A native precompose cannot be safely reversed by copying layers back.
+            // Restore the untrimmed precomp timing; native Undo restores the original stack.
+            try {
+                precomp.duration = Math.max(precomp.duration, original.duration);
+                precomp.workAreaStart = 0;
+                precomp.workAreaDuration = original.workDuration;
+                precomp.workAreaStart = original.workStart;
+                precomp.duration = original.duration;
+                root.startTime = original.start;
+                root.inPoint = original.inPoint;
+                root.outPoint = original.outPoint;
+            } catch (restoreError) { failedRestore = true; }
+            for (i = shiftedLayers.length - 1; i >= 0; i--) { try { shiftedLayers[i].layer.startTime = shiftedLayers[i].start; } catch (timingError) { failedRestore = true; } }
+            throw new Error("Layers were precomposed, but duration adjustment failed. " + (failedRestore ? "Timing could not be fully restored. " : "The untrimmed precomp timing was restored. ") + "Use Edit > Undo once to restore the original layers. " + error.toString());
+        }
+        applyLabel(root, "precomp");
         return precomp;
     });
 }

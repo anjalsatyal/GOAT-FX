@@ -164,7 +164,8 @@
     field(group, 'compDuration', config, null, 'Duration (seconds)');
     button(section, 'New Composition', function () { action('New Composition'); }, true);
     var selection = surface(parent, 'Selected layers'); field(selection, 'precompName', config, null, 'Pre-composition name');
-    var row = el('div', 'actions'); selection.appendChild(row); button(row, 'Pre-compose Selected Layers', function () { action('Pre-compose Selected Layers'); }); button(row, 'Set Work Area to Selection', function () { action('Set Work Area to Selection'); });
+    var row = el('div', 'actions'); selection.appendChild(row); button(row, 'Pre-compose Selected Layers', function () { action('Pre-compose Selected Layers'); }).title = 'Move all attributes into the new composition and fit its duration to the selected layers'; button(row, 'Set Work Area to Selection', function () { action('Set Work Area to Selection'); });
+    note(selection, 'Pre-compose moves all attributes and fits the new composition to the selected layers’ time span.');
   }
   function buildAnimate(parent) {
     heading(parent, 'Animate', 'Choose what to animate, pick a style, then apply.');

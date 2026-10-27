@@ -52,6 +52,10 @@ BokaChoda includes layer creation and labels, composition presets/pre-compose/wo
 
 In the CEP **Comps** workspace, choose **Format** (Reel / TikTok 9:16 or YouTube 16:9), **Resolution** (1080p or 4K), and **Frame rate** (24, 30, or 60 fps). Vertical dimensions are 1080×1920 or 2160×3840; horizontal dimensions are 1920×1080 or 3840×2160. Enter a name and duration, then click **New Composition**. Quick Actions uses these same choices.
 
+**Pre-compose Selected Layers** always moves all attributes and adjusts the new composition duration to the selected layers' full time span. The contents are shifted to the new comp's beginning and the outer precomp stays at the original timeline position. Subframe edges round outward to whole frames. Locked selections are rejected, and the whole action supports one-step Undo.
+
+To verify in AE: select two animated layers spanning **4–7 seconds** and **6–11 seconds**, then pre-compose. Expect a **7-second** precomp placed at **4–11 seconds** in the parent. Inside, the layers should span **0–3 seconds** and **2–7 seconds**, with animation still matching the original edit. Test one layer, 24/30/60 fps and Cmd+Z as well. Automated timing tests use a mock; native start-time/keyframe sliding and Undo require this check in AE.
+
 ## Manual After Effects checklist (Steps 2–3)
 
 1. Run `npm run build`, then `bash install-scriptui.sh`. Restart AE and open the panel from the Window menu. Dock it, resize it and switch among the Quick Actions, Layers, Comps, Animate and Presets tabs. Quick Actions opens by default.
