@@ -41,7 +41,7 @@
         if (command === "captionContext") { return bcCaptionContext(); }
         if (command === "captionSource") { return bcCaptionSource(); }
         if (command === "createCaptions") { return bcCreateCaptions(a.cues, a.anchor, a.style); }
-        if (command === "documentary") { return bcDocCreate(a.options, a.mode); }
+        if (command === "documentary") { return bcDocCreate(a.options, a.mode, a.startAt); }
         if (command === "documentaryRead") { return bcDocRead(); }
         if (command === "documentaryContext") { return bcDocContext(); }
         if (command === "documentaryOpen") { return bcDocOpen(); }

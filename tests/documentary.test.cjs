@@ -64,7 +64,7 @@ test('editable name and role updates move linked rows and resize backing express
  const e=host(true);assert(create(e,'lowerThird',{name:'Anjal',role:'Editor',location:'Kathmandu',style:'panel'}).ok);const comp=primary(e).source;
  const backing=comp.layer('Auto-fit panel'),size=backing.property('ADBE Root Vectors Group').property(1).property('ADBE Vectors Group').property('Bounds').property('ADBE Vector Rect Size');
  const before=e.evaluate(backing,size,3),role=comp.layer('Role'),beforeY=e.evaluate(role,role.property('ADBE Transform Group').property('ADBE Position'),3)[1];
- comp.layer('Name').property('ADBE Text Properties').property('ADBE Text Document').value.text='Anjal Shrestha — documentary researcher and independent video producer';
+ comp.layer('Name').property('ADBE Text Properties').property('ADBE Text Document').value.text='Anjal Shrestha — documentary researcher\rIndependent video producer';
  const after=e.evaluate(backing,size,3);assert(after[0]>before[0]);assert(after[1]>before[1]);assert(Math.abs(e.evaluate(role,role.property('ADBE Transform Group').property('ADBE Position'),3)[1]-beforeY)<1e-6,'Bottom anchoring should keep the role from being pushed offscreen');
 });
 test('long quotes and two-line roles fit across vertical, HD and 4K comps without touching existing layers',()=>{
@@ -125,4 +125,43 @@ test('font fallback is reported; punctuation and expression-like prefixes remain
 test('documentary timings fit 24/30/60fps comps, reject no comp and preserve failed update state',()=>{
  for(const fps of [24,30,60]){const e=host(true),c=e.project.activeItem;c.frameRate=fps;c.frameDuration=1/fps;const r=create(e,'statistic',{duration:.1,countDuration:.1});assert(r.ok,JSON.stringify(r));const meta=JSON.parse(primary(e).comment.split('\n')[1]);assert(Math.abs(meta.options.duration*fps-Math.round(meta.options.duration*fps))<1e-6);}
  const e=host();e.project.activeItem=null;assert.equal(create(e,'quote').ok,false);assert.equal(e.begins,e.ends);assert.equal(e.items.length,1);
+});
+
+test('automatic sizing scales evenly with resolution and gives portrait statistics a readable presence',()=>{
+ const sizes=[];
+ for(const [w,h] of [[540,960],[1080,1920],[2160,3840]]){
+  const e=host(true);e.project.activeItem.width=w;e.project.activeItem.height=h;
+  const r=create(e,'statistic',{end:'100'});assert(r.ok,JSON.stringify(r));
+  const c=primary(e).source,number=c.layer('Number'),doc=number.property('ADBE Text Properties').property('ADBE Text Document').value;
+  sizes.push(doc.fontSize);assert(doc.fontSize>w*.2,'Short statistics should have a substantial automatic size');
+  const p=e.evaluate(number,number.property('ADBE Transform Group').property('ADBE Position'),3);
+  assert(p[0]>=w*.06);assert(p[1]>=h*.06);assert(p[0]+number.sourceRectAtTime(3,false).width<=w*.94);
+ }
+ assert.equal(sizes[1],sizes[0]*2);assert.equal(sizes[2],sizes[1]*2);
+});
+test('text fit never measures empty paragraph boxes, including inherited tall-box defaults',()=>{
+ for(const kind of kinds){
+  const e=host(true),add=e.project.items.addComp;e.project.activeItem.width=1080;e.project.activeItem.height=1920;
+  e.project.items.addComp=(...args)=>{const c=add(...args);c.layers.addBoxText=()=>{throw Error('Paragraph box bounds include the full empty height');};return c;};
+  const r=create(e,kind,{style:'panel'});assert(r.ok,kind+': '+JSON.stringify(r));
+  for(const l of primary(e).source._layers)assert(!l.boxSize,'Generated text must use measured glyphs');
+ }
+});
+test('evidence auto-wraps without losing spaces, selected phrase characters or row spacing',()=>{
+ const e=host(true),root=e.project.activeItem;root.width=1080;root.height=1920;
+ const text='This is the evidence that matters. Make the key detail clear, with enough context to understand the result.';
+ const r=create(e,'highlight',{text,phrase:'the key detail clear',style:'panel'});assert(r.ok,JSON.stringify(r));
+ const c=primary(e).source,layers=c._layers.filter(l=>/^Evidence \d+\.\d+$/.test(l.name)).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+ const value=l=>l.property('ADBE Text Properties').property('ADBE Text Document').value.text;
+ assert.equal(layers.map(value).join(''),text);
+ assert(layers.some(l=>l.name.startsWith('Evidence 2.')),'Long evidence should wrap automatically');
+ const highlighted=c._layers.filter(l=>l.name.startsWith('Phrase highlight ')).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})).map(l=>{const p=l.property('ADBE Root Vectors Group').property(1).property('ADBE Vectors Group').property('Bounds').property('ADBE Vector Rect Size');const names=JSON.parse(/var names=(\[[^;]*\])/.exec(p.expression)[1]);return names.map(n=>value(c.layer(n))).join('');}).join('');
+ assert.equal(highlighted,'the key detail clear');
+ for(const l of layers){const p=e.evaluate(l,l.property('ADBE Transform Group').property('ADBE Position'),3),b=l.sourceRectAtTime(3,false);assert(p[0]>=root.width*.06);assert(p[0]+b.width<=root.width*.94);assert(p[1]+b.height<=root.height*.94);}
+ assert(!c._layers.some(l=>l.name==='Evidence measurement'));
+});
+test('wrapping preserves explicit lines and handles long unbroken tokens',()=>{
+ const text='Leading  spaces and averylongunbrokenword\n\nlast line';
+ const lines=data.wrapLines(text,12,s=>s.length);
+ assert.equal(lines.join(''),text.replace(/\n/g,''));assert(lines.includes(''));assert(lines.every(l=>l.length<=12));
 });

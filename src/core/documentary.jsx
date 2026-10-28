@@ -12,7 +12,7 @@ function bcDocSelected() {
     return {comp: comp, layer: layer, meta: meta};
 }
 function bcDocRead() { var selected = bcDocSelected(); return {options: selected.meta.options, message: "Stored setup loaded. Update replaces this generated precomp; manual source edits are not read back into the form."}; }
-function bcDocContext() { var comp = getActiveComp(); return {width: comp.width, height: comp.height, fps: comp.frameRate, name: comp.name}; }
+function bcDocContext() { var comp = getActiveComp(); return {width: comp.width, height: comp.height, fps: comp.frameRate, name: comp.name, time:comp.time, duration:comp.duration}; }
 function bcDocOpen() { var selected = bcDocSelected(); selected.layer.source.openInViewer(); return {message: "Layout opened. Edit its text layers; linked backing shapes and stacked positions follow their text bounds."}; }
 function bcDocBounds(name) { return 'thisComp.layer(' + bcDocString(name) + ').sourceRectAtTime(time,false)'; }
 function bcDocX(ctx, name, extra) {
@@ -27,7 +27,7 @@ function bcDocMotion(layer, ctx, x, y, delay) {
     var expression = 'var x=' + x + ',y=' + y + ';var a=Math.max(0,Math.min(1,(time-' + start + ')/' + d + '));a=a*a*(3-2*a);var z=Math.max(0,Math.min(1,(time-' + (o.onScreen - d) + ')/' + d + '));z=z*z*(3-2*z);y+=(1-a)*' + entry + '+z*' + (o.motion === "tracking" ? 0 : o.travel) + ';value.length>2?[x,y,0]:[x,y];';
     tasExpression(transform.property("ADBE Position"), expression, ctx);
 }
-function bcDocFit(layer, maxWidth, maxHeight) {
+function bcDocFit(layer, maxWidth, maxHeight, wrapText) {
     var source = tasSource(layer), doc = source.value, tries = 0, b;
     while (tries++ < 12) {
         b = layer.sourceRectAtTime(0, false);
@@ -37,25 +37,70 @@ function bcDocFit(layer, maxWidth, maxHeight) {
         doc.leading = doc.fontSize * 1.22;
         if (doc.fontSize < 14) { throw new Error("This text would become too small to read. Add line breaks, shorten it, or increase the layout width."); }
         source.setValue(doc);
+        if (wrapText !== undefined) { doc.text = bcDocWrap(layer, wrapText, maxWidth).join("\r"); source.setValue(doc); }
     }
     throw new Error("The text could not fit safely. Shorten it or add line breaks.");
 }
+function bcDocWrap(layer, text, width) {
+    var source = tasSource(layer), doc = source.value;
+    return BokaDocData.wrapLines(text, width, function (candidate) {
+        doc.text = candidate; source.setValue(doc);
+        return layer.sourceRectAtTime(0, false).width;
+    });
+}
 function bcDocText(ctx, name, text, size, y, delay, point) {
     size = Math.max(14, size);
-    var layer = point ? ctx.comp.layers.addText(String(text).replace(/\n/g, "\r")) : ctx.comp.layers.addBoxText([ctx.width, ctx.comp.height * 0.72], String(text).replace(/\n/g, "\r"));
+    // Point fragments and short statistic captions use glyph alignment.
+    point = point || name === "Label" || (name === "Source" && ctx.o.kind === "statistic");
+    // Measure actual point-text glyphs. Paragraph sourceRect can include the empty box.
+    var layer = ctx.comp.layers.addText(String(text).replace(/\n/g, "\r"));
     layer.name = name; applyLabel(layer, "text");
-    var source = tasSource(layer), doc = source.value;
-    doc.fontSize = size; doc.justification = ctx.o.kind === "highlight" || ctx.o.placement === "left" ? ParagraphJustification.LEFT_JUSTIFY : ctx.o.placement === "right" ? ParagraphJustification.RIGHT_JUSTIFY : ParagraphJustification.CENTER_JUSTIFY; doc.applyFill = true; doc.fillColor = bcDocColor(ctx.o.color); doc.applyStroke = false;
+    var source = tasSource(layer), doc = source.value, currentFont = doc.font;
+    if (typeof doc.resetCharStyle === "function") { doc.resetCharStyle(); }
+    if (typeof doc.resetParagraphStyle === "function") { doc.resetParagraphStyle(); }
+    doc.font = currentFont;
+    doc.horizontalScale = 100; doc.verticalScale = 100; doc.tracking = 0; doc.baselineShift = 0; doc.tsume = 0;
+    doc.startIndent = 0; doc.endIndent = 0; doc.firstLineIndent = 0; doc.spaceBefore = 0; doc.spaceAfter = 0;
+    doc.fontSize = size; doc.justification = point || ctx.o.kind === "highlight" || ctx.o.placement === "left" ? ParagraphJustification.LEFT_JUSTIFY : ctx.o.placement === "right" ? ParagraphJustification.RIGHT_JUSTIFY : ParagraphJustification.CENTER_JUSTIFY; doc.applyFill = true; doc.fillColor = bcDocColor(ctx.o.color); doc.applyStroke = false;
     try { doc.fauxBold = name === "Name" || name === "Number" || name === "Date" || name === "Next date"; } catch (weightError) {}
     doc.autoLeading = false; doc.leading = size * 1.22;
     if (ctx.o.font) { try { doc.font = ctx.o.font; if (doc.font !== ctx.o.font) { ctx.fontFallback = true; } } catch (fontError) { ctx.fontFallback = true; } }
     source.setValue(doc);
-    bcDocFit(layer, ctx.width, ctx.comp.height * (name === "Quote" ? 0.43 : 0.42));
+    var wrap = !point || name === "Label" || name === "Source";
+    if (wrap) {
+        var wrapped = bcDocWrap(layer, text, ctx.width);
+        doc.text = wrapped.join("\r"); source.setValue(doc);
+    }
+    bcDocFit(layer, ctx.width, ctx.comp.height * (name === "Quote" ? 0.43 : 0.42), wrap ? text : undefined);
     tasExpression(layer.property("ADBE Transform Group").property("ADBE Anchor Point"), 'var b=sourceRectAtTime(time,false);value.length>2?[b.left,b.top,0]:[b.left,b.top];', ctx);
     bcDocMotion(layer, ctx, bcDocX(ctx, name), y, delay);
     layer.inPoint = 0; layer.outPoint = ctx.o.onScreen;
     if (/^(Quote|Name|Date|Next date)$/.test(name)) { if (ctx.o.motion === "peek") { bcDocPeek(ctx, layer, delay || 0); } bcDocTracking(ctx, layer, delay || 0); }
     return layer;
+}
+function bcDocEvidenceLines(ctx, size) {
+    var original = BokaDocData.highlightLines(ctx.o.text, ctx.o.phrase, ctx.o.occurrence), result = [], row, i, j;
+    var measure = bcDocText(ctx, "Evidence measurement", "|", size, "0", 0, true);
+    try {
+        for (row = 0; row < original.length; row++) {
+            var text = "", marks = [], offset = 0;
+            for (i = 0; i < original[row].length; i++) {
+                var part = original[row][i]; text += part.text;
+                for (j = 0; j < part.text.length; j++) { marks.push(part.marked); }
+            }
+            var wrapped = bcDocWrap(measure, text, ctx.width);
+            for (i = 0; i < wrapped.length; i++) {
+                var parts = [];
+                for (j = 0; j < wrapped[i].length; j++) {
+                    var marked = marks[offset++];
+                    if (!parts.length || parts[parts.length - 1].marked !== marked) { parts.push({text: "", marked: marked}); }
+                    parts[parts.length - 1].text += wrapped[i].charAt(j);
+                }
+                result.push(parts);
+            }
+        }
+    } finally { measure.remove(); }
+    return result;
 }
 function bcDocPeek(ctx, layer, delay) {
     var bounds = layer.sourceRectAtTime(0, false), mask = tasMask({layer: layer}, "Documentary reveal window", tasRect({left: bounds.left - 2, top: bounds.top - 2, width: bounds.width + 4, height: bounds.height + 4}), 0);
@@ -111,18 +156,22 @@ function bcDocBacking(ctx, names) {
 }
 function bcDocMeasurement(ctx, name) {
     // Guard glyphs make trailing spaces measurable. Copy native text style at runtime.
-    var labels = ["Measure / " + name, "Guard / " + name], i;
+    var labels = ["Measure / " + name, "Guard / " + name, "Leading / " + name], i;
     for (i = 0; i < labels.length; i++) {
         var helper = ctx.comp.layers.addText("|"); helper.name = labels[i]; helper.guideLayer = true; helper.shy = true;
         helper.property("ADBE Transform Group").property("ADBE Opacity").setValue(0);
         tasSetValue(helper.property("ADBE Transform Group").property("ADBE Position"), [0, 0, 0]);
-        tasExpression(tasSource(helper), 'var s=thisComp.layer(' + bcDocString(name) + ').text.sourceText;s.getStyleAt(0,time).setText(' + (i === 0 ? 's.toString()+"|"' : '"|"') + ');', ctx);
+        tasExpression(tasSource(helper), 'var s=thisComp.layer(' + bcDocString(name) + ').text.sourceText;s.getStyleAt(0,time).setText(' + (i === 0 ? 's.toString()+"|"' : i === 1 ? '"|"' : '(s.toString().match(/^[ \\t]+/)||[""])[0]+"|"') + ');', ctx);
         helper.inPoint = 0; helper.outPoint = ctx.o.onScreen;
     }
 }
 function bcDocAdvance(name) {
     var measured = bcDocBounds("Measure / " + name), guard = bcDocBounds("Guard / " + name);
     return 'Math.max(0,(' + measured + '.left+' + measured + '.width)-(' + guard + '.left+' + guard + '.width))';
+}
+function bcDocLeading(name) {
+    var leading = bcDocBounds("Leading / " + name), guard = bcDocBounds("Guard / " + name);
+    return 'Math.max(0,(' + leading + '.left+' + leading + '.width)-(' + guard + '.left+' + guard + '.width))';
 }
 function bcDocEmphasis(ctx, layer, fullText, phrase) {
     if (!phrase) { return; }
@@ -187,10 +236,10 @@ function bcDocBuild(ctx) {
             names.push("Next date"); names.push("Next event");
         }
     } else if (o.kind === "highlight") {
-        var lines = BokaDocData.highlightLines(o.text, o.phrase, o.occurrence), row, i, lineHeads = [];
+        var lines = bcDocEvidenceLines(ctx, size * 0.72), row, i, lineHeads = [];
         for (row = 0; row < lines.length; row++) {
             var preceding = [], rowNames = [], rowY = String(y), head;
-            for (head = 0; head < lineHeads.length; head++) { rowY += lineHeads[head] ? '+' + bcDocBounds(lineHeads[head]) + '.height+' + gap * 0.5 : '+' + size; }
+            for (head = 0; head < lineHeads.length; head++) { rowY += '+' + lineHeads[head] + '+' + gap * 0.5; }
             for (i = 0; i < lines[row].length; i++) {
                 var part = lines[row][i]; if (!part.text.length) { continue; }
                 var name = "Evidence " + (row + 1) + "." + (i + 1);
@@ -201,13 +250,20 @@ function bcDocBuild(ctx) {
                 bcDocMotion(layer, ctx, left, rowY, 0); preceding.push(name);
                 if (part.marked) { bcDocRect(ctx, "Phrase highlight " + (row + 1), [name], o.highlight, 0); }
             }
-            // A line is kept as explicit editable fragments. Reapply to reflow or retarget.
+            // Fit fragments together to avoid font-metric/kerning differences between runs.
             var width = 0; for (i = 0; i < rowNames.length; i++) { width += ctx.comp.layer(rowNames[i]).sourceRectAtTime(0, false).width; }
-            if (width > ctx.width) { throw new Error("Evidence line " + (row + 1) + " is too wide. Add a line break or reduce font size."); }
+            if (width > ctx.width) {
+                for (i = 0; i < rowNames.length; i++) {
+                    var rowSource = tasSource(ctx.comp.layer(rowNames[i])), rowDoc = rowSource.value;
+                    rowDoc.fontSize *= ctx.width / width * 0.99; rowDoc.leading = rowDoc.fontSize * 1.22; rowSource.setValue(rowDoc);
+                }
+            }
             var rowWidth = '0'; for (i = 0; i < rowNames.length; i++) { rowWidth += '+' + bcDocAdvance(rowNames[i]); }
             var rowLeft = o.placement === "right" ? ctx.comp.width * 0.93 + '-(' + rowWidth + ')' : o.placement === "center" ? '(' + ctx.comp.width + '-(' + rowWidth + '))/2' : String(ctx.comp.width * 0.07);
-            for (i = 0; i < rowNames.length; i++) { bcDocMotion(ctx.comp.layer(rowNames[i]), ctx, rowLeft + '+' + bcDocBounds(rowNames[i]) + '.left', rowY, 0); rowLeft += '+' + bcDocAdvance(rowNames[i]); }
-            lineHeads.push(rowNames.length ? rowNames[0] : null);
+            for (i = 0; i < rowNames.length; i++) { bcDocMotion(ctx.comp.layer(rowNames[i]), ctx, rowLeft + '+' + bcDocLeading(rowNames[i]), rowY, 0); rowLeft += '+' + bcDocAdvance(rowNames[i]); }
+            var rowHeight = 'Math.max(0';
+            for (i = 0; i < rowNames.length; i++) { rowHeight += ',' + bcDocBounds(rowNames[i]) + '.height'; }
+            lineHeads.push(rowNames.length ? rowHeight + ')' : String(size));
         }
     }
     bcDocBacking(ctx, names);
@@ -230,7 +286,7 @@ function bcDocBuild(ctx) {
     }
     if (!fits) { throw new Error("This layout cannot fit at a readable size. Shorten the text or use fewer lines."); }
 }
-function bcDocCreate(input, mode) {
+function bcDocCreate(input, mode, startAt) {
     return runAction(mode === "update" ? "Update Documentary Layout" : "Create Documentary Layout", function () {
         var comp = getActiveComp(), existing = null, previous = null;
         if (mode !== "new" && mode !== "update") { throw new Error("Choose Create new or Update selected."); }
@@ -238,11 +294,12 @@ function bcDocCreate(input, mode) {
             existing = bcDocSelected().layer;
             if (existing.timeRemapEnabled || Math.abs(existing.stretch - 100) > 0.000001 || Math.abs(existing.inPoint - existing.startTime) > 0.000001) { throw new Error("Update needs the generated layout at 100% speed with its in-point at its start time. Restore its trim or create a new layout."); }
         }
-        var o = BokaDocData.validate(input), frame = comp.frameDuration;
-        o.duration = Math.max(Math.ceil(0.1 / frame) * frame, Math.round(o.duration / frame) * frame); o.countDuration = Math.max(Math.ceil(0.1 / frame) * frame, Math.round(o.countDuration / frame) * frame); o.onScreen = Math.round(o.onScreen / frame) * frame;
-        o = BokaDocData.validate(o);
-        var start = existing ? existing.startTime : Math.round(comp.time / frame) * frame;
-        if (start < 0 || start + o.onScreen > comp.duration + 0.000001) { throw new Error("The layout must fit in the active composition. Move the playhead earlier or reduce on-screen time."); }
+        var requested = BokaDocData.validate(input), frame = comp.frameDuration;
+        if (startAt && startAt !== "compStart") { throw new Error("Choose a valid layout start position."); }
+        var start = existing ? existing.startTime : startAt === "compStart" ? 0 : Math.round(comp.time / frame) * frame;
+        if (start < 0 || start >= comp.duration) { throw new Error("The playhead is outside the composition. Create at composition start or move the playhead earlier."); }
+        var o = BokaDocData.fitTiming(requested, comp.frameRate, comp.duration - start);
+        var adjusted = o.onScreen < requested.onScreen - frame * 0.51 || o.duration < requested.duration - frame * 0.51 || o.countDuration < requested.countDuration - frame * 0.51;
         var signature = JSON.stringify(o) + "|" + comp.id + "|" + start;
         if (mode === "new" && bcDocLastCreate && bcDocLastCreate.signature === signature) {
             var alive = false; try { alive = bcDocLastCreate.layer.containingComp === comp; } catch (deletedError) {}
@@ -251,7 +308,7 @@ function bcDocCreate(input, mode) {
         var source = null, master = null, id = String(new Date().getTime()) + "-" + Math.floor(Math.random() * 1000000), ctx;
         try {
             source = app.project.items.addComp("BokaChoda Documentary / " + o.kind, comp.width, comp.height, comp.pixelAspect, o.onScreen, comp.frameRate); source.comment = BC_DOC_MARKER + " " + id;
-            ctx = {comp: source, o: o, width: comp.width * o.width / 100, size: o.fontSize || Math.max(22, Math.min(180, comp.width * 0.045)), fontFallback: false};
+            ctx = {comp: source, o: o, width: comp.width * o.width / 100, size: o.fontSize || BokaDocData.autoSize(comp.width, comp.height, o.kind), fontFallback: false};
             bcDocBuild(ctx);
             if (existing) {
                 previous = {source: existing.source, comment: existing.comment, outPoint: existing.outPoint, name: existing.name}; master = existing;
@@ -261,7 +318,7 @@ function bcDocCreate(input, mode) {
             master.comment = BC_DOC_MARKER + "\n" + JSON.stringify({id: id, options: o});
             if (previous && previous.source.usedIn && previous.source.usedIn.length === 0) { try { previous.source.remove(); } catch (cleanupError) { /* Keep a recoverable old source if AE prevents deletion. */ } }
             if (mode === "new") { bcDocLastCreate = {signature: signature, layer: master}; }
-            return {message: (existing ? "Updated selected" : "Created") + " editable documentary layout. Open its precomp to edit text. Undo once to restore." + (ctx.fontFallback ? " Requested font was unavailable; AE used its current font." : ""), name: master.name};
+            return {message: (existing ? "Updated selected" : "Created") + " editable documentary layout. Open its precomp to edit text. Undo once to restore." + (adjusted ? " Auto-fit to " + o.onScreen.toFixed(2) + "s; motion was shortened where needed and a readable hold preserved." : "") + (ctx.fontFallback ? " Requested font was unavailable; AE used its current font." : ""), name: master.name, options:o, start:start, timingAdjusted:adjusted};
         } catch (error) {
             if (previous && master) { try { master.replaceSource(previous.source, false); master.comment = previous.comment; master.outPoint = previous.outPoint; master.name = previous.name; } catch (restoreError) { /* Undo is the recovery path if AE prevents restoration. */ } }
             else if (master) { try { master.remove(); } catch (masterError) {} }

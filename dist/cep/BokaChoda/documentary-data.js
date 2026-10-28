@@ -49,6 +49,29 @@ var BokaDocData = (function () {
         }
         return result;
     }
+    // Automatic typography is proportional to the short edge; doubling resolution doubles it.
+    function autoSize(width, height, kind) {
+        return Math.min(width, height) * (kind === "statistic" ? 0.16 : 0.105);
+    }
+    // Preserve every original character so evidence phrase ranges survive inserted wraps.
+    function wrapLines(text, width, measure) {
+        var input = String(text).replace(/\r\n?/g, "\n").split("\n"), result = [], i, j, k;
+        for (i = 0; i < input.length; i++) {
+            var tokens = input[i].match(/[^ \t]+[ \t]*|[ \t]+/g) || [], line = "";
+            for (j = 0; j < tokens.length; j++) {
+                var token = tokens[j];
+                if (line && measure(line + token) > width) { result.push(line); line = ""; }
+                if (measure(token) > width) {
+                    for (k = 0; k < token.length; k++) {
+                        if (line && measure(line + token.charAt(k)) > width) { result.push(line); line = ""; }
+                        line += token.charAt(k);
+                    }
+                } else { line += token; }
+            }
+            result.push(line);
+        }
+        return result;
+    }
     function validate(input) {
         var o = defaults(input && input.kind), key;
         for (key in o) { if (o.hasOwnProperty(key) && input && input[key] !== undefined) { o[key] = input[key]; } }
@@ -70,6 +93,26 @@ var BokaDocData = (function () {
         if (o.kind === "date" && (!/\S/.test(o.date) || !/\S/.test(o.event))) { throw new Error("Enter a date and event description."); }
         o.marker = !!o.marker; return o;
     }
-    return {defaults: defaults, format: format, matches: matches, highlightLines: highlightLines, validate: validate};
+    function fitTiming(input, fps, available) {
+        var o = validate(input), frame = 1 / fps, minimum = Math.ceil(0.1 * fps - 0.0000001);
+        var d = Math.max(minimum, Math.round(o.duration * fps)), c = Math.max(minimum, Math.round(o.countDuration * fps));
+        var requested = Math.round(o.onScreen * fps), n = Math.min(requested, Math.floor(available * fps + 0.0000001));
+        function needed(a, b) {
+            var count = Math.max(Math.ceil(2 * fps), 3 * a + Math.ceil(0.8 * fps));
+            if (o.kind === "statistic") { count = Math.max(count, 2 * a + b + Math.ceil(0.8 * fps)); }
+            if (o.kind === "date" && o.nextDate) { count = Math.max(count, 4 * a + Math.ceil(1.6 * fps)); }
+            return count;
+        }
+        var least = needed(minimum, minimum);
+        if (!isFinite(available) || n < least) { throw new Error("Only " + Math.max(0, available).toFixed(2) + "s remain. This layout needs at least " + (least * frame).toFixed(2) + "s. Move the playhead earlier, create at composition start, or lengthen the composition."); }
+        if (needed(d, c) > n) {
+            var low = 0, high = 1, mid, a, b;
+            for (var i = 0; i < 24; i++) { mid = (low + high) / 2; a = Math.max(minimum, Math.floor(d * mid)); b = Math.max(minimum, Math.floor(c * mid)); if (needed(a, b) <= n) { low = mid; } else { high = mid; } }
+            d = Math.max(minimum, Math.floor(d * low)); c = Math.max(minimum, Math.floor(c * low));
+        }
+        o.duration = d * frame; o.countDuration = c * frame; o.onScreen = n * frame;
+        return validate(o);
+    }
+    return {defaults: defaults, format: format, matches: matches, highlightLines: highlightLines, validate: validate, fitTiming: fitTiming, autoSize: autoSize, wrapLines: wrapLines};
 }());
 if (typeof module !== "undefined" && module.exports) { module.exports = BokaDocData; }
