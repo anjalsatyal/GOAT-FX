@@ -4,7 +4,7 @@
   var basic = null, scrub = null, pausedProgress = 1;
   var presetSection = 'text';
   var query = '', category = 'All', filter = 'All';
-  var config = {text: 'Hello world', compName: 'New Comp', compDuration: 10, animateMode: 'layers', motion: 'Fade In', compFormat: 'youtube', compResolution: '1080', compFrameRate: '24', precompName: 'Pre-comp', duration: 0.5, startAt: 'inPoint', direction: 'left'};
+  var config = {text: 'Hello world', compName: 'VIDEO', compDuration: 40, animateMode: 'layers', motion: 'Fade In', compFormat: 'vertical', compResolution: '1080', compFrameRate: '30', precompName: 'Pre-comp', duration: 0.5, startAt: 'inPoint', direction: 'left'};
   var labels = {duration:'Duration', units:'Units', phase:'Animation', mode:'Segmentation', direction:'Direction', easing:'Easing', stagger:'Stagger (seconds)', startOffset:'Start offset (seconds)', endOffset:'End offset (seconds)', intensity:'Intensity (%)', seed:'Random seed', motionBlur:'Motion blur', target:'Target', duplicate:'Apply to a duplicate', replace:'Replace touched expressions', newComp:'Create comp if needed', font:'Font (PostScript name)', fontSize:'Font size', bold:'Faux bold', fill:'Fill', stroke:'Stroke', strokeWidth:'Stroke width', tracking:'Tracking', leading:'Leading (0 = auto)', alignment:'Alignment', anchor:'Anchor', box:'Wrap in text box', boxWidth:'Box width', boxHeight:'Box height', distance:'Distance / spread', angle:'Rotation (degrees)', frequency:'Frequency (Hz)', overshoot:'Overshoot (%)', damping:'Damping', depth:'Depth', axis:'Rotation axis', sections:'Section count', trackingFrom:'Tracking start', trackingTo:'Tracking end', softness:'Edge softness', contrast:'Mask contrast', beamWidth:'Highlight width', blur:'Blur amount', cursor:'Blinking cursor', softReveal:'Soft opacity reveal', alphabet:'Scramble alphabet', stepped:'Stepped motion', continuous:'Continuous treatment', rgb:'RGB text echoes', glow:'Glow intensity', outline:'Outline treatment', grid:'Grid reveal', density:'Grid / edge density', highlight:'Highlight pass', colorA:'Color 1', colorB:'Color 2', colorC:'Color 3', colorD:'Color 4', speed:'Speed (px/sec)', spacing:'Copy spacing', repetitions:'Minimum copies', seamless:'Seamless loop'};
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var node = document.createElement(tag); if (cls) { node.className = cls; } if (text !== undefined) { node.textContent = text; } return node; }
@@ -162,7 +162,8 @@
     field(group, 'compResolution', config, [{label:'1080p',value:'1080'},{label:'4K',value:'4k'}], 'Resolution');
     field(group, 'compFrameRate', config, [{label:'24 fps',value:'24'},{label:'30 fps',value:'30'},{label:'60 fps',value:'60'}], 'Frame rate');
     field(group, 'compDuration', config, null, 'Duration (seconds)');
-    button(section, 'New Composition', function () { action('New Composition'); }, true);
+    var actions = el('div', 'comp-create-actions'); section.appendChild(actions);
+    button(actions, 'New Composition', function () { action('New Composition'); }, true);
     var selection = surface(parent, 'Selected layers'); field(selection, 'precompName', config, null, 'Pre-composition name');
     var row = el('div', 'actions'); selection.appendChild(row); button(row, 'Pre-compose Selected Layers', function () { action('Pre-compose Selected Layers'); }).title = 'Move all attributes into the new composition and fit its duration to the selected layers'; button(row, 'Set Work Area to Selection', function () { action('Set Work Area to Selection'); });
     note(selection, 'Pre-compose moves all attributes and fits the new composition to the selected layers’ time span.');
@@ -286,7 +287,8 @@
     try {
       var reply = await BokaBridge.call('init'); if (!reply.ok) { throw new Error(reply.error || 'Could not initialize host'); }
       data = reply.value; options = data.options; selectedId = options.preset;
-      Object.assign(config, {compName:data.compName,compDuration:data.compDuration,duration:data.keyframeDuration});
+      // Start each panel session with the chosen composition defaults.
+      config.duration = data.keyframeDuration;
       $('connection').textContent = data.status;
       ['Quick Actions','Layers','Comps','Animate','Presets','Documentary','Captions'].forEach(function (name) { button($('navigation'), name, function () { navigate(name); }); });
       BokaPreview.bind(function () { return {options:previewOptions(),fps:data.fps,main:$('live-canvas'),sample:$('sample').value,timeline:$('progress'),scrub:scrub,progress:pausedProgress,cardOptions:cardOptions}; });

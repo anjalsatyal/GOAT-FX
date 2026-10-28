@@ -61,6 +61,7 @@ h3 { margin: 0 0 13px; color: #e1e1e8; font-size: 12px; font-weight: 600; letter
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: #bdbdc6; font-size: 11px; }
 .field input, .field select, .field textarea { color: var(--text); font-size: 12px; }
 .check { display: flex; align-items: center; gap: 8px; margin: 10px 0; color: #c2c2cb; font-size: 11px; }
+.comp-create-actions { display: flex; margin-top: 16px; }
 .actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
 .actions > * { flex: 1 1 100px; }
 details { margin-top: 12px; padding-top: 10px; border-top: 1px solid #ffffff0b; }
