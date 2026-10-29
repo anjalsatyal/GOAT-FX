@@ -111,7 +111,7 @@ test('adding an edge preserves existing mask keys and unrelated layer animation'
  assert.equal(position.numKeys,1);assert.deepEqual(position.keyValue(1),[10,20,0]);
 });
 test('complement preflight rejects overlaps, repeated edges and different presets without changing keys',()=>{
- for(const scenario of ['overlap','repeat','different','locked-helper']) {
+ for(const scenario of ['overlap','different','locked-helper']) {
   const e=host(),comp=e.project.activeItem,layer=comp.layers.addText('Safe');
   const o=Object.assign(e.call('init').value.defaults,{preset:scenario==='locked-helper'?'glitch':'split',duration:1});
   assert(e.call('studio',{options:o,kind:'apply',edgeTiming:'in'}).ok);
@@ -146,4 +146,32 @@ test('a failure adding the second edge rolls back only the new keys across selec
  p.setValueAtTime=(t,v)=>{if(++writes===2)throw Error('Injected second-edge failure');setter(t,v);};
  assert.equal(e.call('studio',{options:o,kind:'apply',edgeTiming:'out'}).ok,false);
  for(const layer of [first,second])assert.deepEqual(layer.property('ADBE Effect Parade').property('BokaChoda Text / Progress').property(1).keys.map(k=>k.value),[0,100]);
+});
+
+
+test('legacy edges are identified by position despite native numeric rounding or boxed values',()=>{
+ for(const firstEdge of ['in','out'])for(const representation of ['rounded','boxed','reversed']) {
+  const e=host(),layer=e.project.activeItem.layers.addText('Legacy edge'),o=Object.assign(e.call('init').value.defaults,{preset:'split'});
+  assert(e.call('studio',{options:o,kind:'apply',edgeTiming:firstEdge}).ok);
+  layer.comment=layer.comment.replace(/\[BokaChoda Text Edges (in|out|both)\]\n/,'');
+  const progress=layer.property('ADBE Effect Parade').property('BokaChoda Text / Progress').property(1);
+  const original=progress.keyValue.bind(progress);
+  progress.keyValue=i=>representation==='boxed'?new Number(original(i)):representation==='rounded'?original(i)+1e-8:100-original(i);
+  const reply=e.call('studio',{options:o,kind:'apply',edgeTiming:firstEdge==='in'?'out':'in'});
+  assert(reply.ok,firstEdge+' '+representation+': '+JSON.stringify(reply));
+  assert.equal(progress.numKeys,4);assert(layer.comment.includes('[BokaChoda Text Edges both]'));
+ }
+});
+test('repeated edge clicks are harmless before and after adding the other edge',()=>{
+ for(const initial of ['in','out','both']) {
+  const e=host(),layer=e.project.activeItem.layers.addText('Repeat'),o=Object.assign(e.call('init').value.defaults,{preset:'split'});
+  const apply=edgeTiming=>e.call('studio',{options:o,kind:'apply',edgeTiming});
+  assert(apply(initial).ok);
+  const progress=layer.property('ADBE Effect Parade').property('BokaChoda Text / Progress').property(1),before=JSON.stringify(progress.keys);
+  assert(apply(initial).ok);assert.equal(JSON.stringify(progress.keys),before);
+  assert(apply(initial==='in'?'out':'in').ok);assert.equal(progress.numKeys,4);
+  const both=JSON.stringify(progress.keys);
+  for(const edge of ['in','out','both']){assert(apply(edge).ok);assert.equal(JSON.stringify(progress.keys),both);}
+  assert.equal(layer.property('ADBE Effect Parade').numProperties,2);
+ }
 });

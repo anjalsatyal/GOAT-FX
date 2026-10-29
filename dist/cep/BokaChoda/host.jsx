@@ -1344,6 +1344,9 @@ function tasLayerEdgeOptions(layer, options, edge) {
     return o;
 }
 // Extend the existing system instead of adding conflicting controls/animators.
+function tasRememberEdges(layer, edges) {
+    layer.comment = "[BokaChoda Text Edges " + edges + "]\n" + layer.comment.replace(/\[BokaChoda Text Edges (in|out|both)\]\r?\n?/g, "");
+}
 function tasComplementEdge(layer, o, edge) {
     if (layer.comment.indexOf(TAS_MARKER) < 0) { return null; }
     if (layer.comment.indexOf(TAS_MARKER + " auxiliary") >= 0) { throw new Error("Select the original animated text, not its generated helper layer."); }
@@ -1351,13 +1354,28 @@ function tasComplementEdge(layer, o, edge) {
     if (!tasContains(lines, TAS_MARKER + " " + o.preset)) { throw new Error("Choose the same preset as this layer to add its missing In or Out edge. Undo before replacing its style."); }
     var effect = tasEffects(layer).property(TAS_PREFIX + "Progress");
     var progress = effect ? effect.property(1) : null;
-    if (!progress || progress.expression || progress.numKeys !== 2) { throw new Error("This layer already has both edges or custom timing. Undo before replacing its animation."); }
-    var incoming = progress.keyValue(1) === 0 && progress.keyValue(2) === 100;
-    var outgoing = progress.keyValue(1) === 100 && progress.keyValue(2) === 0;
-    if ((!incoming && !outgoing) || (incoming && edge === "in") || (outgoing && edge === "out")) { throw new Error("That animation edge is already applied. Choose the missing In or Out edge."); }
+    if (!progress || progress.expression) { throw new Error("The preset's Progress control is missing or has a custom expression. Restore it before adding an edge."); }
+    var remembered = /\[BokaChoda Text Edges (in|out|both)\]/.exec(layer.comment);
+    var tolerance = Math.max(0.000001, layer.containingComp.frameDuration / 2);
+    if (progress.numKeys === 4 && ((remembered && remembered[1] === "both") ||
+        (Math.abs(progress.keyTime(1) - layer.inPoint) < tolerance && Math.abs(progress.keyTime(4) - layer.outPoint) < tolerance))) { return []; }
+    if (progress.numKeys !== 2) { throw new Error("This preset has custom timing. Restore its original edge keys before adding an edge."); }
+    var oldStart = progress.keyTime(1), oldEnd = progress.keyTime(2);
+    var atStart = Math.abs(oldStart - layer.inPoint) < tolerance;
+    var atEnd = Math.abs(oldEnd - layer.outPoint) < tolerance;
+    var existing = remembered ? remembered[1] : "";
+    // Older installations have no edge metadata. Prefer actual placement over
+    // exact native numeric values (which may be rounded or host-wrapped).
+    if (!existing && atStart !== atEnd) { existing = atStart ? "in" : "out"; }
+    if (!existing) {
+        var first = Number(progress.keyValue(1)), last = Number(progress.keyValue(2));
+        if (isFinite(first) && isFinite(last) && Math.abs(last - first) > 0.000001) { existing = last > first ? "in" : "out"; }
+    }
+    if (existing !== "in" && existing !== "out") { throw new Error("Cannot identify the existing edge from its timing. Restore the preset's original two Progress keys."); }
+    if (edge === existing) { return []; }
+    var incoming = existing === "in", outgoing = !incoming;
     var start = incoming ? layer.outPoint - o.seconds : layer.inPoint;
     var end = start + o.seconds;
-    var oldStart = progress.keyTime(1), oldEnd = progress.keyTime(2);
     if ((incoming && start <= oldEnd) || (outgoing && end >= oldStart)) { throw new Error("The entrance and exit need a gap. Shorten the new duration or lengthen the layer."); }
     var layers = [layer], link = /\[BokaChoda Text Link [^\]]+\]/.exec(layer.comment), i;
     if (link) {
@@ -1404,10 +1422,12 @@ function tasComplementEdge(layer, o, edge) {
             }
         }
     }
+    additions.layers = layers;
     return additions;
 }
 function tasApplyComplement(additions, tx) {
     var i;
+    for (i = 0; additions.layers && i < additions.layers.length; i++) { tasSnapshot(tx, additions.layers[i]); }
     for (i = 0; i < additions.length; i++) {
         var added = additions[i];
         added.property.setValueAtTime(added.time, added.value);
@@ -1418,6 +1438,7 @@ function tasApplyComplement(additions, tx) {
             added.property.setTemporalEaseAtKey(index, added.inEase, added.outEase);
         }
     }
+    for (i = 0; additions.layers && i < additions.layers.length; i++) { tasRememberEdges(additions.layers[i], "both"); }
 }
 function tasSameSelection(previous, current) {
     if (!previous || previous.length !== current.length) { return false; }
@@ -1455,7 +1476,7 @@ function tasApply(options, kind, edgeTiming) {
                 selected = copied; comp = preview;
             }
             var signature = JSON.stringify(options) + "|" + comp.id + "|" + o.start + "|" + kind + "|" + (edgeTiming || "");
-            if (kind !== "preview" && tasLastApply && tasLastApply.signature === signature && tasSameSelection(tasLastApply.selection, selected)) {
+            if (!edgeTiming && kind !== "preview" && tasLastApply && tasLastApply.signature === signature && tasSameSelection(tasLastApply.selection, selected)) {
                 var stillExists = false;
                 try { stillExists = tasLastApply.layer.containingComp === comp; } catch (removedError) { /* Undo removed it. */ }
                 if (stillExists) { throw new Error("This exact operation was just applied. Change the text, settings or playhead before applying again; Undo removes the previous result."); }
@@ -1480,6 +1501,7 @@ function tasApply(options, kind, edgeTiming) {
                     tasBuildAnimation(ctx);
                     var link = "[BokaChoda Text Link " + new Date().getTime() + "-" + (++tasLinkSerial) + "]";
                     targets[i].comment += (targets[i].comment ? "\n" : "") + link + "\n" + TAS_MARKER + " " + o.preset;
+                    if (edgeTiming) { tasRememberEdges(targets[i], edgeTiming); }
                     var helper;
                     for (helper = firstHelper; helper < tx.layers.length; helper++) { tx.layers[helper].comment += "\n" + link; }
                     targets[i].motionBlur = o.motionBlur;
@@ -2982,7 +3004,7 @@ function bcTrRemove(){return runAction('Remove Transition',function(){var c=getA
         throw new Error("Unknown panel command.");
     }
     $.global.BokaChodaCEP = {
-        version: "9b6ab5ceb5b105ad",
+        version: "6e383c778b410014",
         dispatch: function (encoded) {
             notices = [];
             try {
