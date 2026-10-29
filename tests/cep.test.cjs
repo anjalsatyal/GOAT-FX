@@ -77,3 +77,73 @@ test('ordinary duplicate application still blocks an identical repeat on the sam
  for(const l of comp._layers)l.selected=l===source;
  const count=comp.numLayers;assert.equal(e.call('studio',{options:o,kind:'apply'}).ok,false);assert.equal(comp.numLayers,count);
 });
+
+test('every preset accepts In then Out and Out then In without stacking systems',()=>{
+ for(const preset of host().call('init').value.catalog)for(const first of ['in','out']) {
+  const e=host(),comp=e.project.activeItem,layer=comp.layers.addText('Hello world');
+  const o=Object.assign(e.call('init').value.defaults,preset.defaults,{preset:preset.id,duration:.8});
+  assert(e.call('studio',{options:o,kind:'apply',edgeTiming:first}).ok,preset.id+' first edge');
+  const originals=comp._layers.slice(),counts=originals.map(l=>[l.property('ADBE Effect Parade').numProperties,l.property('ADBE Text Properties').property('ADBE Text Animators').numProperties,l.property('ADBE Mask Parade').numProperties]);
+  for(const l of comp._layers)l.selected=l===layer;
+  o.duration=1.2;
+  const reply=e.call('studio',{options:o,kind:'apply',edgeTiming:first==='in'?'out':'in'});
+  assert(reply.ok,preset.id+' '+first+': '+JSON.stringify(reply));
+  assert.equal(comp.numLayers,originals.length);
+  originals.forEach((l,index)=>{
+   assert.deepEqual([l.property('ADBE Effect Parade').numProperties,l.property('ADBE Text Properties').property('ADBE Text Animators').numProperties,l.property('ADBE Mask Parade').numProperties],counts[index]);
+   const keys=l.property('ADBE Effect Parade').property('BokaChoda Text / Progress').property(1).keys;
+   assert.deepEqual(keys.map(k=>k.value),[0,100,100,0],preset.id+' helper timing');
+   const times=first==='in'?[0,.8,8.8,10]:[0,1.2,9.2,10];
+   keys.forEach((k,i)=>assert(Math.abs(k.time-times[i])<1e-6));
+  });
+  assert.equal(e.begins,e.ends);
+ }
+});
+test('adding an edge preserves existing mask keys and unrelated layer animation',()=>{
+ const e=host(),comp=e.project.activeItem,layer=comp.layers.addText('Ink');
+ const position=layer.property('ADBE Transform Group').property('ADBE Position');position.setValueAtTime(2,[10,20,0]);
+ const o=Object.assign(e.call('init').value.defaults,e.call('init').value.catalog.find(p=>p.id==='ink').defaults,{preset:'ink',duration:1});
+ assert(e.call('studio',{options:o,kind:'apply',edgeTiming:'in'}).ok);
+ const mask=layer.property('ADBE Mask Parade').property(1).property('ADBE Mask Shape'),before=JSON.stringify(mask.keys);
+ assert(e.call('studio',{options:o,kind:'apply',edgeTiming:'out'}).ok);
+ assert.equal(JSON.stringify(mask.keys.slice(0,9)),before);
+ assert.equal(mask.numKeys,18);assert.deepEqual(mask.keys.at(-1).value,mask.keys[0].value);
+ assert.equal(position.numKeys,1);assert.deepEqual(position.keyValue(1),[10,20,0]);
+});
+test('complement preflight rejects overlaps, repeated edges and different presets without changing keys',()=>{
+ for(const scenario of ['overlap','repeat','different','locked-helper']) {
+  const e=host(),comp=e.project.activeItem,layer=comp.layers.addText('Safe');
+  const o=Object.assign(e.call('init').value.defaults,{preset:scenario==='locked-helper'?'glitch':'split',duration:1});
+  assert(e.call('studio',{options:o,kind:'apply',edgeTiming:'in'}).ok);
+  for(const l of comp._layers)l.selected=l===layer;
+  const progress=layer.property('ADBE Effect Parade').property('BokaChoda Text / Progress').property(1),before=JSON.stringify(progress.keys);
+  if(scenario==='overlap')o.duration=9.5;
+  if(scenario==='different')o.preset='bounce';
+  if(scenario==='locked-helper')comp._layers.find(l=>l!==layer).locked=true;
+  assert.equal(e.call('studio',{options:o,kind:'apply',edgeTiming:scenario==='repeat'?'in':'out'}).ok,false,scenario);
+  assert.equal(JSON.stringify(progress.keys),before);
+ }
+});
+test('adding Out to an earlier installed In animation works without link metadata',()=>{
+ const e=host(),layer=e.project.activeItem.layers.addText('Existing'),o=Object.assign(e.call('init').value.defaults,{preset:'split'});
+ assert(e.call('studio',{options:o,kind:'apply',edgeTiming:'in'}).ok);
+ layer.comment=layer.comment.replace(/\[BokaChoda Text Link [^\]]+\]\n/,'');
+ assert(e.call('studio',{options:o,kind:'apply',edgeTiming:'out'}).ok);
+ assert.equal(layer.property('ADBE Effect Parade').property('BokaChoda Text / Progress').property(1).numKeys,4);
+});
+
+test('generated helpers stay deselected so the next edge click uses the original text',()=>{
+ const e=host(),comp=e.project.activeItem,layer=comp.layers.addText('Echo'),o=Object.assign(e.call('init').value.defaults,{preset:'glitch'});
+ assert(e.call('studio',{options:o,kind:'apply',edgeTiming:'in'}).ok);
+ assert.equal(comp.selectedLayers.length,1);assert.equal(comp.selectedLayers[0],layer);
+ assert(e.call('studio',{options:o,kind:'apply',edgeTiming:'out'}).ok);
+});
+test('a failure adding the second edge rolls back only the new keys across selected layers',()=>{
+ const e=host(),comp=e.project.activeItem,first=comp.layers.addText('First'),second=comp.layers.addText('Second'),o=Object.assign(e.call('init').value.defaults,{preset:'split'});
+ assert(e.call('studio',{options:o,kind:'apply',edgeTiming:'in'}).ok);
+ const p=first.property('ADBE Effect Parade').property('BokaChoda Text / Progress').property(1);
+ const setter=p.setValueAtTime.bind(p);let writes=0;
+ p.setValueAtTime=(t,v)=>{if(++writes===2)throw Error('Injected second-edge failure');setter(t,v);};
+ assert.equal(e.call('studio',{options:o,kind:'apply',edgeTiming:'out'}).ok,false);
+ for(const layer of [first,second])assert.deepEqual(layer.property('ADBE Effect Parade').property('BokaChoda Text / Progress').property(1).keys.map(k=>k.value),[0,100]);
+});
