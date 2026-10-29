@@ -1485,7 +1485,7 @@ function tasKeys(property, pairs, easing) {
         } catch (error) { /* Created keys remain valid if optional easing is unsupported. */ }
     }
 }
-function tasProgressExpression() { return 'Math.max(0,Math.min(1,effect(' + JSON.stringify(TAS_PREFIX + "Progress") + ')(1)/100))'; }
+function tasProgressExpression() { return 'Math.max(0,Math.min(1,thisLayer.effect(' + JSON.stringify(TAS_PREFIX + "Progress") + ')(1).valueAtTime(time)/100))'; }
 function tasExpressionHeader(ctx, mode) {
     var o = ctx.o;
     var group = mode || o.mode;
@@ -1500,9 +1500,17 @@ function tasExpressionHeader(ctx, mode) {
         'var u=Math.max(0,Math.min(1,(p-delay)/(1-spread)));\n';
     if (o.easing === "Smooth") { code += 'u=u*u*(3-2*u);\n'; }
     if (o.easing === "Snappy") { code += 'u=1-Math.pow(1-u,3);\n'; }
-    code += 'var h=1-u;var I=effect(' + JSON.stringify(TAS_PREFIX + "Intensity") + ')(1)/100;var t=time-' + o.start + ';\n' +
+    code += 'var h=1-u;var I=thisLayer.effect(' + JSON.stringify(TAS_PREFIX + "Intensity") + ')(1).valueAtTime(time)/100;var t=time-' + o.start + ';\n' +
         'function hash(k){var x=Math.sin(k*127.1+' + o.seed + '*311.7)*43758.5453;return x-Math.floor(x);}\n';
     return code;
+}
+function tasSelectorExpression(ctx, grouping, body) {
+    // Keep temporary names local to this selector, and explicitly return its amount.
+    // Renderer bodies end with one scalar/vector expression after optional declarations.
+    var statements = body.replace(/;\s*$/, "");
+    var last = statements.lastIndexOf(";") + 1;
+    return 'function bcTextSelectorAmount(){\n' + tasExpressionHeader(ctx, grouping) +
+        statements.substring(0, last) + '\nreturn (' + statements.substring(last) + ');\n}\nbcTextSelectorAmount();';
 }
 function tasAnimator(ctx, label, properties, body, mode) {
     var group = tasAnimators(ctx.layer);
@@ -1523,7 +1531,7 @@ function tasAnimator(ctx, label, properties, body, mode) {
     var grouping = mode || ctx.o.mode;
     var based = grouping === "Words" ? 3 : (grouping === "Lines" || grouping === "Paragraphs" ? 4 : 1);
     selector.property("ADBE Text Range Type2").setValue(based);
-    tasExpression(selector.property("ADBE Text Expressible Amount"), tasExpressionHeader(ctx, grouping) + body, ctx);
+    tasExpression(selector.property("ADBE Text Expressible Amount"), tasSelectorExpression(ctx, grouping, body), ctx);
     return index;
 }
 function tasOpacity(ctx, body) { return tasAnimator(ctx, "Visibility", [["ADBE Text Opacity", 0]], body || 'h*100;'); }
@@ -2880,7 +2888,7 @@ function bcTrRemove(){return runAction('Remove Transition',function(){var c=getA
         throw new Error("Unknown panel command.");
     }
     $.global.BokaChodaCEP = {
-        version: "86baeece6ffd3e5d",
+        version: "e174608c7c360d00",
         dispatch: function (encoded) {
             notices = [];
             try {

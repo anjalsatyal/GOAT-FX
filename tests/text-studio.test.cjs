@@ -23,8 +23,28 @@ test('repeat clicks, locked selection and existing Source Text expressions are p
 test('favorites, settings and custom presets persist with bounded settings payloads',()=>{const e=environment(),c=e.context,o=options(e,'tracking');c.tasSaveOptions(o);assert.equal(c.tasLoadOptions().preset,'tracking');assert(c.tasSaveUserPreset('Brand',o));assert.equal(c.tasUserPresets()[0].name,'Brand');assert(c.tasFilterPresets('Brand','All','All').some(p=>!p.builtin));for(const value of Object.values(e.settings))assert(value.length<2000);});
 function evaluate(layer,prop,time,textIndex=1,textTotal=8){
   const doc=layer.property('ADBE Text Properties').property('ADBE Text Document').value;
-  return vm.runInNewContext(prop.expression,{value:prop.valueAtTime(time),time,textIndex,textTotal,text:{sourceText:doc},effect:name=>index=>{const effect=layer.property('ADBE Effect Parade').property(name);assert(effect,'Missing expression control '+name);return effect.property(index).valueAtTime(time);}});
+  const effect=name=>index=>{const effect=layer.property('ADBE Effect Parade').property(name);assert(effect,'Missing expression control '+name);const control=effect.property(index);return {valueOf:()=>control.valueAtTime(time),valueAtTime:t=>control.valueAtTime(t)};};
+  return vm.runInNewContext(prop.expression,{value:prop.valueAtTime(time),time,textIndex,textTotal,text:{sourceText:doc},effect,thisLayer:{effect}});
 }
+test('Split Title Reveal In settles visibly, Out hides, and Both holds between edges',()=>{
+  for(const edge of ['in','out','both'])for(const mode of ['Characters','Words','Lines','Paragraphs']) {
+    const e=environment(),c=e.context,comp=e.project.activeItem,layer=comp.layers.addText('Hello world');
+    layer.inPoint=0;layer.outPoint=10;
+    const o=Object.assign(options(e,'split'),{target:'Selected text',duplicate:false,mode,duration:1});
+    assert(c.tasApply(o,'apply',edge),e.alerts.join('\n'));
+    const animators=c.tasAnimators(layer);
+    const amount=name=>animators.property('BokaChoda Text / '+name).property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
+    const visibility=amount('Visibility'),motion=amount('Opposing sections');
+    for(const [time,visible] of [[0,edge==='out'],[1,true],[5,true],[9,true],[10,edge==='in']])for(let glyph=1;glyph<=10;glyph++) {
+      // Opacity=0 animator: 100% selected means hidden, 0% selected means visible.
+      assert.equal(100-evaluate(layer,visibility,time,glyph,10),visible?100:0,edge+' '+mode+' opacity at '+time);
+      if(visible)assert.equal(Math.abs(evaluate(layer,motion,time,glyph,10)),0,edge+' must settle at '+time);
+    }
+    const early=100-evaluate(layer,visibility,edge==='out'?9.2:.2,1,10);
+    const late=100-evaluate(layer,visibility,edge==='out'?9.8:.8,1,10);
+    assert(edge==='out'?early>late:early<late,edge+' reversed its fade');
+  }
+});
 test('all generated expressions evaluate to finite values and decoder/slot restore exact wording',()=>{
   for(const p of environment().context.tasCatalog()){
     const e=environment(),o=options(e,p.id);o.text='Hello, world!';assert(e.context.tasApply(o,'apply'),p.id);
