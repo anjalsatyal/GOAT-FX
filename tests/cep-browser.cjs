@@ -22,6 +22,7 @@ const {makeEnvironment}=require('./ae-mock.cjs');
    await page.locator('.preset-card').first().waitFor();assert.equal(await page.locator('.preset-card').count(),20);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Page must not overflow horizontally');
    await page.locator('#scroll-area').evaluate(el=>el.scrollTop=0);
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
    const area=await page.locator("#scroll-area").boundingBox();assert(area.height>20,"Scroll area must remain usable");await page.mouse.move(area.x+area.width/2,area.y+area.height/2);await page.mouse.wheel(0,160);await page.waitForFunction(()=>document.getElementById('scroll-area').scrollTop>0);
    assert(await page.locator('#scroll-area').evaluate(el=>el.scrollHeight>el.clientHeight));
   }

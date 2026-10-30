@@ -2,7 +2,7 @@
 
 The primary interface is now **CEP (HTML/CSS)**, with native browser scrolling and the existing ExtendScript animation engine. The older ScriptUI interface is retained as a fallback.
 
-**v1.3 Studio redesign:** an adaptive sidebar/top navigation, illustrated Quick Actions, a warm charcoal/citrus palette, and locally bundled **Manrope + Instrument Serif** typography. All six workspaces share the new controls and visual hierarchy. Press **⌘K** (or Ctrl+K) to search. Text preset cards expose **In / Out / Both** directly; expand **Preview studio** for the larger canvas and playback controls. Interface fonts work offline and do not change typography in your AE layers. Font licenses are included in `cep/fonts/`.
+**v1.3.1 Studio refinement:** an adaptive sidebar/top navigation, illustrated Quick Actions, the supplied six-color deep-green palette, subtle gradients, softer rounded controls, and locally bundled **Inter Tight + Bodoni Moda Italic** typography. All six workspaces share the new controls and visual hierarchy. Press **⌘K** (or Ctrl+K) to search. Text preset cards expose **In / Out / Both** directly; expand **Preview studio** for the larger canvas and playback controls. Interface fonts work offline and do not change typography in your AE layers. Font licenses are included in `cep/fonts/`.
 
 The **Documentary** workspace adds editable statistic counters, phrase highlights, quotes, lower thirds and date callouts. [Usage and AE verification checklist](docs/DOCUMENTARY.md).
 

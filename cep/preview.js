@@ -5,9 +5,9 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
   'use strict';
   function cssFont(font) {
     var style = String(font.style || 'REGULAR'), weight = style === 'BOLD' ? '700 ' : '400 ', italic = style === 'ITALIC' ? 'italic ' : '';
-    var name = String(font.name || 'Manrope');
-    if (/^(Arial|Poppins|sans-serif)$/i.test(name)) { name = 'Manrope'; }
-    if (name === 'Cormorant Garamond') { name = 'Instrument Serif'; }
+    var name = String(font.name || 'Inter Tight');
+    if (/^(Arial|Poppins|Manrope|sans-serif)$/i.test(name)) { name = 'Inter Tight'; }
+    if (name === 'Cormorant Garamond' || name === 'Instrument Serif') { name = 'Bodoni Moda'; }
     return italic + weight + (font.size || 24) + 'px "' + name.replace(/["\\]/g, '') + '", sans-serif';
   }
   function color(rgba) { return 'rgba(' + rgba.slice(0, 3).map(function (x) { return Math.round(Math.max(0, Math.min(1, x)) * 255); }).join(',') + ',' + (rgba[3] === undefined ? 1 : rgba[3]) + ')'; }
@@ -21,12 +21,22 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
     var ratio = window.devicePixelRatio || 1, w = Math.round(rect.width * ratio), h = Math.round(rect.height * ratio);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     var ctx = canvas.getContext('2d'); ctx.setTransform(ratio, 0, 0, ratio, 0, 0); ctx.textBaseline = 'top';
-    var tones = ['#202b25','#2b2433','#25303a','#322a23','#252c36','#2e3023'];
     var tone = String(options.preset || '').split('').reduce(function (sum, ch) { return sum + ch.charCodeAt(0); }, 0);
-    var background = canvas.closest('.preset-card') ? tones[tone % tones.length] : '#17221b';
-    var graphics = {alphaPens: true, font: {name: 'Manrope', size: 24}, BrushType: {SOLID_COLOR: 0}, PenType: {SOLID_COLOR: 0},
+    var background = ctx.createLinearGradient(0, 0, rect.width, rect.height);
+    background.addColorStop(0, '#051F20'); background.addColorStop(.65, '#0B2B26'); background.addColorStop(1, '#163832');
+    function backdrop() {
+      if (!canvas.closest('.preset-card')) { return; }
+      ctx.save(); ctx.translate(rect.width * .5, rect.height * .5); ctx.rotate((tone % 4 - 1.5) * .4);
+      var band = ctx.createLinearGradient(-rect.width * .4, -rect.height, rect.width * .35, rect.height);
+      band.addColorStop(0, '#051F20'); band.addColorStop(.4, '#163832'); band.addColorStop(.5, '#235347');
+      band.addColorStop(.53, 'rgba(142,182,155,.42)'); band.addColorStop(.6, '#0B2B26'); band.addColorStop(1, '#051F20');
+      ctx.strokeStyle = band; ctx.lineWidth = rect.width * .2; ctx.globalAlpha = .58;
+      ctx.beginPath(); ctx.ellipse(rect.width * .17, rect.height * .45, rect.width * .53, rect.height * 1.1, -.65, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+    var graphics = {alphaPens: true, font: {name: 'Inter Tight', size: 24}, BrushType: {SOLID_COLOR: 0}, PenType: {SOLID_COLOR: 0},
       newPath: function () { ctx.beginPath(); }, rectPath: function (x, y, width, height) { ctx.rect(x, y, width, height); },
-      newBrush: function (_, c) { return c[0] === 0 && c[1] === 0 && c[2] === 0 ? background : color(c); }, fillPath: function (brush) { ctx.fillStyle = brush; ctx.fill(); },
+      newBrush: function (_, c) { return c[0] === 0 && c[1] === 0 && c[2] === 0 ? background : color(c); }, fillPath: function (brush) { ctx.fillStyle = brush; ctx.fill(); if (brush === background) { backdrop(); } },
       newPen: function (_, c) { return color(c); },
       measureString: function (text, font) { ctx.font = cssFont(font); return {width: ctx.measureText(text).width}; },
       drawString: function (text, pen, x, y, font) { ctx.font = cssFont(font); ctx.fillStyle = pen; ctx.fillText(text, x, y); },

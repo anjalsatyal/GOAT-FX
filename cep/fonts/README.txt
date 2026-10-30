@@ -1,11 +1,13 @@
 BokaChoda interface fonts
 
-Manrope — designed by Mikhail Sharanda and contributors.
-Instrument Serif — designed by Rodrigo Fuenzalida and Jordan Egstad.
+Inter Tight — The Inter Project Authors.
+Bodoni Moda — The Bodoni Moda Project Authors.
 
-These files are bundled locally for offline use under the SIL Open Font License.
-See Manrope-OFL.txt and InstrumentSerif-OFL.txt for full copyright and license notices.
-Source: https://github.com/google/fonts/tree/main/ofl/manrope
-Source: https://github.com/google/fonts/tree/main/ofl/instrumentserif
+Both fonts are bundled locally under the SIL Open Font License.
+See InterTight-OFL.txt and BodoniModa-OFL.txt for full copyright and license notices.
+Source: https://github.com/google/fonts/tree/main/ofl/intertight
+Source: https://github.com/google/fonts/tree/main/ofl/bodonimoda
 
-Interface fonts do not change fonts in the user's After Effects layers.
+This bold sans / high-contrast italic serif combination follows the supplied
+pairing reference. That reference does not identify its original typefaces.
+Interface fonts do not change typography in the user's After Effects layers.
