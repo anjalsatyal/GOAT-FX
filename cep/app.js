@@ -10,8 +10,39 @@
   function el(tag, cls, text) { var node = document.createElement(tag); if (cls) { node.className = cls; } if (text !== undefined) { node.textContent = text; } return node; }
   function copy(o) { return JSON.parse(JSON.stringify(o)); }
   function button(parent, text, fn, primary) { var b = el('button', primary ? 'primary' : '', text); b.type = 'button'; b.addEventListener('click', fn); parent.appendChild(b); return b; }
+  function icon(name) {
+    var paths = {
+      spark:'M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3',
+      comps:'M3 5h18v14H3zM3 9h18M7 5v4m5-4v4m5-4v4',
+      animate:'m9 5 11 7-11 7V5ZM4 6v12',
+      presets:'m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5',
+      captions:'M3 5h18v14H3zM6 10h5m2 0h5M6 14h8m2 0h2',
+      documentary:'M5 3h10l4 4v14H5zM14 3v5h5M8 12h8m-8 4h5',
+      text:'M4 5h16M12 5v15m-4 0h8M4 5v3m16-3v3',
+      solid:'M5 5h14v14H5zM9 9h6v6H9z',
+      null:'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M12 8v8m-4-4h8',
+      adjustment:'M12 3a9 9 0 1 0 0 18V3Zm0 0a9 9 0 0 1 0 18',
+      stagger:'M3 6h10M7 12h10m-6 6h10',
+      parent:'M12 3v6M5 14v-3h14v3M3 14h4v6H3zm14 0h4v6h-4z',
+      fade:'M4 19 20 5M4 5h5m6 14h5M4 10v4m16-4v4',
+      slide:'M3 7h6v10H3zM13 12h8m-4-4 4 4-4 4',
+      pop:'M8 8h8v8H8zM3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5',
+      folder:'M3 6h7l2 3h9v11H3V6Z',
+      undo:'M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12'
+    };
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox','0 0 24 24'); svg.setAttribute('aria-hidden','true'); svg.setAttribute('fill','none');
+    svg.setAttribute('stroke','currentColor'); svg.setAttribute('stroke-width','1.5'); svg.setAttribute('stroke-linecap','round'); svg.setAttribute('stroke-linejoin','round');
+    var path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d',paths[name] || paths.spark); svg.appendChild(path); return svg;
+  }
+  function decorateShortcut(b) {
+    var name = b.textContent, kind = /Text/.test(name) ? 'text' : /Solid/.test(name) ? 'solid' : /Null/.test(name) ? 'null' : /Adjustment/.test(name) ? 'adjustment' : /Stagger/.test(name) ? 'stagger' : /Parent/.test(name) ? 'parent' : /Fade/.test(name) ? 'fade' : /Slide/.test(name) ? 'slide' : /Pop/.test(name) ? 'pop' : /Undo/.test(name) ? 'undo' : 'folder';
+    b.textContent = ''; b.setAttribute('aria-label',name); b.dataset.kind = kind;
+    var symbol = el('span','shortcut-icon'); symbol.appendChild(icon(kind)); b.appendChild(symbol);
+    b.appendChild(el('span','shortcut-name',name)); b.appendChild(el('span','shortcut-arrow','↗'));
+  }
   function note(parent, text) { parent.appendChild(el('p', 'muted', text)); }
-  function heading(parent, title, description) { parent.appendChild(el('h1', '', title)); if (description) { note(parent, description); } }
+  function heading(parent, title, description) { var wrap = el('div','workspace-heading'); wrap.appendChild(el('span','eyebrow','THE '+(title === 'Text presets' ? 'MOTION LIBRARY' : 'CREATIVE WORKSPACE'))); wrap.appendChild(el('h1','',title)); if (description) { note(wrap,description); } parent.appendChild(wrap); }
   function surface(parent, title) { var section = el('section', 'surface'); section.appendChild(el('h3', '', title)); parent.appendChild(section); return section; }
   function details(parent, title) { var d = el('details'); d.appendChild(el('summary', '', title)); parent.appendChild(d); return d; }
   function fields(parent) { var f = el('div', 'fields'); parent.appendChild(f); return f; }
@@ -75,7 +106,7 @@
     try { var reply = await BokaBridge.call('status'); if (reply.ok) { data.fps = reply.value.fps; $('connection').textContent = reply.value.status; } } catch (error) { $('connection').textContent = error.message; }
   }
   async function refreshLibrary() { var reply = await BokaBridge.call('library'); if (reply.ok) { data.library = reply.value; if (workspace === 'Presets') { renderWorkspace(); } } }
-  function actionTab(id) { return /^(Fade|Slide|Pop)/.test(id) ? 'Animate' : /Composition|compose|Work Area/.test(id) ? 'Comps' : 'Layers'; }
+  function actionTab(id) { return /^(Fade|Slide|Pop)/.test(id) ? 'Animate' : /Composition|compose|Work Area/.test(id) ? 'Comps' : 'Quick Actions'; }
   function action(id) {
     var a = {id:id, text:config.text, name:id === 'Pre-compose Selected Layers' ? config.precompName : config.compName, duration:/^(Fade|Slide|Pop)/.test(id) ? config.duration : config.compDuration, compSettings:{format:config.compFormat,resolution:config.compResolution,frameRate:config.compFrameRate}, startAt:config.startAt, direction:config.direction};
     return run('action', a, id + ' completed.');
@@ -147,13 +178,6 @@
     button(actions, 'Close Preview', function () { run('closePreview', {}, 'Preview removed.'); });
     button(actions, 'Reset text settings', function () { options = copy(data.defaults); selectedId = options.preset; basic = null; renderWorkspace(); restartPreview(); });
   }
-  function buildLayers(parent) {
-    heading(parent, 'Layers', 'Create native layers in the active composition.');
-    var text = surface(parent, 'Text'); field(text, 'text', config, null, 'Text content'); button(text, 'Add Text Layer', function () { action('Add Text Layer'); }, true);
-    var essentials = surface(parent, 'Essentials'), row = el('div', 'actions'); essentials.appendChild(row);
-    ['Add Solid','Add Null','Add Adjustment Layer'].forEach(function (id) { button(row, id, function () { action(id); }); });
-    note(essentials, 'Last solid color: ' + data.solidColor + '. The native picker opens when adding a solid.');
-  }
   function buildComps(parent) {
     heading(parent, 'Compositions', 'Create, organize and set your work area.');
     var section = surface(parent, 'New composition'), group = fields(section);
@@ -194,10 +218,16 @@
   }
   function motionPreviewId() { return {'Fade In':'fadeIn','Fade Out':'fadeOut','Slide In':'slide','Pop Scale':'pop'}[config.motion]; }
   function buildQuick(parent) {
-    heading(parent, 'Quick Actions', 'Your tools, one click away. Uses settings from each workspace.');
+    var hero = el('section','studio-intro');
+    hero.appendChild(el('span','eyebrow','LESS REPETITION. MORE POSSIBILITY.'));
+    var title = el('h1','','Make something '); title.appendChild(el('em','','move.')); hero.appendChild(title);
+    hero.appendChild(el('p','intro-description','Your everyday tools, a little closer. Make space for the work you love.'));
+    var glyph = el('div','intro-glyph'); glyph.setAttribute('aria-hidden','true'); glyph.appendChild(icon('spark')); hero.appendChild(glyph); parent.appendChild(hero);
+    var sectionTitle = el('div','quick-section-title'); sectionTitle.appendChild(el('h2','','Your shortcuts')); sectionTitle.appendChild(el('span','eyebrow','CREATE · ANIMATE · ORGANIZE')); parent.appendChild(sectionTitle);
     var grid = el('div', 'shortcut-grid'); parent.appendChild(grid);
     data.shortcuts.forEach(function (id) { button(grid, id, function () { action(id); }); });
     BokaOrganizer.attach(parent, grid);
+    grid.querySelectorAll('button').forEach(decorateShortcut);
     if (!data.shortcuts.length) { note(grid, 'Add shortcuts below to personalize this page.'); }
     var edit = details(parent, 'Customize shortcuts');
     data.shortcuts.forEach(function (id,index) { var row = el('div', 'custom-row'); row.appendChild(el('span', '', id)); edit.appendChild(row);
@@ -207,6 +237,11 @@
     var missing = data.actions.filter(function (id) { return data.shortcuts.indexOf(id) < 0; });
     if (missing.length) { var select = el('select'); missing.forEach(function (id) { select.appendChild(el('option', '', id)); }); edit.appendChild(select); button(edit, 'Add shortcut', function () { saveShortcuts(data.shortcuts.concat(select.value)); }); }
     button(edit, 'Restore defaults', function () { saveShortcuts(data.actions.slice()); });
+    var collections = el('div','collection-links'); parent.appendChild(collections);
+    [['Presets','THE MOTION LIBRARY','Find your next move.','Explore presets'],['Documentary','THE STORYTELLING KIT','Give your story a voice.','Documentary toolkit']].forEach(function(item){
+      var card = button(collections,'',function(){navigate(item[0]);}); card.className = 'collection-link'; card.setAttribute('aria-label',item[3]);
+      card.appendChild(el('span','eyebrow',item[1])); card.appendChild(el('em','',item[2])); card.appendChild(el('span','collection-cta',item[3]+' ↗'));
+    });
   }
   async function saveShortcuts(ids) { var saved = await run('shortcuts', {ids:ids}, 'Quick Actions saved.'); if (saved) { data.shortcuts = saved; renderWorkspace(); $('workspace').querySelector('details').open = true; } }
   function cardOptions(id) {
@@ -217,10 +252,11 @@
   function normalize(o) { Object.keys(data.defaults).forEach(function (k) { if (typeof data.defaults[k] === 'number') { o[k] = isFinite(Number(o[k])) ? Number(o[k]) : data.defaults[k]; } }); o.sections = Math.max(1, o.sections); return o; }
   function previewOptions() { var o = copy(options); if (basic) { Object.assign(o, {preset:basic,duration:config.duration,units:'Seconds',direction:config.direction,mode:'Whole layer',phase:'Entrance'}); } return normalize(o); }
   function buildPresets(parent) {
+    if (presetSection === 'text') { heading(parent, 'Text presets', 'Find your rhythm. Preview a style, then apply In, Out or Both to selected text.'); }
     var sections = el('div', 'preset-sections'); sections.setAttribute('role','group'); sections.setAttribute('aria-label','Preset collection'); parent.appendChild(sections);
     [['text','Text animations'],['transitions','Transitions']].forEach(function (v) { var b = button(sections, v[1], function () { presetSection = v[0]; BokaPreview.pause(); renderWorkspace(); }); b.setAttribute('aria-pressed', presetSection === v[0] ? 'true' : 'false'); });
     if (presetSection === 'transitions') { var body = el('div'); parent.appendChild(body); BokaTransitions.build(body); return; }
-    heading(parent, 'Text presets', 'Select text layers, click a style, then choose In, Out or Both. Double-click a preview to apply In.');
+    var previewStudio = details(parent, 'Preview studio'); previewStudio.className = 'gallery-preview';
     button(parent, 'Documentary / Explainer collection →', function () { navigate('Documentary'); });
     var tools = el('div', 'library-tools'), search = el('input'); search.type = 'search'; search.placeholder = 'Search text presets…'; search.value = query; search.setAttribute('aria-label','Search presets'); tools.appendChild(search);
     var tag = el('select'); ['All','Favorites','Entrance','Exit','Loop','Distortion','3D','Minimal'].forEach(function (v) { tag.appendChild(el('option','',v)); }); tag.value = filter; tag.title = 'Filter presets'; tools.appendChild(tag); parent.appendChild(tools);
@@ -262,9 +298,9 @@
     updateCapabilities();
   }
   function renderWorkspace() {
-    if (!data) { return; } BokaTransitions.pause(); var parent = $('workspace'), live = $('live'); if (live) { parent.parentNode.insertBefore(live, parent); } parent.textContent = '';
-    ({'Quick Actions':buildQuick, Layers:buildLayers, Comps:buildComps, Animate:buildAnimate, Presets:buildPresets, Captions:BokaCaptions.build, Documentary:BokaDocumentary.build})[workspace](parent);
-    if (workspace === 'Presets') { var sections = parent.querySelector('.preset-sections'); parent.insertBefore(live, sections.nextSibling); } else if (workspace === 'Animate') { parent.parentNode.appendChild(live); } else { parent.parentNode.insertBefore(live, parent); }
+    if (!data) { return; } document.body.dataset.workspace = workspace; BokaTransitions.pause(); var parent = $('workspace'), live = $('live'); if (live) { parent.parentNode.insertBefore(live, parent); } parent.textContent = '';
+    ({'Quick Actions':buildQuick, Comps:buildComps, Animate:buildAnimate, Presets:buildPresets, Captions:BokaCaptions.build, Documentary:BokaDocumentary.build})[workspace](parent);
+    if (workspace === 'Presets' && presetSection === 'text') { parent.querySelector('.gallery-preview').appendChild(live); } else if (workspace === 'Animate') { parent.parentNode.appendChild(live); } else { parent.parentNode.insertBefore(live, parent); }
     $('live').hidden = workspace !== 'Animate' && (workspace !== 'Presets' || presetSection === 'transitions'); updateCapabilities(); BokaPreview.refresh();
   }
   function navigate(name) {
@@ -290,20 +326,25 @@
       // Start each panel session with the chosen composition defaults.
       config.duration = data.keyframeDuration;
       $('connection').textContent = data.status;
-      ['Quick Actions','Layers','Comps','Animate','Presets','Documentary','Captions'].forEach(function (name) { button($('navigation'), name, function () { navigate(name); }); });
+      var navIcons = {'Quick Actions':'spark',Comps:'comps',Animate:'animate',Presets:'presets',Documentary:'documentary',Captions:'captions'};
+      ['Quick Actions','Comps','Animate','Presets','Documentary','Captions'].forEach(function (name) { var b = button($('navigation'), '', function () { navigate(name); }); b.setAttribute('aria-label',name); b.appendChild(icon(navIcons[name])); b.appendChild(el('span','',name)); });
       BokaPreview.bind(function () { return {options:previewOptions(),fps:data.fps,main:$('live-canvas'),sample:$('sample').value,timeline:$('progress'),scrub:scrub,progress:pausedProgress,cardOptions:cardOptions}; });
       navigate('Quick Actions'); feedback('Ready');
     } catch (error) { $('connection').textContent = 'After Effects connection unavailable'; feedback(error.message, true); button($('workspace'), 'Retry connection', initialize); }
   }
   $('global-search').addEventListener('input', searchAll);
   $('global-search').addEventListener('keydown', function (e) { if (e.key === 'Escape') { $('search-results').hidden = true; } });
+  document.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('global-search').focus(); $('global-search').select(); }
+  });
   $('refresh').addEventListener('click', refreshStatus);
   $('play').addEventListener('click', function () { scrub = null; BokaPreview.play(); });
   $('replay').addEventListener('click', function () { scrub = null; BokaPreview.play(); });
   $('pause').addEventListener('click', function () { pausedProgress = Number($('progress').value) / 100; BokaPreview.pause(); });
   $('progress').addEventListener('input', function () { BokaPreview.pause(); scrub = Number($('progress').value) / 100; BokaPreview.refresh(); });
   $('sample').addEventListener('input', function () { BokaPreview.refresh(); });
-  $('reset-preview').addEventListener('click', function () { BokaPreview.pause(); $('sample').value = 'BokaChoda'; scrub = null; pausedProgress = 1; BokaPreview.refresh(); });
+  $('reset-preview').addEventListener('click', function () { BokaPreview.pause(); $('sample').value = 'BOKACHODA'; scrub = null; pausedProgress = 1; BokaPreview.refresh(); });
   window.addEventListener('focus', refreshStatus);
+  if (document.fonts) { document.fonts.ready.then(function () { BokaPreview.refresh(); }); }
   initialize();
 }());

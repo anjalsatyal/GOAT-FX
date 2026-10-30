@@ -2328,7 +2328,9 @@ function bcPaintPreview(canvas, o, progress, sampleText, duration) {
     function hash(k) { var v = Math.sin(k * 127.1 + Number(o.seed) * 311.7) * 43758.5453; return v - Math.floor(v); }
     function fontAt(size, paired) { try { return ScriptUI.newFont(paired ? "Cormorant Garamond" : (o.fontPair ? "Poppins" : (o.font || "Arial")), paired ? "ITALIC" : (o.bold ? "BOLD" : "REGULAR"), size); } catch (error) { return g.font; } }
     function glyph(ch, color, alpha, x, y, font, style) {
-        var pen = g.newPen(g.PenType.SOLID_COLOR, [color[0] * alpha, color[1] * alpha, color[2] * alpha, 1], 1);
+        // Browser canvases support real alpha on the studio's colored backdrops.
+        var rgba = g.alphaPens ? [color[0], color[1], color[2], alpha] : [color[0] * alpha, color[1] * alpha, color[2] * alpha, 1];
+        var pen = g.newPen(g.PenType.SOLID_COLOR, rgba, 1);
         if (g.drawGlyph) { g.drawGlyph(ch, pen, x, y, font, style); }
         else { g.drawString(ch, pen, x, y, font); }
     }

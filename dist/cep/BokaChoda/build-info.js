@@ -1,1 +1,1 @@
-window.BokaBuild = {"id":"c8445a4fa701db4f","hostId":"86baeece6ffd3e5d","version":"1.2.2"};
+window.BokaBuild = {"id":"589db2e25713531c","hostId":"ecf7281bc86198ae","version":"1.3.0"};

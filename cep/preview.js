@@ -3,16 +3,30 @@ window.colorToRGB = function (n) { return [((n >> 16) & 255) / 255, ((n >> 8) & 
 window.ScriptUI = {newFont: function (name, style, size) { return {name: name || 'sans-serif', style: style, size: size}; }};
 (function () {
   'use strict';
-  function cssFont(font) { return (font.style === 'BOLD' ? '700 ' : '400 ') + (font.size || 24) + 'px "' + String(font.name || 'sans-serif').replace(/["\\]/g, '') + '", sans-serif'; }
+  function cssFont(font) {
+    var style = String(font.style || 'REGULAR'), weight = style === 'BOLD' ? '700 ' : '400 ', italic = style === 'ITALIC' ? 'italic ' : '';
+    var name = String(font.name || 'Manrope');
+    if (/^(Arial|Poppins|sans-serif)$/i.test(name)) { name = 'Manrope'; }
+    if (name === 'Cormorant Garamond') { name = 'Instrument Serif'; }
+    return italic + weight + (font.size || 24) + 'px "' + name.replace(/["\\]/g, '') + '", sans-serif';
+  }
   function color(rgba) { return 'rgba(' + rgba.slice(0, 3).map(function (x) { return Math.round(Math.max(0, Math.min(1, x)) * 255); }).join(',') + ',' + (rgba[3] === undefined ? 1 : rgba[3]) + ')'; }
+  function presetCardProgress(now, id, duration) {
+    var seed = String(id || '').split('').reduce(function (sum, character) { return sum + character.charCodeAt(0); }, 0) * 37;
+    var cycle = Math.max(250, duration * 1000 + 450), elapsed = (now + seed) % cycle;
+    return Math.min(1, elapsed / Math.max(1, duration * 1000));
+  }
   function draw(canvas, options, progress, sample, seconds) {
     var rect = canvas.getBoundingClientRect(); if (!rect.width || !rect.height) { return; }
     var ratio = window.devicePixelRatio || 1, w = Math.round(rect.width * ratio), h = Math.round(rect.height * ratio);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     var ctx = canvas.getContext('2d'); ctx.setTransform(ratio, 0, 0, ratio, 0, 0); ctx.textBaseline = 'top';
-    var graphics = {font: {name: 'sans-serif', size: 24}, BrushType: {SOLID_COLOR: 0}, PenType: {SOLID_COLOR: 0},
+    var tones = ['#202b25','#2b2433','#25303a','#322a23','#252c36','#2e3023'];
+    var tone = String(options.preset || '').split('').reduce(function (sum, ch) { return sum + ch.charCodeAt(0); }, 0);
+    var background = canvas.closest('.preset-card') ? tones[tone % tones.length] : '#17221b';
+    var graphics = {alphaPens: true, font: {name: 'Manrope', size: 24}, BrushType: {SOLID_COLOR: 0}, PenType: {SOLID_COLOR: 0},
       newPath: function () { ctx.beginPath(); }, rectPath: function (x, y, width, height) { ctx.rect(x, y, width, height); },
-      newBrush: function (_, c) { return color(c); }, fillPath: function (brush) { ctx.fillStyle = brush; ctx.fill(); },
+      newBrush: function (_, c) { return c[0] === 0 && c[1] === 0 && c[2] === 0 ? background : color(c); }, fillPath: function (brush) { ctx.fillStyle = brush; ctx.fill(); },
       newPen: function (_, c) { return color(c); },
       measureString: function (text, font) { ctx.font = cssFont(font); return {width: ctx.measureText(text).width}; },
       drawString: function (text, pen, x, y, font) { ctx.font = cssFont(font); ctx.fillStyle = pen; ctx.fillText(text, x, y); },
@@ -41,12 +55,19 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
     if (state.timeline) { state.timeline.value = Math.round(p * 100); }
     document.querySelectorAll('.preset-preview canvas[data-id]').forEach(function (canvas) {
       var rect = canvas.getBoundingClientRect(); if (rect.bottom < 0 || rect.top > window.innerHeight) { return; }
-      var cardOptions = state.cardOptions(canvas.dataset.id); cardOptions.fontSize = 30;
-      cardOptions.distance = Math.min(70, Number(cardOptions.distance) || 0);
+      var cardOptions = state.cardOptions(canvas.dataset.id);
+      cardOptions.fontPair = false;
+      cardOptions.font = 'Poppins';
+      cardOptions.bold = true;
+      cardOptions.tracking = 29.4;
+      var cardFit = Math.min(1, rect.width / 260, rect.height / 120);
+      cardOptions.fontSize = Math.max(28, Math.min(46, 76 * cardFit));
+      cardOptions.distance = Math.max(0, (isFinite(Number(cardOptions.distance)) ? Number(cardOptions.distance) : 70) * cardFit);
       var d = seconds(cardOptions, state.fps);
-      draw(canvas, cardOptions, playing ? progress(elapsed, d) : p, 'BokaChoda', d);
+      var cardProgress = presetCardProgress(now, canvas.dataset.id, d);
+      draw(canvas, cardOptions, cardProgress, 'BOKACHODA', d);
     });
-    if (playing && !document.hidden) { frame = requestAnimationFrame(paint); }
+    if ((!document.hidden && document.querySelectorAll('.preset-preview canvas[data-id]').length) || (playing && !document.hidden)) { frame = requestAnimationFrame(paint); }
   }
   function stop() { playing = false; if (frame !== null) { cancelAnimationFrame(frame); frame = null; } }
   window.BokaPreview = {
