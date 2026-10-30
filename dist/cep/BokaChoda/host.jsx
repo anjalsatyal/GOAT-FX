@@ -1575,6 +1575,69 @@ function tasSetValue(property, value) {
 }
 function tasEffects(layer) { return layer.property("ADBE Effect Parade"); }
 function tasAnimators(layer) { return layer.property("ADBE Text Properties").property("ADBE Text Animators"); }
+// Temporary native-host evidence for the reported reversed text animation.
+// Reading properties does not move the playhead or change the project.
+function tasWriteDiagnostic(comp, layers, request, build, filename) {
+    if (!comp || typeof File === "undefined") { return false; }
+    var report = {schema: 1, build: build, aeVersion: String(app.version), request: request,
+        time: comp.time, fps: comp.frameRate, engine: "", layers: []};
+    try { report.engine = String(app.project.expressionEngine); } catch (engineError) { /* Older AE versions omit this. */ }
+    function simple(value) {
+        if (typeof value === "number" || typeof value === "boolean" || typeof value === "string") { return value; }
+        if (value instanceof Array) { return value; }
+        return "[host object]";
+    }
+    var i;
+    for (i = 0; i < layers.length && i < 3; i++) {
+        var layer = layers[i];
+        var record = {index: layer.index, inPoint: layer.inPoint, outPoint: layer.outPoint,
+            startTime: layer.startTime, stretch: layer.stretch, comment: layer.comment, properties: []};
+        var progressEffect = tasEffects(layer).property(TAS_PREFIX + "Progress");
+        var progress = progressEffect ? progressEffect.property(1) : null;
+        var times = [comp.time, layer.inPoint];
+        if (progress && progress.numKeys) {
+            times.push(progress.keyTime(1));
+            times.push((progress.keyTime(1) + progress.keyTime(progress.numKeys)) / 2);
+            times.push(progress.keyTime(progress.numKeys));
+        }
+        function collect(property, path) {
+            if (record.properties.length >= 160) { return; }
+            var p, k;
+            if (property.numProperties) {
+                for (p = 1; p <= property.numProperties; p++) {
+                    var child = property.property(p);
+                    collect(child, path + "/" + child.matchName + " (" + child.name + ")");
+                }
+            } else {
+                var entry = {path: path, keys: [], samples: []};
+                try {
+                    entry.expression = property.expression || "";
+                    entry.enabled = property.expressionEnabled;
+                    entry.error = property.expressionError || "";
+                    for (k = 1; k <= property.numKeys && k <= 20; k++) { entry.keys.push([property.keyTime(k), simple(property.keyValue(k))]); }
+                    // Source Text is excluded so diagnostic files never copy the user's text.
+                    if (property.matchName !== "ADBE Text Document") {
+                        for (k = 0; k < times.length; k++) { entry.samples.push([times[k], simple(property.valueAtTime(times[k], false))]); }
+                    }
+                    entry.error = property.expressionError || entry.error;
+                } catch (readError) { entry.readError = String(readError); }
+                record.properties.push(entry);
+            }
+        }
+        collect(layer.property("ADBE Transform Group"), "Transform");
+        collect(tasEffects(layer), "Effects");
+        collect(layer.property("ADBE Text Properties"), "Text");
+        collect(layer.property("ADBE Mask Parade"), "Masks");
+        report.layers.push(record);
+    }
+    var file = null;
+    try {
+        file = new File("/tmp/" + filename);
+        file.encoding = "UTF-8";
+        if (!file.open("w")) { return false; }
+        file.write(JSON.stringify(report)); file.close(); return true;
+    } catch (writeError) { try { if (file) { file.close(); } } catch (closeError) { /* Diagnostics must not interrupt animation. */ } return false; }
+}
 function tasAddEffect(ctx, match, label, optional) {
     var effects = tasEffects(ctx.layer);
     if (!effects.canAddProperty(match)) {
@@ -2998,6 +3061,7 @@ function bcTrRemove(){return runAction('Remove Transition',function(){var c=getA
         var catalog = tasCatalog(), i;
         for (i = 0; i < catalog.length; i++) { catalog[i].directions = tasDirections(catalog[i].id); }
         var comp = tasActiveComp();
+        if (comp) { try { tasWriteDiagnostic(comp, comp.selectedLayers, {operation: "inspect"}, String($.global.BokaChodaCEP.version), "BokaChoda-text-inspect.json"); } catch (diagnosticError) { /* Read-only diagnostics are best effort. */ } }
         return {catalog: catalog, library: tasFilterPresets("", "All", "All"), defaults: tasDefaults(), options: tasLoadOptions(),
             shortcuts: bcLoadShortcuts(), actions: bcDefaultShortcuts(), compPresets: getCompPresets(),
             compName: loadSetting("compName", "New Comp"), compDuration: getCompDuration(), keyframeDuration: getKeyframeDuration(),
@@ -3038,7 +3102,12 @@ function bcTrRemove(){return runAction('Remove Transition',function(){var c=getA
             if (a.kind === "create") { o.target = "New text"; }
             if (!tasContains(["apply", "create", "preview"], a.kind)) { throw new Error("Unknown Studio operation."); }
             // The browser's Create animated text action must run the renderer too.
-            return tasApply(o, a.kind === "create" ? "apply" : a.kind, a.edgeTiming);
+            result = tasApply(o, a.kind === "create" ? "apply" : a.kind, a.edgeTiming);
+            var diagnosticComp = tasActiveComp();
+            if (diagnosticComp) { try { tasWriteDiagnostic(diagnosticComp, diagnosticComp.selectedLayers,
+                {operation: a.kind, edge: a.edgeTiming || "", preset: o.preset, phase: o.phase},
+                String($.global.BokaChodaCEP.version), "BokaChoda-text-apply.json"); } catch (diagnosticError) { /* Never interrupt the user's animation. */ } }
+            return result;
         }
         if (command === "closePreview") { tasClosePreview(); return true; }
         if (command === "color") { return tasChooseColor(a.hex); }
@@ -3062,7 +3131,7 @@ function bcTrRemove(){return runAction('Remove Transition',function(){var c=getA
         throw new Error("Unknown panel command.");
     }
     $.global.BokaChodaCEP = {
-        version: "231741e8aa8eb7f1",
+        version: "7c0870bdae6e707c",
         dispatch: function (encoded) {
             notices = [];
             try {

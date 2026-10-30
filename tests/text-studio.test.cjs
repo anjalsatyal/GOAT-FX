@@ -225,3 +225,15 @@ test('clicking an existing edge upgrades old reversed-value expressions without 
  assert.equal(evaluate(layer,visibility,0,1,1),100);assert.equal(evaluate(layer,visibility,1,1,1),0);
  assert.equal(progress.numKeys,2);assert.equal(c.tasEffects(layer).numProperties,2);
 });
+
+test('native diagnostics record property evidence without changing project or playhead',()=>{
+ const e=environment(),c=e.context,comp=e.project.activeItem,layer=comp.layers.addText('Private source text'),o=Object.assign(options(e,'split'),{target:'Selected text',duplicate:false});
+ assert(c.tasApply(o,'apply','in'));
+ const snapshot=()=>JSON.stringify(properties(layer.groups).map(p=>[p.matchName,p.expression,p.numKeys]));const before=snapshot(),time=comp.time,count=comp.numLayers;
+ let saved='',filename='';
+ c.File=function(path){filename=path;this.open=()=>true;this.write=text=>{saved=text;};this.close=()=>{};};
+ assert.equal(c.tasWriteDiagnostic(comp,[layer],{edge:'in'},'diagnostic-build','BokaChoda-text-test.json'),true);
+ const report=JSON.parse(saved);assert.equal(report.build,'diagnostic-build');assert.equal(report.request.edge,'in');assert.equal(filename,'/tmp/BokaChoda-text-test.json');
+ assert(report.layers[0].properties.some(p=>p.expression.includes('bcTextSelectorAmount')));
+ assert(!saved.includes('Private source text'));assert.equal(comp.time,time);assert.equal(comp.numLayers,count);assert.equal(snapshot(),before);
+});
