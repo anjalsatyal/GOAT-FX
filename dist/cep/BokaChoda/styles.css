@@ -117,3 +117,6 @@ footer{background:#051f20e6;border-color:#8eb69b1c;color:var(--sage)}.footer-lab
 @media(max-width:340px){nav{border-radius:19px;padding:4px;margin-left:10px;margin-right:10px}.surface{border-radius:18px}.shortcut-grid button,.shortcut-grid button[data-kind]{border-radius:16px;font-size:10px}.studio-intro h1{font-size:32px;max-width:210px;letter-spacing:-1.2px}.studio-intro h1 em{font-size:1.17em;letter-spacing:-1.2px}.intro-description{font-size:11px;max-width:190px}.intro-glyph{width:65px;height:65px;right:0;top:38px;opacity:.45}body:not([data-workspace="Quick Actions"]) #workspace h1{font-size:29px}.studio-intro>.eyebrow{font-size:7px;letter-spacing:1px}.collection-link em,.collection-link:nth-child(2) em{font-size:26px}.brand-caption{font-size:6px;letter-spacing:1px}}
 /* Keep compact dock navigation flush so its shell does not crowd scrolling. */
 @media(max-width:759px) and (max-height:450px){nav{padding:0;border-width:0}}
+/* The original transparent goat artwork is rendered white in the panel. */
+.brand-mark{display:block;width:32px;height:32px;object-fit:contain;padding:0;border:0;border-radius:0;background:none;filter:brightness(0) invert(1);transform:scale(1.18)}
+@media(max-width:340px){.brand-mark{width:27px;height:27px}}
