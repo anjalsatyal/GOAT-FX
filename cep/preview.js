@@ -67,9 +67,10 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
       var rect = canvas.getBoundingClientRect(); if (rect.bottom < 0 || rect.top > window.innerHeight) { return; }
       var cardOptions = state.cardOptions(canvas.dataset.id);
       cardOptions.fontPair = false;
-      cardOptions.font = 'Poppins';
-      cardOptions.bold = true;
-      cardOptions.tracking = 29.4;
+      // Use the bundled reference face at its natural weight and spacing.
+      cardOptions.font = 'Bangers';
+      cardOptions.bold = false;
+      cardOptions.tracking = 0;
       var cardFit = Math.min(1, rect.width / 260, rect.height / 120);
       cardOptions.fontSize = Math.max(28, Math.min(46, 76 * cardFit));
       cardOptions.distance = Math.max(0, (isFinite(Number(cardOptions.distance)) ? Number(cardOptions.distance) : 70) * cardFit);

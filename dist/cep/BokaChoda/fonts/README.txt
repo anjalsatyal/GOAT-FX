@@ -11,3 +11,7 @@ Source: https://github.com/google/fonts/tree/main/ofl/bodonimoda
 This bold sans / high-contrast italic serif combination follows the supplied
 pairing reference. That reference does not identify its original typefaces.
 Interface fonts do not change typography in the user's After Effects layers.
+
+Bangers — Vernon Adams. Used for text preset gallery previews.
+Bundled locally under the SIL Open Font License; see Bangers-OFL.txt.
+Source: https://github.com/google/fonts/tree/main/ofl/bangers
