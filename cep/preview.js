@@ -3,6 +3,12 @@ window.colorToRGB = function (n) { return [((n >> 16) & 255) / 255, ((n >> 8) & 
 window.ScriptUI = {newFont: function (name, style, size) { return {name: name || 'sans-serif', style: style, size: size}; }};
 (function () {
   'use strict';
+  // Canvas has reliable glyph metrics: keep condensed lettering tightly set.
+  var legacyAdvance = window.bcPreviewAdvance;
+  window.bcPreviewAdvance = function (graphics, character, font, size) {
+    if (graphics.editorialCard) { return graphics.measureString(character, font).width; }
+    return legacyAdvance(graphics, character, font, size);
+  };
   function cssFont(font) {
     var style = String(font.style || 'REGULAR'), weight = style === 'BOLD' ? '700 ' : '400 ', italic = style === 'ITALIC' ? 'italic ' : '';
     var name = String(font.name || 'Inter Tight');
@@ -34,7 +40,7 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
       ctx.beginPath(); ctx.ellipse(rect.width * .17, rect.height * .45, rect.width * .53, rect.height * 1.1, -.65, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
-    var graphics = {alphaPens: true, font: {name: 'Inter Tight', size: 24}, BrushType: {SOLID_COLOR: 0}, PenType: {SOLID_COLOR: 0},
+    var graphics = {alphaPens: true, editorialCard: !!options.editorialCard, font: {name: 'Inter Tight', size: 24}, BrushType: {SOLID_COLOR: 0}, PenType: {SOLID_COLOR: 0},
       newPath: function () { ctx.beginPath(); }, rectPath: function (x, y, width, height) { ctx.rect(x, y, width, height); },
       newBrush: function (_, c) { return c[0] === 0 && c[1] === 0 && c[2] === 0 ? background : color(c); }, fillPath: function (brush) { ctx.fillStyle = brush; ctx.fill(); if (brush === background) { backdrop(); } },
       newPen: function (_, c) { return color(c); },
@@ -63,20 +69,23 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
     var p = state.scrub === null ? (playing ? progress(elapsed, duration) : state.progress) : state.scrub;
     if (state.main && !state.main.closest('[hidden]')) { draw(state.main, o, p, state.sample, duration); }
     if (state.timeline) { state.timeline.value = Math.round(p * 100); }
-    document.querySelectorAll('.preset-preview canvas[data-id]').forEach(function (canvas) {
+    document.querySelectorAll('.preset-preview canvas[data-id]').forEach(function (canvas, index) {
       var rect = canvas.getBoundingClientRect(); if (rect.bottom < 0 || rect.top > window.innerHeight) { return; }
       var cardOptions = state.cardOptions(canvas.dataset.id);
-      cardOptions.fontPair = false;
-      // Use the bundled reference face at its natural weight and spacing.
-      cardOptions.font = 'Bangers';
-      cardOptions.bold = false;
-      cardOptions.tracking = 0;
+      // Three coordinated type studies: condensed, italic pairing and stacked.
+      var treatment = index % 3, stacked = treatment === 2;
+      cardOptions.editorialCard = true;
+      cardOptions.fontPair = treatment === 1;
+      cardOptions.font = 'Anton';
+      cardOptions.bold = treatment === 1;
+      cardOptions.tracking = treatment === 0 ? 6 : 0;
+      cardOptions.leading = 0;
       var cardFit = Math.min(1, rect.width / 260, rect.height / 120);
-      cardOptions.fontSize = Math.max(28, Math.min(46, 76 * cardFit));
+      cardOptions.fontSize = Math.max(50, Math.min(stacked ? 108 : 132, (stacked ? 150 : 180) * cardFit));
       cardOptions.distance = Math.max(0, (isFinite(Number(cardOptions.distance)) ? Number(cardOptions.distance) : 70) * cardFit);
       var d = seconds(cardOptions, state.fps);
       var cardProgress = presetCardProgress(now, canvas.dataset.id, d);
-      draw(canvas, cardOptions, cardProgress, 'BOKACHODA', d);
+      draw(canvas, cardOptions, cardProgress, stacked ? 'BOKA\nCHODA' : (treatment === 1 ? 'BokaChoda' : 'BOKACHODA'), d);
     });
     if ((!document.hidden && document.querySelectorAll('.preset-preview canvas[data-id]').length) || (playing && !document.hidden)) { frame = requestAnimationFrame(paint); }
   }

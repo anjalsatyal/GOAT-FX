@@ -12,6 +12,10 @@ This bold sans / high-contrast italic serif combination follows the supplied
 pairing reference. That reference does not identify its original typefaces.
 Interface fonts do not change typography in the user's After Effects layers.
 
-Bangers — Vernon Adams. Used for text preset gallery previews.
+Bangers — Vernon Adams. Retained from the previous preview design.
 Bundled locally under the SIL Open Font License; see Bangers-OFL.txt.
 Source: https://github.com/google/fonts/tree/main/ofl/bangers
+
+Anton — Vernon Adams. Condensed display face for editorial preview cards.
+Bundled locally under the SIL Open Font License; see Anton-OFL.txt.
+Source: https://github.com/google/fonts/tree/main/ofl/anton
