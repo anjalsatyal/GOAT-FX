@@ -63,7 +63,7 @@
     var range=document.getElementById('doc-progress');if(range)range.value=Math.round(state.t*100);var label=document.getElementById('doc-preview-time');if(label)label.textContent=time.toFixed(1)+' / '+Number(p.onScreen).toFixed(1)+'s';
   }
   function build(parent){
-    panel=parent;parent.textContent='';parent.appendChild(el('h1','','Documentary / Explainer'));note(parent,'Clean callouts for statistics, evidence, people, quotes and events. Original designs; editable AE text and shapes.');
+    panel=parent;parent.textContent='';parent.appendChild(el('h1','','Documentary / Explainer'));
     var selection=el('div','doc-tools');parent.appendChild(selection);
     tools.forEach(function(t){var b=button(selection,t[1],function(){stop();state.kind=t[0];state.created=false;state.t=.5;build(parent);});b.dataset.docTool=t[0];b.setAttribute('aria-pressed',state.kind===t[0]?'true':'false');b.title=t[2];});
     var feedback=el('p',state.error?'caption-error':'muted',state.message);feedback.id='doc-status';feedback.setAttribute('role','status');parent.appendChild(feedback);
@@ -84,7 +84,6 @@
     var timing=el('p','muted');timing.id='doc-timing';parent.appendChild(timing);var error=el('p','caption-error');error.id='doc-validation';parent.appendChild(error);var row=el('div','actions');parent.appendChild(row);
     var create=button(row,'Create new layout',function(){action('documentary',{options:o(),mode:'new'});},true);create.id='doc-create';var fromStart=button(row,'Create at comp start',function(){action('documentary',{options:o(),mode:'new',startAt:'compStart'});});fromStart.id='doc-create-start';fromStart.hidden=true;var update=button(row,'Update selected',function(){action('documentary',{options:o(),mode:'update'});});update.id='doc-update';
     var manage=el('div','actions');parent.appendChild(manage);button(manage,'Load selected setup',function(){action('documentaryRead');}).disabled=state.busy;button(manage,'Open selected layout',function(){action('documentaryOpen');}).disabled=state.busy;
-    note(parent,'Create starts at the playhead. Update rebuilds only the selected Documentary layer’s generated precomp, keeping its parent-layer transforms and start time. Manual edits inside that precomp are replaced; Load reads the stored setup. Open it to edit text directly: linked backing shapes and stacked text follow their bounds.');
     renderPreview();updateButtons();refreshContext();
   }
   window.BokaDocumentary={build:build,pause:stop,select:function(kind){if(state.forms[kind]){stop();state.kind=kind;state.created=false;state.t=.5;build(panel);}}};document.addEventListener('visibilitychange',function(){if(document.hidden)stop();});window.addEventListener('beforeunload',stop);window.addEventListener('resize',renderPreview);window.addEventListener('focus',refreshContext);

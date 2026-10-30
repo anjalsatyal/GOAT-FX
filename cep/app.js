@@ -42,7 +42,7 @@
     b.appendChild(el('span','shortcut-name',name)); b.appendChild(el('span','shortcut-arrow','↗'));
   }
   function note(parent, text) { parent.appendChild(el('p', 'muted', text)); }
-  function heading(parent, title, description) { var wrap = el('div','workspace-heading'); wrap.appendChild(el('span','eyebrow','THE '+(title === 'Text presets' ? 'MOTION LIBRARY' : 'CREATIVE WORKSPACE'))); wrap.appendChild(el('h1','',title)); if (description) { note(wrap,description); } parent.appendChild(wrap); }
+  function heading(parent, title, description) { var wrap = el('div','workspace-heading'); wrap.appendChild(el('h1','',title)); if (description) { note(wrap,description); } parent.appendChild(wrap); }
   function surface(parent, title) { var section = el('section', 'surface'); section.appendChild(el('h3', '', title)); parent.appendChild(section); return section; }
   function details(parent, title) { var d = el('details'); d.appendChild(el('summary', '', title)); parent.appendChild(d); return d; }
   function fields(parent) { var f = el('div', 'fields'); parent.appendChild(f); return f; }
@@ -218,12 +218,7 @@
   }
   function motionPreviewId() { return {'Fade In':'fadeIn','Fade Out':'fadeOut','Slide In':'slide','Pop Scale':'pop'}[config.motion]; }
   function buildQuick(parent) {
-    var hero = el('section','studio-intro');
-    hero.appendChild(el('span','eyebrow','BOKACHODA / YOUR WORKSPACE'));
-    var title = el('h1','','Your work.'); title.appendChild(el('em','','In motion.')); hero.appendChild(title);
-    hero.appendChild(el('p','intro-description','Precise tools for a smoother After Effects workflow.'));
-    var glyph = el('div','intro-glyph'); glyph.setAttribute('aria-hidden','true'); glyph.appendChild(icon('spark')); hero.appendChild(glyph); parent.appendChild(hero);
-    var sectionTitle = el('div','quick-section-title'); sectionTitle.appendChild(el('h2','','Your shortcuts')); sectionTitle.appendChild(el('span','eyebrow','CREATE · ANIMATE · ORGANIZE')); parent.appendChild(sectionTitle);
+    var sectionTitle = el('div','quick-section-title'); sectionTitle.appendChild(el('h2','','Your shortcuts')); parent.appendChild(sectionTitle);
     var grid = el('div', 'shortcut-grid'); parent.appendChild(grid);
     data.shortcuts.forEach(function (id) { button(grid, id, function () { action(id); }); });
     BokaOrganizer.attach(parent, grid);
@@ -237,11 +232,6 @@
     var missing = data.actions.filter(function (id) { return data.shortcuts.indexOf(id) < 0; });
     if (missing.length) { var select = el('select'); missing.forEach(function (id) { select.appendChild(el('option', '', id)); }); edit.appendChild(select); button(edit, 'Add shortcut', function () { saveShortcuts(data.shortcuts.concat(select.value)); }); }
     button(edit, 'Restore defaults', function () { saveShortcuts(data.actions.slice()); });
-    var collections = el('div','collection-links'); parent.appendChild(collections);
-    [['Presets','THE MOTION LIBRARY','Motion, considered.','Explore presets'],['Documentary','THE STORYTELLING KIT','Layouts with clarity.','Documentary toolkit']].forEach(function(item){
-      var card = button(collections,'',function(){navigate(item[0]);}); card.className = 'collection-link'; card.setAttribute('aria-label',item[3]);
-      card.appendChild(el('span','eyebrow',item[1])); card.appendChild(el('em','',item[2])); card.appendChild(el('span','collection-cta',item[3]+' ↗'));
-    });
   }
   async function saveShortcuts(ids) { var saved = await run('shortcuts', {ids:ids}, 'Quick Actions saved.'); if (saved) { data.shortcuts = saved; renderWorkspace(); $('workspace').querySelector('details').open = true; } }
   function cardOptions(id) {
@@ -252,7 +242,7 @@
   function normalize(o) { Object.keys(data.defaults).forEach(function (k) { if (typeof data.defaults[k] === 'number') { o[k] = isFinite(Number(o[k])) ? Number(o[k]) : data.defaults[k]; } }); o.sections = Math.max(1, o.sections); return o; }
   function previewOptions() { var o = copy(options); if (basic) { Object.assign(o, {preset:basic,duration:config.duration,units:'Seconds',direction:config.direction,mode:'Whole layer',phase:'Entrance'}); } return normalize(o); }
   function buildPresets(parent) {
-    if (presetSection === 'text') { heading(parent, 'Text presets', 'Preview a style, then apply In, Out or Both to selected text.'); }
+    if (presetSection === 'text') { heading(parent, 'Text presets'); }
     var sections = el('div', 'preset-sections'); sections.setAttribute('role','group'); sections.setAttribute('aria-label','Preset collection'); parent.appendChild(sections);
     [['text','Text animations'],['transitions','Transitions']].forEach(function (v) { var b = button(sections, v[1], function () { presetSection = v[0]; BokaPreview.pause(); renderWorkspace(); }); b.setAttribute('aria-pressed', presetSection === v[0] ? 'true' : 'false'); });
     if (presetSection === 'transitions') { var body = el('div'); parent.appendChild(body); BokaTransitions.build(body); return; }
