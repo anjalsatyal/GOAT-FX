@@ -23,7 +23,7 @@ test('repeat clicks, locked selection and existing Source Text expressions are p
 test('favorites, settings and custom presets persist with bounded settings payloads',()=>{const e=environment(),c=e.context,o=options(e,'tracking');c.tasSaveOptions(o);assert.equal(c.tasLoadOptions().preset,'tracking');assert(c.tasSaveUserPreset('Brand',o));assert.equal(c.tasUserPresets()[0].name,'Brand');assert(c.tasFilterPresets('Brand','All','All').some(p=>!p.builtin));for(const value of Object.values(e.settings))assert(value.length<2000);});
 function evaluate(layer,prop,time,textIndex=1,textTotal=8){
   const doc=layer.property('ADBE Text Properties').property('ADBE Text Document').value;
-  const effect=name=>index=>{const effect=layer.property('ADBE Effect Parade').property(name);assert(effect,'Missing expression control '+name);const control=effect.property(index);return {valueOf:()=>control.valueAtTime(time),valueAtTime:t=>control.valueAtTime(t)};};
+  const effect=name=>index=>{const effect=layer.property('ADBE Effect Parade').property(name);assert(effect,'Missing expression control '+name);const control=effect.property(index);return {numKeys:control.numKeys,key:i=>({time:control.keyTime(i),value:control.keyValue(i)}),valueOf:()=>control.valueAtTime(time),valueAtTime:t=>control.valueAtTime(t)};};
   return vm.runInNewContext(prop.expression,{value:prop.valueAtTime(time),time,textIndex,textTotal,text:{sourceText:doc},effect,thisLayer:{effect}});
 }
 test('Split Title Reveal In settles visibly, Out hides, and Both holds between edges',()=>{
@@ -182,4 +182,46 @@ test('every preset converts frame durations at 24, 30 and 60 fps',()=>{
   const keys=e.context.tasEffects(layer).property('BokaChoda Text / Progress').property(1);
   if(o.phase!=='Loop')assert(Math.abs(keys.keyTime(2)-keys.keyTime(1)-12/fps)<1e-6,preset.id+' wrong frame duration');
  }
+});
+
+
+test('In and Out visibility follow the requested phase even with reversed Progress values',()=>{
+ for(const edge of ['in','out','both'])for(const preset of environment().context.tasCatalog()) {
+  const e=environment(),c=e.context,layer=e.project.activeItem.layers.addText('Hello world');
+  const o=Object.assign(options(e,preset.id),{target:'Selected text',duplicate:false,duration:1});
+  assert(c.tasApply(o,'apply',edge),preset.id);
+  const progress=c.tasEffects(layer).property('BokaChoda Text / Progress').property(1);
+  for(const key of progress.keys)key.value=100-key.value;
+  const resolved=c.tasLayerEdgeOptions(layer,c.tasValidate(o,e.project.activeItem,false,edge),edge);
+  const prop={expression:c.tasProgressExpression({o:resolved}),valueAtTime:()=>0};
+  const samples=edge==='in'?[[0,0],[.5,.5],[1,1],[5,1]]:edge==='out'?[[0,1],[9,1],[9.5,.5],[10,0]]:[[0,0],[.5,.5],[1,1],[5,1],[9.5,.5],[10,0]];
+  for(const [time,visible] of samples)assert(Math.abs(evaluate(layer,prop,time)-visible)<1e-6,preset.id+' '+edge+' at '+time);
+  const visibility=c.tasAnimators(layer).property('BokaChoda Text / Visibility');
+  if(visibility) {
+   const amount=visibility.property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
+   assert.equal(evaluate(layer,amount,0,1,1),edge==='out'?0:100,preset.id+' initial opacity');
+   assert.equal(evaluate(layer,amount,10,1,1),edge==='in'?0:100,preset.id+' final opacity');
+  }
+ }
+});
+test('time-driven visibility supports adding either complementary edge',()=>{
+ for(const first of ['in','out']) {
+  const e=environment(),c=e.context,layer=e.project.activeItem.layers.addText('Both edges'),o=Object.assign(options(e,'split'),{target:'Selected text',duplicate:false,duration:1});
+  assert(c.tasApply(o,'apply',first));assert(c.tasApply(o,'apply',first==='in'?'out':'in'));
+  const amount=c.tasAnimators(layer).property('BokaChoda Text / Visibility').property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
+  for(const [t,hidden] of [[0,100],[1,0],[5,0],[9,0],[10,100]])assert.equal(evaluate(layer,amount,t,1,1),hidden,first+' at '+t);
+ }
+});
+
+test('clicking an existing edge upgrades old reversed-value expressions without stacking',()=>{
+ const e=environment(),c=e.context,layer=e.project.activeItem.layers.addText('Repair'),o=Object.assign(options(e,'split'),{target:'Selected text',duplicate:false,duration:1});
+ assert(c.tasApply(o,'apply','in'));
+ const visibility=c.tasAnimators(layer).property('BokaChoda Text / Visibility').property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
+ visibility.expression='(1-Math.max(0,Math.min(1,thisLayer.effect("BokaChoda Text / Progress")(1).valueAtTime(time)/100)))*100;';
+ const progress=c.tasEffects(layer).property('BokaChoda Text / Progress').property(1);
+ for(const key of progress.keys)key.value=100-key.value;
+ assert.equal(evaluate(layer,visibility,0,1,1),0);
+ assert(c.tasApply(o,'apply','in'));
+ assert.equal(evaluate(layer,visibility,0,1,1),100);assert.equal(evaluate(layer,visibility,1,1,1),0);
+ assert.equal(progress.numKeys,2);assert.equal(c.tasEffects(layer).numProperties,2);
 });

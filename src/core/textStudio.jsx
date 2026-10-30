@@ -92,6 +92,13 @@ function tasRollback(tx) {
             s.layer.comment = s.comment; s.layer.motionBlur = s.motionBlur; s.layer.threeDPerChar = s.threeD; s.layer.threeDLayer = s.threeDLayer;
         } catch (error) { /* Continue restoring other resources. */ }
     }
+    for (i = tx.expressions.length - 1; i >= 0; i--) {
+        try {
+            var previous = tx.expressions[i];
+            previous.property.expression = previous.expression;
+            previous.property.expressionEnabled = previous.enabled;
+        } catch (expressionError) { /* Continue restoring the remaining changes. */ }
+    }
     for (i = tx.layers.length - 1; i >= 0; i--) { try { tx.layers[i].remove(); } catch (layerError) { /* Already removed. */ } }
     for (i = tx.items.length - 1; i >= 0; i--) { try { tx.items[i].remove(); } catch (itemError) { /* Already removed. */ } }
 }
@@ -317,7 +324,17 @@ function tasApply(options, kind, edgeTiming) {
             }
             for (i = 0; i < targets.length; i++) {
                 if (kind !== "create") {
-                    if (complements[i]) { tasApplyComplement(complements[i], tx); continue; }
+                    if (complements[i]) {
+                        tasUpgradeProgress(targets[i], tx);
+                        var owner = /\[BokaChoda Text Link [^\]]+\]/.exec(targets[i].comment), member;
+                        if (owner) {
+                            for (member = 1; member <= comp.numLayers; member++) {
+                                var linked = comp.layer(member);
+                                if (linked !== targets[i] && linked.comment.indexOf(owner[0]) >= 0) { tasUpgradeProgress(linked, tx); }
+                            }
+                        }
+                        tasApplyComplement(complements[i], tx); continue;
+                    }
                     var targetOptions = edgeTiming ? layerOptions[i] : o;
                     tasCheckWindow(targets[i], targetOptions);
                     tasSnapshot(tx, targets[i]);

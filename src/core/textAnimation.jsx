@@ -57,11 +57,52 @@ function tasKeys(property, pairs, easing) {
         } catch (error) { /* Created keys remain valid if optional easing is unsupported. */ }
     }
 }
-function tasProgressExpression() { return 'Math.max(0,Math.min(1,thisLayer.effect(' + JSON.stringify(TAS_PREFIX + "Progress") + ')(1).valueAtTime(time)/100))'; }
+function tasProgressExpression(ctx) {
+    // Key times remain editable. Direction is the requested phase, never the
+    // polarity of the slider values. A later complementary edge adds four keys.
+    var phase = ctx.o.phase;
+    return '(function(){var bcTiming=thisLayer.effect(' + JSON.stringify(TAS_PREFIX + "Progress") + ')(1);' +
+        'function bcRamp(a,b){return Math.max(0,Math.min(1,(time-a)/Math.max(0.000001,b-a)));}' +
+        'if(bcTiming.numKeys>=4){return Math.min(bcRamp(bcTiming.key(1).time,bcTiming.key(2).time),1-bcRamp(bcTiming.key(bcTiming.numKeys-1).time,bcTiming.key(bcTiming.numKeys).time));}' +
+        (phase === "Loop" ? 'return 1;' : 'if(bcTiming.numKeys<2){return 1;}return ' + (phase === "Exit" ? '1-' : '') + 'bcRamp(bcTiming.key(1).time,bcTiming.key(2).time);') + '})()';
+}
+function tasUpgradeProgress(layer, tx) {
+    var control = tasEffects(layer).property(TAS_PREFIX + "Progress");
+    if (!control) { return; }
+    var progress = control.property(1);
+    if (progress.numKeys < 2) { return; }
+    var state = /\[BokaChoda Text Edges (in|out|both)\]/.exec(layer.comment);
+    var phase = state ? (state[1] === "out" ? "Exit" : "Entrance") :
+        (Math.abs(progress.keyTime(1) - layer.inPoint) < layer.containingComp.frameDuration / 2 ? "Entrance" : "Exit");
+    var replacement = tasProgressExpression({o: {phase: phase}});
+    var name = JSON.stringify(TAS_PREFIX + "Progress");
+    var old = ['Math.max(0,Math.min(1,thisLayer.effect(' + name + ')(1).valueAtTime(time)/100))',
+        'Math.max(0,Math.min(1,effect(' + name + ')(1)/100))'];
+    function upgrade(property) {
+        var i;
+        if (property.numProperties) { for (i = 1; i <= property.numProperties; i++) { upgrade(property.property(i)); } }
+        else if (property.expression) {
+            var expression = property.expression;
+            for (i = 0; i < old.length; i++) { expression = expression.split(old[i]).join(replacement); }
+            if (expression !== property.expression) {
+                if (layer.locked) { throw new Error("Unlock the preset's helper layers before updating its animation."); }
+                tx.expressions.push({property: property, expression: property.expression, enabled: property.expressionEnabled});
+                tasExpression(property, expression, {});
+            }
+        }
+    }
+    var groups = [tasEffects(layer), tasAnimators(layer), layer.property("ADBE Mask Parade")], g, j;
+    for (g = 0; g < groups.length; g++) {
+        for (j = 1; j <= groups[g].numProperties; j++) {
+            if (groups[g].property(j).name.indexOf(TAS_PREFIX) === 0) { upgrade(groups[g].property(j)); }
+        }
+    }
+    upgrade(tasSource(layer));
+}
 function tasExpressionHeader(ctx, mode) {
     var o = ctx.o;
     var group = mode || o.mode;
-    var code = 'var p=' + tasProgressExpression() + ';var g=textIndex-1,n=Math.max(1,textTotal);\n';
+    var code = 'var p=' + tasProgressExpression(ctx) + ';var g=textIndex-1,n=Math.max(1,textTotal);\n';
     if (group === "Whole layer") { code += 'g=0;n=1;\n'; }
     if (group === "Paragraphs") {
         code += 'var ls=text.sourceText.toString().replace(/\\r\\n/g,"\\r").replace(/\\n/g,"\\r").split("\\r"),pg=0,groups=[],prevBlank=false;\n' +
@@ -119,7 +160,7 @@ function tasTextExpression(ctx, body) {
         throw new Error("This preset needs Source Text expression access. Enable Replace touched expressions, or use a fresh text layer. Existing Source Text keys are retained underneath the expression.");
     }
     var easing = ctx.o.easing === "Smooth" ? 'p=p*p*(3-2*p);' : (ctx.o.easing === "Snappy" ? 'p=1-Math.pow(1-p,3);' : '');
-    tasExpression(source, 'var s=value.toString();var p=' + tasProgressExpression() + ';' + easing + '\n' + body, ctx);
+    tasExpression(source, 'var s=value.toString();var p=' + tasProgressExpression(ctx) + ';' + easing + '\n' + body, ctx);
 }
 function tasMask(ctx, label, vertices, feather) {
     var masks = ctx.layer.property("ADBE Mask Parade");

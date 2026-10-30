@@ -32,7 +32,7 @@ function tasTypewriter(ctx) {
         var advanced = range.property("ADBE Text Range Advanced");
         advanced.property("ADBE Text Range Type2").setValue(o.mode === "Words" ? 3 : (o.mode === "Lines" ? 4 : 1));
         advanced.property("ADBE Text Selector Smoothness").setValue(o.softReveal ? 100 : 0);
-        var progress = 'var p=' + tasProgressExpression() + ';' + (o.easing === "Smooth" ? 'p=p*p*(3-2*p);' : (o.easing === "Snappy" ? 'p=1-Math.pow(1-p,3);' : '')) + 'var v=p*100;';
+        var progress = 'var p=' + tasProgressExpression(ctx) + ';' + (o.easing === "Smooth" ? 'p=p*p*(3-2*p);' : (o.easing === "Snappy" ? 'p=1-Math.pow(1-p,3);' : '')) + 'var v=p*100;';
         if (o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom") {
             tasExpression(range.property("ADBE Text Percent End"), progress + (o.mode === "Whole layer" ? 'v>=100?0:100;' : '100-v;'), ctx);
         } else { tasExpression(range.property("ADBE Text Percent Start"), progress + (o.mode === "Whole layer" ? 'v>=100?100:0;' : 'v;'), ctx); }
@@ -154,7 +154,7 @@ function tasNeon(ctx) {
     var glowReady = tasOptionalEffect(ctx, "ADBE Glo2", "Neon glow", function (name) {
         tasEffect(ctx, name).property("ADBE Glo2-0002").setValue(35);
         tasEffect(ctx, name).property("ADBE Glo2-0003").setValue(35);
-        tasExpression(tasEffect(ctx, name).property("ADBE Glo2-0004"), 'var p=' + tasProgressExpression() + ';' + o.glow + '*p*effect(' + JSON.stringify(TAS_PREFIX + 'Intensity') + ')(1)/100;', ctx);
+        tasExpression(tasEffect(ctx, name).property("ADBE Glo2-0004"), 'var p=' + tasProgressExpression(ctx) + ';' + o.glow + '*p*effect(' + JSON.stringify(TAS_PREFIX + 'Intensity') + ')(1)/100;', ctx);
     });
     if (!glowReady) {
         tasEcho(ctx, "Neon halo", tasColor(o.colorA), [0, 0, 0], 18 * o.glow * o.intensity / 100);
@@ -174,7 +174,7 @@ function tasWipe(ctx) {
             if (i === Math.floor(o.density) - 1) { cell.width = b.left + b.width - cell.left + 1; }
             var index = tasMask(ctx, "Grid cell " + (i + 1), tasRect(cell), o.softness);
             var rank = o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom" ? Math.floor(o.density) - 1 - i : i;
-            var expr = 'var p=' + tasProgressExpression() + ';Math.max(0,Math.min(100,(p*' + o.density + '-' + rank + ')*100));';
+            var expr = 'var p=' + tasProgressExpression(ctx) + ';Math.max(0,Math.min(100,(p*' + o.density + '-' + rank + ')*100));';
             tasExpression(ctx.layer.property("ADBE Mask Parade").property(index).property("ADBE Mask Opacity"), expr, ctx);
         }
     } else { tasAnimatedMask(ctx, false); }
@@ -201,7 +201,7 @@ function tasSphere(ctx) {
     var o = ctx.o;
     var sphereReady = tasOptionalEffect(ctx, "ADBE Spherize", "Spherical distortion", function (name) {
         var bounds = tasBounds(ctx, 0);
-        tasExpression(tasEffect(ctx, name).property("ADBE Spherize-0001"), 'var p=' + tasProgressExpression() + ';(1-p)*' + o.distance + '*effect(' + JSON.stringify(TAS_PREFIX + "Intensity") + ')(1)/100;', ctx);
+        tasExpression(tasEffect(ctx, name).property("ADBE Spherize-0001"), 'var p=' + tasProgressExpression(ctx) + ';(1-p)*' + o.distance + '*effect(' + JSON.stringify(TAS_PREFIX + "Intensity") + ')(1)/100;', ctx);
         tasSetValue(tasEffect(ctx, name).property("ADBE Spherize-0002"), [bounds.left + bounds.width / 2, bounds.top + bounds.height / 2]);
     });
     tasNotice(ctx.tx, sphereReady ? "Sphere uses native Spherize: 2D spherical distortion, not a lit 3D sphere." : "Spherize is unavailable. Using a native 2D glyph-twist fallback.");
@@ -264,7 +264,7 @@ function tasAurora(ctx) {
             tasSetValue(tasEffect(ctx, effect).property(colorKey), tasColor(colors[i]));
             var x = b.left + (i % 2) * b.width;
             var y = b.top + (i < 2 ? 0 : b.height);
-            var envelope = o.continuous || o.phase === "Loop" ? '1' : '(1-' + tasProgressExpression() + ')';
+            var envelope = o.continuous || o.phase === "Loop" ? '1' : '(1-' + tasProgressExpression(ctx) + ')';
             tasExpression(tasEffect(ctx, effect).property(pointKey), 'var a=(time-' + o.start + ')*' + o.frequency * (o.direction === 'Reverse' || o.direction === 'Right' ? -1 : 1) + '*6.283+' + i * 1.57 + ';var e=(' + envelope + ')*effect(' + JSON.stringify(TAS_PREFIX + 'Intensity') + ')(1)/100;[' + x + '+Math.sin(a)*' + b.width * 0.25 + '*e,' + y + '+Math.cos(a)*' + b.height * 0.5 + '*e];', ctx);
         }
     });

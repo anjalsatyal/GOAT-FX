@@ -1264,6 +1264,13 @@ function tasRollback(tx) {
             s.layer.comment = s.comment; s.layer.motionBlur = s.motionBlur; s.layer.threeDPerChar = s.threeD; s.layer.threeDLayer = s.threeDLayer;
         } catch (error) { /* Continue restoring other resources. */ }
     }
+    for (i = tx.expressions.length - 1; i >= 0; i--) {
+        try {
+            var previous = tx.expressions[i];
+            previous.property.expression = previous.expression;
+            previous.property.expressionEnabled = previous.enabled;
+        } catch (expressionError) { /* Continue restoring the remaining changes. */ }
+    }
     for (i = tx.layers.length - 1; i >= 0; i--) { try { tx.layers[i].remove(); } catch (layerError) { /* Already removed. */ } }
     for (i = tx.items.length - 1; i >= 0; i--) { try { tx.items[i].remove(); } catch (itemError) { /* Already removed. */ } }
 }
@@ -1489,7 +1496,17 @@ function tasApply(options, kind, edgeTiming) {
             }
             for (i = 0; i < targets.length; i++) {
                 if (kind !== "create") {
-                    if (complements[i]) { tasApplyComplement(complements[i], tx); continue; }
+                    if (complements[i]) {
+                        tasUpgradeProgress(targets[i], tx);
+                        var owner = /\[BokaChoda Text Link [^\]]+\]/.exec(targets[i].comment), member;
+                        if (owner) {
+                            for (member = 1; member <= comp.numLayers; member++) {
+                                var linked = comp.layer(member);
+                                if (linked !== targets[i] && linked.comment.indexOf(owner[0]) >= 0) { tasUpgradeProgress(linked, tx); }
+                            }
+                        }
+                        tasApplyComplement(complements[i], tx); continue;
+                    }
                     var targetOptions = edgeTiming ? layerOptions[i] : o;
                     tasCheckWindow(targets[i], targetOptions);
                     tasSnapshot(tx, targets[i]);
@@ -1598,11 +1615,52 @@ function tasKeys(property, pairs, easing) {
         } catch (error) { /* Created keys remain valid if optional easing is unsupported. */ }
     }
 }
-function tasProgressExpression() { return 'Math.max(0,Math.min(1,thisLayer.effect(' + JSON.stringify(TAS_PREFIX + "Progress") + ')(1).valueAtTime(time)/100))'; }
+function tasProgressExpression(ctx) {
+    // Key times remain editable. Direction is the requested phase, never the
+    // polarity of the slider values. A later complementary edge adds four keys.
+    var phase = ctx.o.phase;
+    return '(function(){var bcTiming=thisLayer.effect(' + JSON.stringify(TAS_PREFIX + "Progress") + ')(1);' +
+        'function bcRamp(a,b){return Math.max(0,Math.min(1,(time-a)/Math.max(0.000001,b-a)));}' +
+        'if(bcTiming.numKeys>=4){return Math.min(bcRamp(bcTiming.key(1).time,bcTiming.key(2).time),1-bcRamp(bcTiming.key(bcTiming.numKeys-1).time,bcTiming.key(bcTiming.numKeys).time));}' +
+        (phase === "Loop" ? 'return 1;' : 'if(bcTiming.numKeys<2){return 1;}return ' + (phase === "Exit" ? '1-' : '') + 'bcRamp(bcTiming.key(1).time,bcTiming.key(2).time);') + '})()';
+}
+function tasUpgradeProgress(layer, tx) {
+    var control = tasEffects(layer).property(TAS_PREFIX + "Progress");
+    if (!control) { return; }
+    var progress = control.property(1);
+    if (progress.numKeys < 2) { return; }
+    var state = /\[BokaChoda Text Edges (in|out|both)\]/.exec(layer.comment);
+    var phase = state ? (state[1] === "out" ? "Exit" : "Entrance") :
+        (Math.abs(progress.keyTime(1) - layer.inPoint) < layer.containingComp.frameDuration / 2 ? "Entrance" : "Exit");
+    var replacement = tasProgressExpression({o: {phase: phase}});
+    var name = JSON.stringify(TAS_PREFIX + "Progress");
+    var old = ['Math.max(0,Math.min(1,thisLayer.effect(' + name + ')(1).valueAtTime(time)/100))',
+        'Math.max(0,Math.min(1,effect(' + name + ')(1)/100))'];
+    function upgrade(property) {
+        var i;
+        if (property.numProperties) { for (i = 1; i <= property.numProperties; i++) { upgrade(property.property(i)); } }
+        else if (property.expression) {
+            var expression = property.expression;
+            for (i = 0; i < old.length; i++) { expression = expression.split(old[i]).join(replacement); }
+            if (expression !== property.expression) {
+                if (layer.locked) { throw new Error("Unlock the preset's helper layers before updating its animation."); }
+                tx.expressions.push({property: property, expression: property.expression, enabled: property.expressionEnabled});
+                tasExpression(property, expression, {});
+            }
+        }
+    }
+    var groups = [tasEffects(layer), tasAnimators(layer), layer.property("ADBE Mask Parade")], g, j;
+    for (g = 0; g < groups.length; g++) {
+        for (j = 1; j <= groups[g].numProperties; j++) {
+            if (groups[g].property(j).name.indexOf(TAS_PREFIX) === 0) { upgrade(groups[g].property(j)); }
+        }
+    }
+    upgrade(tasSource(layer));
+}
 function tasExpressionHeader(ctx, mode) {
     var o = ctx.o;
     var group = mode || o.mode;
-    var code = 'var p=' + tasProgressExpression() + ';var g=textIndex-1,n=Math.max(1,textTotal);\n';
+    var code = 'var p=' + tasProgressExpression(ctx) + ';var g=textIndex-1,n=Math.max(1,textTotal);\n';
     if (group === "Whole layer") { code += 'g=0;n=1;\n'; }
     if (group === "Paragraphs") {
         code += 'var ls=text.sourceText.toString().replace(/\\r\\n/g,"\\r").replace(/\\n/g,"\\r").split("\\r"),pg=0,groups=[],prevBlank=false;\n' +
@@ -1660,7 +1718,7 @@ function tasTextExpression(ctx, body) {
         throw new Error("This preset needs Source Text expression access. Enable Replace touched expressions, or use a fresh text layer. Existing Source Text keys are retained underneath the expression.");
     }
     var easing = ctx.o.easing === "Smooth" ? 'p=p*p*(3-2*p);' : (ctx.o.easing === "Snappy" ? 'p=1-Math.pow(1-p,3);' : '');
-    tasExpression(source, 'var s=value.toString();var p=' + tasProgressExpression() + ';' + easing + '\n' + body, ctx);
+    tasExpression(source, 'var s=value.toString();var p=' + tasProgressExpression(ctx) + ';' + easing + '\n' + body, ctx);
 }
 function tasMask(ctx, label, vertices, feather) {
     var masks = ctx.layer.property("ADBE Mask Parade");
@@ -1749,7 +1807,7 @@ function tasTypewriter(ctx) {
         var advanced = range.property("ADBE Text Range Advanced");
         advanced.property("ADBE Text Range Type2").setValue(o.mode === "Words" ? 3 : (o.mode === "Lines" ? 4 : 1));
         advanced.property("ADBE Text Selector Smoothness").setValue(o.softReveal ? 100 : 0);
-        var progress = 'var p=' + tasProgressExpression() + ';' + (o.easing === "Smooth" ? 'p=p*p*(3-2*p);' : (o.easing === "Snappy" ? 'p=1-Math.pow(1-p,3);' : '')) + 'var v=p*100;';
+        var progress = 'var p=' + tasProgressExpression(ctx) + ';' + (o.easing === "Smooth" ? 'p=p*p*(3-2*p);' : (o.easing === "Snappy" ? 'p=1-Math.pow(1-p,3);' : '')) + 'var v=p*100;';
         if (o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom") {
             tasExpression(range.property("ADBE Text Percent End"), progress + (o.mode === "Whole layer" ? 'v>=100?0:100;' : '100-v;'), ctx);
         } else { tasExpression(range.property("ADBE Text Percent Start"), progress + (o.mode === "Whole layer" ? 'v>=100?100:0;' : 'v;'), ctx); }
@@ -1871,7 +1929,7 @@ function tasNeon(ctx) {
     var glowReady = tasOptionalEffect(ctx, "ADBE Glo2", "Neon glow", function (name) {
         tasEffect(ctx, name).property("ADBE Glo2-0002").setValue(35);
         tasEffect(ctx, name).property("ADBE Glo2-0003").setValue(35);
-        tasExpression(tasEffect(ctx, name).property("ADBE Glo2-0004"), 'var p=' + tasProgressExpression() + ';' + o.glow + '*p*effect(' + JSON.stringify(TAS_PREFIX + 'Intensity') + ')(1)/100;', ctx);
+        tasExpression(tasEffect(ctx, name).property("ADBE Glo2-0004"), 'var p=' + tasProgressExpression(ctx) + ';' + o.glow + '*p*effect(' + JSON.stringify(TAS_PREFIX + 'Intensity') + ')(1)/100;', ctx);
     });
     if (!glowReady) {
         tasEcho(ctx, "Neon halo", tasColor(o.colorA), [0, 0, 0], 18 * o.glow * o.intensity / 100);
@@ -1891,7 +1949,7 @@ function tasWipe(ctx) {
             if (i === Math.floor(o.density) - 1) { cell.width = b.left + b.width - cell.left + 1; }
             var index = tasMask(ctx, "Grid cell " + (i + 1), tasRect(cell), o.softness);
             var rank = o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom" ? Math.floor(o.density) - 1 - i : i;
-            var expr = 'var p=' + tasProgressExpression() + ';Math.max(0,Math.min(100,(p*' + o.density + '-' + rank + ')*100));';
+            var expr = 'var p=' + tasProgressExpression(ctx) + ';Math.max(0,Math.min(100,(p*' + o.density + '-' + rank + ')*100));';
             tasExpression(ctx.layer.property("ADBE Mask Parade").property(index).property("ADBE Mask Opacity"), expr, ctx);
         }
     } else { tasAnimatedMask(ctx, false); }
@@ -1918,7 +1976,7 @@ function tasSphere(ctx) {
     var o = ctx.o;
     var sphereReady = tasOptionalEffect(ctx, "ADBE Spherize", "Spherical distortion", function (name) {
         var bounds = tasBounds(ctx, 0);
-        tasExpression(tasEffect(ctx, name).property("ADBE Spherize-0001"), 'var p=' + tasProgressExpression() + ';(1-p)*' + o.distance + '*effect(' + JSON.stringify(TAS_PREFIX + "Intensity") + ')(1)/100;', ctx);
+        tasExpression(tasEffect(ctx, name).property("ADBE Spherize-0001"), 'var p=' + tasProgressExpression(ctx) + ';(1-p)*' + o.distance + '*effect(' + JSON.stringify(TAS_PREFIX + "Intensity") + ')(1)/100;', ctx);
         tasSetValue(tasEffect(ctx, name).property("ADBE Spherize-0002"), [bounds.left + bounds.width / 2, bounds.top + bounds.height / 2]);
     });
     tasNotice(ctx.tx, sphereReady ? "Sphere uses native Spherize: 2D spherical distortion, not a lit 3D sphere." : "Spherize is unavailable. Using a native 2D glyph-twist fallback.");
@@ -1981,7 +2039,7 @@ function tasAurora(ctx) {
             tasSetValue(tasEffect(ctx, effect).property(colorKey), tasColor(colors[i]));
             var x = b.left + (i % 2) * b.width;
             var y = b.top + (i < 2 ? 0 : b.height);
-            var envelope = o.continuous || o.phase === "Loop" ? '1' : '(1-' + tasProgressExpression() + ')';
+            var envelope = o.continuous || o.phase === "Loop" ? '1' : '(1-' + tasProgressExpression(ctx) + ')';
             tasExpression(tasEffect(ctx, effect).property(pointKey), 'var a=(time-' + o.start + ')*' + o.frequency * (o.direction === 'Reverse' || o.direction === 'Right' ? -1 : 1) + '*6.283+' + i * 1.57 + ';var e=(' + envelope + ')*effect(' + JSON.stringify(TAS_PREFIX + 'Intensity') + ')(1)/100;[' + x + '+Math.sin(a)*' + b.width * 0.25 + '*e,' + y + '+Math.cos(a)*' + b.height * 0.5 + '*e];', ctx);
         }
     });
