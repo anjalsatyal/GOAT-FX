@@ -8,7 +8,7 @@ The **Documentary** workspace adds editable statistic counters, phrase highlight
 
 **Quick Actions → Organize Project** reviews and sorts project items while preserving protected plugin folders. **Undo Organization** restores the latest organization in the current session. [Workflow and AE test checklist](docs/ORGANIZER.md).
 
-**Quick Actions → Color Corrector** creates a full-duration adjustment layer at the top of the active comp with Lumetri Color. Basic Correction uses **Saturation 107, Contrast 5, Shadows 5**; all other effect settings remain at their defaults. No layer selection is needed. To test in AE, click the button, inspect these three values in Effect Controls, and undo once to remove the layer. The shortcut is added to existing saved dashboards once and can be reordered or removed under Customize shortcuts.
+**Quick Actions → Color Corrector** creates a full-duration adjustment layer at the top of the active comp with Lumetri Color. Basic Correction uses **Saturation 107, Contrast 5, Shadows -5**; all other effect settings remain at their defaults. No layer selection is needed. To test in AE, click the button, inspect these three values in Effect Controls, and undo once to remove the layer. The shortcut is added to existing saved dashboards once and can be reordered or removed under Customize shortcuts.
 
 **Presets → Transitions** includes 20 original two-shot transitions with A/B sketches, cut/footage-handle checks, editable native resources and one-step undo. [Usage and AE verification](docs/TRANSITIONS.md).
 

@@ -855,7 +855,7 @@ function addColorCorrector() {
             }
             saturation.setValue(107);
             contrast.setValue(5);
-            shadows.setValue(5);
+            shadows.setValue(-5);
             return layer;
         } catch (error) {
             // Leave no partial adjustment layer behind if the effect cannot be configured.
@@ -3208,7 +3208,7 @@ function bcTrRemove(){return runAction('Remove Transition',function(){var c=getA
         throw new Error("Unknown panel command.");
     }
     $.global.BokaChodaCEP = {
-        version: "8da38b5517c5d1f5",
+        version: "f77c27a7f105ee51",
         dispatch: function (encoded) {
             notices = [];
             try {

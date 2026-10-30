@@ -67,7 +67,7 @@ function addColorCorrector() {
             }
             saturation.setValue(107);
             contrast.setValue(5);
-            shadows.setValue(5);
+            shadows.setValue(-5);
             return layer;
         } catch (error) {
             // Leave no partial adjustment layer behind if the effect cannot be configured.
