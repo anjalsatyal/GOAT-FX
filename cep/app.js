@@ -22,6 +22,7 @@
       solid:'M5 5h14v14H5zM9 9h6v6H9z',
       null:'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M12 8v8m-4-4h8',
       adjustment:'M12 3a9 9 0 1 0 0 18V3Zm0 0a9 9 0 0 1 0 18',
+      color:'M4 7h16M4 17h16M8 4v6m8 4v6',
       stagger:'M3 6h10M7 12h10m-6 6h10',
       parent:'M12 3v6M5 14v-3h14v3M3 14h4v6H3zm14 0h4v6h-4z',
       fade:'M4 19 20 5M4 5h5m6 14h5M4 10v4m16-4v4',
@@ -36,7 +37,7 @@
     var path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d',paths[name] || paths.spark); svg.appendChild(path); return svg;
   }
   function decorateShortcut(b) {
-    var name = b.textContent, kind = /Text/.test(name) ? 'text' : /Solid/.test(name) ? 'solid' : /Null/.test(name) ? 'null' : /Adjustment/.test(name) ? 'adjustment' : /Stagger/.test(name) ? 'stagger' : /Parent/.test(name) ? 'parent' : /Fade/.test(name) ? 'fade' : /Slide/.test(name) ? 'slide' : /Pop/.test(name) ? 'pop' : /Undo/.test(name) ? 'undo' : 'folder';
+    var name = b.textContent, kind = /Text/.test(name) ? 'text' : /Solid/.test(name) ? 'solid' : /Null/.test(name) ? 'null' : /Adjustment/.test(name) ? 'adjustment' : /Color Corrector/.test(name) ? 'color' : /Stagger/.test(name) ? 'stagger' : /Parent/.test(name) ? 'parent' : /Fade/.test(name) ? 'fade' : /Slide/.test(name) ? 'slide' : /Pop/.test(name) ? 'pop' : /Undo/.test(name) ? 'undo' : 'folder';
     b.textContent = ''; b.setAttribute('aria-label',name); b.dataset.kind = kind;
     var symbol = el('span','shortcut-icon'); symbol.appendChild(icon(kind)); b.appendChild(symbol);
     b.appendChild(el('span','shortcut-name',name)); b.appendChild(el('span','shortcut-arrow','↗'));
@@ -220,7 +221,10 @@
   function buildQuick(parent) {
     var sectionTitle = el('div','quick-section-title'); sectionTitle.appendChild(el('h2','','Your shortcuts')); parent.appendChild(sectionTitle);
     var grid = el('div', 'shortcut-grid'); parent.appendChild(grid);
-    data.shortcuts.forEach(function (id) { button(grid, id, function () { action(id); }); });
+    data.shortcuts.forEach(function (id) {
+      var shortcut = button(grid, id, function () { action(id); });
+      if (id === 'Color Corrector') { shortcut.title = 'Add a Lumetri Color adjustment layer: Saturation 107, Contrast 5, Shadows 5. Undo once to remove.'; }
+    });
     BokaOrganizer.attach(parent, grid);
     grid.querySelectorAll('button').forEach(decorateShortcut);
     if (!data.shortcuts.length) { note(grid, 'Add shortcuts below to personalize this page.'); }

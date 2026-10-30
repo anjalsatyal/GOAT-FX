@@ -831,6 +831,40 @@ function addAdjustmentLayer() {
         return layer;
     });
 }
+function addColorCorrector() {
+    return runAction("Color Corrector", function () {
+        var comp = getActiveComp(), layer = null, source = null;
+        try {
+            layer = comp.layers.addSolid([1, 1, 1], "Color Corrector", comp.width, comp.height, comp.pixelAspect, comp.duration);
+            source = layer.source;
+            layer.adjustmentLayer = true;
+            applyLabel(layer, "adjustment");
+            layer.startTime = 0; layer.inPoint = 0; layer.outPoint = comp.duration;
+            layer.moveToBeginning();
+            var effects = layer.property("ADBE Effect Parade");
+            if (!effects || !effects.canAddProperty("ADBE Lumetri")) {
+                throw new Error("Lumetri Color is not available in this version of After Effects.");
+            }
+            var effect = effects.addProperty("ADBE Lumetri");
+            // Basic Correction match names avoid localized and duplicate display names.
+            var saturation = effect.property("ADBE Lumetri-0020");
+            var contrast = effect.property("ADBE Lumetri-0012");
+            var shadows = effect.property("ADBE Lumetri-0014");
+            if (!saturation || !contrast || !shadows) {
+                throw new Error("This Lumetri Color version does not expose the expected Basic Correction controls.");
+            }
+            saturation.setValue(107);
+            contrast.setValue(5);
+            shadows.setValue(5);
+            return layer;
+        } catch (error) {
+            // Leave no partial adjustment layer behind if the effect cannot be configured.
+            if (layer) { try { layer.remove(); } catch (removeError) { /* Undo remains available. */ } }
+            if (source) { try { if (!source.usedIn.length) { source.remove(); } } catch (sourceError) { /* Never remove a source still in use. */ } }
+            throw error;
+        }
+    });
+}
 
 
 // Source: src/core/keyframes.jsx
@@ -2223,15 +2257,24 @@ function tasHighlightMask(ctx) {
 
 // Source: src/core/workspace.jsx
 // Persistent dashboard IDs and search data; no ScriptUI dependencies.
-function bcDefaultShortcuts() { return ["Add Text Layer", "Add Solid", "Add Null", "Add Adjustment Layer", "Fade In", "Fade Out", "Slide In", "Pop Scale", "New Composition", "Pre-compose Selected Layers", "Set Work Area to Selection"]; }
+function bcDefaultShortcuts() { return ["Add Text Layer", "Add Solid", "Add Null", "Add Adjustment Layer", "Color Corrector", "Fade In", "Fade Out", "Slide In", "Pop Scale", "New Composition", "Pre-compose Selected Layers", "Set Work Area to Selection"]; }
 function bcLoadShortcuts() {
     var defaults = bcDefaultShortcuts(), result = [], stored, i;
     try { stored = JSON.parse(loadSetting("workspace.shortcuts", JSON.stringify(defaults))); } catch (e) { return defaults; }
     if (!(stored instanceof Array)) { return defaults; }
     for (i = 0; i < stored.length; i++) { if (tasContains(defaults, stored[i]) && !tasContains(result, stored[i])) { result.push(stored[i]); } }
+    // Introduce the new action once, preserving saved order and later removals.
+    if (loadSetting("workspace.colorCorrectorAdded", "") !== "1" && !tasContains(result, "Color Corrector")) {
+        result.push("Color Corrector");
+        bcSaveShortcuts(result);
+    }
     return result;
 }
-function bcSaveShortcuts(ids) { return saveSetting("workspace.shortcuts", JSON.stringify(ids)); }
+function bcSaveShortcuts(ids) {
+    if (!saveSetting("workspace.shortcuts", JSON.stringify(ids))) { return false; }
+    saveSetting("workspace.colorCorrectorAdded", "1");
+    return true;
+}
 function bcSearch(query) {
     var result = [], actions = bcDefaultShortcuts(), presets = tasFilterPresets(query, "All", "All"), i;
     query = String(query).toLowerCase();
@@ -3150,6 +3193,7 @@ function bcTrRemove(){return runAction('Remove Transition',function(){var c=getA
             else if (a.id === "Add Solid") { result = addSolid(); return result === null ? null : {solidColor: colorToHex(result)}; }
             else if (a.id === "Add Null") { result = addNull(); }
             else if (a.id === "Add Adjustment Layer") { result = addAdjustmentLayer(); }
+            else if (a.id === "Color Corrector") { result = addColorCorrector(); }
             else if (a.id === "New Composition") { result = createComp(a.name, a.duration, Number(a.presetIndex), a.compSettings); }
             else if (a.id === "Pre-compose Selected Layers") { result = precomposeSelectedLayers(a.name); }
             else if (a.id === "Set Work Area to Selection") { result = setWorkAreaToSelectedLayers(); }
@@ -3164,7 +3208,7 @@ function bcTrRemove(){return runAction('Remove Transition',function(){var c=getA
         throw new Error("Unknown panel command.");
     }
     $.global.BokaChodaCEP = {
-        version: "ecf7281bc86198ae",
+        version: "8da38b5517c5d1f5",
         dispatch: function (encoded) {
             notices = [];
             try {

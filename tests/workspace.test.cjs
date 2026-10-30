@@ -15,7 +15,7 @@ test('dashboard order roundtrips, invalid IDs are discarded and corrupt settings
   const e=setup(),c=e.context;
   vm.runInContext('bcSaveShortcuts(["Fade Out","Add Null","Fade Out","missing"])',c);
   assert.deepEqual(Array.from(c.bcLoadShortcuts()),['Fade Out','Add Null']);
-  c.saveSetting('workspace.shortcuts','null');assert.equal(c.bcLoadShortcuts().length,11);
+  c.saveSetting('workspace.shortcuts','null');assert.equal(c.bcLoadShortcuts().length,12);
   c.saveSetting('workspace.shortcuts','[]');assert.equal(c.bcLoadShortcuts().length,0);
 });
 test('five top tabs default to dashboard; search navigates without executing actions',()=>{
@@ -60,8 +60,8 @@ test('customization dialog saves reordered shortcuts and restore defaults',()=>{
   class Dialog extends Window {show(){const all=descendants(this);if(restore)all.find(x=>x.text==='Restore Defaults').onClick();else{const list=all.find(x=>x.type==='listbox');list.selection=0;all.find(x=>x.text==='Move Down').onClick();all.find(x=>x.text==='Remove').onClick();}return 1;}}
   e.context.Window=Dialog;const panel=e.context.buildPanel(new Panel());
   const customize=descendants(panel).find(x=>x.text==='Customize shortcuts…');customize.onClick();
-  assert.equal(e.context.bcLoadShortcuts()[0],'Add Solid');assert.equal(e.context.bcLoadShortcuts().length,10);
-  restore=true;customize.onClick();assert.equal(e.context.bcLoadShortcuts().length,11);
+  assert.equal(e.context.bcLoadShortcuts()[0],'Add Solid');assert.equal(e.context.bcLoadShortcuts().length,11);
+  restore=true;customize.onClick();assert.equal(e.context.bcLoadShortcuts().length,12);
 });
 
 test('theme traversal handles native leaf controls without children and still visits siblings',()=>{

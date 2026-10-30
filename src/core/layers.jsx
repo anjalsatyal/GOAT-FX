@@ -43,3 +43,37 @@ function addAdjustmentLayer() {
         return layer;
     });
 }
+function addColorCorrector() {
+    return runAction("Color Corrector", function () {
+        var comp = getActiveComp(), layer = null, source = null;
+        try {
+            layer = comp.layers.addSolid([1, 1, 1], "Color Corrector", comp.width, comp.height, comp.pixelAspect, comp.duration);
+            source = layer.source;
+            layer.adjustmentLayer = true;
+            applyLabel(layer, "adjustment");
+            layer.startTime = 0; layer.inPoint = 0; layer.outPoint = comp.duration;
+            layer.moveToBeginning();
+            var effects = layer.property("ADBE Effect Parade");
+            if (!effects || !effects.canAddProperty("ADBE Lumetri")) {
+                throw new Error("Lumetri Color is not available in this version of After Effects.");
+            }
+            var effect = effects.addProperty("ADBE Lumetri");
+            // Basic Correction match names avoid localized and duplicate display names.
+            var saturation = effect.property("ADBE Lumetri-0020");
+            var contrast = effect.property("ADBE Lumetri-0012");
+            var shadows = effect.property("ADBE Lumetri-0014");
+            if (!saturation || !contrast || !shadows) {
+                throw new Error("This Lumetri Color version does not expose the expected Basic Correction controls.");
+            }
+            saturation.setValue(107);
+            contrast.setValue(5);
+            shadows.setValue(5);
+            return layer;
+        } catch (error) {
+            // Leave no partial adjustment layer behind if the effect cannot be configured.
+            if (layer) { try { layer.remove(); } catch (removeError) { /* Undo remains available. */ } }
+            if (source) { try { if (!source.usedIn.length) { source.remove(); } } catch (sourceError) { /* Never remove a source still in use. */ } }
+            throw error;
+        }
+    });
+}

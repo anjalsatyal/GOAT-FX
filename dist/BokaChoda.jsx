@@ -828,6 +828,40 @@ function addAdjustmentLayer() {
         return layer;
     });
 }
+function addColorCorrector() {
+    return runAction("Color Corrector", function () {
+        var comp = getActiveComp(), layer = null, source = null;
+        try {
+            layer = comp.layers.addSolid([1, 1, 1], "Color Corrector", comp.width, comp.height, comp.pixelAspect, comp.duration);
+            source = layer.source;
+            layer.adjustmentLayer = true;
+            applyLabel(layer, "adjustment");
+            layer.startTime = 0; layer.inPoint = 0; layer.outPoint = comp.duration;
+            layer.moveToBeginning();
+            var effects = layer.property("ADBE Effect Parade");
+            if (!effects || !effects.canAddProperty("ADBE Lumetri")) {
+                throw new Error("Lumetri Color is not available in this version of After Effects.");
+            }
+            var effect = effects.addProperty("ADBE Lumetri");
+            // Basic Correction match names avoid localized and duplicate display names.
+            var saturation = effect.property("ADBE Lumetri-0020");
+            var contrast = effect.property("ADBE Lumetri-0012");
+            var shadows = effect.property("ADBE Lumetri-0014");
+            if (!saturation || !contrast || !shadows) {
+                throw new Error("This Lumetri Color version does not expose the expected Basic Correction controls.");
+            }
+            saturation.setValue(107);
+            contrast.setValue(5);
+            shadows.setValue(5);
+            return layer;
+        } catch (error) {
+            // Leave no partial adjustment layer behind if the effect cannot be configured.
+            if (layer) { try { layer.remove(); } catch (removeError) { /* Undo remains available. */ } }
+            if (source) { try { if (!source.usedIn.length) { source.remove(); } } catch (sourceError) { /* Never remove a source still in use. */ } }
+            throw error;
+        }
+    });
+}
 
 
 // Source: src/core/keyframes.jsx
@@ -2220,15 +2254,24 @@ function tasHighlightMask(ctx) {
 
 // Source: src/core/workspace.jsx
 // Persistent dashboard IDs and search data; no ScriptUI dependencies.
-function bcDefaultShortcuts() { return ["Add Text Layer", "Add Solid", "Add Null", "Add Adjustment Layer", "Fade In", "Fade Out", "Slide In", "Pop Scale", "New Composition", "Pre-compose Selected Layers", "Set Work Area to Selection"]; }
+function bcDefaultShortcuts() { return ["Add Text Layer", "Add Solid", "Add Null", "Add Adjustment Layer", "Color Corrector", "Fade In", "Fade Out", "Slide In", "Pop Scale", "New Composition", "Pre-compose Selected Layers", "Set Work Area to Selection"]; }
 function bcLoadShortcuts() {
     var defaults = bcDefaultShortcuts(), result = [], stored, i;
     try { stored = JSON.parse(loadSetting("workspace.shortcuts", JSON.stringify(defaults))); } catch (e) { return defaults; }
     if (!(stored instanceof Array)) { return defaults; }
     for (i = 0; i < stored.length; i++) { if (tasContains(defaults, stored[i]) && !tasContains(result, stored[i])) { result.push(stored[i]); } }
+    // Introduce the new action once, preserving saved order and later removals.
+    if (loadSetting("workspace.colorCorrectorAdded", "") !== "1" && !tasContains(result, "Color Corrector")) {
+        result.push("Color Corrector");
+        bcSaveShortcuts(result);
+    }
     return result;
 }
-function bcSaveShortcuts(ids) { return saveSetting("workspace.shortcuts", JSON.stringify(ids)); }
+function bcSaveShortcuts(ids) {
+    if (!saveSetting("workspace.shortcuts", JSON.stringify(ids))) { return false; }
+    saveSetting("workspace.colorCorrectorAdded", "1");
+    return true;
+}
 function bcSearch(query) {
     var result = [], actions = bcDefaultShortcuts(), presets = tasFilterPresets(query, "All", "All"), i;
     query = String(query).toLowerCase();
@@ -3025,6 +3068,7 @@ function buildPanel(thisObj) {
     swatch.onDraw = function () { var g = this.graphics, rgb = colorToRGB(solidColor); g.newPath(); g.rectPath(0, 0, this.size.width, this.size.height); g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, [rgb[0], rgb[1], rgb[2], 1])); };
     addButton(layersTab, "Add Null", "Create a null at the center of the active composition.", function () { return addNull(); });
     addButton(layersTab, "Add Adjustment Layer", "Create a composition-sized adjustment layer.", function () { return addAdjustmentLayer(); });
+    addButton(layersTab, "Color Corrector", "Create a full-comp Lumetri adjustment layer: Saturation 107, Contrast 5, Shadows 5.", function () { return addColorCorrector(); });
     var durationRow = keyframesTab.add("group");
     durationRow.helpTip = "Animation length in seconds.";
     addNote(durationRow, "Duration (seconds)");
