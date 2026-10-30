@@ -237,3 +237,41 @@ test('native diagnostics record property evidence without changing project or pl
  assert(report.layers[0].properties.some(p=>p.expression.includes('bcTextSelectorAmount')));
  assert(!saved.includes('Private source text'));assert.equal(comp.time,time);assert.equal(comp.numLayers,count);assert.equal(snapshot(),before);
 });
+
+test('captured native In-as-Exit animations repair keys, masks and expressions on either edge click',()=>{
+ for(const id of ['split','bounce','ink','neon'])for(const next of ['in','out']){
+  const e=environment(),c=e.context,comp=e.project.activeItem,layer=comp.layers.addText('Repair native In');
+  const o=Object.assign(options(e,id),{target:'Selected text',duplicate:false,duration:1});
+  assert(c.tasApply(o,'apply','in'));
+  const expected=new Map();
+  const entrance=c.tasProgressExpression({o:{phase:'Entrance'}}),exit=c.tasProgressExpression({o:{phase:'Exit'}});
+  for(const l of comp._layers)for(const group of [c.tasEffects(l),c.tasAnimators(l),l.property('ADBE Mask Parade')])for(let i=1;i<=group.numProperties;i++){
+   const owned=group.property(i);if(!owned.name.startsWith('BokaChoda Text / '))continue;
+   for(const prop of properties(owned)){
+    if(prop.numKeys){expected.set(prop,JSON.stringify(prop.keys));const values=prop.keys.map(k=>k.value).reverse();prop.keys.forEach((k,j)=>k.value=values[j]);}
+    if(prop.expression)prop.expression=prop.expression.split(entrance).join(exit);
+   }
+  }
+  assert.deepEqual(c.tasEffects(layer).property('BokaChoda Text / Progress').property(1).keys.map(k=>k.value),[100,0]);
+  assert(c.tasApply(o,'apply',next),e.alerts.join('\n'));
+  for(const [prop,original] of expected)assert.equal(JSON.stringify(prop.keys.slice(0,JSON.parse(original).length)),original,id+' '+next+' did not restore original In');
+  for(const l of comp._layers){
+   const amount=c.tasAnimators(l).property('BokaChoda Text / Visibility').property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
+   assert.equal(evaluate(l,amount,0,1,1),100,id+' must begin hidden');
+   assert.equal(evaluate(l,amount,1,1,1),0,id+' must finish In visible');
+   if(next==='out')assert.equal(evaluate(l,amount,10,1,1),100,id+' must finish Out hidden');
+  }
+ }
+});
+
+test('failed native direction repair restores the original keys and expressions',()=>{
+ const e=environment(),c=e.context,layer=e.project.activeItem.layers.addText('Rollback'),o=Object.assign(options(e,'split'),{target:'Selected text',duplicate:false,duration:1});
+ assert(c.tasApply(o,'apply','in'));
+ const progress=c.tasEffects(layer).property('BokaChoda Text / Progress').property(1);
+ progress.keys[0].value=100;progress.keys[1].value=0;
+ const amount=c.tasAnimators(layer).property('BokaChoda Text / Visibility').property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
+ amount.expression=amount.expression.split(c.tasProgressExpression({o:{phase:'Entrance'}})).join(c.tasProgressExpression({o:{phase:'Exit'}}));
+ const original=amount.expression;amount.expressionError='Injected native expression failure';
+ assert.equal(c.tasApply(o,'apply','in'),null);
+ assert.deepEqual(progress.keys.map(k=>k.value),[100,0]);assert.equal(amount.expression,original);assert.equal(e.begins,e.ends);
+});

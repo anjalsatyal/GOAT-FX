@@ -59,7 +59,7 @@ function tasStatus() {
         return comp.name + " • " + comp.frameRate + " fps • " + comp.selectedLayers.length + " selected";
     } catch (error) { return "Select a composition and refresh."; }
 }
-function tasNewTransaction() { return {layers: [], items: [], snapshots: [], notices: [], expressions: [], addedKeys: []}; }
+function tasNewTransaction() { return {layers: [], items: [], snapshots: [], notices: [], expressions: [], addedKeys: [], repairedKeys: []}; }
 function tasSnapshot(tx, layer) {
     var source = tasSource(layer);
     var snap = {layer: layer, effects: layer.property("ADBE Effect Parade").numProperties,
@@ -77,6 +77,10 @@ function tasRollback(tx) {
     for (i = tx.addedKeys.length - 1; i >= 0; i--) {
         try { var added = tx.addedKeys[i]; added.property.removeKey(added.property.nearestKeyIndex(added.time)); }
         catch (keyError) { /* Continue restoring the remaining changes. */ }
+    }
+    for (i = tx.repairedKeys.length - 1; i >= 0; i--) {
+        try { var repaired = tx.repairedKeys[i]; repaired.property.setValueAtTime(repaired.time, repaired.value); }
+        catch (repairError) { /* Continue restoring the remaining changes. */ }
     }
     for (i = tx.snapshots.length - 1; i >= 0; i--) {
         try {
@@ -169,7 +173,10 @@ function tasTimingKeys(layer, o) {
 // Resolve each layer independently; edge actions ignore the playhead and offsets.
 function tasLayerEdgeOptions(layer, options, edge) {
     var o = tasCopy(options);
-    o.phase = edge === "in" ? "Entrance" : edge === "out" ? "Exit" : "Entrance + Exit";
+    // ExtendScript associates unparenthesized nested ternaries incorrectly.
+    if (edge === "in") { o.phase = "Entrance"; }
+    else if (edge === "out") { o.phase = "Exit"; }
+    else { o.phase = "Entrance + Exit"; }
     o.start = edge === "out" ? layer.outPoint - o.seconds : layer.inPoint;
     o.startOffset = 0; o.endOffset = 0;
     tasCheckWindow(layer, o);
@@ -206,6 +213,7 @@ function tasComplementEdge(layer, o, edge) {
     if (existing !== "in" && existing !== "out") { throw new Error("Cannot identify the existing edge from its timing. Restore the preset's original two Progress keys."); }
     if (edge === existing) { return []; }
     var incoming = existing === "in", outgoing = !incoming;
+    var legacyReversed = incoming && Number(progress.keyValue(1)) > Number(progress.keyValue(2));
     var start = incoming ? layer.outPoint - o.seconds : layer.inPoint;
     var end = start + o.seconds;
     if ((incoming && start <= oldEnd) || (outgoing && end >= oldStart)) { throw new Error("The entrance and exit need a gap. Shorten the new duration or lengthen the layer."); }
@@ -236,10 +244,15 @@ function tasComplementEdge(layer, o, edge) {
             for (k = 1; k <= property.numKeys; k++) {
                 var time = property.keyTime(k);
                 if (time < oldStart - 0.000001 || time > oldEnd + 0.000001) { throw new Error("The preset has custom keyframes outside its original edge. Undo those timing edits before adding an edge."); }
-                var addition = {property: property, time: start + (oldEnd - time) / (oldEnd - oldStart) * (end - start), value: property.keyValue(k)};
+                // A broken legacy In is still an Out curve. Copy it forward
+                // for the new Out; tasUpgradeProgress repairs the original In.
+                var fraction = legacyReversed ? (time - oldStart) / (oldEnd - oldStart) : (oldEnd - time) / (oldEnd - oldStart);
+                var addition = {property: property, time: start + fraction * (end - start), value: property.keyValue(k)};
                 if (typeof property.keyInInterpolationType === "function") {
-                    addition.inType = property.keyOutInterpolationType(k); addition.outType = property.keyInInterpolationType(k);
-                    addition.inEase = property.keyOutTemporalEase(k); addition.outEase = property.keyInTemporalEase(k);
+                    addition.inType = legacyReversed ? property.keyInInterpolationType(k) : property.keyOutInterpolationType(k);
+                    addition.outType = legacyReversed ? property.keyOutInterpolationType(k) : property.keyInInterpolationType(k);
+                    addition.inEase = legacyReversed ? property.keyInTemporalEase(k) : property.keyOutTemporalEase(k);
+                    addition.outEase = legacyReversed ? property.keyOutTemporalEase(k) : property.keyInTemporalEase(k);
                 }
                 additions.push(addition);
             }

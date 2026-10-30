@@ -138,13 +138,32 @@ function tasUpgradeProgress(layer, tx) {
     var phase = state ? (state[1] === "out" ? "Exit" : "Entrance") :
         (Math.abs(progress.keyTime(1) - layer.inPoint) < layer.containingComp.frameDuration / 2 ? "Entrance" : "Exit");
     var replacement = tasProgressExpression({o: {phase: phase}});
+    var repairDirection = phase === "Entrance" && progress.numKeys === 2 && Number(progress.keyValue(1)) > Number(progress.keyValue(2));
+    var firstTime = progress.keyTime(1), lastTime = progress.keyTime(progress.numKeys);
     var name = JSON.stringify(TAS_PREFIX + "Progress");
     var old = ['Math.max(0,Math.min(1,thisLayer.effect(' + name + ')(1).valueAtTime(time)/100))',
         'Math.max(0,Math.min(1,effect(' + name + ')(1)/100))'];
+    // Earlier builds already generated a time-driven expression, but the native
+    // ternary bug selected Exit while recording the user's requested In.
+    old.push(tasProgressExpression({o: {phase: phase === "Entrance" ? "Exit" : "Entrance"}}));
     function upgrade(property) {
         var i;
         if (property.numProperties) { for (i = 1; i <= property.numProperties; i++) { upgrade(property.property(i)); } }
-        else if (property.expression) {
+        else {
+          if (repairDirection && property.numKeys && !property.expression) {
+            if (layer.locked) { throw new Error("Unlock the preset's helper layers before repairing its animation."); }
+            var keys = [], k;
+            for (k = 1; k <= property.numKeys; k++) {
+                var keyTime = property.keyTime(k);
+                if (keyTime < firstTime - 0.000001 || keyTime > lastTime + 0.000001) { throw new Error("The preset has custom timing outside its original In. Restore those edits before repairing its direction."); }
+                keys.push({time: keyTime, value: property.keyValue(k)});
+            }
+            for (k = 0; k < keys.length; k++) {
+                tx.repairedKeys.push({property: property, time: keys[k].time, value: keys[k].value});
+                property.setValueAtTime(keys[k].time, keys[keys.length - 1 - k].value);
+            }
+          }
+          if (property.expression) {
             var expression = property.expression;
             for (i = 0; i < old.length; i++) { expression = expression.split(old[i]).join(replacement); }
             if (expression !== property.expression) {
@@ -152,6 +171,7 @@ function tasUpgradeProgress(layer, tx) {
                 tx.expressions.push({property: property, expression: property.expression, enabled: property.expressionEnabled});
                 tasExpression(property, expression, {});
             }
+          }
         }
     }
     var groups = [tasEffects(layer), tasAnimators(layer), layer.property("ADBE Mask Parade")], g, j;
