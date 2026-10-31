@@ -61,6 +61,7 @@ function bcPaintPreview(canvas, o, progress, sampleText, duration) {
             var group = o.mode === "Whole layer" ? 0 : o.mode === "Words" ? Math.max(0, word) : o.mode === "Lines" ? row : o.mode === "Paragraphs" ? paragraph : index;
             var order = reverse ? count - group - 1 : group;
             var spread = Math.min(0.8, Number(o.stagger) / duration * Math.max(0, count - 1));
+            if (id === "wordFocus") { spread = Math.max(spread, (count - 1) / (count + 0.6)); }
             var delay = count > 1 ? order / (count - 1) * spread : 0;
             var u = bcPreviewEase(Math.max(0, Math.min(1, (p - delay) / (1 - spread))), o.easing), q = 1 - u;
             var alpha = u, dx = 0, dy = 0, scale = 1, rotation = 0, scaleX = 1, scaleY = 1, blur = 0, glow = 0, color = fill, clipping = null;

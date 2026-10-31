@@ -34,3 +34,13 @@ test('bounce preview overshoots and non-continuous wiggle settles',()=>{
  const a=render(wiggle,1),plain=render(Object.assign({},wiggle,{distance:0,angle:0}),1);
  assert.deepEqual(a.map(c=>[c.x,c.y]),plain.map(c=>[c.x,c.y]));
 });
+
+test('word focus sketch keeps individual word timing even with zero stagger',()=>{
+ const o=Object.assign(options(context.tasFindPreset('wordFocus')),{duration:2,stagger:0});
+ const frame=render(o,.5,'ONE TWO THREE FOUR');
+ const first=frame.slice(0,3),last=frame.slice(-4);
+ assert(first.every(c=>c.color.slice(0,3).some(v=>v>0)),'first word should be visible');
+ assert(last.every(c=>c.color.slice(0,3).every(v=>v===0)),'last word should still be hidden');
+ assert(first.every(c=>c.style.blur===0),'first word should be sharp');
+ assert(last.every(c=>c.style.blur>0),'last word should still be blurred');
+});

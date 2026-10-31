@@ -296,3 +296,23 @@ test('Word Focus Reveal rises and sharpens words in reading order without changi
   assert.equal(animators.property('BokaChoda Text / Word focus rise').property('ADBE Text Animator Properties').property('ADBE Text Position 3D').value[1],direction==='Bottom'?24:-24);
  }
 });
+
+test('Word Focus keeps distinct word timing with zero or inherited stagger on every edge',()=>{
+ for(const stagger of [0,.025,.14])for(const edge of ['in','out','both']) {
+  const e=environment(),c=e.context,comp=e.project.activeItem,layer=comp.layers.addText('First second third fourth');
+  layer.inPoint=0;layer.outPoint=10;
+  const o=Object.assign(options(e,'wordFocus'),{target:'Selected text',duplicate:false,duration:2,stagger});
+  assert(c.tasApply(o,'apply',edge),e.alerts.join('\n'));
+  const animators=c.tasAnimators(layer);
+  for(const name of ['Word focus rise','Word focus blur','Visibility']) {
+   const selector=animators.property('BokaChoda Text / '+name).property('ADBE Text Selectors').property(1);
+   assert.equal(selector.property('ADBE Text Range Type2').value,3,'selector must be based on words');
+   const amount=selector.property('ADBE Text Expressible Amount');
+   const t=edge==='out'?9:1;
+   assert.equal(evaluate(layer,amount,t,1,4),0,'first word should already be settled');
+   assert.equal(evaluate(layer,amount,t,4,4),100,'last word must still be hidden/displaced/blurred');
+   const end=edge==='out'?10:2;
+   for(let word=1;word<=4;word++)assert.equal(evaluate(layer,amount,end,word,4),edge==='out'?100:0);
+  }
+ }
+});

@@ -1799,7 +1799,11 @@ function tasExpressionHeader(ctx, mode) {
             'for(var li=0;li<ls.length;li++){var blank=!/\\S/.test(ls[li]);if(!blank&&prevBlank){pg++;}groups.push(pg);prevBlank=blank;}g=groups[Math.min(g,groups.length-1)]||0;n=pg+1;\n';
     }
     if (o.direction === "Reverse" || o.direction === "Right" || o.direction === "Bottom") { code += 'g=n-1-g;\n'; }
-    code += 'var spread=Math.min(0.8,' + o.stagger / o.seconds + '*Math.max(0,n-1));var delay=n>1?g/(n-1)*spread:0;' +
+    code += 'var spread=Math.min(0.8,' + o.stagger / o.seconds + '*Math.max(0,n-1));';
+    // This editorial reveal must stay sequential even with a saved zero stagger.
+    // Allow a short overlap, rather than fading the entire sentence together.
+    if (o.preset === "wordFocus") { code += 'spread=Math.max(spread,(n-1)/(n+0.6));'; }
+    code += 'var delay=n>1?g/(n-1)*spread:0;' +
         'var u=Math.max(0,Math.min(1,(p-delay)/(1-spread)));\n';
     if (o.easing === "Smooth") { code += 'u=u*u*(3-2*u);\n'; }
     if (o.easing === "Snappy") { code += 'u=1-Math.pow(1-u,3);\n'; }
@@ -2421,6 +2425,7 @@ function bcPaintPreview(canvas, o, progress, sampleText, duration) {
             var group = o.mode === "Whole layer" ? 0 : o.mode === "Words" ? Math.max(0, word) : o.mode === "Lines" ? row : o.mode === "Paragraphs" ? paragraph : index;
             var order = reverse ? count - group - 1 : group;
             var spread = Math.min(0.8, Number(o.stagger) / duration * Math.max(0, count - 1));
+            if (id === "wordFocus") { spread = Math.max(spread, (count - 1) / (count + 0.6)); }
             var delay = count > 1 ? order / (count - 1) * spread : 0;
             var u = bcPreviewEase(Math.max(0, Math.min(1, (p - delay) / (1 - spread))), o.easing), q = 1 - u;
             var alpha = u, dx = 0, dy = 0, scale = 1, rotation = 0, scaleX = 1, scaleY = 1, blur = 0, glow = 0, color = fill, clipping = null;

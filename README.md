@@ -106,6 +106,6 @@ In **Presets**, click a preview to reveal **In / Out / Both** at the bottom righ
 
 ### Word Focus Reveal (recording reference)
 
-In **Presets**, search **Word Focus Reveal**. Words fade in, rise gently and sharpen in reading order on one editable text layer. Defaults: 2.4 seconds, 0.14-second stagger, 24 px rise and 14 px blur. Change duration and stagger for your sentence length. Style controls include distance, blur and an optional final-word accent (Color 1, peach by default). Existing text styling is preserved when the accent is off.
+In **Presets**, search **Word Focus Reveal**. Words fade in, rise gently and sharpen in reading order on one editable text layer. Defaults: 2.4 seconds, 0.14-second stagger, 24 px rise and 14 px blur. Change duration and stagger for your sentence length. A minimum word-by-word delay keeps each word distinct even when the saved stagger is zero; longer sentences fit the reveal within the chosen duration. Style controls include distance, blur and an optional final-word accent (Color 1, peach by default). Existing text styling is preserved when the accent is off.
 
 To test in AE, select a multiline text layer and apply **In**. Scrub from its in-point: later words should remain hidden, each new word should sharpen and settle upward, and previous words should stay visible. At the end, every word must be sharp at its original position. Test **Out**, **Both**, and Cmd+Z. The recording's moving paragraph framing is a separate layout animation; this preset keeps the layer framing intact.
