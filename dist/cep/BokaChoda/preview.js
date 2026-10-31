@@ -74,18 +74,20 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
       var cardOptions = state.cardOptions(canvas.dataset.id);
       // Three coordinated type studies: condensed, italic pairing and stacked.
       var treatment = index % 3, stacked = treatment === 2;
+      var focusStudy = /^(wordCurrent|wordFocus|letterFocus)$/.test(cardOptions.preset);
       cardOptions.editorialCard = true;
-      cardOptions.fontPair = treatment === 1;
-      cardOptions.font = 'Anton';
-      cardOptions.bold = treatment === 1;
-      cardOptions.tracking = treatment === 0 ? 6 : 0;
+      cardOptions.fontPair = !focusStudy && treatment === 1;
+      cardOptions.font = focusStudy ? 'Inter Tight' : 'Anton';
+      cardOptions.bold = focusStudy || treatment === 1;
+      cardOptions.tracking = focusStudy ? 0 : treatment === 0 ? 6 : 0;
       cardOptions.leading = 0;
       var cardFit = Math.min(1, rect.width / 260, rect.height / 120);
-      cardOptions.fontSize = Math.max(50, Math.min(stacked ? 108 : 132, (stacked ? 150 : 180) * cardFit));
+      cardOptions.fontSize = focusStudy ? 66 * cardFit : Math.max(50, Math.min(stacked ? 108 : 132, (stacked ? 150 : 180) * cardFit));
       cardOptions.distance = Math.max(0, (isFinite(Number(cardOptions.distance)) ? Number(cardOptions.distance) : 70) * cardFit);
       var d = seconds(cardOptions, state.fps);
       var cardProgress = presetCardProgress(now, canvas.dataset.id, d);
-      draw(canvas, cardOptions, cardProgress, stacked ? 'BOKA\nCHODA' : (treatment === 1 ? 'BokaChoda' : 'BOKACHODA'), d);
+      var sample = focusStudy ? (cardOptions.preset === 'letterFocus' ? 'MAKE IT\nMOVE' : 'MAKE WORDS\nMOVE') : stacked ? 'BOKA\nCHODA' : (treatment === 1 ? 'BokaChoda' : 'BOKACHODA');
+      draw(canvas, cardOptions, cardProgress, sample, d);
     });
     if ((!document.hidden && document.querySelectorAll('.preset-preview canvas[data-id]').length) || (playing && !document.hidden)) { frame = requestAnimationFrame(paint); }
   }
