@@ -24,7 +24,7 @@ test('favorites, settings and custom presets persist with bounded settings paylo
 function evaluate(layer,prop,time,textIndex=1,textTotal=8){
   const doc=layer.property('ADBE Text Properties').property('ADBE Text Document').value;
   const effect=name=>index=>{const effect=layer.property('ADBE Effect Parade').property(name);assert(effect,'Missing expression control '+name);const control=effect.property(index);return {numKeys:control.numKeys,key:i=>({time:control.keyTime(i),value:control.keyValue(i)}),valueOf:()=>control.valueAtTime(time),valueAtTime:t=>control.valueAtTime(t)};};
-  return vm.runInNewContext(prop.expression,{value:prop.valueAtTime(time),time,textIndex,textTotal,text:{sourceText:doc},effect,thisLayer:{effect}});
+  return vm.runInNewContext(prop.expression,{value:prop.valueAtTime(time),time,textIndex,textTotal,text:{sourceText:doc},createPath:(vertices,inTangents,outTangents,closed)=>({vertices,inTangents,outTangents,closed}),effect,thisLayer:{effect}});
 }
 test('Split Title Reveal In settles visibly, Out hides, and Both holds between edges',()=>{
   for(const edge of ['in','out','both'])for(const mode of ['Characters','Words','Lines','Paragraphs']) {
@@ -362,42 +362,139 @@ test('Word Current uses the requested native ramp settings and editable offset k
  }
 });
 
-test('different In/Out styles build independent non-overlapping segments in either order',()=>{
+test('different In/Out styles remain on the same layer in either order',()=>{
  const catalog=environment().context.tasCatalog();
  for(let i=0;i<catalog.length;i++)for(const first of ['in','out']) {
   const e=environment(),c=e.context,comp=e.project.activeItem,layer=comp.layers.addText('Mix these styles');
   const initial=Object.assign(options(e,catalog[i].id),{target:'Selected text',duplicate:false,duration:1});
   assert(c.tasApply(initial,'apply',first),e.alerts.join('\n'));
-  const before=JSON.stringify(properties(layer.groups).map(p=>[p.matchName,p.value,p.keys,p.expression]));
+  const count=comp.numLayers,progress=c.tasEffects(layer).property('BokaChoda Text / Progress').property(1),before=JSON.stringify(progress.keys);
+  const originalSource=c.tasSource(layer).value.text;
   for(const l of comp._layers)l.selected=l===layer;
   const second=first==='in'?'out':'in',next=catalog[(i+1)%catalog.length];
   const o=Object.assign(options(e,next.id),{target:'Selected text',duplicate:false,duration:1});
   assert(c.tasApply(o,'apply',second),catalog[i].id+' → '+next.id+' '+first+': '+e.alerts.join('\n'));
-  assert.equal(JSON.stringify(properties(layer.groups).map(p=>[p.matchName,p.value,p.keys,p.expression])),before,'existing animation was changed');
-  const added=comp._layers.find(l=>l!==layer&&l.comment.includes('[BokaChoda Text Mixed Edges]')&&!l.comment.includes(' auxiliary'));
-  assert(added,'missing second text segment');
-  assert.equal(c.tasSource(added).value.text,'Mix these styles');
-  assert.equal(added.comment.includes('] '+next.id),true);
-  if(first==='in'){assert.equal(layer.inPoint,0);assert.equal(layer.outPoint,9);assert.equal(added.inPoint,9);assert.equal(added.outPoint,10);}
-  else {assert.equal(added.inPoint,0);assert.equal(added.outPoint,1);assert.equal(layer.inPoint,1);assert.equal(layer.outPoint,10);}
-  const link=/\[BokaChoda Text Link [^\]]+\]/.exec(added.comment)[0];
-  for(const helper of comp._layers.filter(l=>l!==added&&l.comment.includes(link))){assert.equal(helper.inPoint,added.inPoint);assert.equal(helper.outPoint,added.outPoint);}
+  assert.equal(comp.numLayers,count,'a mixed edge created another layer');
+  assert.equal(layer.inPoint,0);assert.equal(layer.outPoint,10);
+  assert.equal(JSON.stringify(progress.keys),before,'original timing changed');
+  assert.equal(c.tasSource(layer).value.text,originalSource);
+  const prefix='BokaChoda Text / '+(second==='in'?'In':'Out')+' / ';
+  const added=c.tasEffects(layer).property(prefix+'Progress').property(1);
+  assert.equal(added.keyTime(1),second==='in'?0:9);assert.equal(added.keyTime(2),second==='in'?1:10);
   assert.equal(comp.selectedLayers.length,1);assert.equal(comp.selectedLayers[0],layer);
-  const count=comp.numLayers;assert(c.tasApply(o,'apply',second));assert.equal(comp.numLayers,count,'repeat stacked another style');
+  assert(c.tasApply(o,'apply',second));assert.equal(comp.numLayers,count);
   expressions(e);assert.equal(e.begins,e.ends);
  }
 });
 
-test('mixed-edge failure rolls back all selected layers and their original timing',()=>{
+test('mixed-edge failure restores original expressions, controls and timing across selection',()=>{
  const e=environment(),c=e.context,comp=e.project.activeItem,a=comp.layers.addText('A'),b=comp.layers.addText('B');
  const incoming=Object.assign(options(e,'wordFocus'),{target:'Selected text',duplicate:false,duration:1});
  assert(c.tasApply(incoming,'apply','in'));
  const before=comp._layers.map(l=>[l,l.inPoint,l.outPoint,l.comment,JSON.stringify(properties(l.groups).map(p=>[p.matchName,p.value,p.keys,p.expression]))]);
- // Fail only while building the second selected layer, after the first has split.
- const duplicate=a.duplicate.bind(a);a.duplicate=function(){e.failOn='ADBE Text Animator';return duplicate();};
+ const animators=c.tasAnimators(a),add=animators.addProperty.bind(animators);
+ animators.addProperty=function(name){e.failOn='ADBE Text Expressible Selector';return add(name);};
  const outgoing=Object.assign(options(e,'bounce'),{target:'Selected text',duplicate:false,duration:1});
  assert.equal(c.tasApply(outgoing,'apply','out'),null);
  assert.equal(comp.numLayers,2);
  for(const [l,start,end,comment,props] of before){assert.equal(l.inPoint,start);assert.equal(l.outPoint,end);assert.equal(l.comment,comment);assert.equal(JSON.stringify(properties(l.groups).map(p=>[p.matchName,p.value,p.keys,p.expression])),props);}
  assert.equal(e.begins,e.ends);
+});
+
+// Evaluate the actual generated selectors, including their separate Progress controls.
+test('word entrance and letter exit animate independently on one editable layer',()=>{
+ for(const first of ['in','out']) {
+  const e=environment(),c=e.context,layer=e.project.activeItem.layers.addText('AB CD');
+  for(const edge of [first,first==='in'?'out':'in']) {
+   const o=Object.assign(options(e,edge==='in'?'wordFocus':'letterFocus'),{target:'Selected text',duplicate:false,duration:1});
+   assert(c.tasApply(o,'apply',edge),e.alerts.join('\n'));
+  }
+  assert.equal(e.project.activeItem.numLayers,1);
+  const selector=(prefix,name)=>c.tasAnimators(layer).property(prefix+name).property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
+  const incoming=selector('BokaChoda Text / '+(first==='out'?'In / ':''),'Visibility');
+  const outgoing=selector('BokaChoda Text / '+(first==='in'?'Out / ':''),'Visibility');
+  assert.equal(evaluate(layer,incoming,0,1,2),100);assert.equal(evaluate(layer,outgoing,0,1,5),0);
+  for(const p of [incoming,outgoing])assert.equal(evaluate(layer,p,5,1,5),0);
+  assert.equal(evaluate(layer,incoming,10,1,2),0);assert.equal(evaluate(layer,outgoing,10,1,5),100);
+  assert.notEqual(evaluate(layer,outgoing,9.5,1,5),evaluate(layer,outgoing,9.5,5,5));
+  assert.equal(c.tasSource(layer).value.text,'AB CD');
+ }
+});
+
+test('every ordered preset pair can add its missing edge without creating or trimming a layer',()=>{
+ const catalog=environment().context.tasCatalog();
+ for(const a of catalog)for(const b of catalog)if(a.id!==b.id)for(const first of ['in','out']) {
+  const e=environment(),c=e.context,comp=e.project.activeItem,layer=comp.layers.addText('Same layer');
+  const initial=Object.assign(options(e,a.id),{target:'Selected text',duplicate:false,duration:1});
+  assert(c.tasApply(initial,'apply',first),a.id+': '+e.alerts.join('\n'));
+  for(const l of comp._layers)l.selected=l===layer;
+  const count=comp.numLayers;
+  for(const l of comp._layers)l.duplicate=()=>{throw Error('Mixed edges must never duplicate text');};
+  const next=Object.assign(options(e,b.id),{target:'Selected text',duplicate:false,duration:1});
+  assert(c.tasApply(next,'apply',first==='in'?'out':'in'),a.id+' / '+b.id+' / '+first+': '+e.alerts.join('\n'));
+  assert.equal(comp.numLayers,count,a.id+' / '+b.id+' created a helper');
+  assert.equal(layer.inPoint,0);assert.equal(layer.outPoint,10);
+ }
+});
+
+test('two Source Text presets share editable wording and their own expression windows',()=>{
+ const e=environment(),c=e.context,layer=e.project.activeItem.layers.addText('ONE TWO');
+ for(const [id,edge] of [['decoder','in'],['slot','out']])assert(c.tasApply(Object.assign(options(e,id),{target:'Selected text',duplicate:false,duration:1}),'apply',edge),e.alerts.join('\n'));
+ assert.equal(e.project.activeItem.numLayers,1);
+ const source=c.tasSource(layer);assert(source.expression.includes('Out / Progress'));
+ assert.equal(evaluate(layer,source,5),'ONE TWO');
+ source.value.text='EDIT BOTH EDGES';assert.equal(evaluate(layer,source,5),'EDIT BOTH EDGES');
+ for(const time of [0,.5,1,9,9.5,10])assert.equal(typeof evaluate(layer,source,time),'string');
+});
+
+test('range selectors and effect opacity are neutral outside their own edge',()=>{
+ for(const [a,b] of [['wordCurrent','wordFocus'],['wordFocus','wordCurrent'],['aurora','sphere']]) {
+  const e=environment(),c=e.context,layer=e.project.activeItem.layers.addText('ONE TWO');
+  for(const [id,edge] of [[a,'in'],[b,'out']])assert(c.tasApply(Object.assign(options(e,id),{target:'Selected text',duplicate:false,duration:1}),'apply',edge),e.alerts.join('\n'));
+  if(b==='wordCurrent') {
+   const amount=c.tasAnimators(layer).property('BokaChoda Text / Out / Word Current').property('ADBE Text Selectors').property(1).property('ADBE Text Range Advanced').property('ADBE Text Selector Max Amount');
+   assert.equal(evaluate(layer,amount,.5),0);assert.equal(evaluate(layer,amount,9.5),100);
+  } else if(a==='wordCurrent') {
+   const amount=c.tasAnimators(layer).property('BokaChoda Text / Word Current').property('ADBE Text Selectors').property(1).property('ADBE Text Range Advanced').property('ADBE Text Selector Max Amount');
+   assert.equal(evaluate(layer,amount,.5),100);assert.equal(evaluate(layer,amount,9.5),0);
+  } else {
+   const effect=c.tasEffects(layer).property('BokaChoda Text / Aurora gradient').property('ADBE Effect Built In Params').property('ADBE Effect Mask Opacity');
+   assert.equal(evaluate(layer,effect,.5),100);assert.equal(evaluate(layer,effect,9.5),0);
+  }
+ }
+});
+
+test('mask-based In and selector-based Out use one layer without clipping the Out',()=>{
+ const e=environment(),c=e.context,layer=e.project.activeItem.layers.addText('ONE TWO');
+ for(const [id,edge] of [['ink','in'],['wordFocus','out']])assert(c.tasApply(Object.assign(options(e,id),{target:'Selected text',duplicate:false,duration:1}),'apply',edge),e.alerts.join('\n'));
+ const masks=layer.property('ADBE Mask Parade'),neutral=masks.property('BokaChoda Text / Edge neutral window');
+ assert.equal(neutral.propertyIndex,1);
+ assert.equal(evaluate(layer,neutral.property('ADBE Mask Opacity'),.5),0);
+ assert.equal(evaluate(layer,neutral.property('ADBE Mask Opacity'),9.5),100);
+ const ink=masks.property('BokaChoda Text / Organic ink edge');
+ assert.equal(evaluate(layer,ink.property('ADBE Mask Opacity'),9.5),0);
+ assert.equal(e.project.activeItem.numLayers,1);
+});
+
+test('failed mixed-mask application removes its inserted mask and restores original mask order',()=>{
+ const e=environment(),c=e.context,comp=e.project.activeItem,a=comp.layers.addText('A'),b=comp.layers.addText('B');
+ const incoming=Object.assign(options(e,'ink'),{target:'Selected text',duplicate:false,duration:1});
+ assert(c.tasApply(incoming,'apply','in'));
+ const before=comp._layers.map(l=>[l,l.comment,JSON.stringify(properties(l.groups).map(p=>[p.matchName,p.value,p.keys,p.expression]))]);
+ const animators=c.tasAnimators(a),add=animators.addProperty.bind(animators);
+ animators.addProperty=function(name){e.failOn='ADBE Text Expressible Selector';return add(name);};
+ const outgoing=Object.assign(options(e,'wordFocus'),{target:'Selected text',duplicate:false,duration:1});
+ assert.equal(c.tasApply(outgoing,'apply','out'),null);
+ for(const [l,comment,props] of before){assert.equal(l.comment,comment);assert.equal(l.property('ADBE Mask Parade').numProperties,1);assert.equal(JSON.stringify(properties(l.groups).map(p=>[p.matchName,p.value,p.keys,p.expression])),props);}
+ assert.equal(comp.numLayers,2);
+});
+
+test('mixed mask pairs retain each shape and neutralize inactive intersect masks',()=>{
+ const e=environment(),c=e.context,layer=e.project.activeItem.layers.addText('One word');
+ for(const [id,edge] of [['slot','in'],['ink','out']])assert(c.tasApply(Object.assign(options(e,id),{target:'Selected text',duplicate:false,duration:1}),'apply',edge),e.alerts.join('\n'));
+ const slot=layer.property('ADBE Mask Parade').property('BokaChoda Text / Slot window');
+ const shape=evaluate(layer,slot.property('ADBE Mask Shape'),9.5);
+ assert.equal(shape.vertices[0][0],-1000000);assert.equal(shape.vertices[2][0],1000000);
+ assert.deepEqual(Array.from(evaluate(layer,slot.property('ADBE Mask Feather'),9.5)),[0,0]);
+ assert.equal(e.project.activeItem.numLayers,1);expressions(e);
 });

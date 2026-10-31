@@ -165,7 +165,10 @@ function tasGlitch(ctx) {
     var envelope = o.continuous || o.phase === "Loop" ? 'p' : 'h';
     tasAnimator(ctx, "Digital jitter", [["ADBE Text Position 3D", [o.distance, o.distance * 0.2, 0]]], 'var tick=Math.floor(t*' + o.frequency + '),gate=hash(tick+1)>0.35?1:0;[(hash(tick*17+g)-0.5)*200*' + envelope + '*I*gate,(hash(tick*31+g)-0.5)*200*' + envelope + '*I*gate,0];');
     tasOpacity(ctx, 'Math.min(100,h*100+(hash(Math.floor(t*' + o.frequency + ')+g)>0.8?30*' + envelope + ':0));');
-    if (o.rgb) {
+    if (o.rgb && o.sameLayerEdges) {
+        tasAnimator(ctx, "RGB edge accent", [["ADBE Text Stroke Color", [1, 0.1, 0.2]], ["ADBE Text Stroke Width", 2], ["ADBE Text Stroke Opacity", 100]], 'Math.sin(p*Math.PI)*80*I;');
+        tasNotice(ctx.tx, "The same-layer Glitch edge uses a native RGB stroke accent instead of duplicate echo layers.");
+    } else if (o.rgb) {
         tasEcho(ctx, "RGB red echo", [1, 0.05, 0.12], [-o.distance * 0.4, 0, 0], 0, true);
         tasEcho(ctx, "RGB cyan echo", [0.05, 0.9, 1], [o.distance * 0.4, 0, 0], 0, true);
         tasNotice(ctx.tx, "RGB Split uses two colored, editable text echoes rather than channel extraction.");
@@ -193,7 +196,8 @@ function tasNeon(ctx) {
         tasExpression(tasEffect(ctx, name).property("ADBE Glo2-0004"), 'var p=' + tasProgressExpression(ctx) + ';' + o.glow + '*p*effect(' + JSON.stringify(TAS_PREFIX + 'Intensity') + ')(1)/100;', ctx);
     });
     if (!glowReady) {
-        tasEcho(ctx, "Neon halo", tasColor(o.colorA), [0, 0, 0], 18 * o.glow * o.intensity / 100);
+        if (o.sameLayerEdges) { tasAnimator(ctx, "Neon softness", [["ADBE Text Blur", [3, 3]]], 'h*100*I;'); }
+        else { tasEcho(ctx, "Neon halo", tasColor(o.colorA), [0, 0, 0], 18 * o.glow * o.intensity / 100); }
         tasNotice(ctx.tx, "Glow is unavailable or incompatible. Neon uses a blurred editable text halo.");
     }
 }
@@ -214,7 +218,9 @@ function tasWipe(ctx) {
             tasExpression(ctx.layer.property("ADBE Mask Parade").property(index).property("ADBE Mask Opacity"), expr, ctx);
         }
     } else { tasAnimatedMask(ctx, false); }
-    if (o.highlight) {
+    if (o.highlight && o.sameLayerEdges) {
+        tasAnimator(ctx, "Wipe highlight", [["ADBE Text Fill Color", [1, 1, 1]]], 'Math.sin(p*Math.PI)*55;', "Whole layer");
+    } else if (o.highlight) {
         var echo = tasEcho(ctx, "Wipe highlight", [1, 1, 1], [0, 0, 0], 3);
         echo.moveBefore(ctx.layer);
         var highlightCtx = {layer: echo, comp: ctx.comp, o: o, tx: ctx.tx, bounds: ctx.bounds};
@@ -334,9 +340,9 @@ function tasMarquee(ctx) {
     if (/[\r\n]/.test(sourceText) || ctx.layer.parent || ctx.layer.threeDLayer) { throw new Error("Marquee requires a single-line, unparented 2D text layer."); }
     var transform = ctx.layer.property("ADBE Transform Group");
     var position = transform.property("ADBE Position");
-    if (position.dimensionsSeparated || (position.expression && !o.replace)) { throw new Error("Marquee needs unified Position without an existing expression, or explicit replacement permission."); }
-    if (position.numKeys > 0 && !o.replace) { throw new Error("Marquee needs Position expression access. Duplicate and enable Replace touched expressions, or use unanimated text."); }
-    if (Math.abs(transform.property("ADBE Rotate Z").value) > 0.001) { throw new Error("Marquee requires zero layer rotation for seamless tiling."); }
+    if (!o.sameLayerEdges && (position.dimensionsSeparated || (position.expression && !o.replace))) { throw new Error("Marquee needs unified Position without an existing expression, or explicit replacement permission."); }
+    if (!o.sameLayerEdges && position.numKeys > 0 && !o.replace) { throw new Error("Marquee needs Position expression access. Duplicate and enable Replace touched expressions, or use unanimated text."); }
+    if (!o.sameLayerEdges && Math.abs(transform.property("ADBE Rotate Z").value) > 0.001) { throw new Error("Marquee requires zero layer rotation for seamless tiling."); }
     var vertical = o.direction === "Top" || o.direction === "Bottom";
     var b = tasBounds(ctx, 0);
     var scale = transform.property("ADBE Scale").value;
@@ -348,6 +354,14 @@ function tasMarquee(ctx) {
     var direction = o.direction === "Right" || o.direction === "Bottom" || o.direction === "Reverse" ? 1 : -1;
     // Card edge actions keep the conveyor motion and fade the strip at its edges.
     if (o.phase !== "Loop") { tasOpacity(ctx); }
+    if (o.sameLayerEdges) {
+        var separator = vertical ? "\r" : " ", copies = Math.min(40, count);
+        tasTextExpression(ctx, 'var result="";for(var copy=0;copy<' + copies + ';copy++){result+=(copy?' + JSON.stringify(separator) + ':"")+s;}result;');
+        var travelBody = 'var travel=Math.max(0,t)*' + o.speed * direction + ';var offset=' + (o.seamless ? '((travel%' + tile + ')+' + tile + ')%' + tile : 'travel') + ';';
+        tasAnimator(ctx, "Conveyor travel", [["ADBE Text Position 3D", [1, 1, 0]]], travelBody + (vertical ? '[0,(offset-' + tile + ')*100,0];' : '[(offset-' + tile + ')*100,0,0];'), "Whole layer");
+        tasNotice(ctx.tx, "The same-layer Marquee edge repeats editable Source Text instead of creating conveyor copies.");
+        return;
+    }
     var i;
     for (i = 0; i < count; i++) {
         var layer = i === 0 ? ctx.layer : ctx.layer.duplicate();

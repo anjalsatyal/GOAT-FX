@@ -243,7 +243,7 @@ function tasVector(o, amount) {
 }
 function tasTextExpression(ctx, body) {
     var source = tasSource(ctx.layer);
-    if ((source.expression || source.numKeys > 0) && !ctx.o.replace) {
+    if ((source.numKeys > 0 || (source.expression && !(ctx.o.sameLayerEdges && source.expression.indexOf("BokaChoda Text / ") >= 0))) && !ctx.o.replace) {
         throw new Error("This preset needs Source Text expression access. Enable Replace touched expressions, or use a fresh text layer. Existing Source Text keys are retained underneath the expression.");
     }
     var easing = ctx.o.easing === "Smooth" ? 'p=p*p*(3-2*p);' : (ctx.o.easing === "Snappy" ? 'p=1-Math.pow(1-p,3);' : '');

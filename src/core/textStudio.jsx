@@ -59,7 +59,7 @@ function tasStatus() {
         return comp.name + " • " + comp.frameRate + " fps • " + comp.selectedLayers.length + " selected";
     } catch (error) { return "Select a composition and refresh."; }
 }
-function tasNewTransaction() { return {layers: [], items: [], snapshots: [], notices: [], expressions: [], addedKeys: [], repairedKeys: []}; }
+function tasNewTransaction() { return {layers: [], items: [], snapshots: [], notices: [], expressions: [], insertedMasks: [], addedKeys: [], repairedKeys: []}; }
 function tasSnapshot(tx, layer) {
     var source = tasSource(layer);
     var snap = {layer: layer, effects: layer.property("ADBE Effect Parade").numProperties,
@@ -82,6 +82,9 @@ function tasRollback(tx) {
         try { var repaired = tx.repairedKeys[i]; repaired.property.setValueAtTime(repaired.time, repaired.value); }
         catch (repairError) { /* Continue restoring the remaining changes. */ }
     }
+    for (i = tx.insertedMasks.length - 1; i >= 0; i--) {
+        try { tx.insertedMasks[i].layer.property("ADBE Mask Parade").property(tx.insertedMasks[i].name).remove(); } catch (maskError) { /* Already removed. */ }
+    }
     for (i = tx.snapshots.length - 1; i >= 0; i--) {
         try {
             var s = tx.snapshots[i];
@@ -100,8 +103,8 @@ function tasRollback(tx) {
     for (i = tx.expressions.length - 1; i >= 0; i--) {
         try {
             var previous = tx.expressions[i];
-            previous.property.expression = previous.expression;
-            previous.property.expressionEnabled = previous.enabled;
+            var restored = previous.path ? tasEdgeProperty(previous.layer, previous.path) : previous.property;
+            if (restored) { restored.expression = previous.expression; restored.expressionEnabled = previous.enabled; }
         } catch (expressionError) { /* Continue restoring the remaining changes. */ }
     }
     for (i = tx.layers.length - 1; i >= 0; i--) { try { tx.layers[i].remove(); } catch (layerError) { /* Already removed. */ } }
@@ -190,7 +193,8 @@ function tasRememberEdges(layer, edges) {
 function tasComplementEdge(layer, o, edge) {
     if (layer.comment.indexOf(TAS_MARKER) < 0) { return null; }
     if (layer.comment.indexOf(TAS_MARKER + " auxiliary") >= 0) { throw new Error("Select the original animated text, not its generated helper layer."); }
-    if (layer.comment.indexOf("[BokaChoda Text Mixed Edges]") >= 0) { return {completed: true}; }
+    if (layer.comment.indexOf("[BokaChoda Text Mixed Edges]") >= 0) { throw new Error("Undo the previous split-layer mixed edge, then reapply it to use one text layer."); }
+    if (layer.comment.indexOf("[BokaChoda Text Native Edges]") >= 0) { return {completed: true}; }
     var lines = layer.comment.split(/\r?\n/);
     var mixed = !tasContains(lines, TAS_MARKER + " " + o.preset);
     var effect = tasEffects(layer).property(TAS_PREFIX + "Progress");
@@ -289,48 +293,123 @@ function tasApplyComplement(additions, tx) {
     }
     for (i = 0; additions.layers && i < additions.layers.length; i++) { tasRememberEdges(additions.layers[i], "both"); }
 }
-// Different styles keep independent native resources on two non-overlapping
-// text segments. The original segment retains all of its editable animation.
-function tasApplyMixedEdge(layer, o, plan, tx) {
-    var copy = layer.duplicate();
-    tx.layers.push(copy);
-    copy.name = layer.name + " / " + (plan.incoming ? "Out" : "In") + " / " + tasFindPreset(o.preset).name;
-    var groups = [tasEffects(copy), tasAnimators(copy), copy.property("ADBE Mask Parade")], g, j;
-    for (g = 0; g < groups.length; g++) {
-        for (j = groups[g].numProperties; j >= 1; j--) {
-            if (groups[g].property(j).name.indexOf(TAS_PREFIX) === 0) { groups[g].property(j).remove(); }
+// Edge styles have independent controls and native resources on the same layer.
+function tasEdgeProperty(layer, path) {
+    var p = layer, i;
+    for (i = 0; i < path.length; i++) { p = p.property(path[i]); }
+    return p;
+}
+function tasEdgeWrite(layer, path, expression, tx) {
+    var p = tasEdgeProperty(layer, path);
+    tx.expressions.push({layer: layer, path: path, expression: p.expression, enabled: p.expressionEnabled});
+    tasExpression(p, expression, {});
+}
+function tasEdgeBranch(condition, active, inactive) {
+    return 'if (' + condition + ') {\n' + (active || 'value;') + '\n} else {\n' + inactive + '\n}';
+}
+function tasEdgeResources(layer, prefix) {
+    var result = {animators: [], effects: [], masks: []}, kinds = ['animators', 'effects', 'masks'];
+    var groups = [tasAnimators(layer), tasEffects(layer), layer.property('ADBE Mask Parade')], i, j;
+    for (i = 0; i < groups.length; i++) {
+        for (j = 1; j <= groups[i].numProperties; j++) {
+            if (groups[i].property(j).name.indexOf(prefix) === 0) { result[kinds[i]].push(groups[i].property(j).name); }
         }
     }
-    var source = tasSource(copy), position = copy.property("ADBE Transform Group").property("ADBE Position");
-    if (String(source.expression).indexOf(TAS_PREFIX) >= 0) { source.expression = ""; }
-    if (String(position.expression).indexOf(TAS_PREFIX) >= 0) { position.expression = ""; }
-    var comments = layer.comment.split(/\r?\n/), kept = [];
-    for (j = 0; j < comments.length; j++) { if (comments[j].indexOf("[BokaChoda Text ") !== 0) { kept.push(comments[j]); } }
-    copy.comment = kept.join("\n");
-    var firstHelper = tx.layers.length;
-    tasBuildAnimation({layer: copy, comp: layer.containingComp, o: o, tx: tx});
-    var link = "[BokaChoda Text Link " + new Date().getTime() + "-" + (++tasLinkSerial) + "]";
-    copy.comment += "\n" + link + "\n" + TAS_MARKER + " " + o.preset;
-    copy.motionBlur = o.motionBlur;
-    var split = plan.incoming ? plan.start : plan.end;
-    // Mutate existing ranges only after the new style has built successfully.
-    for (j = 0; j < plan.layers.length; j++) {
-        tasSnapshot(tx, plan.layers[j]);
-        if (plan.incoming) { plan.layers[j].outPoint = split; }
-        else { plan.layers[j].inPoint = split; }
-        tasRememberEdges(plan.layers[j], "both");
-        plan.layers[j].comment += "\n[BokaChoda Text Mixed Edges]";
+    return result;
+}
+function tasEdgeGate(layer, resources, condition, tx) {
+    var i, j, p, selectors, path, built;
+    for (i = 0; i < resources.animators.length; i++) {
+        selectors = tasAnimators(layer).property(resources.animators[i]).property('ADBE Text Selectors');
+        for (j = 1; j <= selectors.numProperties; j++) {
+            path = ['ADBE Text Properties', 'ADBE Text Animators', resources.animators[i], 'ADBE Text Selectors', j];
+            p = selectors.property(j).property('ADBE Text Expressible Amount');
+            if (p) { path.push('ADBE Text Expressible Amount'); }
+            else {
+                path.push('ADBE Text Range Advanced'); path.push('ADBE Text Selector Max Amount');
+                p = tasEdgeProperty(layer, path);
+            }
+            tasEdgeWrite(layer, path, tasEdgeBranch(condition, p.expression, '0;'), tx);
+        }
     }
-    if (plan.incoming) { copy.inPoint = split; } else { copy.outPoint = split; }
-    for (j = firstHelper; j < tx.layers.length; j++) {
-        tx.layers[j].comment += "\n" + link;
-        if (plan.incoming) { tx.layers[j].inPoint = split; } else { tx.layers[j].outPoint = split; }
+    for (i = 0; i < resources.effects.length; i++) {
+        p = tasEffects(layer).property(resources.effects[i]);
+        if (p.matchName === 'ADBE Slider Control') { continue; }
+        built = p.property('ADBE Effect Built In Params');
+        if (!built || !built.property('ADBE Effect Mask Opacity')) { throw new Error('This AE effect cannot isolate its In/Out opacity: ' + p.name); }
+        path = ['ADBE Effect Parade', resources.effects[i], 'ADBE Effect Built In Params', 'ADBE Effect Mask Opacity'];
+        p = tasEdgeProperty(layer, path);
+        tasEdgeWrite(layer, path, tasEdgeBranch(condition, p.expression, '0;'), tx);
     }
-    // Both segments are complete; repeated edge clicks cannot stack another style.
-    tasRememberEdges(copy, "both");
-    copy.comment += "\n[BokaChoda Text Mixed Edges]";
-    copy.selected = false;
-    tasNotice(tx, "Mixed In/Out styles use two non-overlapping editable text segments. Edit wording on both segments. Undo once restores the original layer and removes the added edge.");
+    for (i = 0; i < resources.masks.length; i++) {
+        p = layer.property('ADBE Mask Parade').property(resources.masks[i]);
+        path = ['ADBE Mask Parade', resources.masks[i]];
+        if (p.maskMode === MaskMode.INTERSECT) {
+            // An inactive intersect mask must cover everything, rather than be transparent.
+            tasEdgeWrite(layer, path.concat(['ADBE Mask Shape']), tasEdgeBranch(condition, p.property('ADBE Mask Shape').expression,
+                'createPath([[-1000000,-1000000],[1000000,-1000000],[1000000,1000000],[-1000000,1000000]],[],[],true);'), tx);
+            tasEdgeWrite(layer, path.concat(['ADBE Mask Feather']), tasEdgeBranch(condition, p.property('ADBE Mask Feather').expression, '[0,0];'), tx);
+        } else {
+            tasEdgeWrite(layer, path.concat(['ADBE Mask Opacity']), tasEdgeBranch(condition, p.property('ADBE Mask Opacity').expression, '0;'), tx);
+        }
+    }
+}
+function tasApplyMixedEdge(layer, o, plan, tx) {
+    tasSnapshot(tx, layer);
+    var base = TAS_PREFIX, old = tasEdgeResources(layer, base), i;
+    var source = tasSource(layer), position = layer.property('ADBE Transform Group').property('ADBE Position');
+    var oldSource = source.expression, oldPosition = position.expression;
+    var edgeName = plan.incoming ? 'Out' : 'In';
+    var next = tasCopy(o); next.sameLayerEdges = true;
+    var prefix = base + edgeName + ' / ';
+    var boundary = 'thisLayer.effect(' + JSON.stringify(prefix + 'Progress') + ')(1).key(' + (plan.incoming ? 1 : 2) + ').time';
+    var oldCondition = 'time<' + boundary, newCondition = 'time>=' + boundary;
+    if (!plan.incoming) { oldCondition = 'time>=' + boundary; newCondition = 'time<' + boundary; }
+    var originalLayerCount = tx.layers.length;
+    // All generated expressions capture the namespace while they are constructed.
+    TAS_PREFIX = prefix;
+    try { tasBuildAnimation({layer: layer, comp: layer.containingComp, o: next, tx: tx}); }
+    finally { TAS_PREFIX = base; }
+    if (tx.layers.length !== originalLayerCount) { throw new Error('The selected edge tried to create helper layers. No mixed animation was committed.'); }
+    var fresh = tasEdgeResources(layer, prefix);
+    // Exclude the new namespace from the existing edge's resources.
+    // old was captured before construction, so each native group belongs to one edge.
+    var newSource = source.expression, newPosition = position.expression;
+    if (newSource !== oldSource) {
+        tasExpression(source, tasEdgeBranch(newCondition, newSource, oldSource || 'value;'), {});
+    }
+    if (newPosition !== oldPosition) {
+        tasExpression(position, tasEdgeBranch(newCondition, newPosition, oldPosition || 'value;'), {});
+    } else if (oldPosition && layer.comment.indexOf(TAS_MARKER + ' marquee') >= 0) {
+        tasExpression(position, tasEdgeBranch(oldCondition, oldPosition, 'value;'), {});
+    }
+    // Source Text belongs to both phases. Gate an existing source-expression style
+    // even when the new style does not need to replace Source Text itself.
+    if (newSource === oldSource && oldSource.indexOf(base) >= 0) {
+        tasExpression(source, tasEdgeBranch(oldCondition, oldSource, 'value;'), {});
+    }
+    if (old.masks.length || fresh.masks.length) {
+        var oldAdd = false, newAdd = false, masks = layer.property('ADBE Mask Parade');
+        for (i = 0; i < old.masks.length; i++) { if (masks.property(old.masks[i]).maskMode === MaskMode.ADD) { oldAdd = true; } }
+        for (i = 0; i < fresh.masks.length; i++) { if (masks.property(fresh.masks[i]).maskMode === MaskMode.ADD) { newAdd = true; } }
+        var neutralName = base + 'Edge neutral window';
+        tasMask({layer: layer}, 'Edge neutral window', [[-1000000,-1000000],[1000000,-1000000],[1000000,1000000],[-1000000,1000000]], 0);
+        tx.insertedMasks.push({layer: layer, name: neutralName});
+        masks.property(neutralName).moveTo(1);
+        tasExpression(masks.property(neutralName).property('ADBE Mask Opacity'),
+            tasEdgeBranch(oldCondition, oldAdd ? '0;' : '100;', newAdd ? '0;' : '100;'), {});
+    }
+    tasEdgeGate(layer, old, oldCondition, tx);
+    tasEdgeGate(layer, fresh, newCondition, tx);
+    // Existing decorative helpers belong to the original edge only; no new
+    // text copies are made for the second edge.
+    for (i = 1; i < plan.layers.length; i++) {
+        tasSnapshot(tx, plan.layers[i]);
+        var opacity = plan.layers[i].property('ADBE Transform Group').property('ADBE Opacity');
+        tasEdgeWrite(plan.layers[i], ['ADBE Transform Group', 'ADBE Opacity'], tasEdgeBranch(oldCondition, opacity.expression, '0;'), tx);
+    }
+    layer.comment += '\n' + TAS_MARKER + ' ' + o.preset + '\n[BokaChoda Text Native Edges]';
+    tasRememberEdges(layer, 'both');
 }
 function tasSameSelection(previous, current) {
     if (!previous || previous.length !== current.length) { return false; }
