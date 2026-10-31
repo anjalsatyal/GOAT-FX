@@ -48,7 +48,7 @@ function bcPaintPreview(canvas, o, progress, sampleText, duration) {
     var top = (h - lines.length * leading) / 2, fill = rgb(o.fill), index = 0, word = -1, inWord = false, paragraph = 0, previousBlank = false;
     var total = Math.max(1, text.replace(/\n/g, "").length), words = text.match(/\S+/g), paragraphs = text.split(/\n\s*\n/).length;
     var count = o.mode === "Whole layer" ? 1 : o.mode === "Words" ? Math.max(1, words ? words.length : 0) : o.mode === "Lines" ? lines.length : o.mode === "Paragraphs" ? paragraphs : total;
-    var direction = String(o.direction).toLowerCase(), reverse = id !== "wordFocus" && /^(reverse|right|bottom)$/.test(direction);
+    var direction = String(o.direction).toLowerCase(), reverse = id !== "wordFocus" && id !== "letterFocus" && /^(reverse|right|bottom)$/.test(direction);
     var distance = Number(o.distance) * 0.42 * fit, intensity = Number(o.intensity) / 100, frequency = Number(o.frequency);
     var clip = {x: 10, y: top - 2, width: w - 20, height: lines.length * leading + 4};
     for (row = 0; row < lines.length; row++) {
@@ -61,7 +61,7 @@ function bcPaintPreview(canvas, o, progress, sampleText, duration) {
             var group = o.mode === "Whole layer" ? 0 : o.mode === "Words" ? Math.max(0, word) : o.mode === "Lines" ? row : o.mode === "Paragraphs" ? paragraph : index;
             var order = reverse ? count - group - 1 : group;
             var spread = Math.min(0.8, Number(o.stagger) / duration * Math.max(0, count - 1));
-            if (id === "wordFocus") { spread = Math.max(spread, (count - 1) / (count + 0.6)); }
+            if (id === "wordFocus" || id === "letterFocus") { spread = Math.max(spread, (count - 1) / (count + 0.6)); }
             var delay = count > 1 ? order / (count - 1) * spread : 0;
             var u = bcPreviewEase(Math.max(0, Math.min(1, (p - delay) / (1 - spread))), o.easing), q = 1 - u;
             var alpha = u, dx = 0, dy = 0, scale = 1, rotation = 0, scaleX = 1, scaleY = 1, blur = 0, glow = 0, color = fill, clipping = null;
@@ -78,7 +78,7 @@ function bcPaintPreview(canvas, o, progress, sampleText, duration) {
                 if (!resolved) { var alphabet = id === "slot" ? "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ" : String(o.alphabet); ch = alphabet.charAt(id === "slot" ? (tick + order * 3) % alphabet.length : Math.floor(hash(index + tick * 997) * alphabet.length)); }
                 if (id === "slot") { dy = (((t * frequency + order * 0.17) % 1) - 0.5) * 2 * q * distance * (direction === "bottom" ? -1 : 1); clipping = clip; }
                 else { alpha = u <= 0 ? 0 : 1; }
-            } else if (id === "wordFocus") {
+            } else if (id === "wordFocus" || id === "letterFocus") {
                 dy = vy * distance * q * intensity;
                 blur = Number(o.blur) * q * intensity * 0.42 * fit;
                 if (o.highlight && group === count - 1) { color = rgb(o.colorA); }

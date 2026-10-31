@@ -1,19 +1,22 @@
 // Native renderers share selectors, timing and rollback helpers.
 function tasRenderers() {
-    return {wordFocus: tasWordFocus, typewriter: tasTypewriter, decoder: tasDecoder, tracking: tasTracking, mask: tasPeek,
+    return {letterFocus: tasLetterFocus, wordFocus: tasWordFocus, typewriter: tasTypewriter, decoder: tasDecoder, tracking: tasTracking, mask: tasPeek,
         split: tasSplit, bounce: tasBounce, cascade: tasCascade, slot: tasSlot, wiggle: tasWiggle,
         ransom: tasRansom, glitch: tasGlitch, wave: tasWave, neon: tasNeon, wipe: tasWipe,
         scatter: tasScatter, sphere: tasSphere, ink: tasInk, aurora: tasAurora, evaporate: tasEvaporate, marquee: tasMarquee};
 }
-function tasWordFocus(ctx) {
+function tasLetterFocus(ctx) { tasFocusReveal(ctx, "Characters", "Letter focus", "Final letter accent"); }
+function tasWordFocus(ctx) { tasFocusReveal(ctx, "Words", "Word focus", "Final word accent"); }
+function tasFocusReveal(ctx, mode, label, accent) {
     var o = ctx.o;
     // Direction controls the rise, while words always follow reading order.
     var forward = {o: tasCopy(o), layer: ctx.layer, comp: ctx.comp, tx: ctx.tx};
     forward.o.direction = "Forward";
-    tasAnimator(forward, "Word focus rise", [["ADBE Text Position 3D", tasVector(o, o.distance)]], 'h*100*I;', "Words");
-    if (o.blur > 0) { tasAnimator(forward, "Word focus blur", [["ADBE Text Blur", [o.blur, o.blur]]], 'h*100*I;', "Words"); }
+    forward.o.mode = mode;
+    tasAnimator(forward, label + " rise", [["ADBE Text Position 3D", tasVector(o, o.distance)]], 'h*100*I;', mode);
+    if (o.blur > 0) { tasAnimator(forward, label + " blur", [["ADBE Text Blur", [o.blur, o.blur]]], 'h*100*I;', mode); }
     tasOpacity(forward);
-    if (o.highlight) { tasAnimator(forward, "Final word accent", [["ADBE Text Fill Color", tasColor(o.colorA)]], 'g===n-1?100:0;', "Words"); }
+    if (o.highlight) { tasAnimator(forward, accent, [["ADBE Text Fill Color", tasColor(o.colorA)]], 'g===n-1?100:0;', mode); }
 }
 function tasTypewriter(ctx) {
     var o = ctx.o;

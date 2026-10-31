@@ -44,3 +44,10 @@ test('word focus sketch keeps individual word timing even with zero stagger',()=
  assert(first.every(c=>c.style.blur===0),'first word should be sharp');
  assert(last.every(c=>c.style.blur>0),'last word should still be blurred');
 });
+
+test('letter focus sketch resolves letters inside the same word separately',()=>{
+ const o=Object.assign(options(context.tasFindPreset('letterFocus')),{duration:2,stagger:0});
+ const frame=render(o,.5,'BOKA');
+ assert(frame[0].color.slice(0,3).some(v=>v>0));assert.equal(frame[0].style.blur,0);
+ assert(frame[3].color.slice(0,3).every(v=>v===0));assert(frame[3].style.blur>0);
+});

@@ -9,7 +9,7 @@ function environment(){const env=makeEnvironment();for(const name of modules)vm.
 function options(env,id){const c=env.context;const p=c.tasFindPreset(id);const o=c.tasDefaults();for(const k in p.defaults)o[k]=p.defaults[k];o.preset=id;o.mode=p.modes[0];return o;}
 function expressions(env){for(const comp of env.items)for(const layer of comp._layers)for(const p of properties(layer.groups))if(p.expression){acorn.parse(p.expression,{ecmaVersion:3});new vm.Script(p.expression);}}
 test('bundle and all runtime modules are ES3',()=>{acorn.parse(fs.readFileSync('dist/BokaChoda.jsx','utf8'),{ecmaVersion:3});});
-test('catalog has 21 unique renderers, valid defaults and search/favorites',()=>{const e=environment(),c=e.context;const catalog=c.tasCatalog();assert.equal(catalog.length,21);assert.equal(new Set(catalog.map(p=>p.id)).size,21);for(const p of catalog){assert.equal(typeof c.tasRenderers()[p.id],'function');assert(c.tasValidate(options(e,p.id),e.project.activeItem));}assert(c.tasFilterPresets('glyph','All','All').length>0);c.tasFavoriteAction('bounce');assert.equal(c.tasFilterPresets('','All','Favorites')[0].id,'bounce');});
+test('catalog has 22 unique renderers, valid defaults and search/favorites',()=>{const e=environment(),c=e.context;const catalog=c.tasCatalog();assert.equal(catalog.length,22);assert.equal(new Set(catalog.map(p=>p.id)).size,22);for(const p of catalog){assert.equal(typeof c.tasRenderers()[p.id],'function');assert(c.tasValidate(options(e,p.id),e.project.activeItem));}assert(c.tasFilterPresets('glyph','All','All').length>0);c.tasFavoriteAction('bounce');assert.equal(c.tasFilterPresets('','All','Favorites')[0].id,'bounce');});
 for(const id of ['typewriter','decoder','tracking','mask','split','bounce','cascade','slot','wiggle','ransom','glitch','wave','neon','wipe','scatter','sphere','ink','aurora','evaporate','marquee'])test('build native preset: '+id,()=>{const e=environment(),c=e.context,o=options(e,id);const result=c.tasApply(o,'apply');assert(result,e.alerts.join('\n'));assert.equal(e.begins,e.ends);assert(e.project.activeItem.numLayers>=1);assert(properties(e.project.activeItem.layer(1).groups).some(p=>p.expression||p.numKeys));expressions(e);});
 test('frames convert at 24/30/60 fps and invalid timing creates nothing',()=>{for(const fps of [24,30,60]){const e=environment(),c=e.context,comp=e.project.activeItem;comp.frameRate=fps;comp.frameDuration=1/fps;const o=options(e,'bounce');o.units='Frames';o.duration=12;assert.equal(c.tasValidate(o,comp).seconds,12/fps);o.duration='bad';assert.equal(c.tasApply(o,'apply'),null);assert.equal(comp.numLayers,0);}});
 test('all segmentation modes build and preserve multiline punctuation',()=>{for(const mode of ['Characters','Words','Lines','Paragraphs','Whole layer']){const e=environment(),o=options(e,'bounce');o.mode=mode;o.text='Hello,  world!\nSecond line.\n\nThird paragraph.';assert(e.context.tasApply(o,'apply'));const layer=e.project.activeItem.layer(1);assert.equal(e.context.tasSource(layer).value.text,'Hello,  world!\rSecond line.\r\rThird paragraph.');expressions(e);}});
@@ -314,5 +314,26 @@ test('Word Focus keeps distinct word timing with zero or inherited stagger on ev
    const end=edge==='out'?10:2;
    for(let word=1;word<=4;word++)assert.equal(evaluate(layer,amount,end,word,4),edge==='out'?100:0);
   }
+ }
+});
+
+test('Letter Focus animates letters within one word independently on In Out and Both',()=>{
+ for(const stagger of [0,.045])for(const edge of ['in','out','both'])for(const direction of ['Bottom','Top']) {
+  const e=environment(),c=e.context,comp=e.project.activeItem,layer=comp.layers.addText('BOKA');
+  layer.inPoint=0;layer.outPoint=10;
+  const o=Object.assign(options(e,'letterFocus'),{target:'Selected text',duplicate:false,duration:2,stagger,direction,highlight:true});
+  assert(c.tasApply(o,'apply',edge),e.alerts.join('\n'));
+  const animators=c.tasAnimators(layer);
+  for(const name of ['Letter focus rise','Letter focus blur','Visibility']) {
+   const selector=animators.property('BokaChoda Text / '+name).property('ADBE Text Selectors').property(1);
+   assert.equal(selector.property('ADBE Text Range Type2').value,1,'must use character grouping');
+   const amount=selector.property('ADBE Text Expressible Amount'),t=edge==='out'?9:1;
+   assert.equal(evaluate(layer,amount,t,1,4),0,'B has settled');
+   assert.equal(evaluate(layer,amount,t,4,4),100,'A is still hidden/displaced/blurred');
+   for(let letter=1;letter<=4;letter++)assert.equal(evaluate(layer,amount,edge==='out'?10:2,letter,4),edge==='out'?100:0);
+  }
+  const accent=animators.property('BokaChoda Text / Final letter accent').property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
+  assert.equal(evaluate(layer,accent,1,1,4),0);assert.equal(evaluate(layer,accent,1,4,4),100);
+  assert.equal(c.tasSource(layer).value.text,'BOKA');assert.equal(c.tasSource(layer).expression,'');
  }
 });

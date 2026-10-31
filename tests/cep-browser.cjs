@@ -21,7 +21,7 @@ const {makeEnvironment}=require('./ae-mock.cjs');
   for(const workspace of ['Quick Actions','Comps','Animate','Presets','Captions'])assert(await page.locator('#navigation').getByRole('button',{name:workspace,exact:true}).isVisible());
   for(const size of [{width:240,height:300},{width:320,height:420},{width:800,height:800}]){
    await page.setViewportSize(size);await page.getByRole('button',{name:'Presets',exact:true}).click();
-   await page.locator('.preset-card').first().waitFor();assert.equal(await page.locator('.preset-card').count(),21);
+   await page.locator('.preset-card').first().waitFor();assert.equal(await page.locator('.preset-card').count(),22);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Page must not overflow horizontally');
    await page.locator('#scroll-area').evaluate(el=>el.scrollTop=0);
    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -172,6 +172,6 @@ const {makeEnvironment}=require('./ae-mock.cjs');
   await page.screenshot({path:'/tmp/bokachoda-preset-audit.png'});
   await page.getByRole('button',{name:'Presets',exact:true}).click();await page.locator('#scroll-area').evaluate(el=>el.scrollTop=0);
   await page.screenshot({path:'/tmp/bokachoda-cep-480.png'});
-  assert.deepEqual(errors,[]);console.log('PASS: Chromium UI at 240/320/800 px, native wheel scrolling, all 21 cards, preview transport, double-click direct apply, typography, search and saved shortcut ordering. AE is mocked.');
+  assert.deepEqual(errors,[]);console.log('PASS: Chromium UI at 240/320/800 px, native wheel scrolling, all 22 cards, preview transport, double-click direct apply, typography, search and saved shortcut ordering. AE is mocked.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

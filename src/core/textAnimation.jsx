@@ -195,7 +195,7 @@ function tasExpressionHeader(ctx, mode) {
     code += 'var spread=Math.min(0.8,' + o.stagger / o.seconds + '*Math.max(0,n-1));';
     // This editorial reveal must stay sequential even with a saved zero stagger.
     // Allow a short overlap, rather than fading the entire sentence together.
-    if (o.preset === "wordFocus") { code += 'spread=Math.max(spread,(n-1)/(n+0.6));'; }
+    if (o.preset === "wordFocus" || o.preset === "letterFocus") { code += 'spread=Math.max(spread,(n-1)/(n+0.6));'; }
     code += 'var delay=n>1?g/(n-1)*spread:0;' +
         'var u=Math.max(0,Math.min(1,(p-delay)/(1-spread)));\n';
     if (o.easing === "Smooth") { code += 'u=u*u*(3-2*u);\n'; }
