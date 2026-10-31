@@ -1,9 +1,32 @@
 // Native renderers share selectors, timing and rollback helpers.
 function tasRenderers() {
-    return {letterFocus: tasLetterFocus, wordFocus: tasWordFocus, typewriter: tasTypewriter, decoder: tasDecoder, tracking: tasTracking, mask: tasPeek,
+    return {wordCurrent: tasWordCurrent, letterFocus: tasLetterFocus, wordFocus: tasWordFocus, typewriter: tasTypewriter, decoder: tasDecoder, tracking: tasTracking, mask: tasPeek,
         split: tasSplit, bounce: tasBounce, cascade: tasCascade, slot: tasSlot, wiggle: tasWiggle,
         ransom: tasRansom, glitch: tasGlitch, wave: tasWave, neon: tasNeon, wipe: tasWipe,
         scatter: tasScatter, sphere: tasSphere, ink: tasInk, aurora: tasAurora, evaporate: tasEvaporate, marquee: tasMarquee};
+}
+function tasWordCurrent(ctx) {
+    var animators = tasAnimators(ctx.layer), animator = animators.addProperty("ADBE Text Animator");
+    animator.name = TAS_PREFIX + "Word Current";
+    var index = animator.propertyIndex;
+    animator.property("ADBE Text Animator Properties").addProperty("ADBE Text Opacity").setValue(0);
+    tasAnimators(ctx.layer).property(index).property("ADBE Text Animator Properties").addProperty("ADBE Text Position 3D").setValue([0, ctx.o.distance, 0]);
+    var selectors = tasAnimators(ctx.layer).property(index).property("ADBE Text Selectors");
+    while (selectors.numProperties) { selectors.property(selectors.numProperties).remove(); }
+    var range = selectors.addProperty("ADBE Text Selector");
+    range.name = "Word Current / Ramp Up";
+    var advanced = range.property("ADBE Text Range Advanced");
+    advanced.property("ADBE Text Range Units").setValue(1); // Percentage offset; Based On is Words.
+    advanced.property("ADBE Text Range Type2").setValue(3);
+    advanced.property("ADBE Text Range Shape").setValue(2); // Ramp Up.
+    advanced.property("ADBE Text Levels Max Ease").setValue(-50);
+    advanced.property("ADBE Text Levels Min Ease").setValue(100);
+    range.property("ADBE Text Percent Start").setValue(0);
+    range.property("ADBE Text Percent End").setValue(100);
+    var pairs = tasTimingKeys(ctx.layer, ctx.o), i;
+    for (i = 0; i < pairs.length; i++) { pairs[i][1] = pairs[i][1] * 2 - 100; }
+    // Ease comes from the selector shape; Offset itself travels at constant speed.
+    tasKeys(range.property("ADBE Text Percent Offset"), pairs, "Linear");
 }
 function tasLetterFocus(ctx) { tasFocusReveal(ctx, "Characters", "Letter focus", "Final letter accent"); }
 function tasWordFocus(ctx) { tasFocusReveal(ctx, "Words", "Word focus", "Final word accent"); }

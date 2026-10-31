@@ -9,7 +9,7 @@ function environment(){const env=makeEnvironment();for(const name of modules)vm.
 function options(env,id){const c=env.context;const p=c.tasFindPreset(id);const o=c.tasDefaults();for(const k in p.defaults)o[k]=p.defaults[k];o.preset=id;o.mode=p.modes[0];return o;}
 function expressions(env){for(const comp of env.items)for(const layer of comp._layers)for(const p of properties(layer.groups))if(p.expression){acorn.parse(p.expression,{ecmaVersion:3});new vm.Script(p.expression);}}
 test('bundle and all runtime modules are ES3',()=>{acorn.parse(fs.readFileSync('dist/BokaChoda.jsx','utf8'),{ecmaVersion:3});});
-test('catalog has 22 unique renderers, valid defaults and search/favorites',()=>{const e=environment(),c=e.context;const catalog=c.tasCatalog();assert.equal(catalog.length,22);assert.equal(new Set(catalog.map(p=>p.id)).size,22);for(const p of catalog){assert.equal(typeof c.tasRenderers()[p.id],'function');assert(c.tasValidate(options(e,p.id),e.project.activeItem));}assert(c.tasFilterPresets('glyph','All','All').length>0);c.tasFavoriteAction('bounce');assert.equal(c.tasFilterPresets('','All','Favorites')[0].id,'bounce');});
+test('catalog has 23 unique renderers, valid defaults and search/favorites',()=>{const e=environment(),c=e.context;const catalog=c.tasCatalog();assert.equal(catalog.length,23);assert.equal(new Set(catalog.map(p=>p.id)).size,23);for(const p of catalog){assert.equal(typeof c.tasRenderers()[p.id],'function');assert(c.tasValidate(options(e,p.id),e.project.activeItem));}assert(c.tasFilterPresets('glyph','All','All').length>0);c.tasFavoriteAction('bounce');assert.equal(c.tasFilterPresets('','All','Favorites')[0].id,'bounce');});
 for(const id of ['typewriter','decoder','tracking','mask','split','bounce','cascade','slot','wiggle','ransom','glitch','wave','neon','wipe','scatter','sphere','ink','aurora','evaporate','marquee'])test('build native preset: '+id,()=>{const e=environment(),c=e.context,o=options(e,id);const result=c.tasApply(o,'apply');assert(result,e.alerts.join('\n'));assert.equal(e.begins,e.ends);assert(e.project.activeItem.numLayers>=1);assert(properties(e.project.activeItem.layer(1).groups).some(p=>p.expression||p.numKeys));expressions(e);});
 test('frames convert at 24/30/60 fps and invalid timing creates nothing',()=>{for(const fps of [24,30,60]){const e=environment(),c=e.context,comp=e.project.activeItem;comp.frameRate=fps;comp.frameDuration=1/fps;const o=options(e,'bounce');o.units='Frames';o.duration=12;assert.equal(c.tasValidate(o,comp).seconds,12/fps);o.duration='bad';assert.equal(c.tasApply(o,'apply'),null);assert.equal(comp.numLayers,0);}});
 test('all segmentation modes build and preserve multiline punctuation',()=>{for(const mode of ['Characters','Words','Lines','Paragraphs','Whole layer']){const e=environment(),o=options(e,'bounce');o.mode=mode;o.text='Hello,  world!\nSecond line.\n\nThird paragraph.';assert(e.context.tasApply(o,'apply'));const layer=e.project.activeItem.layer(1);assert.equal(e.context.tasSource(layer).value.text,'Hello,  world!\rSecond line.\r\rThird paragraph.');expressions(e);}});
@@ -335,5 +335,29 @@ test('Letter Focus animates letters within one word independently on In Out and 
   const accent=animators.property('BokaChoda Text / Final letter accent').property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
   assert.equal(evaluate(layer,accent,1,1,4),0);assert.equal(evaluate(layer,accent,1,4,4),100);
   assert.equal(c.tasSource(layer).value.text,'BOKA');assert.equal(c.tasSource(layer).expression,'');
+ }
+});
+
+test('Word Current uses the requested native ramp settings and editable offset keys on every edge',()=>{
+ for(const edge of ['in','out','both']) {
+  const e=environment(),c=e.context,layer=e.project.activeItem.layers.addText('Ride the current');
+  layer.inPoint=0;layer.outPoint=10;
+  const o=Object.assign(options(e,'wordCurrent'),{target:'Selected text',duplicate:false,duration:1});
+  assert(c.tasApply(o,'apply',edge),e.alerts.join('\n'));
+  const animator=c.tasAnimators(layer).property('BokaChoda Text / Word Current');
+  const props=animator.property('ADBE Text Animator Properties');
+  assert.equal(props.property('ADBE Text Opacity').value,0);
+  assert.deepEqual(Array.from(props.property('ADBE Text Position 3D').value),[0,100,0]);
+  const selector=animator.property('ADBE Text Selectors').property(1),advanced=selector.property('ADBE Text Range Advanced');
+  for(const [name,value] of [['ADBE Text Range Units',1],['ADBE Text Range Type2',3],['ADBE Text Range Shape',2],['ADBE Text Levels Max Ease',-50],['ADBE Text Levels Min Ease',100]])assert.equal(advanced.property(name).value,value,name);
+  const offset=selector.property('ADBE Text Percent Offset');
+  const expected=edge==='in'?[[0,-100],[1,100]]:edge==='out'?[[9,100],[10,-100]]:[[0,-100],[1,100],[9,100],[10,-100]];
+  assert.deepEqual(offset.keys.map(k=>[k.time,k.value]),expected);assert.equal(offset.expression,'');
+  assert.equal(c.tasSource(layer).value.text,'Ride the current');
+  if(edge==='in') {
+   assert(c.tasApply(o,'apply','out'),e.alerts.join('\n'));
+   assert.deepEqual(offset.keys.map(k=>[k.time,k.value]),[[0,-100],[1,100],[9,100],[10,-100]]);
+  }
+  assert.equal(e.begins,e.ends);
  }
 });

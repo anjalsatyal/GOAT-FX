@@ -38,7 +38,7 @@ class Group extends Prop {
     else if(name==='ADBE Vector Graphic - Stroke'){g.append(new Prop('ADBE Vector Stroke Color',[1,1,1,1]));g.append(new Prop('ADBE Vector Stroke Width',2));}
     else if(name==='ADBE Text Animator'){g.append(new Group('ADBE Text Animator Properties',this.env));g.append(new Group('ADBE Text Selectors',this.env));}
     else if(name==='ADBE Text Expressible Selector'){g.append(new Prop('ADBE Text Range Type2',1));g.append(new Prop('ADBE Text Expressible Amount',100));}
-    else if(name==='ADBE Text Selector'){g.append(new Prop('ADBE Text Percent Start',0));g.append(new Prop('ADBE Text Percent End',100));const a=g.append(new Group('ADBE Text Range Advanced',this.env));a.append(new Prop('ADBE Text Range Type2',1));a.append(new Prop('ADBE Text Selector Smoothness',100));}
+    else if(name==='ADBE Text Selector'){g.append(new Prop('ADBE Text Percent Start',0));g.append(new Prop('ADBE Text Percent End',100));g.append(new Prop('ADBE Text Percent Offset',0));const a=g.append(new Group('ADBE Text Range Advanced',this.env));a.append(new Prop('ADBE Text Range Type2',1));a.append(new Prop('ADBE Text Selector Smoothness',100));a.append(new Prop('ADBE Text Range Units',1));a.append(new Prop('ADBE Text Range Shape',1));a.append(new Prop('ADBE Text Levels Max Ease',0));a.append(new Prop('ADBE Text Levels Min Ease',0));}
     else if(name==='ADBE Mask Atom'){g.append(new Prop('ADBE Mask Shape',new Shape()));g.append(new Prop('ADBE Mask Feather',[0,0]));g.append(new Prop('ADBE Mask Opacity',100));}
     else if(name==='ADBE Slider Control')g.append(new Prop(name+'-0001',0));
     else if(name==='ADBE Glo2'){for(let i=1;i<=4;i++)g.append(new Prop(name+'-000'+i,1));}

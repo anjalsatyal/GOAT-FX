@@ -15,6 +15,7 @@ function tasPreset(id, name, category, description, modes, tags, defaults, contr
 function tasCatalog() {
     var all = ["Characters", "Words", "Lines", "Paragraphs", "Whole layer"];
     return [
+        tasPreset("wordCurrent", "Word Current", "Clean Typography", "A flowing word-by-word rise and fade driven by a native Ramp Up selector.", ["Words"], "Entrance Exit Minimal Editorial", {distance: 100, duration: 1.4, direction: "Forward"}, ["distance"], "wordCurrent", "Native range selector: Words, Ramp Up, Ease High -50, Ease Low 100. Offset keys travel from -100 to +100. Distance defaults to +100 px vertically. Stagger and global easing do not change the native ramp."),
         tasPreset("wordFocus", "Word Focus Reveal", "Clean Typography", "Words rise gently from blur into focus, staying visible as the sentence builds. Optional final-word accent.", ["Words"], "Entrance Exit Minimal Blur Editorial", {duration: 2.4, stagger: 0.14, distance: 24, blur: 14, direction: "Bottom", highlight: false, colorA: "F2B594"}, ["distance", "blur", "highlight", "colorA"], "wordFocus", "Native word selectors preserve editable text and existing styling. Highlight colors the final word with Color 1. Paragraph framing and upward scrolling are separate layout edits."),
         tasPreset("letterFocus", "Letter Focus Reveal", "Clean Typography", "Letters rise gently from blur into focus, staying visible as the sentence builds. Optional final-letter accent.", ["Characters"], "Entrance Exit Minimal Blur Editorial", {duration: 2.4, stagger: 0.045, distance: 24, blur: 14, direction: "Bottom", highlight: false, colorA: "F2B594"}, ["distance", "blur", "highlight", "colorA"], "letterFocus", "Native character selectors preserve editable text and existing styling. Highlight colors the final character with Color 1. Paragraph framing and upward scrolling are separate layout edits."),
         tasPreset("typewriter", "Typewriter Reveal", "Clean Typography", "Crisp sequential typing with punctuation intact.", all, "Entrance Exit Minimal", {duration: 0.8, stagger: 0.025}, ["cursor", "softReveal"], "type", "Native range selector; cursor uses an editable Source Text expression. Cursor cannot preserve mixed character styling on older AE versions."),
@@ -161,6 +162,7 @@ function tasChooseColor(hex) {
     });
 }
 function tasDirections(id) {
+    if (id === "wordCurrent") { return ["Forward"]; }
     if (id === "wordFocus" || id === "letterFocus") { return ["Bottom", "Top"]; }
     if (id === "mask") { return ["Bottom", "Top", "Left", "Right"]; }
     if (id === "typewriter" || id === "decoder" || id === "aurora") { return ["Forward", "Reverse"]; }

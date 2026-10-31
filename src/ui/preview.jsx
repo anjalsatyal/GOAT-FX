@@ -130,7 +130,12 @@ function bcPaintPreview(canvas, o, progress, sampleText, duration) {
             var tick = Math.floor(t * frequency), phase = hash(group + 1) * Math.PI * 2;
             var vx = direction === "left" ? -1 : direction === "right" ? 1 : 0;
             var vy = direction === "bottom" ? 1 : -1;
-            if (id === "typewriter") {
+            if (id === "wordCurrent") {
+                // Sketch of the native ramp; AE renders its exact Ease High/Low curve.
+                var ramp = Math.max(0, Math.min(1, (group + 0.5) / count - (2 * p - 1)));
+                ramp = ramp * ramp * (3 - 2 * ramp);
+                alpha = 1 - ramp; dy = distance * ramp;
+            } else if (id === "typewriter") {
                 var typed = bcPreviewEase(p, o.easing) * count - order;
                 alpha = o.mode === "Paragraphs" ? (o.softReveal ? u : u >= 1 ? 1 : 0) : o.softReveal ? Math.max(0, Math.min(1, typed)) : typed >= 1 ? 1 : 0;
             } else if (id === "decoder" || id === "slot") {

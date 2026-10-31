@@ -1052,6 +1052,7 @@ function tasPreset(id, name, category, description, modes, tags, defaults, contr
 function tasCatalog() {
     var all = ["Characters", "Words", "Lines", "Paragraphs", "Whole layer"];
     return [
+        tasPreset("wordCurrent", "Word Current", "Clean Typography", "A flowing word-by-word rise and fade driven by a native Ramp Up selector.", ["Words"], "Entrance Exit Minimal Editorial", {distance: 100, duration: 1.4, direction: "Forward"}, ["distance"], "wordCurrent", "Native range selector: Words, Ramp Up, Ease High -50, Ease Low 100. Offset keys travel from -100 to +100. Distance defaults to +100 px vertically. Stagger and global easing do not change the native ramp."),
         tasPreset("wordFocus", "Word Focus Reveal", "Clean Typography", "Words rise gently from blur into focus, staying visible as the sentence builds. Optional final-word accent.", ["Words"], "Entrance Exit Minimal Blur Editorial", {duration: 2.4, stagger: 0.14, distance: 24, blur: 14, direction: "Bottom", highlight: false, colorA: "F2B594"}, ["distance", "blur", "highlight", "colorA"], "wordFocus", "Native word selectors preserve editable text and existing styling. Highlight colors the final word with Color 1. Paragraph framing and upward scrolling are separate layout edits."),
         tasPreset("letterFocus", "Letter Focus Reveal", "Clean Typography", "Letters rise gently from blur into focus, staying visible as the sentence builds. Optional final-letter accent.", ["Characters"], "Entrance Exit Minimal Blur Editorial", {duration: 2.4, stagger: 0.045, distance: 24, blur: 14, direction: "Bottom", highlight: false, colorA: "F2B594"}, ["distance", "blur", "highlight", "colorA"], "letterFocus", "Native character selectors preserve editable text and existing styling. Highlight colors the final character with Color 1. Paragraph framing and upward scrolling are separate layout edits."),
         tasPreset("typewriter", "Typewriter Reveal", "Clean Typography", "Crisp sequential typing with punctuation intact.", all, "Entrance Exit Minimal", {duration: 0.8, stagger: 0.025}, ["cursor", "softReveal"], "type", "Native range selector; cursor uses an editable Source Text expression. Cursor cannot preserve mixed character styling on older AE versions."),
@@ -1198,6 +1199,7 @@ function tasChooseColor(hex) {
     });
 }
 function tasDirections(id) {
+    if (id === "wordCurrent") { return ["Forward"]; }
     if (id === "wordFocus" || id === "letterFocus") { return ["Bottom", "Top"]; }
     if (id === "mask") { return ["Bottom", "Top", "Left", "Right"]; }
     if (id === "typewriter" || id === "decoder" || id === "aurora") { return ["Forward", "Reverse"]; }
@@ -1915,10 +1917,33 @@ function tasOptionalEffect(ctx, match, label, configure) {
 // Source: src/core/textPresets.jsx
 // Native renderers share selectors, timing and rollback helpers.
 function tasRenderers() {
-    return {letterFocus: tasLetterFocus, wordFocus: tasWordFocus, typewriter: tasTypewriter, decoder: tasDecoder, tracking: tasTracking, mask: tasPeek,
+    return {wordCurrent: tasWordCurrent, letterFocus: tasLetterFocus, wordFocus: tasWordFocus, typewriter: tasTypewriter, decoder: tasDecoder, tracking: tasTracking, mask: tasPeek,
         split: tasSplit, bounce: tasBounce, cascade: tasCascade, slot: tasSlot, wiggle: tasWiggle,
         ransom: tasRansom, glitch: tasGlitch, wave: tasWave, neon: tasNeon, wipe: tasWipe,
         scatter: tasScatter, sphere: tasSphere, ink: tasInk, aurora: tasAurora, evaporate: tasEvaporate, marquee: tasMarquee};
+}
+function tasWordCurrent(ctx) {
+    var animators = tasAnimators(ctx.layer), animator = animators.addProperty("ADBE Text Animator");
+    animator.name = TAS_PREFIX + "Word Current";
+    var index = animator.propertyIndex;
+    animator.property("ADBE Text Animator Properties").addProperty("ADBE Text Opacity").setValue(0);
+    tasAnimators(ctx.layer).property(index).property("ADBE Text Animator Properties").addProperty("ADBE Text Position 3D").setValue([0, ctx.o.distance, 0]);
+    var selectors = tasAnimators(ctx.layer).property(index).property("ADBE Text Selectors");
+    while (selectors.numProperties) { selectors.property(selectors.numProperties).remove(); }
+    var range = selectors.addProperty("ADBE Text Selector");
+    range.name = "Word Current / Ramp Up";
+    var advanced = range.property("ADBE Text Range Advanced");
+    advanced.property("ADBE Text Range Units").setValue(1); // Percentage offset; Based On is Words.
+    advanced.property("ADBE Text Range Type2").setValue(3);
+    advanced.property("ADBE Text Range Shape").setValue(2); // Ramp Up.
+    advanced.property("ADBE Text Levels Max Ease").setValue(-50);
+    advanced.property("ADBE Text Levels Min Ease").setValue(100);
+    range.property("ADBE Text Percent Start").setValue(0);
+    range.property("ADBE Text Percent End").setValue(100);
+    var pairs = tasTimingKeys(ctx.layer, ctx.o), i;
+    for (i = 0; i < pairs.length; i++) { pairs[i][1] = pairs[i][1] * 2 - 100; }
+    // Ease comes from the selector shape; Offset itself travels at constant speed.
+    tasKeys(range.property("ADBE Text Percent Offset"), pairs, "Linear");
 }
 function tasLetterFocus(ctx) { tasFocusReveal(ctx, "Characters", "Letter focus", "Final letter accent"); }
 function tasWordFocus(ctx) { tasFocusReveal(ctx, "Words", "Word focus", "Final word accent"); }
@@ -3228,7 +3253,7 @@ function bcTrRemove(){return runAction('Remove Transition',function(){var c=getA
         throw new Error("Unknown panel command.");
     }
     $.global.BokaChodaCEP = {
-        version: "66ef70d1b75c176f",
+        version: "1e9bbe82d0dc72dd",
         dispatch: function (encoded) {
             notices = [];
             try {
