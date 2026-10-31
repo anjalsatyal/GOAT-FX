@@ -337,7 +337,7 @@
   $('pause').addEventListener('click', function () { pausedProgress = Number($('progress').value) / 100; BokaPreview.pause(); });
   $('progress').addEventListener('input', function () { BokaPreview.pause(); scrub = Number($('progress').value) / 100; BokaPreview.refresh(); });
   $('sample').addEventListener('input', function () { BokaPreview.refresh(); });
-  $('reset-preview').addEventListener('click', function () { BokaPreview.pause(); $('sample').value = 'BOKACHODA'; scrub = null; pausedProgress = 1; BokaPreview.refresh(); });
+  $('reset-preview').addEventListener('click', function () { BokaPreview.pause(); $('sample').value = 'BokaChoda'; scrub = null; pausedProgress = 1; BokaPreview.refresh(); });
   window.addEventListener('focus', refreshStatus);
   if (document.fonts) { document.fonts.ready.then(function () { BokaPreview.refresh(); }); }
   initialize();

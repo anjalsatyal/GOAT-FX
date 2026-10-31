@@ -24,9 +24,10 @@ const {pathToFileURL}=require('node:url');const {makeEnvironment}=require('./ae-
   await page.waitForFunction(()=>Object.keys(window.__focusFrames).length===3);
   const frames=await page.evaluate(()=>window.__focusFrames);
   for(const [id,f] of Object.entries(frames)){
-   assert(f.sample.split(/\s+/).length>=3,id+' needs several words');assert.equal(f.font,'Skia Black');assert.equal(f.pair,false);
-   const ink=f.glyphs.filter(g=>!/\s/.test(g.ch));assert(new Set(ink.map(g=>g.pen)).size>1,id+' must show distinct reveal amounts');
-   if(id!=='wordCurrent')assert(new Set(ink.map(g=>g.blur)).size>1,id+' must show distinct blur amounts');
+   assert.equal(f.sample,'BokaChoda');assert.equal(f.font,'Skia Black');assert.equal(f.pair,false);
+   const ink=f.glyphs.filter(g=>!/\s/.test(g.ch));if(id==='letterFocus')assert(new Set(ink.map(g=>g.pen)).size>1,id+' must show distinct letter reveal amounts');
+   else assert.equal(new Set(ink.map(g=>g.pen)).size,1,id+' must treat BokaChoda as one word');
+   if(id==='letterFocus')assert(new Set(ink.map(g=>g.blur)).size>1,id+' must show distinct letter blur amounts');
    assert.equal(f.mode,id==='letterFocus'?'Characters':'Words');
   }
   await page.screenshot({path:'/tmp/bokachoda-focus-previews.png'});
@@ -37,6 +38,6 @@ const {pathToFileURL}=require('node:url');const {makeEnvironment}=require('./ae-
   const filtered=await page.evaluate(()=>window.__focusFrames.wordFocus);
   assert.equal(filtered.sample,frames.wordFocus.sample);assert.equal(filtered.font,frames.wordFocus.font);assert.equal(filtered.pair,false);
   assert.equal(env.project.activeItem.numLayers,0);assert.deepEqual(errors,[]);
-  console.log('PASS: three representative samples, word/letter timing, blur, stable fonts after filtering, and no project mutations.');
+  console.log('PASS: uniform BokaChoda samples, word/letter timing, blur, stable fonts after filtering, and no project mutations.');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
