@@ -32,7 +32,9 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
   }
   function draw(canvas, options, progress, sample, seconds) {
     // Use the installed Black face consistently; preview choices never change AE typography.
-    options = Object.assign({}, options, {font:'Skia Black',fontPair:false,bold:false});
+    options = Object.assign({}, options, {font:'Skia Black',fontPair:false,bold:false,
+      fontSize:132,tracking:0,leading:0,alignment:'Center',fill:'FFFFFF',strokeWidth:0,editorialCard:true});
+    sample = 'BokaChoda';
     var rect = canvas.getBoundingClientRect(); if (!rect.width || !rect.height) { return; }
     var ratio = window.devicePixelRatio || 1, w = Math.round(rect.width * ratio), h = Math.round(rect.height * ratio);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -117,6 +119,10 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
     playing: function () { return playing; },
     cycleProgress: cycleProgress
   };
+  // Eagerly resolve the native face, then repaint any frame measured before it loaded.
+  if (document.fonts && document.fonts.load) {
+    document.fonts.load('900 32px "Skia Black"').then(function () { window.BokaPreview.refresh(); }).catch(function () {});
+  }
   document.addEventListener('visibilitychange', function () { if (document.hidden) { stop(); } });
   window.addEventListener('beforeunload', stop);
   window.addEventListener('resize', function () { if (frame === null) { paint(performance.now()); } });

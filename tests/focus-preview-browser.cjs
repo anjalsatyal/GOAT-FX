@@ -12,7 +12,7 @@ const {pathToFileURL}=require('node:url');const {makeEnvironment}=require('./ae-
   await page.getByRole('button',{name:'Presets',exact:true}).click();
   assert.equal(await page.evaluate(async()=>{const faces=await document.fonts.load('900 28px \"Skia Black\"');return faces.length;}),1,'Skia Black must resolve to the installed native face');
   await page.evaluate(()=>{
-   window.__focusFrames={};const original=window.bcPaintPreview;
+   window.__focusFrames={};const original=window.bcPaintPreview;window.__basePreviewPaint=original;
    window.bcPaintPreview=function(canvas,o,p,sample,d){
     if(!/^(wordCurrent|wordFocus|letterFocus)$/.test(o.preset)||!o.editorialCard)return original(canvas,o,p,sample,d);
     const glyphs=[],g=canvas.graphics,draw=g.drawGlyph;
@@ -37,6 +37,34 @@ const {pathToFileURL}=require('node:url');const {makeEnvironment}=require('./ae-
   await page.waitForFunction(()=>!!window.__focusFrames.wordFocus);
   const filtered=await page.evaluate(()=>window.__focusFrames.wordFocus);
   assert.equal(filtered.sample,frames.wordFocus.sample);assert.equal(filtered.font,frames.wordFocus.font);assert.equal(filtered.pair,false);
+  await page.getByRole('searchbox',{name:'Search presets',exact:true}).fill('');
+  await page.evaluate(()=>{
+   window.__typeAudit={};
+   window.bcPaintPreview=function(canvas,o,p,sample,d){
+    const glyphs=[],g=canvas.graphics,draw=g.drawGlyph;
+    g.drawGlyph=function(ch,pen,x,y,font,style){glyphs.push({ch,pen,font:font.name});return draw(ch,pen,x,y,font,style);};
+    window.__basePreviewPaint(canvas,Object.assign({},o,{previewOpacity:1,phase:o.phase==='Loop'?'Loop':'Entrance + Exit'}),.5,sample,d);g.drawGlyph=draw;
+    window.__typeAudit[o.preset]={sample,font:o.font,pair:o.fontPair,size:o.fontSize,tracking:o.tracking,alignment:o.alignment,fill:o.fill,glyphs};
+   };BokaPreview.refresh();
+  });
+  const ids=await page.locator('.preset-card').evaluateAll(cards=>cards.map(c=>c.dataset.id));
+  for(const id of ids){
+   await page.locator('.preset-card[data-id="'+id+'"]').scrollIntoViewIfNeeded();
+   await page.waitForFunction(id=>!!window.__typeAudit[id],id);
+  }
+  const audit=await page.evaluate(()=>window.__typeAudit);
+  for(const id of ids){
+   const f=audit[id];assert.equal(f.sample,'BokaChoda',id+' sample case');assert.equal(f.font,'Skia Black');assert.equal(f.pair,false);
+   assert.equal(f.size,132);assert.equal(f.tracking,0);assert.equal(f.alignment,'Center');assert.equal(f.fill,'FFFFFF');
+   assert(f.glyphs.every(g=>g.font==='Skia Black'),id+' used a different face');
+   if(id!=='marquee'){
+    const visible=f.glyphs.filter(g=>!/,0\)$/.test(g.pen)).map(g=>g.ch).join('');
+    assert.equal(visible,'BokaChoda',id+' changed case at rest');
+   }
+  }
+  assert.equal(await page.locator('#sample').inputValue(),'BokaChoda');assert(await page.locator('#sample').getAttribute('readonly')!==null);
+  await page.locator('#scroll-area').evaluate(n=>n.scrollTop=0);
+  await page.screenshot({path:'/tmp/bokachoda-consistent-typography.png'});
   assert.equal(env.project.activeItem.numLayers,0);assert.deepEqual(errors,[]);
   console.log('PASS: uniform BokaChoda samples, word/letter timing, blur, stable fonts after filtering, and no project mutations.');
  } finally {await browser.close();}
