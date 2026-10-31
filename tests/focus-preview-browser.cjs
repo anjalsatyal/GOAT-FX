@@ -16,7 +16,7 @@ const {pathToFileURL}=require('node:url');const {makeEnvironment}=require('./ae-
     if(!/^(wordCurrent|wordFocus|letterFocus)$/.test(o.preset)||!o.editorialCard)return original(canvas,o,p,sample,d);
     const glyphs=[],g=canvas.graphics,draw=g.drawGlyph;
     g.drawGlyph=function(ch,pen,x,y,font,style){glyphs.push({ch,pen,x,y,blur:style.blur});return draw(ch,pen,x,y,font,style);};
-    original(canvas,o,.5,sample,d);g.drawGlyph=draw;
+    original(canvas,o,.25,sample,d);g.drawGlyph=draw;
     window.__focusFrames[o.preset]={sample,font:o.font,pair:o.fontPair,mode:o.mode,glyphs};
    };BokaPreview.refresh();
   });

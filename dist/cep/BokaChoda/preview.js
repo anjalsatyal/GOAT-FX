@@ -17,10 +17,17 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
     return italic + weight + (font.size || 24) + 'px "' + name.replace(/["\\]/g, '') + '", sans-serif';
   }
   function color(rgba) { return 'rgba(' + rgba.slice(0, 3).map(function (x) { return Math.round(Math.max(0, Math.min(1, x)) * 255); }).join(',') + ',' + (rgba[3] === undefined ? 1 : rgba[3]) + ')'; }
+  function cycleProgress(ms, duration) {
+    var edge = Math.max(1, duration * 1000), hold = 650, gap = 200;
+    var elapsed = ((ms % (2 * edge + hold + gap)) + 2 * edge + hold + gap) % (2 * edge + hold + gap);
+    if (elapsed < edge) { return elapsed / edge * .5; }
+    if (elapsed < edge + hold) { return .5; }
+    if (elapsed < 2 * edge + hold) { return .5 + (elapsed - edge - hold) / edge * .5; }
+    return 1;
+  }
   function presetCardProgress(now, id, duration) {
     var seed = String(id || '').split('').reduce(function (sum, character) { return sum + character.charCodeAt(0); }, 0) * 37;
-    var cycle = Math.max(250, duration * 1000 + 450), elapsed = (now + seed) % cycle;
-    return Math.min(1, elapsed / Math.max(1, duration * 1000));
+    return cycleProgress(now + seed, duration);
   }
   function draw(canvas, options, progress, sample, seconds) {
     var rect = canvas.getBoundingClientRect(); if (!rect.width || !rect.height) { return; }
@@ -43,7 +50,7 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
     var graphics = {alphaPens: true, editorialCard: !!options.editorialCard, font: {name: 'Inter Tight', size: 24}, BrushType: {SOLID_COLOR: 0}, PenType: {SOLID_COLOR: 0},
       newPath: function () { ctx.beginPath(); }, rectPath: function (x, y, width, height) { ctx.rect(x, y, width, height); },
       newBrush: function (_, c) { return c[0] === 0 && c[1] === 0 && c[2] === 0 ? background : color(c); }, fillPath: function (brush) { ctx.fillStyle = brush; ctx.fill(); if (brush === background) { backdrop(); } },
-      newPen: function (_, c) { return color(c); },
+      newPen: function (_, c) { var rgba = c.slice(); rgba[3] = (rgba[3] === undefined ? 1 : rgba[3]) * (options.previewOpacity === undefined ? 1 : options.previewOpacity); return color(rgba); },
       measureString: function (text, font) { ctx.font = cssFont(font); return {width: ctx.measureText(text).width}; },
       drawString: function (text, pen, x, y, font) { ctx.font = cssFont(font); ctx.fillStyle = pen; ctx.fillText(text, x, y); },
       drawGlyph: function (text, pen, x, y, font, style) {
@@ -59,15 +66,23 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
       }};
     bcPaintPreview({graphics: graphics, size: {width: rect.width, height: rect.height}}, options, progress, sample, seconds);
   }
-  var playing = false, start = 0, elapsed = 0, frame = null, read = null;
+  var playing = false, start = 0, elapsed = 0, frame = null, read = null, fullCycle = false;
   function seconds(o, fps) { return Math.max(0.05, Math.min(60, Number(o.duration) / (o.units === 'Frames' ? fps || 30 : 1) || 0.8)); }
-  function progress(ms, duration) { return Math.min(1, (ms % (duration * 1000 + 450)) / (duration * 1000)); }
+  function cycleOptions(options, p) {
+    var copy = Object.assign({}, options);
+    if (copy.phase === 'Loop' || copy.preset === 'marquee') {
+      copy.phase = 'Loop';
+      var envelope = Math.min(1, p * 2, (1 - p) * 2);
+      copy.previewOpacity = envelope * envelope * (3 - 2 * envelope);
+    } else { copy.phase = 'Entrance + Exit'; }
+    return copy;
+  }
   function paint(now) {
     frame = null; if (!read) { return; }
     var state = read(), o = state.options, duration = seconds(o, state.fps);
     if (playing) { elapsed = now - start; }
-    var p = state.scrub === null ? (playing ? progress(elapsed, duration) : state.progress) : state.scrub;
-    if (state.main && !state.main.closest('[hidden]')) { draw(state.main, o, p, state.sample, duration); }
+    var p = state.scrub === null ? (playing ? cycleProgress(elapsed, duration) : state.progress) : state.scrub;
+    if (state.main && !state.main.closest('[hidden]')) { draw(state.main, fullCycle ? cycleOptions(o, p) : o, p, state.sample, duration); }
     if (state.timeline) { state.timeline.value = Math.round(p * 100); }
     document.querySelectorAll('.preset-preview canvas[data-id]').forEach(function (canvas, index) {
       var rect = canvas.getBoundingClientRect(); if (rect.bottom < 0 || rect.top > window.innerHeight) { return; }
@@ -86,6 +101,7 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
       cardOptions.distance = Math.max(0, (isFinite(Number(cardOptions.distance)) ? Number(cardOptions.distance) : 70) * cardFit);
       var d = seconds(cardOptions, state.fps);
       var cardProgress = presetCardProgress(now, canvas.dataset.id, d);
+      cardOptions = cycleOptions(cardOptions, cardProgress);
       var sample = focusStudy ? (cardOptions.preset === 'letterFocus' ? 'MAKE IT\nMOVE' : 'MAKE WORDS\nMOVE') : stacked ? 'BOKA\nCHODA' : (treatment === 1 ? 'BokaChoda' : 'BOKACHODA');
       draw(canvas, cardOptions, cardProgress, sample, d);
     });
@@ -94,10 +110,11 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
   function stop() { playing = false; if (frame !== null) { cancelAnimationFrame(frame); frame = null; } }
   window.BokaPreview = {
     bind: function (fn) { read = fn; },
-    play: function () { stop(); elapsed = 0; start = performance.now(); playing = true; paint(start); },
+    play: function () { stop(); fullCycle = true; elapsed = 0; start = performance.now(); playing = true; paint(start); },
     pause: function () { stop(); },
     refresh: function () { if (frame === null) { paint(performance.now()); } },
-    playing: function () { return playing; }
+    playing: function () { return playing; },
+    cycleProgress: cycleProgress
   };
   document.addEventListener('visibilitychange', function () { if (document.hidden) { stop(); } });
   window.addEventListener('beforeunload', stop);

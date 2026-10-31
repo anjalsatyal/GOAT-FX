@@ -117,3 +117,5 @@ Select **Letter Focus Reveal** for the same blur, fade and gentle rise on indivi
 ### Word Current
 
 Select **Word Current** for a native word-based Ramp Up reveal: Opacity 0, Position [0, +100], Ease High -50 and Ease Low 100. Offset has editable linear keys from -100 to +100; Distance adjusts the vertical rise. Based On is Words, while Units stays Percentage for the requested offset values. Apply In, Out or Both, then inspect Text → BokaChoda Text / Word Current → Range Selector → Advanced. Scrub to check the words rise and become visible in reading order; Cmd+Z removes the operation. The gallery is an approximate sketch of the native ease curve.
+
+Gallery previews and Studio playback show a complete entrance → 0.65-second hold → exit, followed by a short empty pause before repeating. Each edge uses the selected duration. Continuous presets such as Marquee fade at the cycle edges so their restart stays hidden. Preview cycling does not change the In/Out/Both settings applied to AE layers.
