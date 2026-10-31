@@ -12,6 +12,7 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
   function cssFont(font) {
     var style = String(font.style || 'REGULAR'), weight = style === 'BOLD' ? '700 ' : '400 ', italic = style === 'ITALIC' ? 'italic ' : '';
     var name = String(font.name || 'Inter Tight');
+    if (name === 'Skia Black') { return '900 ' + (font.size || 24) + 'px "Skia Black", "Skia", sans-serif'; }
     if (/^(Arial|Poppins|Manrope|sans-serif)$/i.test(name)) { name = 'Inter Tight'; }
     if (name === 'Cormorant Garamond' || name === 'Instrument Serif') { name = 'Bodoni Moda'; }
     return italic + weight + (font.size || 24) + 'px "' + name.replace(/["\\]/g, '') + '", sans-serif';
@@ -30,6 +31,8 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
     return cycleProgress(now + seed, duration);
   }
   function draw(canvas, options, progress, sample, seconds) {
+    // Use the installed Black face consistently; preview choices never change AE typography.
+    options = Object.assign({}, options, {font:'Skia Black',fontPair:false,bold:false});
     var rect = canvas.getBoundingClientRect(); if (!rect.width || !rect.height) { return; }
     var ratio = window.devicePixelRatio || 1, w = Math.round(rect.width * ratio), h = Math.round(rect.height * ratio);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -87,13 +90,13 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
     document.querySelectorAll('.preset-preview canvas[data-id]').forEach(function (canvas, index) {
       var rect = canvas.getBoundingClientRect(); if (rect.bottom < 0 || rect.top > window.innerHeight) { return; }
       var cardOptions = state.cardOptions(canvas.dataset.id);
-      // Three coordinated type studies: condensed, italic pairing and stacked.
+      // Keep sample layouts varied while all cards use the same font face.
       var treatment = index % 3, stacked = treatment === 2;
       var focusStudy = /^(wordCurrent|wordFocus|letterFocus)$/.test(cardOptions.preset);
       cardOptions.editorialCard = true;
-      cardOptions.fontPair = !focusStudy && treatment === 1;
-      cardOptions.font = focusStudy ? 'Inter Tight' : 'Anton';
-      cardOptions.bold = focusStudy || treatment === 1;
+      cardOptions.fontPair = false;
+      cardOptions.font = 'Skia Black';
+      cardOptions.bold = false;
       cardOptions.tracking = focusStudy ? 0 : treatment === 0 ? 6 : 0;
       cardOptions.leading = 0;
       var cardFit = Math.min(1, rect.width / 260, rect.height / 120);

@@ -10,6 +10,7 @@ const {pathToFileURL}=require('node:url');const {makeEnvironment}=require('./ae-
   await page.addInitScript(()=>{window.__adobe_cep__={getHostEnvironment:()=>JSON.stringify({appId:'AEFT'}),evalScript:(s,cb)=>window.__testEvalScript(s).then(cb)};});
   await page.goto(pathToFileURL(path.resolve('dist/cep/BokaChoda/index.html')).href);
   await page.getByRole('button',{name:'Presets',exact:true}).click();
+  assert.equal(await page.evaluate(async()=>{const faces=await document.fonts.load('900 28px \"Skia Black\"');return faces.length;}),1,'Skia Black must resolve to the installed native face');
   await page.evaluate(()=>{
    window.__focusFrames={};const original=window.bcPaintPreview;
    window.bcPaintPreview=function(canvas,o,p,sample,d){
@@ -23,7 +24,7 @@ const {pathToFileURL}=require('node:url');const {makeEnvironment}=require('./ae-
   await page.waitForFunction(()=>Object.keys(window.__focusFrames).length===3);
   const frames=await page.evaluate(()=>window.__focusFrames);
   for(const [id,f] of Object.entries(frames)){
-   assert(f.sample.split(/\s+/).length>=3,id+' needs several words');assert.equal(f.font,'Inter Tight');assert.equal(f.pair,false);
+   assert(f.sample.split(/\s+/).length>=3,id+' needs several words');assert.equal(f.font,'Skia Black');assert.equal(f.pair,false);
    const ink=f.glyphs.filter(g=>!/\s/.test(g.ch));assert(new Set(ink.map(g=>g.pen)).size>1,id+' must show distinct reveal amounts');
    if(id!=='wordCurrent')assert(new Set(ink.map(g=>g.blur)).size>1,id+' must show distinct blur amounts');
    assert.equal(f.mode,id==='letterFocus'?'Characters':'Words');
