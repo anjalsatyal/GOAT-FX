@@ -1276,7 +1276,7 @@ function tasSnapshot(tx, layer) {
     var snap = {layer: layer, effects: layer.property("ADBE Effect Parade").numProperties,
         masks: layer.property("ADBE Mask Parade").numProperties,
         animators: layer.property("ADBE Text Properties").property("ADBE Text Animators").numProperties,
-        comment: layer.comment, motionBlur: layer.motionBlur, threeD: layer.threeDPerChar, threeDLayer: layer.threeDLayer,
+        comment: layer.comment, inPoint: layer.inPoint, outPoint: layer.outPoint, motionBlur: layer.motionBlur, threeD: layer.threeDPerChar, threeDLayer: layer.threeDLayer,
         sourceExpression: source.expression, sourceEnabled: source.expressionEnabled,
         positionExpression: layer.property("ADBE Transform Group").property("ADBE Position").expression,
         positionEnabled: layer.property("ADBE Transform Group").property("ADBE Position").expressionEnabled};
@@ -1305,6 +1305,7 @@ function tasRollback(tx) {
             s.layer.property("ADBE Transform Group").property("ADBE Position").expression = s.positionExpression;
             if (s.positionExpression) { s.layer.property("ADBE Transform Group").property("ADBE Position").expressionEnabled = s.positionEnabled; }
             s.layer.comment = s.comment; s.layer.motionBlur = s.motionBlur; s.layer.threeDPerChar = s.threeD; s.layer.threeDLayer = s.threeDLayer;
+            s.layer.inPoint = s.inPoint; s.layer.outPoint = s.outPoint;
         } catch (error) { /* Continue restoring other resources. */ }
     }
     for (i = tx.expressions.length - 1; i >= 0; i--) {
@@ -1400,8 +1401,9 @@ function tasRememberEdges(layer, edges) {
 function tasComplementEdge(layer, o, edge) {
     if (layer.comment.indexOf(TAS_MARKER) < 0) { return null; }
     if (layer.comment.indexOf(TAS_MARKER + " auxiliary") >= 0) { throw new Error("Select the original animated text, not its generated helper layer."); }
+    if (layer.comment.indexOf("[BokaChoda Text Mixed Edges]") >= 0) { return {completed: true}; }
     var lines = layer.comment.split(/\r?\n/);
-    if (!tasContains(lines, TAS_MARKER + " " + o.preset)) { throw new Error("Choose the same preset as this layer to add its missing In or Out edge. Undo before replacing its style."); }
+    var mixed = !tasContains(lines, TAS_MARKER + " " + o.preset);
     var effect = tasEffects(layer).property(TAS_PREFIX + "Progress");
     var progress = effect ? effect.property(1) : null;
     if (!progress || progress.expression) { throw new Error("The preset's Progress control is missing or has a custom expression. Restore it before adding an edge."); }
@@ -1423,6 +1425,7 @@ function tasComplementEdge(layer, o, edge) {
     }
     if (existing !== "in" && existing !== "out") { throw new Error("Cannot identify the existing edge from its timing. Restore the preset's original two Progress keys."); }
     if (edge === existing) { return []; }
+    if (mixed && edge === "both") { throw new Error("This layer already has an edge. Choose In or Out to add a different style at its missing edge."); }
     var incoming = existing === "in", outgoing = !incoming;
     var legacyReversed = incoming && Number(progress.keyValue(1)) > Number(progress.keyValue(2));
     var start = incoming ? layer.outPoint - o.seconds : layer.inPoint;
@@ -1437,7 +1440,7 @@ function tasComplementEdge(layer, o, edge) {
                 layers.push(candidate);
             }
         }
-    } else if (tasContains(["glitch", "neon", "wipe", "marquee"], o.preset)) {
+    } else if (mixed || tasContains(["glitch", "neon", "wipe", "marquee"], o.preset)) {
         // Older builds did not identify which main layer owns an echo/strip copy.
         // Never guess and retime another animation's helper layers.
         for (i = 1; i <= layer.containingComp.numLayers; i++) {
@@ -1447,6 +1450,7 @@ function tasComplementEdge(layer, o, edge) {
             }
         }
     }
+    if (mixed) { return {mixed: true, layers: layers, incoming: incoming, start: start, end: end}; }
     var additions = [];
     function collect(property) {
         var k;
@@ -1495,6 +1499,49 @@ function tasApplyComplement(additions, tx) {
         }
     }
     for (i = 0; additions.layers && i < additions.layers.length; i++) { tasRememberEdges(additions.layers[i], "both"); }
+}
+// Different styles keep independent native resources on two non-overlapping
+// text segments. The original segment retains all of its editable animation.
+function tasApplyMixedEdge(layer, o, plan, tx) {
+    var copy = layer.duplicate();
+    tx.layers.push(copy);
+    copy.name = layer.name + " / " + (plan.incoming ? "Out" : "In") + " / " + tasFindPreset(o.preset).name;
+    var groups = [tasEffects(copy), tasAnimators(copy), copy.property("ADBE Mask Parade")], g, j;
+    for (g = 0; g < groups.length; g++) {
+        for (j = groups[g].numProperties; j >= 1; j--) {
+            if (groups[g].property(j).name.indexOf(TAS_PREFIX) === 0) { groups[g].property(j).remove(); }
+        }
+    }
+    var source = tasSource(copy), position = copy.property("ADBE Transform Group").property("ADBE Position");
+    if (String(source.expression).indexOf(TAS_PREFIX) >= 0) { source.expression = ""; }
+    if (String(position.expression).indexOf(TAS_PREFIX) >= 0) { position.expression = ""; }
+    var comments = layer.comment.split(/\r?\n/), kept = [];
+    for (j = 0; j < comments.length; j++) { if (comments[j].indexOf("[BokaChoda Text ") !== 0) { kept.push(comments[j]); } }
+    copy.comment = kept.join("\n");
+    var firstHelper = tx.layers.length;
+    tasBuildAnimation({layer: copy, comp: layer.containingComp, o: o, tx: tx});
+    var link = "[BokaChoda Text Link " + new Date().getTime() + "-" + (++tasLinkSerial) + "]";
+    copy.comment += "\n" + link + "\n" + TAS_MARKER + " " + o.preset;
+    copy.motionBlur = o.motionBlur;
+    var split = plan.incoming ? plan.start : plan.end;
+    // Mutate existing ranges only after the new style has built successfully.
+    for (j = 0; j < plan.layers.length; j++) {
+        tasSnapshot(tx, plan.layers[j]);
+        if (plan.incoming) { plan.layers[j].outPoint = split; }
+        else { plan.layers[j].inPoint = split; }
+        tasRememberEdges(plan.layers[j], "both");
+        plan.layers[j].comment += "\n[BokaChoda Text Mixed Edges]";
+    }
+    if (plan.incoming) { copy.inPoint = split; } else { copy.outPoint = split; }
+    for (j = firstHelper; j < tx.layers.length; j++) {
+        tx.layers[j].comment += "\n" + link;
+        if (plan.incoming) { tx.layers[j].inPoint = split; } else { tx.layers[j].outPoint = split; }
+    }
+    // Both segments are complete; repeated edge clicks cannot stack another style.
+    tasRememberEdges(copy, "both");
+    copy.comment += "\n[BokaChoda Text Mixed Edges]";
+    copy.selected = false;
+    tasNotice(tx, "Mixed In/Out styles use two non-overlapping editable text segments. Edit wording on both segments. Undo once restores the original layer and removes the added edge.");
 }
 function tasSameSelection(previous, current) {
     if (!previous || previous.length !== current.length) { return false; }
@@ -1549,6 +1596,8 @@ function tasApply(options, kind, edgeTiming) {
             for (i = 0; i < targets.length; i++) {
                 if (kind !== "create") {
                     if (complements[i]) {
+                        if (complements[i].completed) { continue; }
+                        if (complements[i].mixed) { tasApplyMixedEdge(targets[i], layerOptions[i], complements[i], tx); continue; }
                         tasUpgradeProgress(targets[i], tx);
                         var owner = /\[BokaChoda Text Link [^\]]+\]/.exec(targets[i].comment), member;
                         if (owner) {

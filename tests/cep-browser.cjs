@@ -156,6 +156,17 @@ const {makeEnvironment}=require('./ae-mock.cjs');
    const progress=text.property('ADBE Effect Parade').property('BokaChoda Text / Progress').property(1);
    assert.equal(progress.numKeys,edge==='Both'?4:2);assert.equal(progress.keyTime(edge==='In'?1:progress.numKeys),edge==='In'?2:8);
   }
+  // Different cards can supply opposite edges without changing the first style.
+  const mixedComp=env.project.items.addComp('Mixed card styles',1920,1080,1,10,30);mixedComp.openInViewer();
+  const mixedText=mixedComp.layers.addText('Different In and Out');
+  await page.locator('.preset-card[data-id=wordFocus]').getByRole('button',{name:'In',exact:true}).click();
+  await page.waitForFunction(()=>!document.body.hasAttribute('aria-busy'));
+  assert(mixedText.comment.includes('] wordFocus'));
+  await page.locator('.preset-card[data-id=letterFocus]').getByRole('button',{name:'Out',exact:true}).click();
+  await page.waitForFunction(()=>!document.body.hasAttribute('aria-busy'));
+  assert.equal(mixedComp.numLayers,2);const exitText=mixedComp._layers.find(l=>l!==mixedText);
+  assert(exitText.comment.includes('] letterFocus'));assert.equal(mixedText.outPoint,exitText.inPoint);
+  assert.equal(mixedComp.selectedLayers[0],mixedText);assert(!await page.locator('#status').evaluate(n=>n.classList.contains('caption-error')));
   await page.setViewportSize({width:240,height:420});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Card edge controls overflow a narrow panel');
   await page.locator('.preset-card.selected').screenshot({path:'/tmp/bokachoda-preset-edge-buttons.png'});

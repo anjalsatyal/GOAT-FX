@@ -361,3 +361,43 @@ test('Word Current uses the requested native ramp settings and editable offset k
   assert.equal(e.begins,e.ends);
  }
 });
+
+test('different In/Out styles build independent non-overlapping segments in either order',()=>{
+ const catalog=environment().context.tasCatalog();
+ for(let i=0;i<catalog.length;i++)for(const first of ['in','out']) {
+  const e=environment(),c=e.context,comp=e.project.activeItem,layer=comp.layers.addText('Mix these styles');
+  const initial=Object.assign(options(e,catalog[i].id),{target:'Selected text',duplicate:false,duration:1});
+  assert(c.tasApply(initial,'apply',first),e.alerts.join('\n'));
+  const before=JSON.stringify(properties(layer.groups).map(p=>[p.matchName,p.value,p.keys,p.expression]));
+  for(const l of comp._layers)l.selected=l===layer;
+  const second=first==='in'?'out':'in',next=catalog[(i+1)%catalog.length];
+  const o=Object.assign(options(e,next.id),{target:'Selected text',duplicate:false,duration:1});
+  assert(c.tasApply(o,'apply',second),catalog[i].id+' → '+next.id+' '+first+': '+e.alerts.join('\n'));
+  assert.equal(JSON.stringify(properties(layer.groups).map(p=>[p.matchName,p.value,p.keys,p.expression])),before,'existing animation was changed');
+  const added=comp._layers.find(l=>l!==layer&&l.comment.includes('[BokaChoda Text Mixed Edges]')&&!l.comment.includes(' auxiliary'));
+  assert(added,'missing second text segment');
+  assert.equal(c.tasSource(added).value.text,'Mix these styles');
+  assert.equal(added.comment.includes('] '+next.id),true);
+  if(first==='in'){assert.equal(layer.inPoint,0);assert.equal(layer.outPoint,9);assert.equal(added.inPoint,9);assert.equal(added.outPoint,10);}
+  else {assert.equal(added.inPoint,0);assert.equal(added.outPoint,1);assert.equal(layer.inPoint,1);assert.equal(layer.outPoint,10);}
+  const link=/\[BokaChoda Text Link [^\]]+\]/.exec(added.comment)[0];
+  for(const helper of comp._layers.filter(l=>l!==added&&l.comment.includes(link))){assert.equal(helper.inPoint,added.inPoint);assert.equal(helper.outPoint,added.outPoint);}
+  assert.equal(comp.selectedLayers.length,1);assert.equal(comp.selectedLayers[0],layer);
+  const count=comp.numLayers;assert(c.tasApply(o,'apply',second));assert.equal(comp.numLayers,count,'repeat stacked another style');
+  expressions(e);assert.equal(e.begins,e.ends);
+ }
+});
+
+test('mixed-edge failure rolls back all selected layers and their original timing',()=>{
+ const e=environment(),c=e.context,comp=e.project.activeItem,a=comp.layers.addText('A'),b=comp.layers.addText('B');
+ const incoming=Object.assign(options(e,'wordFocus'),{target:'Selected text',duplicate:false,duration:1});
+ assert(c.tasApply(incoming,'apply','in'));
+ const before=comp._layers.map(l=>[l,l.inPoint,l.outPoint,l.comment,JSON.stringify(properties(l.groups).map(p=>[p.matchName,p.value,p.keys,p.expression]))]);
+ // Fail only while building the second selected layer, after the first has split.
+ const duplicate=a.duplicate.bind(a);a.duplicate=function(){e.failOn='ADBE Text Animator';return duplicate();};
+ const outgoing=Object.assign(options(e,'bounce'),{target:'Selected text',duplicate:false,duration:1});
+ assert.equal(c.tasApply(outgoing,'apply','out'),null);
+ assert.equal(comp.numLayers,2);
+ for(const [l,start,end,comment,props] of before){assert.equal(l.inPoint,start);assert.equal(l.outPoint,end);assert.equal(l.comment,comment);assert.equal(JSON.stringify(properties(l.groups).map(p=>[p.matchName,p.value,p.keys,p.expression])),props);}
+ assert.equal(e.begins,e.ends);
+});

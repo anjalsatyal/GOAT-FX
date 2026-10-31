@@ -110,15 +110,14 @@ test('adding an edge preserves existing mask keys and unrelated layer animation'
  assert.equal(mask.numKeys,18);assert.deepEqual(mask.keys.at(-1).value,mask.keys[0].value);
  assert.equal(position.numKeys,1);assert.deepEqual(position.keyValue(1),[10,20,0]);
 });
-test('complement preflight rejects overlaps, repeated edges and different presets without changing keys',()=>{
- for(const scenario of ['overlap','different','locked-helper']) {
+test('complement preflight rejects overlaps and locked helpers without changing keys',()=>{
+ for(const scenario of ['overlap','locked-helper']) {
   const e=host(),comp=e.project.activeItem,layer=comp.layers.addText('Safe');
   const o=Object.assign(e.call('init').value.defaults,{preset:scenario==='locked-helper'?'glitch':'split',duration:1});
   assert(e.call('studio',{options:o,kind:'apply',edgeTiming:'in'}).ok);
   for(const l of comp._layers)l.selected=l===layer;
   const progress=layer.property('ADBE Effect Parade').property('BokaChoda Text / Progress').property(1),before=JSON.stringify(progress.keys);
   if(scenario==='overlap')o.duration=9.5;
-  if(scenario==='different')o.preset='bounce';
   if(scenario==='locked-helper')comp._layers.find(l=>l!==layer).locked=true;
   assert.equal(e.call('studio',{options:o,kind:'apply',edgeTiming:scenario==='repeat'?'in':'out'}).ok,false,scenario);
   assert.equal(JSON.stringify(progress.keys),before);
