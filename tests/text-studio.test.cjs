@@ -9,7 +9,7 @@ function environment(){const env=makeEnvironment();for(const name of modules)vm.
 function options(env,id){const c=env.context;const p=c.tasFindPreset(id);const o=c.tasDefaults();for(const k in p.defaults)o[k]=p.defaults[k];o.preset=id;o.mode=p.modes[0];return o;}
 function expressions(env){for(const comp of env.items)for(const layer of comp._layers)for(const p of properties(layer.groups))if(p.expression){acorn.parse(p.expression,{ecmaVersion:3});new vm.Script(p.expression);}}
 test('bundle and all runtime modules are ES3',()=>{acorn.parse(fs.readFileSync('dist/BokaChoda.jsx','utf8'),{ecmaVersion:3});});
-test('catalog has 20 unique renderers, valid defaults and search/favorites',()=>{const e=environment(),c=e.context;const catalog=c.tasCatalog();assert.equal(catalog.length,20);assert.equal(new Set(catalog.map(p=>p.id)).size,20);for(const p of catalog){assert.equal(typeof c.tasRenderers()[p.id],'function');assert(c.tasValidate(options(e,p.id),e.project.activeItem));}assert(c.tasFilterPresets('glyph','All','All').length>0);c.tasFavoriteAction('bounce');assert.equal(c.tasFilterPresets('','All','Favorites')[0].id,'bounce');});
+test('catalog has 21 unique renderers, valid defaults and search/favorites',()=>{const e=environment(),c=e.context;const catalog=c.tasCatalog();assert.equal(catalog.length,21);assert.equal(new Set(catalog.map(p=>p.id)).size,21);for(const p of catalog){assert.equal(typeof c.tasRenderers()[p.id],'function');assert(c.tasValidate(options(e,p.id),e.project.activeItem));}assert(c.tasFilterPresets('glyph','All','All').length>0);c.tasFavoriteAction('bounce');assert.equal(c.tasFilterPresets('','All','Favorites')[0].id,'bounce');});
 for(const id of ['typewriter','decoder','tracking','mask','split','bounce','cascade','slot','wiggle','ransom','glitch','wave','neon','wipe','scatter','sphere','ink','aurora','evaporate','marquee'])test('build native preset: '+id,()=>{const e=environment(),c=e.context,o=options(e,id);const result=c.tasApply(o,'apply');assert(result,e.alerts.join('\n'));assert.equal(e.begins,e.ends);assert(e.project.activeItem.numLayers>=1);assert(properties(e.project.activeItem.layer(1).groups).some(p=>p.expression||p.numKeys));expressions(e);});
 test('frames convert at 24/30/60 fps and invalid timing creates nothing',()=>{for(const fps of [24,30,60]){const e=environment(),c=e.context,comp=e.project.activeItem;comp.frameRate=fps;comp.frameDuration=1/fps;const o=options(e,'bounce');o.units='Frames';o.duration=12;assert.equal(c.tasValidate(o,comp).seconds,12/fps);o.duration='bad';assert.equal(c.tasApply(o,'apply'),null);assert.equal(comp.numLayers,0);}});
 test('all segmentation modes build and preserve multiline punctuation',()=>{for(const mode of ['Characters','Words','Lines','Paragraphs','Whole layer']){const e=environment(),o=options(e,'bounce');o.mode=mode;o.text='Hello,  world!\nSecond line.\n\nThird paragraph.';assert(e.context.tasApply(o,'apply'));const layer=e.project.activeItem.layer(1);assert.equal(e.context.tasSource(layer).value.text,'Hello,  world!\rSecond line.\r\rThird paragraph.');expressions(e);}});
@@ -113,7 +113,7 @@ test('every preset resets style state, has valid default grouping and supported 
     assert(p.modes.includes(state.mode));assert(c.tasDirections(p.id).includes(state.direction));
   }
 });
-test('all 20 presets build across supported grouping, directions and in/out/loop timing',()=>{
+test('all presets build across supported grouping, directions and in/out/loop timing',()=>{
   for(const preset of environment().context.tasCatalog()) {
     const phases=preset.id==='marquee'?['Loop']:['Entrance','Exit','Entrance + Exit'].concat(preset.tags.includes('Loop')?['Loop']:[]);
     for(const mode of preset.modes) for(const phase of phases) for(const direction of environment().context.tasDirections(preset.id)) {
@@ -130,7 +130,7 @@ test('all 20 presets build across supported grouping, directions and in/out/loop
       if(visibility&&!['glitch','neon'].includes(preset.id)) {
         const amount=visibility.property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
         assert.equal(evaluate(layer,amount,1,1,1),phase==='Entrance'||phase==='Entrance + Exit'?100:0,preset.id+' start visibility');
-        assert.equal(evaluate(layer,amount,phase==='Entrance + Exit'?10:1.8,1,1),phase==='Exit'||phase==='Entrance + Exit'?100:0,preset.id+' end visibility');
+        assert.equal(evaluate(layer,amount,phase==='Entrance + Exit'?10:1+o.duration,1,1),phase==='Exit'||phase==='Entrance + Exit'?100:0,preset.id+' end visibility');
       }
     }
   }
@@ -274,4 +274,25 @@ test('failed native direction repair restores the original keys and expressions'
  const original=amount.expression;amount.expressionError='Injected native expression failure';
  assert.equal(c.tasApply(o,'apply','in'),null);
  assert.deepEqual(progress.keys.map(k=>k.value),[100,0]);assert.equal(amount.expression,original);assert.equal(e.begins,e.ends);
+});
+
+test('Word Focus Reveal rises and sharpens words in reading order without changing source styling',()=>{
+ for(const direction of ['Bottom','Top']) {
+  const e=environment(),c=e.context,comp=e.project.activeItem;
+  const o=Object.assign(options(e,'wordFocus'),{text:'One two three',direction,highlight:true});
+  assert(c.tasApply(o,'apply'),e.alerts.join('\n'));
+  const layer=comp.layer(1),animators=c.tasAnimators(layer);
+  const amount=name=>animators.property('BokaChoda Text / '+name).property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
+  const rise=amount('Word focus rise'),blur=amount('Word focus blur'),opacity=amount('Visibility'),accent=amount('Final word accent');
+  const begin=c.tasEffects(layer).property('BokaChoda Text / Progress').property(1).keyTime(1);
+  assert.equal(evaluate(layer,opacity,begin,1,3),100);
+  assert(evaluate(layer,opacity,begin+.2,1,3)<evaluate(layer,opacity,begin+.2,3,3),'words reversed their reading order');
+  assert(evaluate(layer,blur,begin+.2,1,3)<evaluate(layer,blur,begin,1,3),'blur did not resolve');
+  for(let word=1;word<=3;word++)for(const p of [rise,blur,opacity])assert.equal(evaluate(layer,p,begin+o.duration,word,3),0);
+  assert.equal(evaluate(layer,accent,begin+o.duration,1,3),0);
+  assert.equal(evaluate(layer,accent,begin+o.duration,3,3),100);
+  assert.equal(c.tasSource(layer).expression,'');
+  assert.equal(c.tasSource(layer).value.text,o.text);
+  assert.equal(animators.property('BokaChoda Text / Word focus rise').property('ADBE Text Animator Properties').property('ADBE Text Position 3D').value[1],direction==='Bottom'?24:-24);
+ }
 });

@@ -1052,6 +1052,7 @@ function tasPreset(id, name, category, description, modes, tags, defaults, contr
 function tasCatalog() {
     var all = ["Characters", "Words", "Lines", "Paragraphs", "Whole layer"];
     return [
+        tasPreset("wordFocus", "Word Focus Reveal", "Clean Typography", "Words rise gently from blur into focus, staying visible as the sentence builds. Optional final-word accent.", ["Words"], "Entrance Exit Minimal Blur Editorial", {duration: 2.4, stagger: 0.14, distance: 24, blur: 14, direction: "Bottom", highlight: false, colorA: "F2B594"}, ["distance", "blur", "highlight", "colorA"], "wordFocus", "Native word selectors preserve editable text and existing styling. Highlight colors the final word with Color 1. Paragraph framing and upward scrolling are separate layout edits."),
         tasPreset("typewriter", "Typewriter Reveal", "Clean Typography", "Crisp sequential typing with punctuation intact.", all, "Entrance Exit Minimal", {duration: 0.8, stagger: 0.025}, ["cursor", "softReveal"], "type", "Native range selector; cursor uses an editable Source Text expression. Cursor cannot preserve mixed character styling on older AE versions."),
         tasPreset("decoder", "Decoder / Digital Scramble", "Clean Typography", "Seeded symbols resolve into the original wording.", ["Characters", "Words"], "Entrance Exit Distortion", {frequency: 18}, ["frequency", "alphabet"], "scramble", "Source Text expression leaves underlying text intact. Mixed character styling may become uniform during scrambling."),
         tasPreset("tracking", "Tracking Expansion", "Clean Typography", "Letter spacing, a soft drift and opacity settle together.", all, "Entrance Exit Minimal", {trackingFrom: -35, trackingTo: 0}, ["trackingFrom", "trackingTo", "distance"], "tracking"),
@@ -1196,6 +1197,7 @@ function tasChooseColor(hex) {
     });
 }
 function tasDirections(id) {
+    if (id === "wordFocus") { return ["Bottom", "Top"]; }
     if (id === "mask") { return ["Bottom", "Top", "Left", "Right"]; }
     if (id === "typewriter" || id === "decoder" || id === "aurora") { return ["Forward", "Reverse"]; }
     if (id === "slot") { return ["Top", "Bottom"]; }
@@ -1906,12 +1908,22 @@ function tasOptionalEffect(ctx, match, label, configure) {
 
 
 // Source: src/core/textPresets.jsx
-// Twenty distinct native renderers share selectors, timing and rollback helpers.
+// Native renderers share selectors, timing and rollback helpers.
 function tasRenderers() {
-    return {typewriter: tasTypewriter, decoder: tasDecoder, tracking: tasTracking, mask: tasPeek,
+    return {wordFocus: tasWordFocus, typewriter: tasTypewriter, decoder: tasDecoder, tracking: tasTracking, mask: tasPeek,
         split: tasSplit, bounce: tasBounce, cascade: tasCascade, slot: tasSlot, wiggle: tasWiggle,
         ransom: tasRansom, glitch: tasGlitch, wave: tasWave, neon: tasNeon, wipe: tasWipe,
         scatter: tasScatter, sphere: tasSphere, ink: tasInk, aurora: tasAurora, evaporate: tasEvaporate, marquee: tasMarquee};
+}
+function tasWordFocus(ctx) {
+    var o = ctx.o;
+    // Direction controls the rise, while words always follow reading order.
+    var forward = {o: tasCopy(o), layer: ctx.layer, comp: ctx.comp, tx: ctx.tx};
+    forward.o.direction = "Forward";
+    tasAnimator(forward, "Word focus rise", [["ADBE Text Position 3D", tasVector(o, o.distance)]], 'h*100*I;', "Words");
+    if (o.blur > 0) { tasAnimator(forward, "Word focus blur", [["ADBE Text Blur", [o.blur, o.blur]]], 'h*100*I;', "Words"); }
+    tasOpacity(forward);
+    if (o.highlight) { tasAnimator(forward, "Final word accent", [["ADBE Text Fill Color", tasColor(o.colorA)]], 'g===n-1?100:0;', "Words"); }
 }
 function tasTypewriter(ctx) {
     var o = ctx.o;
@@ -3208,7 +3220,7 @@ function bcTrRemove(){return runAction('Remove Transition',function(){var c=getA
         throw new Error("Unknown panel command.");
     }
     $.global.BokaChodaCEP = {
-        version: "f77c27a7f105ee51",
+        version: "90fca3706d0223e1",
         dispatch: function (encoded) {
             notices = [];
             try {

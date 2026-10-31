@@ -15,6 +15,7 @@ function tasPreset(id, name, category, description, modes, tags, defaults, contr
 function tasCatalog() {
     var all = ["Characters", "Words", "Lines", "Paragraphs", "Whole layer"];
     return [
+        tasPreset("wordFocus", "Word Focus Reveal", "Clean Typography", "Words rise gently from blur into focus, staying visible as the sentence builds. Optional final-word accent.", ["Words"], "Entrance Exit Minimal Blur Editorial", {duration: 2.4, stagger: 0.14, distance: 24, blur: 14, direction: "Bottom", highlight: false, colorA: "F2B594"}, ["distance", "blur", "highlight", "colorA"], "wordFocus", "Native word selectors preserve editable text and existing styling. Highlight colors the final word with Color 1. Paragraph framing and upward scrolling are separate layout edits."),
         tasPreset("typewriter", "Typewriter Reveal", "Clean Typography", "Crisp sequential typing with punctuation intact.", all, "Entrance Exit Minimal", {duration: 0.8, stagger: 0.025}, ["cursor", "softReveal"], "type", "Native range selector; cursor uses an editable Source Text expression. Cursor cannot preserve mixed character styling on older AE versions."),
         tasPreset("decoder", "Decoder / Digital Scramble", "Clean Typography", "Seeded symbols resolve into the original wording.", ["Characters", "Words"], "Entrance Exit Distortion", {frequency: 18}, ["frequency", "alphabet"], "scramble", "Source Text expression leaves underlying text intact. Mixed character styling may become uniform during scrambling."),
         tasPreset("tracking", "Tracking Expansion", "Clean Typography", "Letter spacing, a soft drift and opacity settle together.", all, "Entrance Exit Minimal", {trackingFrom: -35, trackingTo: 0}, ["trackingFrom", "trackingTo", "distance"], "tracking"),
@@ -159,6 +160,7 @@ function tasChooseColor(hex) {
     });
 }
 function tasDirections(id) {
+    if (id === "wordFocus") { return ["Bottom", "Top"]; }
     if (id === "mask") { return ["Bottom", "Top", "Left", "Right"]; }
     if (id === "typewriter" || id === "decoder" || id === "aurora") { return ["Forward", "Reverse"]; }
     if (id === "slot") { return ["Top", "Bottom"]; }
