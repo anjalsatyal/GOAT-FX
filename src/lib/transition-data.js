@@ -24,7 +24,8 @@ var BokaTransitionData = (function () {
     ];
     function find(id) { for (var i=0;i<catalog.length;i++) { if (catalog[i][0]===id) { return catalog[i]; } } return null; }
     function validate(raw) {
-        var o=raw||{}, n={id:String(o.id||''),duration:Number(o.duration),strength:Number(o.strength),direction:String(o.direction||'left'),color:String(o.color||'FFF3E0').replace(/^#/,'').toUpperCase(),handles:String(o.handles||'hold')};
+        var o=raw||{}, n={id:String(o.id||''),duration:Number(o.duration),strength:Number(o.strength),direction:String(o.direction||'left'),color:String(o.color||'FFF3E0').replace(/^#/,'').toUpperCase(),handles:String(o.handles||'hold'),sourceMode:String(o.sourceMode||'composition')};
+        if (!/^(composition|shots)$/.test(n.sourceMode)) { throw new Error('Choose Whole composition or Selected shots.'); }
         if (!find(n.id)) { throw new Error('Choose a transition.'); }
         if (!isFinite(n.duration)||n.duration<0.08||n.duration>10) { throw new Error('Duration must be between 0.08 and 10 seconds.'); }
         if (!isFinite(n.strength)||n.strength<1||n.strength>100) { throw new Error('Strength must be between 1 and 100%.'); }

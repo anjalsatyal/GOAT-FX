@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),acorn=require('acorn');
 const {transitionEnvironment}=require('./transition-mock.cjs');const {properties}=require('./ae-mock.cjs');const data=require('../src/lib/transition-data.js');
-const defaults={id:'punch',duration:.4,strength:35,direction:'left',color:'FFF3E0',handles:'hold'};
+const defaults={id:'punch',duration:.4,strength:35,direction:'left',color:'FFF3E0',handles:'hold',sourceMode:'shots'};
 function host(){const e=transitionEnvironment();e.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/BokaChoda/host.jsx','utf8'),e.context);e.call=(command,options=defaults)=>JSON.parse(e.context.$.global.BokaChodaCEP.dispatch(encodeURIComponent(JSON.stringify({command,args:{options}}))));return e;}
 function expr(p,time){
  let parent=p.parent;while(parent&&parent.matchName!=='Layer')parent=parent.parent;
@@ -111,4 +111,73 @@ test('automatic edit detection fails clearly away from an edit and does not skip
   assert.equal(e.items.length,before);
   assert(result.notices.join(' ').includes(mode==='away'?'No adjoining':mode==='locked'?'Unlock':'More than one'));
  }
+});
+
+for(const preset of data.catalog)test('whole-scene '+preset[1]+' applies to animated graphics away from a footage cut',()=>{
+ const e=host(),c=e.project.activeItem;c.time=6.5;c.workAreaDuration=3.2;
+ const bg=c.layers.addShape();bg.name='Background';bg.label=1;bg.locked=true;
+ const title=c.layers.addText('Layered scene');title.name='Title';title.label=9;title.inPoint=5.1;title.outPoint=10;title.parent=bg;title.threeDLayer=true;
+ const source=title.property('ADBE Text Properties').property('ADBE Text Document');source.expression='value';source.expressionEnabled=true;
+ const position=title.property('ADBE Transform Group').property('ADBE Position');position.setValueAtTime(6,[100,200]);
+ const before=JSON.stringify(properties(title.groups).map(p=>[p.matchName,p.value,p.keys,p.expression]));
+ title.selected=bg.selected=false;
+ const o={...defaults,id:preset[0]};delete o.sourceMode; // New clients default to full composition.
+ const result=e.call('transitionApply',o);assert(result.ok,JSON.stringify(result));assert.equal(c.numLayers,3);
+ const root=c.layer(1),beforeShot=root.source.layer('A / outgoing').source.layer(1),afterShot=root.source.layer('B / incoming').source.layer(1),snapshot=beforeShot.source;
+ assert.equal(root.property('ADBE Marker').keyTime(1),6.5);assert.equal(afterShot.source,snapshot);
+ assert.equal(snapshot.numLayers,2);assert(snapshot.layer('Title'));assert(snapshot.layer('Background'));
+ assert.equal(snapshot.layer('Title').parent,snapshot.layer('Background'));assert.equal(snapshot.layer('Title').threeDLayer,true);
+ assert.equal(snapshot.layer('Title').property('ADBE Text Properties').property('ADBE Text Document').expression,'value');
+ assert.equal(bg.locked,true);assert.equal(title.parent,bg);assert.equal(title.threeDLayer,true);assert.equal(c.workAreaDuration,3.2);
+ assert.equal(JSON.stringify(properties(title.groups).map(p=>[p.matchName,p.value,p.keys,p.expression])),before);
+ assert(Math.abs(expr(beforeShot.property('ADBE Time Remapping'),6.7)-(6.5-c.frameDuration))<1e-8);
+ assert.equal(expr(afterShot.property('ADBE Time Remapping'),6.3),6.5);
+ assert.equal(e.project.activeItem,c);assert.equal(c.time,6.5);assert.equal(root.audioEnabled,false);
+ const resources=e.items.length;assert.equal(e.call('transitionApply',o).ok,false);assert.equal(e.items.length,resources);
+ assert(e.call('transitionRemove').ok);assert.equal(c.numLayers,2);assert.equal(e.items.length,1);
+});
+
+test('whole-scene mode accepts staggered title/background cuts with any selection',()=>{
+ for(const selection of ['none','one','two','all']) {
+  const e=host(),c=e.project.activeItem;c.time=6.5;c.workAreaDuration=3.2;
+  const layers=[];
+  for(const [name,start,end] of [['BG 1',0,3.1],['BG 2',3.1,5.1],['BG 3',5.1,10],['Title 1',0,1.8],['Title 2',3.1,5.1],['Title 3',5.1,6.5],['Title 4',6.5,10]]){
+   const l=name.startsWith('BG')?c.layers.addShape():c.layers.addText(name);l.name=name;l.inPoint=start;l.outPoint=end;l.selected=false;layers.push(l);
+  }
+  if(selection==='one')layers[6].selected=true;
+  if(selection==='two')layers[0].selected=layers[6].selected=true;
+  if(selection==='all')for(const l of layers)l.selected=true;
+  const o={...defaults,sourceMode:'composition'},inspect=e.call('transitionInspect',o);
+  assert(inspect.ok,JSON.stringify(inspect));assert.equal(inspect.value.scope,'composition');assert.equal(inspect.value.cut,6.5);
+  assert(e.call('transitionApply',o).ok,selection);assert.equal(c.numLayers,8);assert.equal(c.layer(1).property('ADBE Marker').keyTime(1),6.5);
+ }
+});
+
+test('whole-scene application failures remove all private resources and leave graphics intact',()=>{
+ for(const failure of ['copy','effect','order']) {
+  const e=host(),c=e.project.activeItem;c.time=6.5;const title=c.layers.addText('Keep me');title.locked=true;title.selected=false;
+  const count=e.items.length;
+  if(failure==='copy')e.failCopy=true;if(failure==='effect')e.unavailable.add('ADBE Gaussian Blur 2');if(failure==='order')e.failOrder=true;
+  const result=e.call('transitionApply',{...defaults,sourceMode:'composition'});assert.equal(result.ok,false,failure);
+  assert.equal(e.items.length,count);assert.equal(c.numLayers,1);assert.equal(title.locked,true);assert.equal(title.property('ADBE Text Properties').property('ADBE Text Document').value.text,'Keep me');
+  assert.equal(e.begins,e.ends);
+ }
+});
+
+test('whole-scene snapshots exclude previous generated overlays and clean up independently',()=>{
+ const e=host(),c=e.project.activeItem;c.layers.addText('Scene');c.time=3;
+ const o={...defaults,sourceMode:'composition'};assert(e.call('transitionApply',o).ok);const first=c.layer(1);
+ c.time=6.5;assert(e.call('transitionApply',o).ok);const second=c.layer(1),snapshot=second.source.layer('A / outgoing').source.layer(1).source;
+ assert.equal(snapshot.numLayers,1);assert.equal(snapshot.layer(1).property('ADBE Text Properties').property('ADBE Text Document').value.text,'Scene');
+ second.selected=false;first.selected=true;assert(e.call('transitionRemove').ok);
+ assert(second.containingComp===c);assert.equal(c.numLayers,2);
+ for(const l of c._layers)l.selected=l===second;assert(e.call('transitionRemove').ok);assert.equal(e.items.length,1);assert.equal(c.numLayers,1);
+});
+
+test('whole-scene transition participates in Solo without changing the original Solo flags',()=>{
+ const e=host(),c=e.project.activeItem;c.time=6.5;const title=c.layers.addText('Solo scene');title.solo=true;
+ assert(e.call('transitionApply',{...defaults,sourceMode:'composition'}).ok);
+ assert.equal(title.solo,true);assert.equal(c.layer(1).solo,true);
+ const snapshot=c.layer(1).source.layer('A / outgoing').source.layer(1).source;
+ assert.equal(snapshot.layer('Text').solo,true);
 });

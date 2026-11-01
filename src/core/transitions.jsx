@@ -28,8 +28,25 @@ function bcTrFindShots(c, selected, options) {
     if (!best) { throw new Error('No adjoining footage edit was found at the playhead. Move the playhead to a cut between two footage/precomp shots, or select both shots explicitly.'); }
     return best;
 }
+// Default mode captures the whole scene, including text, shapes, parenting,
+// expressions and non-adjacent layers. An actual footage cut is not required.
+function bcTrCompositionCheck(c,o) {
+    var cut=c.time,frames=Math.max(3,Math.round(o.duration*c.frameRate)),i,l,visible=0,solo=false;
+    if(!isFinite(cut)){throw new Error('Move the playhead to the desired peak.');}
+    var start=cut-Math.floor(frames/2)*c.frameDuration,end=cut+Math.ceil(frames/2)*c.frameDuration;
+    if(start<0||end>c.duration){throw new Error('Shorten the duration or move the playhead away from the composition edges.');}
+    for(i=1;i<=c.numLayers;i++){
+        l=c.layer(i);
+        if(String(l.comment).indexOf(BC_TR_TAG)===0){
+            if(l.inPoint<end-.00001&&l.outPoint>start+.00001){throw new Error('A BokaChoda transition already overlaps this position. Remove it before applying another.');}
+        }else{if(l.solo){solo=true;}if(l.enabled!==false&&!l.guideLayer&&!l.nullLayer){visible++;}}
+    }
+    if(!visible){throw new Error('Add visible text, shapes or footage to this composition first.');}
+    return {c:c,o:o,start:start,end:end,cut:cut,frames:frames,held:[],holdLayers:[],scene:true,solo:solo};
+}
 function bcTrCheck(raw) {
     var o=BokaTransitionData.validate(raw),c=getActiveComp(),layers=c.selectedLayers,a,b,i,l,start,end,cut,frames,held=[],holdLayers=[];
+    if(o.sourceMode==='composition'){return bcTrCompositionCheck(c,o);}
     layers=bcTrFindShots(c,layers,o);
     for(i=0;i<2;i++){
         l=layers[i];
@@ -55,7 +72,7 @@ function bcTrCheck(raw) {
     for(i=1;i<=c.numLayers;i++){l=c.layer(i);if(String(l.comment).indexOf(BC_TR_TAG)===0&&l.inPoint<end-.00001&&l.outPoint>start+.00001){throw new Error('A BokaChoda transition already overlaps this cut. Remove it before applying another.');}}
     return {c:c,a:a,b:b,o:o,start:start,end:end,cut:cut,held:held,holdLayers:holdLayers,frames:frames};
 }
-function bcTrInspect(raw){var x=bcTrCheck(raw);return {outgoing:x.a.name,incoming:x.b.name,cut:x.cut,start:x.start,end:x.end,frames:x.frames,held:x.held,message:'A: '+x.a.name+' → B: '+x.b.name+'. Peak at playhead '+x.cut.toFixed(3)+' s; '+x.frames+' frames'+(x.held.length?'. Edge frames will hold for: '+x.held.join(', '):'. Extra source frames are available.')};}
+function bcTrInspect(raw){var x=bcTrCheck(raw);if(x.scene){return {scope:'composition',cut:x.cut,start:x.start,end:x.end,frames:x.frames,held:[],message:'Whole composition, including text and backgrounds. CUT at playhead '+x.cut.toFixed(3)+' s; '+x.frames+' frames. No selection or edit boundary is required.'};}return {outgoing:x.a.name,incoming:x.b.name,cut:x.cut,start:x.start,end:x.end,frames:x.frames,held:x.held,message:'A: '+x.a.name+' → B: '+x.b.name+'. Peak at playhead '+x.cut.toFixed(3)+' s; '+x.frames+' frames'+(x.held.length?'. Edge frames will hold for: '+x.held.join(', '):'. Extra source frames are available.')};}
 function bcTrTransform(l,name){return l.property('ADBE Transform Group').property(name);}
 function bcTrExpr(prop,code){if(!prop||!prop.canSetExpression){throw new Error('A required native property is unavailable.');}prop.expression=code;prop.expressionEnabled=true;if(prop.expressionError){throw new Error(prop.expressionError);}}
 function bcTrHeader(x){return 'var p=('+BokaTransitionData.progressAt.toString()+')(time,'+x.start+','+x.cut+','+(x.end-x.c.frameDuration)+'),s='+x.o.strength/100+',u=p*p*(3-2*p),pulse=Math.sin(Math.PI*p);\n';}
@@ -94,13 +111,26 @@ function bcTrShape(c,name,color){var l=c.layers.addShape();l.name=name;var v=l.p
 function bcTrWrapper(c,source,name,x){var l=c.layers.add(source);l.name=name;l.startTime=0;l.inPoint=x.start;l.outPoint=x.end;l.audioEnabled=false;bcTrTransform(l,'ADBE Anchor Point').setValue([c.width/2,c.height/2]);bcTrTransform(l,'ADBE Position').setValue([c.width/2,c.height/2]);return l;}
 function bcTrBuild(x,resources,folder){
     var c=x.c,w=c.width,h=c.height,code=bcTrHeader(x),id=x.o.id,i,l,shot,copy,shots=[],t,a,b,fx,overlay,top,mask,shift;
-    function comp(name){var result=app.project.items.addComp('Transition / '+name,w,h,c.pixelAspect,c.duration,c.frameRate);resources.push(result);result.parentFolder=folder;result.comment=BC_TR_TAG;result.displayStartTime=0;result.motionBlur=c.motionBlur;result.frameBlending=c.frameBlending;result.shutterAngle=c.shutterAngle;result.shutterPhase=c.shutterPhase;return result;}
+    function comp(name){var result=app.project.items.addComp('Transition / '+name,w,h,c.pixelAspect,c.duration,c.frameRate);resources.push(result);result.parentFolder=folder;result.comment=BC_TR_TAG;result.displayStartTime=0;result.time=x.cut;result.motionBlur=c.motionBlur;result.frameBlending=c.frameBlending;result.shutterAngle=c.shutterAngle;result.shutterPhase=c.shutterPhase;return result;}
+    if(x.scene){
+        // Duplicate before inserting the new overlay, so the graph cannot contain
+        // that overlay. Keep the complete scene hierarchy and local expressions.
+        var snapshot=c.duplicate();resources.push(snapshot);snapshot.name='Transition / Scene snapshot';snapshot.comment=BC_TR_TAG;snapshot.parentFolder=folder;
+        for(i=snapshot.numLayers;i>=1;i--){if(String(snapshot.layer(i).comment).indexOf(BC_TR_TAG)===0){snapshot.layer(i).locked=false;snapshot.layer(i).remove();}}
+        for(i=0;i<2;i++){
+            shot=comp(i?'B / after CUT':'A / before CUT');copy=shot.layers.add(snapshot);copy.name=i?'Scene after CUT':'Scene before CUT';copy.startTime=0;copy.audioEnabled=false;copy.timeRemapEnabled=true;
+            var sceneTime=i?'Math.max(time,'+x.cut+')':'Math.min(time,'+Math.max(0,x.cut-c.frameDuration)+')';
+            bcTrExpr(copy.property('ADBE Time Remapping'),'Math.max(0,Math.min('+Math.max(0,c.duration-c.frameDuration)+','+sceneTime+'));');
+            copy.inPoint=x.start;copy.outPoint=x.end;copy.selected=false;shots.push(shot);
+        }
+    }else{
     for(i=0;i<2;i++){
         l=i?x.b:x.a;shot=comp(i?'B / '+l.name:'A / '+l.name);l.copyToComp(shot);copy=shot.layer(1);copy.locked=false;copy.audioEnabled=false;copy.selected=false;copy.inPoint=x.start;copy.outPoint=x.end;
         if(tasContains(x.holdLayers,l)){
             copy.timeRemapEnabled=true;
             var last=Math.max(0,l.source.duration-1/(l.source.frameRate||c.frameRate));bcTrExpr(copy.property('ADBE Time Remapping'),'Math.max(0,Math.min('+last+',time-'+l.startTime+'));');copy.inPoint=x.start;copy.outPoint=x.end;
         }shots.push(shot);
+    }
     }
     t=comp(BokaTransitionData.find(id)[1]);bcTrShape(t,'Opaque transition backing',c.bgColor||[0,0,0]);a=bcTrWrapper(t,shots[0],'A / outgoing',x);b=bcTrWrapper(t,shots[1],'B / incoming',x);bcTrMotion(a,x,'a');bcTrMotion(b,x,'b');
     if(/^(punch|pullback|whip|spin|shake|defocus)$/.test(id)){bcTrBlur(a,x,id==='whip');bcTrBlur(b,x,id==='whip');}
@@ -130,10 +160,10 @@ function bcTrBuild(x,resources,folder){
     }
     if(id==='luma'){fx=bcTrFx(b,'ADBE Gradient Wipe');bcTrExpr(fx.property(1),code+'100*(1-u);');fx.property(2).setValue(4+x.o.strength*.3);fx.property(3).setValue(a.index);}
     // Put the fully built overlay immediately above the selected pair; titles above it remain visible.
-    top=x.a.index<x.b.index?x.a:x.b;overlay=c.layers.add(t);resources.push(overlay);overlay.name='Transition / '+BokaTransitionData.find(id)[1];overlay.startTime=0;overlay.inPoint=x.start;overlay.outPoint=x.end;overlay.audioEnabled=false;overlay.label=8;overlay.comment=BC_TR_TAG+JSON.stringify({folder:folder.id,comp:t.id,peak:x.cut,version:2});bcTrEditablePeak(overlay,x);overlay.moveBefore(top);return overlay;
+    top=x.scene?c.layer(1):(x.a.index<x.b.index?x.a:x.b);overlay=c.layers.add(t);resources.push(overlay);overlay.name='Transition / '+BokaTransitionData.find(id)[1];overlay.startTime=0;overlay.inPoint=x.start;overlay.outPoint=x.end;overlay.audioEnabled=false;if(x.scene&&x.solo){overlay.solo=true;}overlay.label=8;overlay.comment=BC_TR_TAG+JSON.stringify({folder:folder.id,comp:t.id,peak:x.cut,version:2,sourceMode:x.o.sourceMode});bcTrEditablePeak(overlay,x);overlay.moveBefore(top);return overlay;
 }
 function bcTrApply(raw){return runAction('Apply Transition',function(){var x=bcTrCheck(raw),resources=[],folder,root,i;
-    try{folder=app.project.items.addFolder('BokaChoda Transition / '+BokaTransitionData.find(x.o.id)[1]);folder.comment=BC_TR_TAG;root=bcTrBuild(x,resources,folder);for(i=1;i<=x.c.numLayers;i++){x.c.layer(i).selected=false;}root.selected=true;x.c.openInViewer();x.c.time=x.cut;return {message:'Applied '+BokaTransitionData.find(x.o.id)[1]+' at the playhead ('+x.frames+' frames). Drag its CUT marker to move the peak; trim either clip edge to change its length.'+(x.held.length?' Held edge frames: '+x.held.join(', ')+'.':'')+' Undo once to remove.',held:x.held};}
+    try{folder=app.project.items.addFolder('BokaChoda Transition / '+BokaTransitionData.find(x.o.id)[1]);folder.comment=BC_TR_TAG;root=bcTrBuild(x,resources,folder);for(i=1;i<=x.c.numLayers;i++){x.c.layer(i).selected=false;}root.selected=true;x.c.openInViewer();x.c.time=x.cut;return {message:'Applied '+BokaTransitionData.find(x.o.id)[1]+(x.scene?' to the whole composition':'')+' at the playhead ('+x.frames+' frames). Drag its CUT marker to move the peak; trim either clip edge to change its length.'+(x.held.length?' Held edge frames: '+x.held.join(', ')+'.':'')+' Undo once to remove.',held:x.held};}
     catch(error){for(i=resources.length-1;i>=0;i--){try{resources[i].remove();}catch(e){}}if(folder){try{if(folder.numItems===0)folder.remove();}catch(f){}}throw error;}
 });}
 function bcTrRemove(){return runAction('Remove Transition',function(){var c=getActiveComp(),s=c.selectedLayers;if(s.length!==1||s[0].locked||String(s[0].comment).indexOf(BC_TR_TAG)!==0){throw new Error('Select one unlocked BokaChoda transition layer to remove.');}var root=s[0],meta=JSON.parse(root.comment.substr(BC_TR_TAG.length)),source=root.source,folder=source.parentFolder,i,items=[],removed=0;
