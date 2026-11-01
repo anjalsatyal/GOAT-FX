@@ -26,7 +26,7 @@ var BokaTransitionData = (function () {
     function validate(raw) {
         var o=raw||{}, n={id:String(o.id||''),duration:Number(o.duration),strength:Number(o.strength),direction:String(o.direction||'left'),color:String(o.color||'FFF3E0').replace(/^#/,'').toUpperCase(),handles:String(o.handles||'hold')};
         if (!find(n.id)) { throw new Error('Choose a transition.'); }
-        if (!isFinite(n.duration)||n.duration<0.08||n.duration>2) { throw new Error('Duration must be between 0.08 and 2 seconds.'); }
+        if (!isFinite(n.duration)||n.duration<0.08||n.duration>10) { throw new Error('Duration must be between 0.08 and 10 seconds.'); }
         if (!isFinite(n.strength)||n.strength<1||n.strength>100) { throw new Error('Strength must be between 1 and 100%.'); }
         if (!/^(left|right|up|down)$/.test(n.direction)||!/^([0-9A-F]{6})$/.test(n.color)||!/^(hold|strict)$/.test(n.handles)) { throw new Error('Invalid direction, color or footage-handle choice.'); } return n;
     }
@@ -59,6 +59,17 @@ var BokaTransitionData = (function () {
         if(p<=0)base=0;if(p>=1)base=diag;
         for(i=0;i<64;i++){a=i/64*Math.PI*2;r=base;if(kind==='ink')r*=1+s*(.16*Math.sin(a*7+1)+.1*Math.sin(a*13));if(kind==='ripple')r*=1+s*.055*Math.sin(a*9-p*12);pts.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r]);}return pts;
     }
-    return {catalog:catalog,find:find,validate:validate,motion:motion,geometry:geometry};
+    // A transition's hand-off is always p=.5, even when the marker is off-center.
+    function progressAt(time,start,peak,end) {
+        if(time<=peak){return .5*Math.max(0,Math.min(1,(time-start)/Math.max(.000001,peak-start)));}
+        return .5+.5*Math.max(0,Math.min(1,(time-peak)/Math.max(.000001,end-peak)));
+    }
+    function clipTime(time,start,outPoint,peak,frame,sourceStart,sourcePeak,sourceEnd) {
+        var end=Math.max(start+.000002,outPoint-frame);
+        peak=Math.max(start+.000001,Math.min(end-.000001,peak));
+        var p=progressAt(time,start,peak,end);
+        return p<=.5?sourceStart+(sourcePeak-sourceStart)*p*2:sourcePeak+(sourceEnd-sourcePeak)*(p-.5)*2;
+    }
+    return {catalog:catalog,find:find,validate:validate,motion:motion,geometry:geometry,progressAt:progressAt,clipTime:clipTime};
 }());
 if (typeof module !== 'undefined' && module.exports) { module.exports=BokaTransitionData; }

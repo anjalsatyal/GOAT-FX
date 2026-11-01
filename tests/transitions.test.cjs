@@ -2,7 +2,14 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {transitionEnvironment}=require('./transition-mock.cjs');const {properties}=require('./ae-mock.cjs');const data=require('../src/lib/transition-data.js');
 const defaults={id:'punch',duration:.4,strength:35,direction:'left',color:'FFF3E0',handles:'hold'};
 function host(){const e=transitionEnvironment();e.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/BokaChoda/host.jsx','utf8'),e.context);e.call=(command,options=defaults)=>JSON.parse(e.context.$.global.BokaChodaCEP.dispatch(encodeURIComponent(JSON.stringify({command,args:{options}}))));return e;}
-function expr(p,time){return p.expression?vm.runInNewContext(p.expression,{time,createPath:vertices=>({vertices}),value:p.value}):p.valueAtTime(time);}
+function expr(p,time){
+ let parent=p.parent;while(parent&&parent.matchName!=='Layer')parent=parent.parent;
+ const layer=parent&&parent.owner,comp=layer&&layer.containingComp;
+ const marker=layer&&layer.property('ADBE Marker');
+ const markerKey=name=>{const key=marker.keys.find(k=>k.value.comment===name);if(!key)throw Error('Missing marker');return {time:key.time};};
+ return p.expression?vm.runInNewContext(p.expression,{time,createPath:vertices=>({vertices}),value:p.value,
+  inPoint:layer&&layer.inPoint,outPoint:layer&&layer.outPoint,thisLayer:{marker:{key:markerKey}},thisComp:{frameDuration:comp&&comp.frameDuration}}):p.valueAtTime(time);
+}
 function finite(v){if(typeof v==='number')assert(Number.isFinite(v));else if(Array.isArray(v))v.forEach(finite);else if(v&&v.vertices)v.vertices.forEach(finite);}
 for(const preset of data.catalog)test('native '+preset[1]+' builds editable treatment and preserves original shots/audio',()=>{const e=host(),{c,a,b}=e.shots();a.property('ADBE Transform Group').property('ADBE Position').setValueAtTime(1,[900,500]);const before=JSON.stringify(properties(a.groups).map(p=>[p.matchName,p.value,p.keys,p.expression]));const result=e.call('transitionApply',Object.assign({},defaults,{id:preset[0]}));assert(result.ok,JSON.stringify(result));assert.equal(e.begins,1);assert.equal(e.ends,1);assert.equal(c.numLayers,3);assert.equal(c.layer(1).name,'Transition / '+preset[1]);assert.equal(a.inPoint,0);assert.equal(a.outPoint,4);assert.equal(b.inPoint,4);assert.equal(b.audioEnabled,true);assert.equal(JSON.stringify(properties(a.groups).map(p=>[p.matchName,p.value,p.keys,p.expression])),before);const root=c.layer(1),comp=root.source;assert.equal(root.audioEnabled,false);assert.equal(root.inPoint,3.8);assert.equal(root.outPoint,4.2);assert.equal(e.items.length,7);assert(comp.layer('Opaque transition backing'));assert.equal(comp.layer('A / outgoing').source.layer(1).audioEnabled,false);
  for(const item of e.items)if(item._layers)for(const layer of item._layers)for(const p of properties(layer.groups))if(p.expression){acorn.parse(p.expression,{ecmaVersion:3});for(const t of [root.inPoint,4,root.outPoint-c.frameDuration])finite(expr(p,t));}
@@ -18,3 +25,57 @@ test('duplicate application is rejected; remove is scoped and preserves reused g
 test('remove without external users deletes only its private resources and leaves the sources',()=>{const e=host(),{c}=e.shots(),count=e.items.length;assert(e.call('transitionApply').ok);assert(e.call('transitionRemove').ok);assert.equal(c.numLayers,2);assert.equal(e.items.length,count);assert.equal(e.call('transitionRemove').ok,false);assert.equal(e.begins,e.ends);});
 
 test('motion overscan covers the frame during whips and spins in portrait and landscape',()=>{for(const aspect of [16/9,9/16])for(const id of ['whip','spin'])for(const dir of ['left','right','up','down'])for(const p of [.1,.25,.5,.75,.9]){const m=data.motion(id,p,1,dir,aspect);for(const side of ['a','b']){const angle=-m[side+'r']*Math.PI/180;for(const x of [-.5,.5])for(const y of [-.5,.5]){const px=(x-m[side+'x'])*aspect,py=y-m[side+'y'],lx=(px*Math.cos(angle)-py*Math.sin(angle))/m[side+'s'],ly=(px*Math.sin(angle)+py*Math.cos(angle))/m[side+'s'];assert(Math.abs(lx)<=aspect*.5+1e-7);assert(Math.abs(ly)<=.5+1e-7);}}}});
+
+test('peak marker is placed exactly at the playhead, including non-frame-aligned times',()=>{
+ for(const fps of [24,30,60])for(const peak of [3.91,4,4.07321]){
+  const e=host(),{c}=e.shots(fps);c.time=peak;
+  const inspect=e.call('transitionInspect');assert(inspect.ok,JSON.stringify(inspect));assert.equal(inspect.value.cut,peak);
+  assert(e.call('transitionApply',{...defaults,id:'flash'}).ok);
+  const root=c.layer(1),marker=root.property('ADBE Marker'),remap=root.property('ADBE Time Remapping');
+  assert.equal(marker.keyValue(1).comment,'CUT');assert.equal(marker.keyTime(1),peak);assert.equal(root.timeRemapEnabled,true);
+  assert(Math.abs(expr(remap,peak)-peak)<1e-9);
+  const flash=root.source.layer('Flash color').property('ADBE Transform Group').property('ADBE Opacity');
+  assert(Math.abs(expr(flash,expr(remap,peak))-(25+65*.35))<1e-7,'flash must be at its maximum exactly at the marker');
+ }
+});
+
+test('dragging CUT and trimming either edge retimes the precomp while keeping the peak on CUT',()=>{
+ const e=host(),{c,a,b}=e.shots();assert(e.call('transitionApply').ok);const root=c.layer(1),remap=root.property('ADBE Time Remapping'),markers=root.property('ADBE Marker');
+ const sourceStart=root.inPoint,sourceEnd=root.outPoint-c.frameDuration,sourcePeak=c.time;
+ markers.keys[0].time=4.1;assert(Math.abs(expr(remap,4.1)-sourcePeak)<1e-9);
+ root.inPoint=2;root.outPoint=7;
+ assert(Math.abs(expr(remap,root.inPoint)-sourceStart)<1e-9);
+ assert(Math.abs(expr(remap,4.1)-sourcePeak)<1e-9);
+ assert(Math.abs(expr(remap,root.outPoint-c.frameDuration)-sourceEnd)<1e-9);
+ let previous=-Infinity;for(let i=0;i<=100;i++){const t=root.inPoint+(root.outPoint-root.inPoint-c.frameDuration)*i/100,n=expr(remap,t);assert(n>=previous-1e-9);previous=n;}
+ root.name='Renamed clip';root.source.name='Renamed precomp';assert(Math.abs(expr(remap,4.1)-sourcePeak)<1e-9);
+ root.inPoint+=1;root.outPoint+=1;root.startTime+=1;markers.keys[0].time+=1;
+ assert(Math.abs(expr(remap,5.1)-sourcePeak)<1e-9,'moving the clip must move its peak');
+ assert.equal(a.inPoint,0);assert.equal(a.outPoint,4);assert.equal(b.inPoint,4);assert.equal(a.audioEnabled,true);assert.equal(b.audioEnabled,true);
+});
+
+test('missing or out-of-range CUT markers and very short trims never sample outside the source treatment',()=>{
+ const e=host(),{c}=e.shots();assert(e.call('transitionApply').ok);const root=c.layer(1),remap=root.property('ADBE Time Remapping'),markers=root.property('ADBE Marker');
+ for(const markerTime of [-10,20]){markers.keys[0].time=markerTime;for(const t of [root.inPoint,4,root.outPoint]){const n=expr(remap,t);assert(Number.isFinite(n));assert(n>=3.8-1e-8&&n<=4.2-c.frameDuration+1e-8);}}
+ markers.keys=[];assert(Number.isFinite(expr(remap,4)));
+ root.outPoint=root.inPoint+c.frameDuration;assert(Number.isFinite(expr(remap,root.inPoint)));
+});
+
+test('shared transition progress and remapping keep the peak at one half',()=>{
+ assert.equal(data.progressAt(4,3,4,9),.5);assert.equal(data.progressAt(3,3,4,9),0);assert.equal(data.progressAt(9,3,4,9),1);
+ assert.equal(data.clipTime(6,2,10,6,1/30,3.8,4,4.2-1/30),4);
+ for(const duration of [.08,.4,2,5]){const e=host(),{c}=e.shots();c.time=4;const r=e.call('transitionInspect',{...defaults,duration});assert(r.ok,JSON.stringify(r));assert(r.value.frames>=3);}
+});
+
+test('preview context reads comp dimensions and FPS without changing the project',()=>{
+ const e=host(),{c}=e.shots(60,1080,1920),count=e.items.length;
+ const r=e.call('transitionContext');assert(r.ok);assert.deepEqual(r.value,{width:1080,height:1920,fps:60});
+ assert.equal(e.items.length,count);assert.equal(e.begins,0);assert.equal(c.numLayers,2);
+});
+
+test('built logo pixels are embedded so luminance previews remain origin-clean',()=>{
+ const source=fs.readFileSync('dist/cep/BokaChoda/transitions.js','utf8');
+ assert(!source.includes('__BOKACHODA_TRANSITION_LOGO__'));
+ const embedded=/logoData='data:image\/png;base64,([^']+)'/.exec(source);assert(embedded,'logo must be embedded');
+ assert(Buffer.from(embedded[1],'base64').equals(fs.readFileSync('cep/assets/bokachoda-goat-logo-v1.png')));
+});

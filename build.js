@@ -28,8 +28,13 @@ console.log("Built dist/BokaChoda.jsx (single self-contained file)");
 const cepDir = path.join(root, "dist", "cep", "BokaChoda");
 fs.mkdirSync(cepDir, { recursive: true });
 fs.cpSync(path.join(root, "cep"), cepDir, { recursive: true });
+// Inline the existing logo for origin-clean Canvas luminance/pixel operations.
+const transitionLogo = "data:image/png;base64," + fs.readFileSync(path.join(root, "cep", "assets", "bokachoda-goat-logo-v1.png")).toString("base64");
+const transitionUI = fs.readFileSync(path.join(root, "cep", "transitions.js"), "utf8").replace("__BOKACHODA_TRANSITION_LOGO__", transitionLogo);
+fs.writeFileSync(path.join(cepDir, "transitions.js"), transitionUI);
 const hostTemplate = inline(path.join(root, "src", "cep", "main.jsx"), []);
 const fingerprint = crypto.createHash("sha256");
+fingerprint.update(fs.readFileSync(path.join(root, "build.js")));
 function hashTree(directory) {
     for (const entry of fs.readdirSync(directory, {withFileTypes: true}).sort((a, b) => a.name.localeCompare(b.name))) {
         const file = path.join(directory, entry.name);

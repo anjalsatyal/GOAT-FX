@@ -3177,7 +3177,7 @@ var BokaTransitionData = (function () {
     function validate(raw) {
         var o=raw||{}, n={id:String(o.id||''),duration:Number(o.duration),strength:Number(o.strength),direction:String(o.direction||'left'),color:String(o.color||'FFF3E0').replace(/^#/,'').toUpperCase(),handles:String(o.handles||'hold')};
         if (!find(n.id)) { throw new Error('Choose a transition.'); }
-        if (!isFinite(n.duration)||n.duration<0.08||n.duration>2) { throw new Error('Duration must be between 0.08 and 2 seconds.'); }
+        if (!isFinite(n.duration)||n.duration<0.08||n.duration>10) { throw new Error('Duration must be between 0.08 and 10 seconds.'); }
         if (!isFinite(n.strength)||n.strength<1||n.strength>100) { throw new Error('Strength must be between 1 and 100%.'); }
         if (!/^(left|right|up|down)$/.test(n.direction)||!/^([0-9A-F]{6})$/.test(n.color)||!/^(hold|strict)$/.test(n.handles)) { throw new Error('Invalid direction, color or footage-handle choice.'); } return n;
     }
@@ -3210,7 +3210,18 @@ var BokaTransitionData = (function () {
         if(p<=0)base=0;if(p>=1)base=diag;
         for(i=0;i<64;i++){a=i/64*Math.PI*2;r=base;if(kind==='ink')r*=1+s*(.16*Math.sin(a*7+1)+.1*Math.sin(a*13));if(kind==='ripple')r*=1+s*.055*Math.sin(a*9-p*12);pts.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r]);}return pts;
     }
-    return {catalog:catalog,find:find,validate:validate,motion:motion,geometry:geometry};
+    // A transition's hand-off is always p=.5, even when the marker is off-center.
+    function progressAt(time,start,peak,end) {
+        if(time<=peak){return .5*Math.max(0,Math.min(1,(time-start)/Math.max(.000001,peak-start)));}
+        return .5+.5*Math.max(0,Math.min(1,(time-peak)/Math.max(.000001,end-peak)));
+    }
+    function clipTime(time,start,outPoint,peak,frame,sourceStart,sourcePeak,sourceEnd) {
+        var end=Math.max(start+.000002,outPoint-frame);
+        peak=Math.max(start+.000001,Math.min(end-.000001,peak));
+        var p=progressAt(time,start,peak,end);
+        return p<=.5?sourceStart+(sourcePeak-sourceStart)*p*2:sourcePeak+(sourceEnd-sourcePeak)*(p-.5)*2;
+    }
+    return {catalog:catalog,find:find,validate:validate,motion:motion,geometry:geometry,progressAt:progressAt,clipTime:clipTime};
 }());
 if (typeof module !== 'undefined' && module.exports) { module.exports=BokaTransitionData; }
 
@@ -3234,11 +3245,11 @@ function bcTrCheck(raw) {
         bcTrExpressions(l);
     }
     if(Math.abs(layers[0].index-layers[1].index)!==1){throw new Error('The two shots must be adjacent in the layer stack. Keep titles above both shots.');}
-    a=layers[0].inPoint<layers[1].inPoint?layers[0]:layers[1];b=a===layers[0]?layers[1]:layers[0];cut=b.inPoint;
-    if(Math.abs(a.outPoint-cut)>c.frameDuration*.01){throw new Error('The outgoing end and incoming start must meet at one cut, with no gap or overlap.');}
-    frames=Math.max(2,Math.round(o.duration*c.frameRate));start=cut-Math.floor(frames/2)*c.frameDuration;end=cut+Math.ceil(frames/2)*c.frameDuration;
-    if(Math.abs(cut/c.frameDuration-Math.round(cut/c.frameDuration))>.01){throw new Error('Align the cut to a composition frame first.');}
-    if(start<0||end>c.duration||start<a.inPoint||end>b.outPoint){throw new Error('Shorten the transition: its window must fit inside both shots and the composition.');}
+    a=layers[0].inPoint<layers[1].inPoint?layers[0]:layers[1];b=a===layers[0]?layers[1]:layers[0];cut=c.time;
+    if(Math.abs(a.outPoint-b.inPoint)>c.frameDuration*.01){throw new Error('The outgoing end and incoming start must meet at one cut, with no gap or overlap.');}
+    if(!isFinite(cut)){throw new Error('Move the playhead to the desired transition peak.');}
+    frames=Math.max(3,Math.round(o.duration*c.frameRate));start=cut-Math.floor(frames/2)*c.frameDuration;end=cut+Math.ceil(frames/2)*c.frameDuration;
+    if(start<0||end>c.duration||start<a.inPoint||end>b.outPoint){throw new Error('Move the playhead inside the selected shots or shorten the transition so its full length fits in the composition.');}
     for(i=0;i<2;i++){
         l=i?a:b;
         if(l.source instanceof FootageItem&&(l.source.mainSource.isStill||l.source.mainSource instanceof SolidSource)){continue;}
@@ -3248,10 +3259,26 @@ function bcTrCheck(raw) {
     for(i=1;i<=c.numLayers;i++){l=c.layer(i);if(String(l.comment).indexOf(BC_TR_TAG)===0&&l.inPoint<end-.00001&&l.outPoint>start+.00001){throw new Error('A BokaChoda transition already overlaps this cut. Remove it before applying another.');}}
     return {c:c,a:a,b:b,o:o,start:start,end:end,cut:cut,held:held,holdLayers:holdLayers,frames:frames};
 }
-function bcTrInspect(raw){var x=bcTrCheck(raw);return {outgoing:x.a.name,incoming:x.b.name,cut:x.cut,start:x.start,end:x.end,frames:x.frames,held:x.held,message:'A: '+x.a.name+' → B: '+x.b.name+'. '+x.frames+' frames'+(x.held.length?'. Edge frames will hold for: '+x.held.join(', '):'. Extra source frames are available.')};}
+function bcTrInspect(raw){var x=bcTrCheck(raw);return {outgoing:x.a.name,incoming:x.b.name,cut:x.cut,start:x.start,end:x.end,frames:x.frames,held:x.held,message:'A: '+x.a.name+' → B: '+x.b.name+'. Peak at playhead '+x.cut.toFixed(3)+' s; '+x.frames+' frames'+(x.held.length?'. Edge frames will hold for: '+x.held.join(', '):'. Extra source frames are available.')};}
 function bcTrTransform(l,name){return l.property('ADBE Transform Group').property(name);}
 function bcTrExpr(prop,code){if(!prop||!prop.canSetExpression){throw new Error('A required native property is unavailable.');}prop.expression=code;prop.expressionEnabled=true;if(prop.expressionError){throw new Error(prop.expressionError);}}
-function bcTrHeader(x){return 'var p=Math.max(0,Math.min(1,(time-'+x.start+')/'+Math.max(x.c.frameDuration,x.end-x.start-x.c.frameDuration)+')),s='+x.o.strength/100+',u=p*p*(3-2*p),pulse=Math.sin(Math.PI*p);\n';}
+function bcTrHeader(x){return 'var p=('+BokaTransitionData.progressAt.toString()+')(time,'+x.start+','+x.cut+','+(x.end-x.c.frameDuration)+'),s='+x.o.strength/100+',u=p*p*(3-2*p),pulse=Math.sin(Math.PI*p);\n';}
+function bcTrEditablePeak(layer,x) {
+    layer.timeRemapEnabled=true;
+    layer.inPoint=x.start;layer.outPoint=x.end;
+    var remap=layer.property('ADBE Time Remapping');
+    while(remap.numKeys){remap.removeKey(remap.numKeys);}
+    var marker=new MarkerValue('CUT');
+    marker.duration=0;
+    layer.property('ADBE Marker').setValueAtTime(x.cut,marker);
+    // Only this layer's marker and handles are referenced: renaming or moving
+    // the layer/comp cannot break the link to the generated source animation.
+    var code='var peak=(inPoint+outPoint)/2;try{peak=thisLayer.marker.key("CUT").time;}catch(e){}\n';
+    code+='var progressAt='+BokaTransitionData.progressAt.toString()+';\n';
+    code+='('+BokaTransitionData.clipTime.toString()+')(time,inPoint,outPoint,peak,thisComp.frameDuration,'+x.start+','+x.cut+','+(x.end-x.c.frameDuration)+');';
+    bcTrExpr(remap,code);
+}
+
 function bcTrMotion(l,x,side){
     var code=bcTrHeader(x)+'var m=('+BokaTransitionData.motion.toString()+')('+JSON.stringify(x.o.id)+',p,s,'+JSON.stringify(x.o.direction)+','+(x.c.width/x.c.height)+');\n',w=x.c.width,h=x.c.height;
     bcTrExpr(bcTrTransform(l,'ADBE Position'),code+'['+w+'*(.5+m.'+side+'x),'+h+'*(.5+m.'+side+'y)]');
@@ -3307,10 +3334,10 @@ function bcTrBuild(x,resources,folder){
     }
     if(id==='luma'){fx=bcTrFx(b,'ADBE Gradient Wipe');bcTrExpr(fx.property(1),code+'100*(1-u);');fx.property(2).setValue(4+x.o.strength*.3);fx.property(3).setValue(a.index);}
     // Put the fully built overlay immediately above the selected pair; titles above it remain visible.
-    top=x.a.index<x.b.index?x.a:x.b;overlay=c.layers.add(t);resources.push(overlay);overlay.name='Transition / '+BokaTransitionData.find(id)[1];overlay.startTime=0;overlay.inPoint=x.start;overlay.outPoint=x.end;overlay.audioEnabled=false;overlay.label=8;overlay.comment=BC_TR_TAG+JSON.stringify({folder:folder.id,comp:t.id});overlay.moveBefore(top);return overlay;
+    top=x.a.index<x.b.index?x.a:x.b;overlay=c.layers.add(t);resources.push(overlay);overlay.name='Transition / '+BokaTransitionData.find(id)[1];overlay.startTime=0;overlay.inPoint=x.start;overlay.outPoint=x.end;overlay.audioEnabled=false;overlay.label=8;overlay.comment=BC_TR_TAG+JSON.stringify({folder:folder.id,comp:t.id,peak:x.cut,version:2});bcTrEditablePeak(overlay,x);overlay.moveBefore(top);return overlay;
 }
 function bcTrApply(raw){return runAction('Apply Transition',function(){var x=bcTrCheck(raw),resources=[],folder,root,i;
-    try{folder=app.project.items.addFolder('BokaChoda Transition / '+BokaTransitionData.find(x.o.id)[1]);folder.comment=BC_TR_TAG;root=bcTrBuild(x,resources,folder);for(i=1;i<=x.c.numLayers;i++){x.c.layer(i).selected=false;}root.selected=true;return {message:'Applied '+BokaTransitionData.find(x.o.id)[1]+' across the cut ('+x.frames+' frames).'+(x.held.length?' Held edge frames: '+x.held.join(', ')+'.':'')+' Undo once to remove.',held:x.held};}
+    try{folder=app.project.items.addFolder('BokaChoda Transition / '+BokaTransitionData.find(x.o.id)[1]);folder.comment=BC_TR_TAG;root=bcTrBuild(x,resources,folder);for(i=1;i<=x.c.numLayers;i++){x.c.layer(i).selected=false;}root.selected=true;x.c.openInViewer();x.c.time=x.cut;return {message:'Applied '+BokaTransitionData.find(x.o.id)[1]+' at the playhead ('+x.frames+' frames). Drag its CUT marker to move the peak; trim either clip edge to change its length.'+(x.held.length?' Held edge frames: '+x.held.join(', ')+'.':'')+' Undo once to remove.',held:x.held};}
     catch(error){for(i=resources.length-1;i>=0;i--){try{resources[i].remove();}catch(e){}}if(folder){try{if(folder.numItems===0)folder.remove();}catch(f){}}throw error;}
 });}
 function bcTrRemove(){return runAction('Remove Transition',function(){var c=getActiveComp(),s=c.selectedLayers;if(s.length!==1||s[0].locked||String(s[0].comment).indexOf(BC_TR_TAG)!==0){throw new Error('Select one unlocked BokaChoda transition layer to remove.');}var root=s[0],meta=JSON.parse(root.comment.substr(BC_TR_TAG.length)),source=root.source,folder=source.parentFolder,i,items=[],removed=0;
@@ -3332,6 +3359,7 @@ function bcTrRemove(){return runAction('Remove Transition',function(){var c=getA
     }
     function invoke(command, a) {
         var result, o, i;
+        if (command === "transitionContext") { var transitionComp = tasActiveComp(); return {width: transitionComp ? transitionComp.width : 1920, height: transitionComp ? transitionComp.height : 1080, fps: transitionComp ? transitionComp.frameRate : 30}; }
         if (command === "transitionInspect") { return bcTrInspect(a.options); }
         if (command === "transitionApply") { return bcTrApply(a.options); }
         if (command === "transitionRemove") { return bcTrRemove(); }
@@ -3395,7 +3423,7 @@ function bcTrRemove(){return runAction('Remove Transition',function(){var c=getA
         throw new Error("Unknown panel command.");
     }
     $.global.BokaChodaCEP = {
-        version: "246da234635d388d",
+        version: "f27d4457bcc52dd1",
         dispatch: function (encoded) {
             notices = [];
             try {

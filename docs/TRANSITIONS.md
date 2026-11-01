@@ -1,41 +1,41 @@
 # Transitions
 
-Open **Presets → Transitions** in the CEP panel. This is a separate collection from the original 20 text animation presets.
+Open **Presets → Transitions**. The 20 presets retain their native transforms, masks and effects. The gallery uses the BokaChoda goat logo as white on black and black on white. Inputs alternate between preview loops so the next loop starts from the preceding final image. Previews never create AE resources.
 
-The 20 original treatments are Punch Zoom, Pullback Zoom, Whip Pan, Spin Blur, Impact Shake, Soft Defocus, Lens Warp, Ripple Reveal, Digital Glitch, RGB Split, Pixel Break, Light Leak, Film Burn, Flash Cut, Paper Tear, Ink Spread, Split Slide, Circle Reveal, Luma Dissolve, and Smooth Crossfade. Browse Clean, Motion, Digital, Light and Organic categories, or use search.
+## Select and Apply
 
-## Apply
+1. Select two adjacent footage/precomp layers that meet at an edit. Keep titles above the pair.
+2. Put the playhead exactly where you want the transition's peak/handoff.
+3. Click a transition preview. An **Apply** button appears on that selected card; other cards have no Apply button.
+4. Optionally choose duration (0.08–10 seconds), strength, direction or accent color in the selected style settings. Duration rounds to composition frames with at least three frames. **Check selected clips** checks footage handles without making changes.
+5. Click **Apply**. One precomposed transition clip appears above the selected pair. Its **CUT** layer marker is at the exact playhead time, including subframe times. The source edit no longer determines the animation peak.
 
-1. Select exactly two footage or precomp layers in an active composition. They must be adjacent in the layer stack, with the outgoing out-point exactly meeting the incoming in-point. Keep titles above the pair. The playhead does not determine the cut.
-2. Click a transition card to sketch A → B. Playback and scrubbing use original sample artwork and do not alter the project. The sketch approximates native AE effects, particularly lens warping, luminance, RGB echoes, film burn and light feathering.
-3. Choose duration (0.08–2 seconds) and strength where applicable. The default is 0.4 seconds and 35% strength. Direction and accent color appear only for relevant treatments, with less-used options collapsed.
-4. Click **Check selected clips** to inspect the detected A/B order, frame count and footage handles. **Apply across cut** repeats all validation against the current selection.
-5. Scrub the actual transition in AE. One **Cmd+Z** reverses the complete application.
+The preview and native engine share normalized motion, reveal geometry and peak timing. The logo studies show the style; actual AE effect sampling, color management, feathering and lens/luminance processing still require viewing the result in AE.
 
-Durations round to composition frames, with at least two frames. The window is centered on the cut; an odd frame goes on the incoming side. Its first and last rendered frames settle to the original outgoing/incoming images. The window must fit within the visible lengths of the two shots and composition.
+## Move the peak and change length
 
-## Footage handles and supported shots
+The **CUT** tag is a native AE layer marker, like the marker in the timeline reference. Drag that tag left/right inside the generated clip to move the peak. The clip's Time Remap expression follows the marker automatically. It does not reference a master comp or layer name, so renaming the clip or composition does not break it.
 
-Two-shot effects need source material before/after the trimmed cut. **Hold edge frames when needed** clamps copied footage to its first/last valid source frame; the panel reports which shots hold. Choose **Require extra footage** to reject a transition when genuine handles are unavailable. Stills and solids do not need extra moving frames. No audio crossfade or speed ramp is applied.
+Drag the clip's left or right layer edge to shorten or extend it. Timing recalculates from the current in/out points, and CUT remains the peak. Drag the whole clip to move it together with its marker. Keep CUT inside the clip with at least a frame on either side. A missing marker falls back to the clip center; a marker dragged beyond a trimmed edge is clamped to the visible range.
 
-Use full-frame, opaque, enabled **2D footage/precomps**, Normal blending, 100% speed. Precompose parenting, expressions, layer-control dependencies, track mattes, 3D, collapse transformations and existing time remapping first. Locked, missing, solo, guide, adjustment and null layers are rejected. Existing ordinary masks, effects and keyframes are copied and their originals remain untouched. Check those copies at the extended times around the cut.
+Duration/marker changes retime the generated transition and its copied picture together. Original media, transforms, keyframes, trim points and audio stay unchanged. Very short trims cannot display separate start, peak and finish frames. To adjust style/strength after application, edit the generated native resources, or remove and reapply the transition.
 
-The transition temporarily flattens the pair against the composition background. Transparent overlays, interaction with layers beneath the pair, exotic blending and live dependencies should be precomposed to establish a complete shot first. Source compositions stay linked; subsequent edits to source-layer transforms, effects or trim points in the master require removing/reapplying the transition.
+## Footage and resources
 
-## Editable resources and removal
+Use enabled, opaque, full-frame **2D footage or precomps** with Normal blending and 100% speed. Precompose parenting, expressions, layer-control dependencies, track mattes, 3D, collapse transformations and existing retiming first. Locked or missing sources are rejected before resource creation. Existing ordinary effects, masks and keyframes are copied; their originals are not edited.
 
-Each application creates a private Project panel folder, an A shot comp, a B shot comp, a transition comp and one overlay layer above the selected pair. The generated comps use the master timeline's time coordinates, so copied keyframe times remain intact. Copies and the overlay have audio disabled; original clip audio is preserved. Titles above the pair remain above the transition.
+The transition window must fit in the composition and combined selected-shot range. Short footage can use held edge frames, reported by the panel; **Require extra footage** rejects insufficient source handles. The generated picture is flattened against the composition background. Original clip audio remains on the source layers; no audio crossfade or speed ramp is applied.
 
-Native transforms, masks, built-in effects and procedural shapes make the treatments editable. Paper Tear and Film Burn use original procedural edges, not scanned stock textures. RGB Split uses additive red/cyan luminance echoes, not an exact channel-isolation filter. Luma Dissolve uses the outgoing shot as the native Gradient Wipe input. Missing required effects abort and roll back the new resources.
+Each application creates a private project folder, A and B shot comps, one transition comp and its overlay layer. Copies and the overlay are silent. Titles above the pair stay above the transition. A transition overlapping the requested window blocks another application.
 
-Select the generated overlay and click **Remove selected transition**. Its private unused comps and empty folder are cleaned up; shared or manually changed resources are retained. Original sources and audio remain. An existing transition overlapping the proposed window blocks another application. Remove it before changing style or duration.
+Select the generated clip and click **Remove selected transition** to remove it and private unused resources. Reused generated comps are retained. **Cmd+Z** once undoes application. Old transitions keep their old timing; remove/reapply them to get the editable CUT marker.
 
-## AE test checklist
+## AE verification
 
-Automated tests use mocked AE and browser Canvas. Native effect rendering, color management, copy/undo behavior and mask feathering require checks in AE:
+Automated tests mock AE. Verify native rendering and timeline gestures in a duplicate project:
 
-1. On a duplicate project, place two opaque footage/precomp shots at a frame-aligned cut with title text above them. Apply each of the 20 styles and inspect the first, middle and final visible transition frames.
-2. Test 24/30/60 fps, horizontal/vertical 1080p and 4K. Check spin/whip frame edges, blur, iris coverage, paper/burn edges, luminance reveal and pixel block resolution.
-3. Use both genuine source handles and edge holds. Confirm source times and original audio, masks, effects, trim points and keyframes remain intact. Test a source clip with animated Position before applying.
-4. Undo immediately with Cmd+Z, then redo. Remove a selected transition and check only its unused generated resources disappear. Reuse a generated comp elsewhere and confirm removal retains it.
-5. Try locked, retimed, 3D, expression-driven, non-adjacent, overlapping and gapped shots. Expect a clear message and no partial transition.
+1. Select an adjacent pair, place the playhead at the edit, choose **Punch Zoom**, and click **Apply**. CUT must sit exactly under the playhead; inspect its first, peak and final frames.
+2. Drag CUT off-center. Check the strongest zoom/blur or flash stays on CUT, with both ends clean.
+3. Trim both edges independently, extend the clip, and move the whole clip. Check the animation still follows the marker without blank frames at the ends. Original audio and layers must remain unchanged.
+4. Test portrait/landscape at 24/30/60 fps and 1080p/4K, all 20 styles, genuine footage handles and edge holds.
+5. Undo, redo, remove and reapply. Try invalid selection, locked/missing/retimed footage and overlapping transitions; expect no partial generated resources.

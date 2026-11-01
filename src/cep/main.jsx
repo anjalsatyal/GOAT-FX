@@ -31,6 +31,7 @@
     }
     function invoke(command, a) {
         var result, o, i;
+        if (command === "transitionContext") { var transitionComp = tasActiveComp(); return {width: transitionComp ? transitionComp.width : 1920, height: transitionComp ? transitionComp.height : 1080, fps: transitionComp ? transitionComp.frameRate : 30}; }
         if (command === "transitionInspect") { return bcTrInspect(a.options); }
         if (command === "transitionApply") { return bcTrApply(a.options); }
         if (command === "transitionRemove") { return bcTrRemove(); }

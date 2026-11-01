@@ -128,3 +128,7 @@ footer{background:#051f20e6;border-color:#8eb69b1c;color:var(--sage)}.footer-lab
 .preset-categories button{display:inline-flex;align-items:center;flex:0 0 auto;width:auto;min-height:32px;margin:0;padding:7px 12px;white-space:nowrap;text-align:center;font-size:10px}
 .library.preset-library{display:block;min-width:0}
 .preset-library .preset-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))}
+
+.transition-card .transition-apply{margin:0 12px 12px;width:calc(100% - 24px);min-height:32px}
+.transition-card .preset-preview{aspect-ratio:var(--transition-ratio,1.777778)}
+.transition-main{width:min(100%,calc(240px * var(--transition-ratio,1.777778)));height:auto;aspect-ratio:var(--transition-ratio,1.777778);margin-left:auto;margin-right:auto}
