@@ -11,7 +11,7 @@ const {makeEnvironment}=require('./ae-mock.cjs');
   const page=await browser.newPage({viewport:{width:480,height:800}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.exposeFunction('__host',script=>vm.runInContext(script,env.context));await page.addInitScript(()=>{window.__adobe_cep__={getHostEnvironment:()=>JSON.stringify({appId:'AEFT'}),evalScript:(script,callback)=>window.__host(script).then(callback)};});
   await page.goto(pathToFileURL(path.resolve('dist/cep/BokaChoda/index.html')).href);await page.getByRole('button',{name:'Presets',exact:true}).click();
-  await page.getByRole('button',{name:'Documentary / Explainer collection →',exact:true}).click();assert.equal(await page.locator('[data-doc-tool]').count(),5);
+  await page.getByRole('button',{name:'Documentary',exact:true}).click();assert.equal(await page.locator('[data-doc-tool]').count(),5);
   async function field(key,value){await page.locator('[data-doc-key="'+key+'"]').fill(value);}
   async function select(key,value){await page.locator('[data-doc-key="'+key+'"]').selectOption(value);}
   async function create(){await page.getByRole('button',{name:'Create new layout',exact:true}).click();await page.waitForFunction(()=>document.getElementById('doc-status').textContent.startsWith('Created'));}

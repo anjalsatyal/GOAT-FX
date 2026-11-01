@@ -28,6 +28,25 @@ const {makeEnvironment}=require('./ae-mock.cjs');
    const area=await page.locator("#scroll-area").boundingBox();assert(area.height>20,"Scroll area must remain usable");await page.mouse.move(area.x+area.width/2,area.y+area.height/2);await page.mouse.wheel(0,160);await page.waitForFunction(()=>document.getElementById('scroll-area').scrollTop>0);
    assert(await page.locator('#scroll-area').evaluate(el=>el.scrollHeight>el.clientHeight));
   }
+  // Categories use the former collection-link row; the grid has no left rail.
+  for(const width of [240,480,900,1200]) {
+   await page.setViewportSize({width,height:800});
+   const bar=page.getByRole('group',{name:'Preset categories',exact:true});
+   assert.equal(await bar.getByRole('button').count(),6);
+   const positions=await bar.getByRole('button').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top));
+   assert(positions.every(y=>Math.abs(y-positions[0])<1),'Categories must remain on one row');
+   const widths=await page.locator('.preset-library').evaluate(n=>({library:n.clientWidth,grid:n.querySelector('.preset-grid').clientWidth,aside:n.querySelectorAll('aside').length}));
+   assert.equal(widths.aside,0);assert(Math.abs(widths.library-widths.grid)<2,'Preview grid must use the freed width');
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+  const categoryBar=page.getByRole('group',{name:'Preset categories',exact:true});
+  await categoryBar.getByRole('button',{name:'Bold Motion',exact:true}).click();
+  assert.equal(await categoryBar.getByRole('button',{name:'Bold Motion',exact:true}).getAttribute('aria-pressed'),'true');
+  assert(await page.locator('.preset-card').count()>0);
+  assert((await page.locator('.preset-category').allTextContents()).every(t=>t==='Bold Motion'));
+  await categoryBar.getByRole('button',{name:'All',exact:true}).click();
+  assert.equal(await page.locator('.preset-card').count(),23);
+  assert.equal(await page.getByRole('button',{name:'Documentary / Explainer collection →',exact:true}).count(),0);
   await page.setViewportSize({width:480,height:640});
   await page.getByRole('button',{name:'Comps',exact:true}).click();
   assert.equal(await page.locator('[data-key="compFormat"] option').count(),2);

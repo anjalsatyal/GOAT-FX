@@ -122,3 +122,9 @@ footer{background:#051f20e6;border-color:#8eb69b1c;color:var(--sage)}.footer-lab
 /* The original transparent goat artwork is rendered white in the panel. */
 .brand-mark{display:block;width:32px;height:32px;object-fit:contain;padding:0;border:0;border-radius:0;background:none;filter:brightness(0) invert(1);transform:scale(1.18)}
 @media(max-width:340px){.brand-mark{width:27px;height:27px}}
+
+/* Text categories occupy one horizontal row; previews use the full content width. */
+.preset-categories{display:flex;flex-wrap:nowrap;gap:6px;max-width:100%;overflow-x:auto;margin:4px 0 12px;padding:2px 0 8px;scrollbar-width:thin}
+.preset-categories button{display:inline-flex;align-items:center;flex:0 0 auto;width:auto;min-height:32px;margin:0;padding:7px 12px;white-space:nowrap;text-align:center;font-size:10px}
+.library.preset-library{display:block;min-width:0}
+.preset-library .preset-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))}

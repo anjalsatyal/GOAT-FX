@@ -251,12 +251,12 @@
     [['text','Text animations'],['transitions','Transitions']].forEach(function (v) { var b = button(sections, v[1], function () { presetSection = v[0]; BokaPreview.pause(); renderWorkspace(); }); b.setAttribute('aria-pressed', presetSection === v[0] ? 'true' : 'false'); });
     if (presetSection === 'transitions') { var body = el('div'); parent.appendChild(body); BokaTransitions.build(body); return; }
     var previewStudio = details(parent, 'Preview studio'); previewStudio.className = 'gallery-preview';
-    button(parent, 'Documentary / Explainer collection →', function () { navigate('Documentary'); });
+    var categoryBar = el('div', 'categories preset-categories'); categoryBar.setAttribute('role','group'); categoryBar.setAttribute('aria-label','Preset categories'); parent.appendChild(categoryBar);
     var tools = el('div', 'library-tools'), search = el('input'); search.type = 'search'; search.placeholder = 'Search text presets…'; search.value = query; search.setAttribute('aria-label','Search presets'); tools.appendChild(search);
     var tag = el('select'); ['All','Favorites','Entrance','Exit','Loop','Distortion','3D','Minimal'].forEach(function (v) { tag.appendChild(el('option','',v)); }); tag.value = filter; tag.title = 'Filter presets'; tools.appendChild(tag); parent.appendChild(tools);
-    var layout = el('div', 'library'), sidebar = el('aside', 'categories'), grid = el('div', 'preset-grid'); layout.appendChild(sidebar); layout.appendChild(grid); parent.appendChild(layout);
+    var layout = el('div', 'library preset-library'), grid = el('div', 'preset-grid'); layout.appendChild(grid); parent.appendChild(layout);
     var categories = ['All','Clean Typography','Bold Motion','Digital Effects','Cinematic','Creative Loops'];
-    categories.forEach(function (name) { var b = button(sidebar, name, function () { category = name; buildGrid(); Array.from(sidebar.children).forEach(function (child) { child.classList.toggle('selected', child === b); }); }); b.classList.toggle('selected', category === name); });
+    categories.forEach(function (name) { var b = button(categoryBar, name, function () { category = name; buildGrid(); Array.from(categoryBar.children).forEach(function (child) { child.classList.toggle('selected', child === b); child.setAttribute('aria-pressed', child === b ? 'true' : 'false'); }); }); b.classList.toggle('selected', category === name); b.setAttribute('aria-pressed', category === name ? 'true' : 'false'); });
     function buildGrid() {
       grid.textContent = '';
       var matches = data.library.filter(function (item) { return (category === 'All' || item.category === category) && (filter === 'All' || filter === 'Favorites' && item.favorite || filter !== 'Favorites' && item.tags.indexOf(filter) >= 0) && (item.name+' '+item.description+' '+item.tags).toLowerCase().indexOf(query.toLowerCase()) >= 0; });
