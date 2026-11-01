@@ -35,6 +35,7 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
     options = Object.assign({}, options, {font:'Skia Black',fontPair:false,bold:false,
       fontSize:132,tracking:0,leading:0,alignment:'Center',fill:'FFFFFF',strokeWidth:0,editorialCard:true});
     sample = 'BokaChoda';
+    options.previewWordBreak = /^(wordCurrent|wordFocus)$/.test(options.preset) ? 4 : 0;
     var rect = canvas.getBoundingClientRect(); if (!rect.width || !rect.height) { return; }
     var ratio = window.devicePixelRatio || 1, w = Math.round(rect.width * ratio), h = Math.round(rect.height * ratio);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }

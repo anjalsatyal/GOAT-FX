@@ -109,6 +109,9 @@ function bcPaintPreview(canvas, o, progress, sampleText, duration) {
     var top = (h - lines.length * leading) / 2, fill = rgb(o.fill), index = 0, word = -1, inWord = false, paragraph = 0, previousBlank = false;
     var total = Math.max(1, text.replace(/\n/g, "").length), words = text.match(/\S+/g), paragraphs = text.split(/\n\s*\n/).length;
     var count = o.mode === "Whole layer" ? 1 : o.mode === "Words" ? Math.max(1, words ? words.length : 0) : o.mode === "Lines" ? lines.length : o.mode === "Paragraphs" ? paragraphs : total;
+    // A visual word boundary demonstrates word motion without adding a space.
+    var joinedWords = o.previewWordBreak === 4 && text === "BokaChoda" && o.mode === "Words";
+    if (joinedWords) { count = 2; }
     var direction = String(o.direction).toLowerCase(), reverse = id !== "wordFocus" && id !== "letterFocus" && /^(reverse|right|bottom)$/.test(direction);
     var distance = Number(o.distance) * 0.42 * fit, intensity = Number(o.intensity) / 100, frequency = Number(o.frequency);
     var clip = {x: 10, y: top - 2, width: w - 20, height: lines.length * leading + 4};
@@ -120,6 +123,7 @@ function bcPaintPreview(canvas, o, progress, sampleText, duration) {
         for (j = 0; j < line.length; j++, index++) {
             var ch = line.charAt(j), space = /\s/.test(ch); if (!space && !inWord) { word++; } inWord = !space;
             var group = o.mode === "Whole layer" ? 0 : o.mode === "Words" ? Math.max(0, word) : o.mode === "Lines" ? row : o.mode === "Paragraphs" ? paragraph : index;
+            if (joinedWords) { group = index < 4 ? 0 : 1; }
             var order = reverse ? count - group - 1 : group;
             var spread = Math.min(0.8, Number(o.stagger) / duration * Math.max(0, count - 1));
             if (id === "wordFocus" || id === "letterFocus") { spread = Math.max(spread, (count - 1) / (count + 0.6)); }

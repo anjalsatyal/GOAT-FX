@@ -26,7 +26,11 @@ const {pathToFileURL}=require('node:url');const {makeEnvironment}=require('./ae-
   for(const [id,f] of Object.entries(frames)){
    assert.equal(f.sample,'BokaChoda');assert.equal(f.font,'Skia Black');assert.equal(f.pair,false);
    const ink=f.glyphs.filter(g=>!/\s/.test(g.ch));if(id==='letterFocus')assert(new Set(ink.map(g=>g.pen)).size>1,id+' must show distinct letter reveal amounts');
-   else assert.equal(new Set(ink.map(g=>g.pen)).size,1,id+' must treat BokaChoda as one word');
+   else {
+    assert.equal(new Set(ink.slice(0,4).map(g=>g.pen)).size,1,id+' must keep Boka together');
+    assert.equal(new Set(ink.slice(4).map(g=>g.pen)).size,1,id+' must keep Choda together');
+    assert.notEqual(ink[0].pen,ink[4].pen,id+' must animate the joined words separately');
+   }
    if(id==='letterFocus')assert(new Set(ink.map(g=>g.blur)).size>1,id+' must show distinct letter blur amounts');
    assert.equal(f.mode,id==='letterFocus'?'Characters':'Words');
   }

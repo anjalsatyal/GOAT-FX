@@ -51,3 +51,17 @@ test('letter focus sketch resolves letters inside the same word separately',()=>
  assert(frame[0].color.slice(0,3).some(v=>v>0));assert.equal(frame[0].style.blur,0);
  assert(frame[3].color.slice(0,3).every(v=>v===0));assert(frame[3].style.blur>0);
 });
+
+test('joined BokaChoda word previews animate two groups without changing spacing at rest',()=>{
+ for(const id of ['wordCurrent','wordFocus']) {
+  const base=Object.assign(options(context.tasFindPreset(id)),{duration:2,stagger:0});
+  const joined=Object.assign({},base,{previewWordBreak:4});
+  const frame=render(joined,.5,'BokaChoda');
+  assert.equal(frame.map(g=>g.ch).join(''),'BokaChoda');
+  assert.deepEqual(frame.slice(0,4).map(g=>g.color),Array(4).fill(frame[0].color));
+  assert.deepEqual(frame.slice(4).map(g=>g.color),Array(5).fill(frame[4].color));
+  assert.notDeepEqual(frame[0].color,frame[4].color,id+' must stagger Boka and Choda');
+  const resting=g=>[g.ch,g.x,g.y,g.font.size,g.color];
+  assert.deepEqual(render(joined,1,'BokaChoda').map(resting),render(base,1,'BokaChoda').map(resting),id+' introduced a visible gap');
+ }
+});
