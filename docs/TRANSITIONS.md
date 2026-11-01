@@ -4,10 +4,10 @@ Open **Presets → Transitions**. The 20 presets retain their native transforms,
 
 ## Select and Apply
 
-1. Select two adjacent footage/precomp layers that meet at an edit. Keep titles above the pair.
+1. Put two adjacent footage/precomp layers at an edit. Keep titles above the pair. Apply detects these shots automatically with no selection or with one shot selected. Selecting two shots explicitly overrides detection; ambiguous stacked edits require an explicit pair.
 2. Put the playhead exactly where you want the transition's peak/handoff.
 3. Click a transition preview. An **Apply** button appears on that selected card; other cards have no Apply button.
-4. Optionally choose duration (0.08–10 seconds), strength, direction or accent color in the selected style settings. Duration rounds to composition frames with at least three frames. **Check selected clips** checks footage handles without making changes.
+4. Optionally choose duration (0.08–10 seconds), strength, direction or accent color in the selected style settings. Duration rounds to composition frames with at least three frames. **Check shots** checks footage handles without making changes.
 5. Click **Apply**. One precomposed transition clip appears above the selected pair. Its **CUT** layer marker is at the exact playhead time, including subframe times. The source edit no longer determines the animation peak.
 
 The preview and native engine share normalized motion, reveal geometry and peak timing. The logo studies show the style; actual AE effect sampling, color management, feathering and lens/luminance processing still require viewing the result in AE.

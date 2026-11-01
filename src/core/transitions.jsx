@@ -3,9 +3,34 @@ var BC_TR_TAG = '[BokaChoda Transition v1] ';
 function bcTrExpressions(group) {
     var i,p;if(group.numProperties){for(i=1;i<=group.numProperties;i++){p=group.property(i);if(!p)continue;if(p.numProperties){bcTrExpressions(p);}else{if(p.expressionEnabled&&p.expression){throw new Error('Bake expressions or precompose the selected shots before applying a transition.');}if(typeof PropertyValueType.LAYER_INDEX!=='undefined'&&p.propertyValueType===PropertyValueType.LAYER_INDEX&&p.value!==0){throw new Error('Precompose shots with layer-control dependencies first.');}}}}
 }
+function bcTrIsShot(layer) {
+    return layer && (layer.source instanceof CompItem || layer.source instanceof FootageItem) &&
+        layer.hasVideo !== false && layer.enabled !== false && !layer.guideLayer && !layer.adjustmentLayer && !layer.nullLayer &&
+        String(layer.comment).indexOf(BC_TR_TAG) !== 0;
+}
+function bcTrFindShots(c, selected, options) {
+    if (selected.length === 2) { return selected; }
+    var frames = Math.max(3, Math.round(options.duration * c.frameRate));
+    var start = c.time - Math.floor(frames / 2) * c.frameDuration;
+    var end = c.time + Math.ceil(frames / 2) * c.frameDuration;
+    var tolerance = c.frameDuration * .01, best = null, distance = Infinity, ambiguous = false, i, x, y, a, b, delta;
+    if (!isFinite(c.time)) { throw new Error('Move the playhead to the desired transition peak.'); }
+    for (i = 1; i < c.numLayers; i++) {
+        x = c.layer(i); y = c.layer(i + 1);
+        if (!bcTrIsShot(x) || !bcTrIsShot(y)) { continue; }
+        a = x.inPoint < y.inPoint ? x : y; b = a === x ? y : x;
+        if (Math.abs(a.outPoint - b.inPoint) > tolerance || b.inPoint < start - tolerance || b.inPoint > end + tolerance) { continue; }
+        delta = Math.abs(b.inPoint - c.time);
+        if (delta < distance - tolerance) { best = [a, b]; distance = delta; ambiguous = false; }
+        else if (Math.abs(delta - distance) <= tolerance) { ambiguous = true; }
+    }
+    if (ambiguous) { throw new Error('More than one footage edit is near the playhead. Select the two shots you want to transition.'); }
+    if (!best) { throw new Error('No adjoining footage edit was found at the playhead. Move the playhead to a cut between two footage/precomp shots, or select both shots explicitly.'); }
+    return best;
+}
 function bcTrCheck(raw) {
     var o=BokaTransitionData.validate(raw),c=getActiveComp(),layers=c.selectedLayers,a,b,i,l,start,end,cut,frames,held=[],holdLayers=[];
-    if(layers.length!==2){throw new Error('Select exactly two adjacent footage or precomp layers that meet at a cut.');}
+    layers=bcTrFindShots(c,layers,o);
     for(i=0;i<2;i++){
         l=layers[i];
         if(l.locked){throw new Error('Unlock both selected shots first.');}
