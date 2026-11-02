@@ -248,7 +248,8 @@
   function buildPresets(parent) {
     if (presetSection === 'text') { heading(parent, 'Text presets'); }
     var sections = el('div', 'preset-sections'); sections.setAttribute('role','group'); sections.setAttribute('aria-label','Preset collection'); parent.appendChild(sections);
-    [['text','Text animations'],['transitions','Transitions']].forEach(function (v) { var b = button(sections, v[1], function () { presetSection = v[0]; BokaPreview.pause(); renderWorkspace(); }); b.setAttribute('aria-pressed', presetSection === v[0] ? 'true' : 'false'); });
+    [['text','Text animations'],['transitions','Transitions'],['fonts','Font Pairings']].forEach(function (v) { var b = button(sections, v[1], function () { presetSection = v[0]; BokaPreview.pause(); renderWorkspace(); }); b.setAttribute('aria-pressed', presetSection === v[0] ? 'true' : 'false'); });
+    if (presetSection === 'fonts') { var fontBody = el('div'); parent.appendChild(fontBody); BokaFontPairings.build(fontBody); return; }
     if (presetSection === 'transitions') { var body = el('div'); parent.appendChild(body); BokaTransitions.build(body); return; }
     var previewStudio = details(parent, 'Preview studio'); previewStudio.className = 'gallery-preview';
     var categoryBar = el('div', 'categories preset-categories'); categoryBar.setAttribute('role','group'); categoryBar.setAttribute('aria-label','Preset categories'); parent.appendChild(categoryBar);
@@ -295,7 +296,7 @@
     if (!data) { return; } document.body.dataset.workspace = workspace; BokaTransitions.pause(); var parent = $('workspace'), live = $('live'); if (live) { parent.parentNode.insertBefore(live, parent); } parent.textContent = '';
     ({'Quick Actions':buildQuick, Comps:buildComps, Animate:buildAnimate, Presets:buildPresets, Captions:BokaCaptions.build, Documentary:BokaDocumentary.build})[workspace](parent);
     if (workspace === 'Presets' && presetSection === 'text') { parent.querySelector('.gallery-preview').appendChild(live); } else if (workspace === 'Animate') { parent.parentNode.appendChild(live); } else { parent.parentNode.insertBefore(live, parent); }
-    $('live').hidden = workspace !== 'Animate' && (workspace !== 'Presets' || presetSection === 'transitions'); updateCapabilities(); BokaPreview.refresh();
+    $('live').hidden = workspace !== 'Animate' && (workspace !== 'Presets' || presetSection !== 'text'); updateCapabilities(); BokaPreview.refresh();
   }
   function navigate(name) {
     if (name !== 'Documentary') { BokaDocumentary.pause(); }

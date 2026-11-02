@@ -57,6 +57,7 @@ require("acorn").parse(host, { ecmaVersion: 3 });
 fs.writeFileSync(path.join(cepDir, "host.jsx"), host);
 fs.copyFileSync(path.join(root, "src", "lib", "documentary-data.js"), path.join(cepDir, "documentary-data.js"));
 fs.copyFileSync(path.join(root, "src", "lib", "transition-data.js"), path.join(cepDir, "transition-data.js"));
+fs.copyFileSync(path.join(root, "src", "lib", "font-pairing-data.js"), path.join(cepDir, "font-pairing-data.js"));
 // Reuse the existing illustrative renderer through a browser Canvas adapter.
 const previewSource = fs.readFileSync(path.join(root, "src", "ui", "preview.jsx"), "utf8");
 const advance = previewSource.slice(0, previewSource.indexOf("// Illustrative ScriptUI"));

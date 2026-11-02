@@ -3403,6 +3403,77 @@ function bcTrRemove(){return runAction('Remove Transition',function(){var c=getA
     if(folder.numItems===0)folder.remove();return {message:'Transition removed. Original shots and audio remain unchanged. Shared generated resources were retained.'};
 });}
 
+
+// Source: src/lib/font-pairing-data.js
+/* Shared typography recipes. Sizes are relative to a 1920px composition. */
+var BokaFontPairingData = (function () {
+    var catalog = [
+        {id:"compressed", name:"Compressed Contrast", lines:[
+            {text:"COLLVETICA HEAVY COMPRESSED", font:"Coolvetica-HeavyComp", label:"Coolvetica Heavy Compressed", size:235, tracking:0, color:[0.8,0,0]},
+            {text:"POPPINS LIGHT", font:"Poppins-Light", label:"Poppins Light", size:66, tracking:320, color:[0,0,0]}], leading:90},
+        {id:"headliner", name:"Headline Authority", lines:[
+            {text:"SF PRO DISPLAY BLACK", font:"SFProDisplay-Black", label:"SF Pro Display Black", size:54, tracking:-35, color:[0,0,0]},
+            {text:"HEADLINER FONT", font:"HeadlinerNo.45", label:"Headliner No.45", size:400, tracking:0, color:[0.8,0,0]}], leading:390},
+        {id:"editorial", name:"Editorial Classic", lines:[
+            {text:"Playfair Display", font:"PlayfairDisplayRoman-Regular", label:"Playfair Display Regular", size:235, tracking:-65, color:[0.8,0,0]},
+            {text:"Gilroy Regular", font:"Gilroy-Regular", label:"Gilroy Regular", size:86, tracking:-40, color:[0,0,0]}], leading:115}
+    ];
+    function find(id) { for(var i=0;i<catalog.length;i++){if(catalog[i].id===id)return catalog[i];}return null; }
+    return {catalog:catalog, find:find};
+}());
+if(typeof module!=="undefined" && module.exports)module.exports=BokaFontPairingData;
+
+
+// Source: src/core/fontPairings.jsx
+/* One point-text layer, with native character styles for each line. */
+function bcPairFont(name) {
+    if (!app.fonts || !app.fonts.getFontsByPostScriptName) { return null; }
+    var faces = app.fonts.getFontsByPostScriptName(name), i;
+    for(i=0;faces && i<faces.length;i++) { if(faces[i].postScriptName===name && !faces[i].isSubstitute)return faces[i]; }
+    return null;
+}
+function bcPairContext() {
+    var result=[], catalog=BokaFontPairingData.catalog, i,j,missing;
+    for(i=0;i<catalog.length;i++) { missing=[];for(j=0;j<catalog[i].lines.length;j++){if(!bcPairFont(catalog[i].lines[j].font))missing.push(catalog[i].lines[j].label);}result.push({id:catalog[i].id,missing:missing}); }
+    return result;
+}
+function bcPairCreate(id) {
+    return runAction("Create Font Pairing", function () {
+        var comp=getActiveComp();if(!comp)return null;
+        var recipe=BokaFontPairingData.find(id),fonts=[],missing=[],i,line,layer=null;
+        if(!recipe)throw new Error("Unknown font pairing.");
+        for(i=0;i<recipe.lines.length;i++){fonts[i]=bcPairFont(recipe.lines[i].font);if(!fonts[i])missing.push(recipe.lines[i].label);}
+        if(missing.length)throw new Error("Install these exact fonts, then restart After Effects: "+missing.join(", ")+". No substitute fonts were applied.");
+        var doc=new TextDocument(recipe.lines[0].text+"\r"+recipe.lines[1].text);
+        if(!doc.characterRange)throw new Error("Font Pairings requires After Effects 24.3 or newer for mixed fonts on one text layer.");
+        var factor=Math.min(comp.width/1920,comp.height/1080),start=0,range;
+        doc.justification=ParagraphJustification.CENTER_JUSTIFY;
+        doc.applyFill=true;doc.applyStroke=false;doc.fauxBold=false;doc.fauxItalic=false;
+        doc.autoLeading=false;doc.leading=recipe.leading*factor;
+        for(i=0;i<recipe.lines.length;i++){
+            line=recipe.lines[i];range=doc.characterRange(start,start+line.text.length);
+            range.fontObject=fonts[i];range.fontSize=line.size*factor;range.tracking=line.tracking;
+            range.fillColor=line.color;range.applyStroke=false;range.fauxBold=false;range.fauxItalic=false;
+            start+=line.text.length+1;
+        }
+        try {
+            layer=comp.layers.addText(doc.text);layer.name="Font Pairing / "+recipe.name;
+            var source=layer.property("ADBE Text Properties").property("ADBE Text Document");source.setValue(doc);
+            var read=source.value;start=0;
+            for(i=0;i<recipe.lines.length;i++){line=recipe.lines[i];if(read.characterRange(start,start+line.text.length).font!==fonts[i].postScriptName)throw new Error("After Effects substituted "+line.label+". Check that the exact font is enabled.");start+=line.text.length+1;}
+            layer.inPoint=comp.time;layer.outPoint=comp.duration;layer.label=9;
+            // Fit the reference layout to the active frame while preserving type proportions.
+            var rect=layer.sourceRectAtTime(comp.time,false),scale=Math.min(1,comp.width*.84/Math.max(1,rect.width),comp.height*.7/Math.max(1,rect.height));
+            var transform=layer.property("ADBE Transform Group");
+            transform.property("ADBE Anchor Point").setValue([rect.left+rect.width/2,rect.top+rect.height/2,0]);
+            transform.property("ADBE Position").setValue([comp.width/2,comp.height/2,0]);
+            transform.property("ADBE Scale").setValue([scale*100,scale*100,100]);
+            layer.selected=true;
+            return {message:"Created "+recipe.name+" — both fonts on one editable text layer."};
+        } catch(error){if(layer){try{layer.remove();}catch(cleanup){}}throw error;}
+    });
+}
+
     function state() {
         var catalog = tasCatalog(), i;
         for (i = 0; i < catalog.length; i++) { catalog[i].directions = tasDirections(catalog[i].id); }
@@ -3415,6 +3486,8 @@ function bcTrRemove(){return runAction('Remove Transition',function(){var c=getA
     }
     function invoke(command, a) {
         var result, o, i;
+        if (command === "fontPairingContext") { return bcPairContext(); }
+        if (command === "fontPairingCreate") { return bcPairCreate(a.id); }
         if (command === "transitionContext") { var transitionComp = tasActiveComp(); return {width: transitionComp ? transitionComp.width : 1920, height: transitionComp ? transitionComp.height : 1080, fps: transitionComp ? transitionComp.frameRate : 30}; }
         if (command === "transitionInspect") { return bcTrInspect(a.options); }
         if (command === "transitionApply") { return bcTrApply(a.options); }
@@ -3479,7 +3552,7 @@ function bcTrRemove(){return runAction('Remove Transition',function(){var c=getA
         throw new Error("Unknown panel command.");
     }
     $.global.BokaChodaCEP = {
-        version: "e8923967c4261a72",
+        version: "76d9598b961f283f",
         dispatch: function (encoded) {
             notices = [];
             try {

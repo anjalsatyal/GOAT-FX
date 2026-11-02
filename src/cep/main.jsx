@@ -19,6 +19,8 @@
     #include "../core/organizer.jsx"
     #include "../lib/transition-data.js"
     #include "../core/transitions.jsx"
+    #include "../lib/font-pairing-data.js"
+    #include "../core/fontPairings.jsx"
     function state() {
         var catalog = tasCatalog(), i;
         for (i = 0; i < catalog.length; i++) { catalog[i].directions = tasDirections(catalog[i].id); }
@@ -31,6 +33,8 @@
     }
     function invoke(command, a) {
         var result, o, i;
+        if (command === "fontPairingContext") { return bcPairContext(); }
+        if (command === "fontPairingCreate") { return bcPairCreate(a.id); }
         if (command === "transitionContext") { var transitionComp = tasActiveComp(); return {width: transitionComp ? transitionComp.width : 1920, height: transitionComp ? transitionComp.height : 1080, fps: transitionComp ? transitionComp.frameRate : 30}; }
         if (command === "transitionInspect") { return bcTrInspect(a.options); }
         if (command === "transitionApply") { return bcTrApply(a.options); }

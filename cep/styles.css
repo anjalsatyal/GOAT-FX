@@ -132,3 +132,19 @@ footer{background:#051f20e6;border-color:#8eb69b1c;color:var(--sage)}.footer-lab
 .transition-card .transition-apply{margin:0 12px 12px;width:calc(100% - 24px);min-height:32px}
 .transition-card .preset-preview{aspect-ratio:var(--transition-ratio,1.777778)}
 .transition-main{width:min(100%,calc(240px * var(--transition-ratio,1.777778)));height:auto;aspect-ratio:var(--transition-ratio,1.777778);margin-left:auto;margin-right:auto}
+
+/* Exact locally installed font faces; proprietary fonts are not redistributed. */
+@font-face{font-family:'Pair-Coolvetica-HeavyComp';src:local('Coolvetica-HeavyComp')}
+@font-face{font-family:'Pair-Poppins-Light';src:local('Poppins-Light')}
+@font-face{font-family:'Pair-SFProDisplay-Black';src:local('SFProDisplay-Black')}
+@font-face{font-family:'Pair-HeadlinerNo.45';src:local('HeadlinerNo.45')}
+@font-face{font-family:'Pair-PlayfairDisplayRoman-Regular';src:local('PlayfairDisplayRoman-Regular')}
+@font-face{font-family:'Pair-Gilroy-Regular';src:local('Gilroy-Regular')}
+.font-pairing-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px;margin-top:24px}
+.font-pairing-card{border:1px solid var(--border,#33534a);border-radius:28px;overflow:hidden;cursor:pointer;background:rgba(255,255,255,.025);transition:border-color .2s,transform .2s;min-width:0}
+.font-pairing-card:hover,.font-pairing-card:focus-visible{border-color:#b5d5c0;transform:translateY(-2px);outline:2px solid transparent}
+.font-pairing-card.creating{opacity:.65;pointer-events:none}
+.font-pairing-preview{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#e9e8e4}
+.font-pairing-footer{padding:22px;text-align:center;border-top:1px solid var(--border,#33534a)}
+.font-pairing-footer h3{margin:0 0 8px;font-size:20px}.font-pairing-footer p{font-size:12px;margin:0 0 12px}
+.font-pairing-state{font-size:12px;color:#bed9c9}.font-pairing-state.missing{color:#ffb796}
