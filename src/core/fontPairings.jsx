@@ -23,21 +23,24 @@ function bcPairCreate(id) {
         if(!recipe)throw new Error("Unknown font pairing.");
         for(i=0;i<recipe.lines.length;i++){fonts[i]=bcPairFont(recipe.lines[i].font);if(!fonts[i])missing.push(recipe.lines[i].label);}
         if(missing.length)throw new Error("Install these exact fonts, then restart After Effects: "+missing.join(", ")+". No substitute fonts were applied.");
-        var doc=new TextDocument(recipe.lines[0].text+"\r"+recipe.lines[1].text);
+        var text=recipe.lines[0].text+"\r"+recipe.lines[1].text, doc=new TextDocument(text);
         if(!doc.characterRange)throw new Error("Font Pairings requires After Effects 24.3 or newer for mixed fonts on one text layer.");
-        var factor=Math.min(comp.width/1920,comp.height/1080),start=0,range;
-        doc.justification=ParagraphJustification.CENTER_JUSTIFY;
-        doc.applyFill=true;doc.applyStroke=false;doc.fauxBold=false;doc.fauxItalic=false;
-        doc.autoLeading=false;doc.leading=recipe.leading*factor;
-        for(i=0;i<recipe.lines.length;i++){
-            line=recipe.lines[i];range=doc.characterRange(start,start+line.text.length);
-            range.fontObject=fonts[i];range.fontSize=line.size*factor;range.tracking=line.tracking;
-            range.fillColor=line.color;range.applyStroke=false;range.fauxBold=false;range.fauxItalic=false;
-            start+=line.text.length+1;
-        }
         try {
-            layer=comp.layers.addText(doc.text);layer.name="Font Pairing / "+recipe.name;
-            var source=layer.property("ADBE Text Properties").property("ADBE Text Document");source.setValue(doc);
+            // CharacterRange setters require a TextDocument retrieved from a layer.
+            layer=comp.layers.addText(text);layer.name="Font Pairing / "+recipe.name;
+            var source=layer.property("ADBE Text Properties").property("ADBE Text Document");
+            doc=source.value;
+            var factor=Math.min(comp.width/1920,comp.height/1080),start=0,range;
+            doc.justification=ParagraphJustification.CENTER_JUSTIFY;
+            doc.applyFill=true;doc.applyStroke=false;doc.fauxBold=false;doc.fauxItalic=false;
+            doc.autoLeading=false;doc.leading=recipe.leading*factor;
+            for(i=0;i<recipe.lines.length;i++){
+                line=recipe.lines[i];range=doc.characterRange(start,start+line.text.length);
+                range.fontObject=fonts[i];range.fontSize=line.size*factor;range.tracking=line.tracking;
+                range.fillColor=line.color;range.applyStroke=false;range.fauxBold=false;range.fauxItalic=false;
+                start+=line.text.length+1;
+            }
+            source.setValue(doc);
             var read=source.value;start=0;
             for(i=0;i<recipe.lines.length;i++){line=recipe.lines[i];if(read.characterRange(start,start+line.text.length).font!==fonts[i].postScriptName)throw new Error("After Effects substituted "+line.label+". Check that the exact font is enabled.");start+=line.text.length+1;}
             layer.inPoint=comp.time;layer.outPoint=comp.duration;layer.label=9;

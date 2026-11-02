@@ -2,9 +2,10 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {makeEnvironment}=require('./ae-mock.cjs');
 const recipes=require('../src/lib/font-pairing-data.js');
 function environment(missing){const e=makeEnvironment();class MixedText {
- constructor(text){this.text=text;this.fontSize=80;this.ranges={};}
- characterRange(a,b){const key=a+':'+b;if(!this.ranges[key]){const style={};Object.defineProperty(style,'font',{get(){return this.fontObject.postScriptName;}});this.ranges[key]=style;}return this.ranges[key];}
+ constructor(text){this.text=text;this.fontSize=80;this.ranges={};this.associated=false;}
+ characterRange(a,b){const key=a+':'+b;if(!this.ranges[key]){if(!this.associated)throw Error('Unable to set value as it is not associated with a layer.');const style={};Object.defineProperty(style,'font',{get(){return this.fontObject.postScriptName;}});this.ranges[key]=style;}return this.ranges[key];}
 }
+const add=e.project.activeItem.layers.addText;e.project.activeItem.layers.addText=text=>{const l=add(text),doc=new MixedText(text);doc.associated=true;l.property('ADBE Text Properties').property('ADBE Text Document').value=doc;return l;};
 e.context.TextDocument=MixedText;e.context.app.fonts={getFontsByPostScriptName:name=>name===missing?[]:[{postScriptName:name,isSubstitute:false}]};
 for(const file of ['src/core/utils.jsx','src/lib/font-pairing-data.js','src/core/fontPairings.jsx'])vm.runInContext(fs.readFileSync(file,'utf8'),e.context);return e;}
 for(const recipe of recipes.catalog)test(recipe.name+' creates one mixed-font layer at playhead',()=>{const e=environment(),c=e.project.activeItem;c.time=2;const result=e.context.bcPairCreate(recipe.id);assert(result);assert.equal(c.numLayers,1);const layer=c.layer(1),doc=layer.property('ADBE Text Properties').property('ADBE Text Document').value;assert.equal(doc.text,recipe.lines.map(l=>l.text).join('\r'));let start=0;for(const line of recipe.lines){const range=doc.characterRange(start,start+line.text.length);assert.equal(range.font,line.font);assert.equal(range.fontSize,line.size);assert.equal(range.tracking,line.tracking);assert.deepEqual(Array.from(range.fillColor),line.color);start+=line.text.length+1;}assert.equal(layer.inPoint,2);assert.equal(e.begins,e.ends);});
