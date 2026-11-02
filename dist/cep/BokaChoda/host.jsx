@@ -3437,6 +3437,12 @@ function bcPairContext() {
     for(i=0;i<catalog.length;i++) { missing=[];for(j=0;j<catalog[i].lines.length;j++){if(!bcPairFont(catalog[i].lines[j].font))missing.push(catalog[i].lines[j].label);}result.push({id:catalog[i].id,missing:missing}); }
     return result;
 }
+// Match native 2D/3D property dimensions instead of assuming three components.
+function bcPairVector(property, x, y, z) {
+    var value=property.value, result=[x,y];
+    if(value.length>2)result.push(z);
+    property.setValue(result);
+}
 function bcPairCreate(id) {
     return runAction("Create Font Pairing", function () {
         var comp=getActiveComp();if(!comp)return null;
@@ -3465,9 +3471,9 @@ function bcPairCreate(id) {
             // Fit the reference layout to the active frame while preserving type proportions.
             var rect=layer.sourceRectAtTime(comp.time,false),scale=Math.min(1,comp.width*.84/Math.max(1,rect.width),comp.height*.7/Math.max(1,rect.height));
             var transform=layer.property("ADBE Transform Group");
-            transform.property("ADBE Anchor Point").setValue([rect.left+rect.width/2,rect.top+rect.height/2,0]);
-            transform.property("ADBE Position").setValue([comp.width/2,comp.height/2,0]);
-            transform.property("ADBE Scale").setValue([scale*100,scale*100,100]);
+            bcPairVector(transform.property("ADBE Anchor Point"),rect.left+rect.width/2,rect.top+rect.height/2,0);
+            bcPairVector(transform.property("ADBE Position"),comp.width/2,comp.height/2,0);
+            bcPairVector(transform.property("ADBE Scale"),scale*100,scale*100,100);
             layer.selected=true;
             return {message:"Created "+recipe.name+" — both fonts on one editable text layer."};
         } catch(error){if(layer){try{layer.remove();}catch(cleanup){}}throw error;}
@@ -3552,7 +3558,7 @@ function bcPairCreate(id) {
         throw new Error("Unknown panel command.");
     }
     $.global.BokaChodaCEP = {
-        version: "76d9598b961f283f",
+        version: "a6cedcc0acee1783",
         dispatch: function (encoded) {
             notices = [];
             try {

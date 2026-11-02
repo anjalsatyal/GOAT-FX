@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {makeEnvironment}=require('./ae-mock.cjs');
 const recipes=require('../src/lib/font-pairing-data.js');
 function environment(missing){const e=makeEnvironment();class MixedText {
- constructor(text){this.text=text;this.ranges={};}
+ constructor(text){this.text=text;this.fontSize=80;this.ranges={};}
  characterRange(a,b){const key=a+':'+b;if(!this.ranges[key]){const style={};Object.defineProperty(style,'font',{get(){return this.fontObject.postScriptName;}});this.ranges[key]=style;}return this.ranges[key];}
 }
 e.context.TextDocument=MixedText;e.context.app.fonts={getFontsByPostScriptName:name=>name===missing?[]:[{postScriptName:name,isSubstitute:false}]};
@@ -11,3 +11,7 @@ for(const recipe of recipes.catalog)test(recipe.name+' creates one mixed-font la
 test('missing Gilroy Regular never substitutes Light and creates no layer',()=>{const e=environment('Gilroy-Regular');assert.equal(e.context.bcPairCreate('editorial'),null);assert.equal(e.project.activeItem.numLayers,0);assert.match(e.alerts[0],/Gilroy Regular/);assert.deepEqual(Array.from(e.context.bcPairContext()[2].missing),['Gilroy Regular']);});
 test('invalid recipe and inactive comp leave project untouched',()=>{const e=environment();assert.equal(e.context.bcPairCreate('unknown'),null);e.project.activeItem=null;assert.equal(e.context.bcPairCreate('compressed'),null);assert.equal(e.begins,e.ends);});
 test('old hosts fail before adding layers',()=>{const e=environment();e.context.TextDocument=function(text){this.text=text;};assert.equal(e.context.bcPairCreate('compressed'),null);assert.equal(e.project.activeItem.numLayers,0);assert.match(e.alerts[0],/24.3/);});
+
+test('native 2D text transforms accept pairing placement without deleting the new layer',()=>{const e=environment(),c=e.project.activeItem,add=c.layers.addText;c.layers.addText=text=>{const layer=add(text),t=layer.property('ADBE Transform Group');for(const name of ['ADBE Anchor Point','ADBE Position','ADBE Scale'])t.property(name).value=[0,0];return layer;};const result=e.context.bcPairCreate('compressed');assert(result,e.alerts.join('\n'));assert.equal(c.numLayers,1);const t=c.layer(1).property('ADBE Transform Group');assert.equal(t.property('ADBE Anchor Point').value.length,2);assert.deepEqual(Array.from(t.property('ADBE Position').value),[960,540]);assert.equal(t.property('ADBE Scale').value.length,2);});
+
+test('packaged CEP bridge creates one text layer through the allowlisted command',()=>{const e=environment(),c=e.project.activeItem,add=c.layers.addText;c.layers.addText=text=>{const l=add(text),t=l.property('ADBE Transform Group');t.property('ADBE Position').value=[0,0];t.property('ADBE Anchor Point').value=[0,0];return l;};e.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/BokaChoda/host.jsx','utf8'),e.context);const reply=JSON.parse(e.context.$.global.BokaChodaCEP.dispatch(encodeURIComponent(JSON.stringify({command:'fontPairingCreate',args:{id:'compressed'}}))));assert.equal(reply.ok,true,JSON.stringify(reply));assert.equal(c.numLayers,1);assert.match(reply.value.message,/one editable text layer/);});
