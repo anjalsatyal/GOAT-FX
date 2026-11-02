@@ -165,3 +165,17 @@ test('wrapping preserves explicit lines and handles long unbroken tokens',()=>{
  const lines=data.wrapLines(text,12,s=>s.length);
  assert.equal(lines.join(''),text.replace(/\n/g,''));assert(lines.includes(''));assert(lines.every(l=>l.length<=12));
 });
+
+test('wrapped text reflows before rejecting the minimum readable font size',()=>{
+ const context={BokaDocData:data,tasSource:layer=>layer.source};
+ vm.createContext(context);vm.runInContext(fs.readFileSync('src/core/documentary.jsx','utf8'),context);
+ const layer={source:{value:{fontSize:200,text:'',leading:244},setValue(doc){this.value=Object.assign({},doc);}},sourceRectAtTime(){const d=this.source.value,lines=d.text.split('\r');return {width:Math.max(...lines.map(s=>s.length))*d.fontSize*.5,height:lines.length*d.leading};}};
+ const text='A readable sentence with several words';
+ context.bcDocFit(layer,200,100,text);
+ assert(layer.source.value.fontSize>=14);
+ assert(layer.source.value.fontSize>20);
+ assert(layer.sourceRectAtTime().width<=201);
+ assert(layer.sourceRectAtTime().height<=101);
+ assert.equal(layer.source.value.text.replace(/\r/g,''),text);
+ assert.throws(()=>context.bcDocFit(layer,1,1,text),/too small/);
+});

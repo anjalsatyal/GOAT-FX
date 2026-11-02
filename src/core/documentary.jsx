@@ -28,18 +28,25 @@ function bcDocMotion(layer, ctx, x, y, delay) {
     tasExpression(transform.property("ADBE Position"), expression, ctx);
 }
 function bcDocFit(layer, maxWidth, maxHeight, wrapText) {
-    var source = tasSource(layer), doc = source.value, tries = 0, b;
-    while (tries++ < 12) {
-        b = layer.sourceRectAtTime(0, false);
-        if (b.width <= maxWidth + 1 && b.height <= maxHeight + 1) { return; }
-        var factor = Math.min(maxWidth / Math.max(1, b.width), maxHeight / Math.max(1, b.height), 0.92);
-        doc.fontSize *= factor;
-        doc.leading = doc.fontSize * 1.22;
-        if (doc.fontSize < 14) { throw new Error("This text would become too small to read. Add line breaks, shorten it, or increase the layout width."); }
+    var source = tasSource(layer), doc = source.value, upper = doc.fontSize, lower = 14, tries;
+    function fits(size) {
+        doc.fontSize = size; doc.leading = size * 1.22;
         source.setValue(doc);
-        if (wrapText !== undefined) { doc.text = bcDocWrap(layer, wrapText, maxWidth).join("\r"); source.setValue(doc); }
+        if (wrapText !== undefined) {
+            doc.text = bcDocWrap(layer, wrapText, maxWidth).join("\r");
+            source.setValue(doc);
+        }
+        var bounds = layer.sourceRectAtTime(0, false);
+        return bounds.width <= maxWidth + 1 && bounds.height <= maxHeight + 1;
     }
-    throw new Error("The text could not fit safely. Shorten it or add line breaks.");
+    if (fits(upper)) { return; }
+    // Reflow at each size: the old line count overestimates height after shrinking.
+    if (!fits(lower)) { throw new Error("This text would become too small to read. Add line breaks, shorten it, or increase the layout width."); }
+    for (tries = 0; tries < 12; tries++) {
+        var middle = (lower + upper) / 2;
+        if (fits(middle)) { lower = middle; } else { upper = middle; }
+    }
+    fits(lower);
 }
 function bcDocWrap(layer, text, width) {
     var source = tasSource(layer), doc = source.value;
