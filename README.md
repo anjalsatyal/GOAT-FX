@@ -127,11 +127,12 @@ Apply **In** from one preset, then **Out** from another on the same selected tex
 For the added edge, helper-based styles use native same-layer variants: Glitch uses an RGB stroke accent, Wipe uses a native text-color highlight, and Marquee repeats Source Text rather than creating conveyor layers. Existing decorative helper layers from the first style remain assigned only to that first edge. To update an animation made by the earlier split-layer build, undo that old mixed-edge operation and reapply the second edge after reloading the panel.
 
 Font Pairings lives inside Presets. Double-click a card (or focus it and press
-Enter) to create one centered, editable text layer with two native character
-styles at the playhead. Requires AE 24.3+. The first three recipes are Coolvetica
+Enter) to create two centered, editable text layers at the playhead. Each line
+keeps its own font when you double-click its timeline layer and replace its text.
+Only the first line is selected initially so font changes affect that line. The first three recipes are Coolvetica
 Heavy Compressed + Poppins Light, SF Pro Display Black + Headliner No.45, and
 Playfair Display Regular + Gilroy Regular. Exact locally installed faces are
 required; no proprietary fonts are bundled or silently substituted. Missing faces
 are listed on the card; install/enable them and restart After Effects. Reference
 colors, tracking, size hierarchy and line spacing are included. The light paper
-background belongs to the gallery only; the created text layer is transparent.
+background belongs to the gallery only; the created text layers are transparent.

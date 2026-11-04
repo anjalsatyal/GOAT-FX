@@ -6,7 +6,7 @@
   function status(text,error){var node=document.getElementById('status');node.textContent=text;node.classList.toggle('error',!!error);}
   function build(parent){
     parent.textContent='';parent.appendChild(el('h2','','Font Pairings'));
-    parent.appendChild(el('p','muted','Double-click a card to create both font styles on one editable text layer.'));
+    parent.appendChild(el('p','muted','Double-click a card to create two text layers; edit either line independently in the timeline.'));
     var grid=el('div','font-pairing-grid');parent.appendChild(grid);
     data.catalog.forEach(function(recipe){
       var card=el('article','font-pairing-card');card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label','Create '+recipe.name);card.title='Double-click to create; Enter also creates this pairing.';card.dataset.pairing=recipe.id;
