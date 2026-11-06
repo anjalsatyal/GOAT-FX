@@ -154,7 +154,7 @@ footer{background:#051f20e6;border-color:#8eb69b1c;color:var(--sage)}.footer-lab
 .font-pairing-card{border:1px solid var(--border,#33534a);border-radius:28px;overflow:hidden;cursor:pointer;background:rgba(255,255,255,.025);transition:border-color .2s,transform .2s;min-width:0}
 .font-pairing-card:hover,.font-pairing-card:focus-visible{border-color:#b5d5c0;transform:translateY(-2px);outline:2px solid transparent}
 .font-pairing-card.creating{opacity:.65;pointer-events:none}
-.font-pairing-preview{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#e9e8e4}
+.font-pairing-preview{display:block;width:50%;height:auto;margin:0 auto;aspect-ratio:16/9;background:#e9e8e4}
 .font-pairing-footer{padding:22px;text-align:center;border-top:1px solid var(--border,#33534a)}
 .font-pairing-footer h3{margin:0 0 8px;font-size:20px}.font-pairing-footer p{font-size:12px;margin:0 0 12px}
 .font-pairing-state{font-size:12px;color:#bed9c9}.font-pairing-state.missing{color:#ffb796}
