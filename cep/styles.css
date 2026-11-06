@@ -170,5 +170,7 @@ footer{background:#051f20e6;border-color:#8eb69b1c;color:var(--sage)}.footer-lab
 /* YouTube workspace uses the shared surface, field and action styles. */
 .youtube-thumbnail{display:block;width:100%;max-width:360px;border-radius:8px;margin:12px 0}
 .youtube-progress{width:100%;margin-top:16px;accent-color:var(--accent)}
-.youtube-downloader [role="status"]{white-space:pre-wrap;overflow-wrap:anywhere}
+.youtube-downloader [role="status"]{white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px;line-height:1.4;margin:6px 0}
+.youtube-downloader .youtube-dependencies{gap:6px;margin:8px 0 0}
+.youtube-downloader .youtube-dependencies>button{flex:0 1 auto;min-height:26px;padding:4px 9px;font-size:10px;line-height:1.4;border-radius:8px}
 .youtube-info{margin:12px 0}
