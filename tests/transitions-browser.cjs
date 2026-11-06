@@ -7,13 +7,16 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  await page.locator('.transition-card[data-transition-id=punch] .preset-preview').click();
  assert.equal(await page.getByRole('button',{name:'Apply',exact:true}).count(),1);
  await page.getByRole('button',{name:'Play transition',exact:true}).click();await page.getByRole('button',{name:'Pause transition',exact:true}).click();assert.equal(e.items.length,before);assert.equal(e.begins,0);
- for(const [time,corner] of [['0',0],['100',255]]){
+ assert.equal(await page.getByLabel('Preview speed',{exact:true}).inputValue(),'0.5');
+ for(const [time,corner] of [['0',[23,62,101]],['100',[244,200,121]]]){
   await page.locator('#transition-progress').fill(time);
   await page.locator('.transition-main').scrollIntoViewIfNeeded();
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-  const pixels=await page.locator('.transition-main').evaluate(canvas=>{const d=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;let lo=255,hi=0,mono=true;for(let i=0;i<d.length;i+=4){lo=Math.min(lo,d[i]);hi=Math.max(hi,d[i]);if(d[i]!==d[i+1]||d[i]!==d[i+2])mono=false;}return {corner:d[0],lo,hi,mono};});
-  assert.equal(pixels.corner,corner);assert(pixels.mono);assert(pixels.hi-pixels.lo>200,'logo scene must contain both black and white');
+  const pixels=await page.locator('.transition-main').evaluate(canvas=>{const d=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;let lo=255,hi=0,mono=true;for(let i=0;i<d.length;i+=4){lo=Math.min(lo,d[i]);hi=Math.max(hi,d[i]);if(d[i]!==d[i+1]||d[i]!==d[i+2])mono=false;}return {corner:Array.from(d.slice(0,3)),lo,hi,mono};});
+  assert.deepEqual(pixels.corner,corner);assert(!pixels.mono);assert(pixels.hi-pixels.lo>100,'sample scene needs contrasting landmarks');
  }
+ await page.getByLabel('Preview speed',{exact:true}).selectOption('1');assert.equal(await page.locator('[data-transition-key=duration]').inputValue(),'0.4');
+ await page.getByLabel('Preview speed',{exact:true}).selectOption('0.5');
  c.width=1080;c.height=1920;await page.evaluate(()=>BokaTransitions.select('punch'));
  await page.waitForFunction(()=>{const r=document.querySelector('.transition-main').getBoundingClientRect();return Math.abs(r.width/r.height-1080/1920)<.01;});
  c.width=1920;c.height=1080;await page.evaluate(()=>BokaTransitions.select('punch'));
@@ -46,5 +49,5 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  assert.equal(graphics.numLayers,8);const applied=graphics.layer(1);assert.equal(applied.property('ADBE Marker').keyTime(1),6.5);
  const snapshot=applied.source.layer('A / outgoing').source.layer(1).source;assert.equal(snapshot.numLayers,7);assert(snapshot.layer('Title 4'));assert(snapshot.layer('BG 3'));
  assert.equal(graphics.time,6.5);assert.equal(graphics.workAreaDuration,3.2);for(const l of original)assert(l.containingComp===graphics);
- assert.equal(e.begins,e.ends);assert.deepEqual(errors,[]);console.log('PASS: all 20 transition cards, black/white logo pixels, comp aspect ratios, selection/Apply, playhead/CUT marker, native application/removal, search, 240/480/900px layouts and original workspaces. AE is mocked.');
+ assert.equal(e.begins,e.ends);assert.deepEqual(errors,[]);console.log('PASS: all 20 transition cards, distinct A/B scene pixels and preview speed, comp aspect ratios, selection/Apply, playhead/CUT marker, native application/removal, search, 240/480/900px layouts and original workspaces. AE is mocked.');
  }finally{await browser.close();}})().catch(err=>{console.error(err);process.exitCode=1;});

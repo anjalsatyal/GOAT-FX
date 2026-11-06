@@ -1,8 +1,8 @@
-/* Black/white brand studies share native transition motion and geometry. */
+/* Distinct sample scenes share native transition motion and geometry. */
 (function(){
   'use strict';
   var data=BokaTransitionData,state={id:'punch',duration:.4,strength:35,direction:'left',color:'FFFFFF',handles:'hold',sourceMode:'composition'},panel=null,frame=null,playing=false,progress=.5,query='',category='All',busy=false,picked=false,swapped=false;
-  var previewContext={width:1920,height:1080,fps:30};
+  var previewContext={width:1920,height:1080,fps:30},previewSpeed=.5;
   var logo=new Image(),logoData='__BOKACHODA_TRANSITION_LOGO__';logo.onload=function(){scenes={};paint();};logo.src=logoData.charAt(0)==='_'?'assets/bokachoda-goat-logo-v1.png':logoData;
   function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
   function button(parent,text,fn,primary){var b=el('button',primary?'primary':'',text);b.type='button';b.addEventListener('click',fn);parent.appendChild(b);return b;}
@@ -12,11 +12,18 @@
   function status(text,error){['transition-status','status'].forEach(function(id){var n=document.getElementById(id);if(n){n.textContent=text;n.className=error?'caption-error':id==='status'?'success':'muted';}});}
   function source(which,w,h){
     var c=document.createElement('canvas');c.width=w;c.height=h;var ctx=c.getContext('2d');
-    ctx.fillStyle=which?'#FFFFFF':'#000000';ctx.fillRect(0,0,w,h);
-    if(logo.complete&&logo.naturalWidth){
-      var mark=document.createElement('canvas');mark.width=w;mark.height=h;var mc=mark.getContext('2d'),size=Math.min(w*.8,h*.95);
-      mc.drawImage(logo,(w-size)/2,(h-size)/2,size,size);mc.globalCompositeOperation='source-in';mc.fillStyle=which?'#000000':'#FFFFFF';mc.fillRect(0,0,w,h);ctx.drawImage(mark,0,0);
-    }
+    ctx.fillStyle=which?'#F4C879':'#173E65';ctx.fillRect(0,0,w,h);
+    // Fixed landmarks make zoom, rotation, direction and reveals easy to follow.
+    ctx.strokeStyle=which?'#E2AD55':'#28577D';ctx.lineWidth=Math.max(1,w/400);
+    for(var n=1;n<8;n++){ctx.beginPath();ctx.moveTo(w*n/8,0);ctx.lineTo(w*n/8,h);ctx.stroke();}
+    for(var j=1;j<6;j++){ctx.beginPath();ctx.moveTo(0,h*j/6);ctx.lineTo(w,h*j/6);ctx.stroke();}
+    var size=Math.min(w,h),cx=w*(which?.66:.34),cy=h*.5;
+    ctx.fillStyle=which?'#7E351E':'#A9DDEB';
+    if(which){ctx.fillRect(cx-size*.28,cy-size*.28,size*.56,size*.56);}
+    else{ctx.beginPath();ctx.arc(cx,cy,size*.3,0,Math.PI*2);ctx.fill();}
+    ctx.fillStyle=which?'#FFF4D8':'#12334F';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='800 '+Math.round(size*.38)+'px sans-serif';ctx.fillText(which?'B':'A',cx,cy+size*.015);
+    ctx.fillStyle=which?'#7E351E':'#D6F2FF';ctx.fillRect(w*.08,h*.84,w*(which?.55:.25),Math.max(2,h*.025));
+    if(logo.complete&&logo.naturalWidth){ctx.save();ctx.globalAlpha=.65;ctx.drawImage(logo,w-size*.16,size*.03,size*.12,size*.12);ctx.restore();}
     return c;
   }
   var scenes={};
@@ -42,8 +49,8 @@
   function paint(){if(!panel||!panel.isConnected)return;panel.querySelectorAll('canvas[data-transition]').forEach(function(c){var rect=c.getBoundingClientRect(),area=document.getElementById('scroll-area').getBoundingClientRect();if(rect.bottom<area.top||rect.top>area.bottom)return;var o=options();o.id=c.dataset.transition;draw(c,progress,o);});var range=document.getElementById('transition-progress');if(range)range.value=Math.round(progress*100);}
   function play(){stop();playing=true;var start=performance.now(),last=-100;
     function tick(now){if(!panel||!panel.isConnected||document.hidden){stop();return;}
-      var frames=Math.max(3,Math.round((Number(state.duration)||.4)*previewContext.fps)),duration=frames/previewContext.fps*1000,cycle=duration+550,elapsed=now-start,lap=Math.floor(elapsed/cycle);
-      progress=data.progressAt(elapsed%cycle,0,Math.floor(frames/2)/previewContext.fps*1000,(frames-1)/previewContext.fps*1000);swapped=lap%2===1;
+      var frames=Math.max(3,Math.round((Number(state.duration)||.4)*previewContext.fps)),duration=frames/previewContext.fps*1000/previewSpeed,hold=650,cycle=duration+hold*2,elapsed=(now-start)%cycle;
+      progress=data.progressAt(elapsed-hold,0,Math.floor(frames/2)/previewContext.fps*1000/previewSpeed,(frames-1)/previewContext.fps*1000/previewSpeed);swapped=false;
       if(now-last>=32){paint();last=now;}frame=requestAnimationFrame(tick);
     }frame=requestAnimationFrame(tick);
   }
@@ -56,10 +63,10 @@
   function build(parent){stop();panel=parent;parent.textContent='';
     BokaBridge.call('transitionContext').then(function(r){if(r.ok&&r.value.width>0&&r.value.height>0){previewContext=r.value;if(panel&&panel.isConnected){panel.style.setProperty('--transition-ratio',String(previewContext.width/previewContext.height));paint();}}}).catch(function(){});
     parent.appendChild(el('h1','','Transitions'));note(parent,'Place the playhead where you want the peak. Click a preview, then Apply. Works with the full scene: text, shapes, backgrounds and footage.');
-    var feedback=el('p','muted','Black and white logo previews show the A → B motion. Apply creates an editable transition precomp at the playhead.');feedback.id='transition-status';feedback.setAttribute('role','status');parent.appendChild(feedback);
+    var feedback=el('p','muted','Blue A → amber B. Choose a preview to inspect its motion, then Apply at the playhead.');feedback.id='transition-status';feedback.setAttribute('role','status');parent.appendChild(feedback);
     var tools=el('div','library-tools');parent.appendChild(tools);var search=el('input');search.type='search';search.placeholder='Search transitions…';search.setAttribute('aria-label','Search transitions');search.value=query;tools.appendChild(search);var categories=el('select');categories.title='Transition category';['All','Clean','Motion','Digital','Light','Organic'].forEach(function(v){categories.appendChild(el('option','',v));});categories.value=category;tools.appendChild(categories);
     var settings=el('section','surface transition-settings');settings.hidden=!picked;parent.appendChild(settings);var selected=data.find(state.id);settings.appendChild(el('h3','',selected[1]));note(settings,selected[3]);var controls=el('div','fields');settings.appendChild(controls);field(controls,'duration','Duration (seconds)');if(!/^(circle|split|dissolve)$/.test(state.id))field(controls,'strength','Strength (%)');if(state.id==='whip')field(controls,'direction','Direction',[['left','Left'],['right','Right'],['up','Up'],['down','Down']]);
-    var sample=el('canvas','transition-main');sample.dataset.transition=state.id;sample.setAttribute('aria-label',selected[1]+' A to B sketch');settings.appendChild(sample);var transport=el('div','transport');settings.appendChild(transport);button(transport,'Play transition',play);button(transport,'Pause transition',stop);var range=el('input');range.type='range';range.id='transition-progress';range.min=0;range.max=100;range.value=progress*100;range.setAttribute('aria-label','Transition preview time');range.addEventListener('input',function(){stop();swapped=false;progress=Number(range.value)/100;paint();});transport.appendChild(range);note(settings,'White logo on black → black logo on white. Motion and reveal geometry use the native preset; AE renders its final effect sampling and feathering.');
+    var sample=el('canvas','transition-main');sample.dataset.transition=state.id;sample.setAttribute('aria-label',selected[1]+' preview: blue A to amber B');settings.appendChild(sample);var legend=el('div','transition-legend');legend.appendChild(el('span','transition-scene-a','A · Before'));legend.appendChild(el('span','','→'));legend.appendChild(el('span','transition-scene-b','B · After'));settings.appendChild(legend);var transport=el('div','transport');settings.appendChild(transport);button(transport,'Play transition',play);button(transport,'Pause transition',stop);var range=el('input');range.type='range';range.id='transition-progress';range.min=0;range.max=100;range.value=progress*100;range.setAttribute('aria-label','Transition preview time');range.addEventListener('input',function(){stop();swapped=false;progress=Number(range.value)/100;paint();});transport.appendChild(range);var speed=el('select','transition-speed');speed.setAttribute('aria-label','Preview speed');speed.title='Preview speed only; applied duration stays unchanged';[[.5,'0.5× preview'],[1,'1× preview']].forEach(function(v){var option=el('option','',v[1]);option.value=v[0];speed.appendChild(option);});speed.value=previewSpeed;speed.addEventListener('change',function(){previewSpeed=Number(speed.value);play();});transport.appendChild(speed);note(settings,'Sample scenes · preview speed does not change the applied duration. Drag the slider to inspect any moment. Final blur and feathering are rendered by After Effects.');
     var advanced=el('details');settings.appendChild(advanced);advanced.appendChild(el('summary','','More options & clip timing'));var advancedFields=el('div','fields');advanced.appendChild(advancedFields);if(/^(paper|burn|split)$/.test(state.id))field(advancedFields,'direction',state.id==='split'?'Split axis':'Direction',state.id==='split'?[['left','Horizontal'],['up','Vertical']]:[['left','Left'],['right','Right'],['up','Up'],['down','Down']]);if(/^(flash|leak|burn|paper)$/.test(state.id))field(advancedFields,'color','Accent color');var sourceMode=field(advanced,'sourceMode','Transition source',[['composition','Whole composition'],['shots','Selected shot pair']]);var handles=field(advanced,'handles','Extra footage (shot-pair mode)',[['hold','Hold edge frames when needed'],['strict','Require extra footage']]);handles.disabled=state.sourceMode!=='shots';sourceMode.addEventListener('change',function(){handles.disabled=state.sourceMode!=='shots';});note(advanced,'CUT is placed exactly at the playhead. Drag CUT on the precomp layer to move the peak. Trim either layer edge to resize the transition. The generated footage and effects retime together. Edge holds are reported. Whole composition captures your complete scene and does not require a cut or selection. Selected shot pair is an optional isolated-footage mode requiring ordinary 2D clips. Transparency is flattened to the composition background during the transition. Audio stays on the original clips. Later source-layer edits require removing and reapplying the transition.');
     var row=el('div','actions');settings.appendChild(row);[['Check source','transitionInspect',false],['Remove selected transition','transitionRemove',false]].forEach(function(v){var b=button(row,v[0],function(){action(v[1]);},v[2]);b.dataset.transitionAction=v[1];b.disabled=busy;});note(settings,'After Apply: drag the native CUT marker to move the peak, and drag the precomp edges to change its length. Cmd+Z undoes the application.');
     var grid=el('div','preset-grid transition-grid');parent.appendChild(grid);grid.id='transition-gallery';
