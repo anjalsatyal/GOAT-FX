@@ -19,7 +19,7 @@ Changing the origin clears cue approvals. Changing the active composition or the
 - 1–300 cues per operation; at most 300 characters per cue, with short lines recommended. Cue times must be within the first 10 minutes of the origin and within the visible source/composition range.
 - Sequential cues cannot overlap. Times are rounded to the comp's frame grid, and each cue must last at least one frame after rounding.
 - Selected-footage origins support ordinary file-backed video/audio layers, including retimed layers, because this version does not decode or interpret the audio. For precomps, use a playhead origin. Timing you import must already describe the final playback.
-- No speech processing, external account, provider client, model loader, model download, background worker or network listener is shipped. Node integration is not enabled for this feature. It does not use a ChatGPT subscription or make API requests.
+- No speech processing, external account, provider client, model loader, model download, background worker or network listener is shipped. Captions does not use Node APIs; CEP Node integration is enabled for the separate YouTube Downloader workspace. It does not use a ChatGPT subscription or make API requests.
 - An external timing service/tool is needed for **automatic** script-to-speech alignment under the no-local-model constraint. No such provider, credentials or billing have been authorized. Manual/import functionality does not complete automatic alignment.
 
 ## Why local alignment was not assumed to solve this

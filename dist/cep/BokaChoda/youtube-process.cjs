@@ -1,0 +1,105 @@
+/* Node-only downloader. Untrusted URLs and titles never enter shell commands. */
+'use strict';
+var cp = require('child_process'), fs = require('fs'), path = require('path');
+var fsp = fs.promises;
+function validateUrl(value) {
+  var url;
+  try { url = new URL(String(value).trim()); } catch (e) { throw new Error('Enter a valid YouTube URL.'); }
+  if (!/^https?:$/.test(url.protocol) || !/^(www\.|m\.|music\.)?youtube\.com$|^youtu\.be$/.test(url.hostname) || url.username || url.password || url.port) throw new Error('Enter a youtube.com or youtu.be URL.');
+  return url.href;
+}
+function qualities(info, mode) {
+  var seen = {}, result = [];
+  (info.formats || []).forEach(function (f) {
+    var audio = mode === 'audio', n = Number(audio ? f.abr : f.height);
+    if (!n || !isFinite(n) || (audio ? f.acodec === 'none' || f.vcodec !== 'none' : !f.vcodec || f.vcodec === 'none')) return;
+    var label = audio ? Math.round(n) + ' kbps · ' + f.ext : n + 'p · ' + (f.fps || '?') + ' fps · ' + f.ext;
+    if (!seen[label]) { seen[label] = true; result.push({value:String(Math.round(n)),label:label,rank:n}); }
+  });
+  return result.sort(function (a,b) { return b.rank-a.rank; });
+}
+function formatArgs(mode, quality) {
+  var n = quality === 'best' ? null : Number(quality);
+  if (n !== null && (!isFinite(n) || n < 1 || Math.floor(n) !== n)) throw new Error('Invalid quality.');
+  if (mode === 'audio') return ['-f','ba/b','-x','--audio-format','mp3','--audio-quality',n ? n+'K' : '0'];
+  if (mode !== 'video' && mode !== 'merged') throw new Error('Invalid download mode.');
+  var format = mode === 'video' ? (n ? 'bv[height<='+n+']' : 'bv') : (n ? 'bv*[height<='+n+']+ba/b[height<='+n+']' : 'bv*+ba/b');
+  return ['-f',format,'--merge-output-format','mp4','--remux-video','mp4'];
+}
+function friendlyError(raw) {
+  if (/private|sign in|age.restrict|members.only|not available/i.test(raw)) return 'This video is private, restricted, or unavailable. Try a publicly accessible video.\n'+raw;
+  if (/network|resolve|timed out|connection|unable to download webpage/i.test(raw)) return 'Could not reach YouTube. Check your network and try again.\n'+raw;
+  return raw;
+}
+function create(root, notify) {
+  var child = null, canceled = false, bins = {}, stopping = null;
+  var env = Object.assign({}, process.env);
+  if (process.platform === 'darwin') env.PATH = (env.PATH || '') + ':/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin';
+  function run(executable, args, line, timeout) {
+    return new Promise(function (resolve,reject) {
+      var stdout = '', stderr = '', pending = '', errorPending = '', timer, settled = false;
+      var proc = cp.spawn(executable,args,{shell:false,windowsHide:true,detached:process.platform !== 'win32',env:env}); child = proc;
+      function finish(error) { if(settled)return;settled=true;clearTimeout(timer);child=null;if(error)reject(error);else resolve(stdout); }
+      proc.stdout.setEncoding('utf8'); proc.stderr.setEncoding('utf8');
+      proc.stdout.on('data',function (chunk) {
+        stdout += chunk; if (stdout.length > 32*1024*1024) { cancel(); return; }
+        pending += chunk; var lines = pending.split(/\r?\n/); pending=lines.pop(); lines.forEach(function (s) { if(line)line(s); });
+      });
+      proc.stderr.on('data',function (chunk) { stderr=(stderr+chunk).slice(-6000);errorPending+=chunk;var lines=errorPending.split(/\r?\n/);errorPending=lines.pop();lines.forEach(function(s){if(line)line(s);}); });
+      proc.on('error',function (e) { finish(new Error(e.code === 'ENOENT' ? 'Executable missing: '+executable : e.message)); });
+      proc.on('close',function (code) { if(pending&&line)line(pending);if(errorPending&&line)line(errorPending);finish(canceled ? new Error('Canceled.') : code !== 0 ? new Error(friendlyError(stderr || 'Process exited with code '+code)) : null); });
+      if(timeout)timer=setTimeout(function () { cancel(); },timeout);
+    });
+  }
+  function cancel() {
+    canceled=true;if(!child)return;
+    var proc=child;
+    if(process.platform === 'win32') { cp.spawn('taskkill.exe',['/PID',String(proc.pid),'/T','/F'],{shell:false,windowsHide:true}).on('error',function(){proc.kill();}); }
+    else {
+      try { process.kill(-proc.pid,'SIGTERM'); } catch(e) { proc.kill(); }
+      stopping=setTimeout(function(){try{process.kill(-proc.pid,'SIGKILL');}catch(e){}},1500);
+    }
+  }
+  async function detect() {
+    canceled=false;bins={};
+    for (var name of ['yt-dlp','ffmpeg']) {
+      var exe=name+(process.platform==='win32'?'.exe':'');
+      var candidates=[path.join(root,'bin',process.platform,process.arch,exe),path.join(root,'bin',exe)].concat((env.PATH || '').split(path.delimiter).filter(function(p){return path.isAbsolute(p);}).map(function(p){return path.join(p,exe);} ));
+      for(var candidate of candidates) {
+        try { await run(candidate,[name==='ffmpeg'?'-version':'--version'],null,10000);bins[name]=candidate;break; } catch(e) { if(canceled)throw e; }
+      }
+    }
+    if(!bins['yt-dlp']||!bins.ffmpeg)throw new Error('Missing '+(!bins['yt-dlp']?'yt-dlp ':'')+(!bins.ffmpeg?'ffmpeg':'')+'. macOS: brew install yt-dlp ffmpeg. Windows: install yt-dlp and FFmpeg, add their executable folders to PATH, then restart After Effects.');
+    return bins;
+  }
+  function base() { return ['--ignore-config','--no-playlist','--socket-timeout','20','--retries','3']; }
+  async function info(url) { canceled=false;return JSON.parse(await run(bins['yt-dlp'],base().concat(['-J','--',validateUrl(url)]),null,120000)); }
+  async function download(url,mode,quality,projectFolder) {
+    canceled=false;url=validateUrl(url);
+    var home=path.join(projectFolder,'BokaChoda');
+    await fsp.mkdir(path.join(home,'Video'),{recursive:true});await fsp.mkdir(path.join(home,'Audio'),{recursive:true});
+    var destination=path.join(home,mode==='audio'?'Audio':'Video'), staging=await fsp.mkdtemp(path.join(destination,'.download-')), finalPath='';
+    try {
+      if(canceled)throw new Error('Canceled.');
+      var args=base().concat(['--ffmpeg-location',bins.ffmpeg,'--no-overwrites','--restrict-filenames','--newline','--progress','--no-simulate','--progress-template','download:BOKA_PROGRESS:%(progress._percent_str)s','--print','after_move:BOKA_FILE:%(filepath)j','-P',staging,'-o','%(title).150B [%(id)s].%(ext)s'],formatArgs(mode,quality),['--',url]);
+      await run(bins['yt-dlp'],args,function (line) {
+        if(line.indexOf('BOKA_PROGRESS:')===0) { var n=parseFloat(line.slice(14));notify(isFinite(n)?n:0,'Downloading…'); }
+        if(line.indexOf('BOKA_FILE:')===0) { try { finalPath=JSON.parse(line.slice(10)); } catch(e) {} }
+        if(/\[Merger\]|\[ExtractAudio\]|\[VideoRemuxer\]/.test(line))notify(100,'Processing media…');
+      });
+      if(canceled)throw new Error('Canceled.');
+      if(!finalPath || path.dirname(path.resolve(finalPath))!==path.resolve(staging))throw new Error('Download finished without a valid output file.');
+      var stat=await fsp.stat(finalPath);if(!stat.isFile()||!stat.size)throw new Error('The downloaded file is empty.');
+      var parsed=path.parse(finalPath), target, suffix=0;
+      // Exclusive copy prevents overwrite even when another panel saves concurrently.
+      while(true) { target=path.join(destination,parsed.name+(suffix?' ('+suffix+')':'')+parsed.ext);try{await fsp.copyFile(finalPath,target,fs.constants.COPYFILE_EXCL);break;}catch(e){if(e.code!=='EEXIST')throw e;suffix++;} }
+      if(canceled)throw new Error('Canceled. File saved without importing: '+target);
+      return target;
+    } finally {
+      // Only our flat, uniquely allocated staging directory is removed.
+      var files=await fsp.readdir(staging);for(var file of files)await fsp.unlink(path.join(staging,file)).catch(function(){});await fsp.rmdir(staging).catch(function(){});
+    }
+  }
+  return {detect:detect,info:info,download:download,cancel:cancel,update:async function(){canceled=false;return run(bins['yt-dlp'],['--ignore-config','-U'],null,120000);}};
+}
+module.exports={create:create,validateUrl:validateUrl,qualities:qualities,formatArgs:formatArgs};

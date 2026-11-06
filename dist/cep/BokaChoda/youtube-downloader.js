@@ -1,0 +1,49 @@
+/* Keep the same section alive across workspace changes, including active downloads. */
+(function () {
+  'use strict';
+  var section, service, api, busy=false, cancelRequested=false, ready=false, metadata=null, fetchedUrl='', controls=[], progress, message, cancelButton, downloadButton, updateButton, url, mode, quality, preview, importCheck;
+  function el(tag,cls,text) { var n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n; }
+  function status(text,error) { message.textContent=text;message.className=error?'caption-error':'muted'; }
+  function lock(value) { busy=value;controls.forEach(function(n){n.disabled=value;});downloadButton.disabled=value||!ready||!metadata;updateButton.disabled=value||!ready;cancelButton.disabled=!value;section.setAttribute('aria-busy',String(value)); }
+  async function task(fn) { if(busy)return;cancelRequested=false;lock(true);try{await fn();}catch(e){status(e.message,true);}finally{lock(false);} }
+  async function call(command,args) { var r=await BokaBridge.call(command,args);if(!r.ok)throw new Error(r.error||(r.notices||[])[0]||'After Effects could not finish.');return r.value; }
+  function field(label,node) { var wrap=el('label','field');wrap.appendChild(el('span','',label));wrap.appendChild(node);section.appendChild(wrap);node.title=label;node.setAttribute('aria-label',label);controls.push(node);return node; }
+  function button(row,label,fn,primary) { var n=el('button',primary?'primary':'',label);n.type='button';n.title=label;n.addEventListener('click',fn);row.appendChild(n);controls.push(n);return n; }
+  function options() {
+    quality.textContent='';var best=el('option','',mode.value==='audio'?'Best':'Best available');best.value='best';quality.appendChild(best);
+    if(metadata)api.qualities(metadata,mode.value).forEach(function(q){var o=el('option','',q.label);o.value=q.value;quality.appendChild(o);});
+  }
+  function initialize() {
+    section=el('section','surface youtube-downloader');section.id='youtube-downloader';section.appendChild(el('h3','','YouTube Downloader'));
+    section.appendChild(el('p','muted','Save video or MP3 audio beside your project, then add it at the current playhead. Quality sets a maximum resolution; fps and container describe the available source formats.'));
+    url=field('YouTube URL',el('input'));url.type='url';url.placeholder='https://www.youtube.com/watch?v=…';
+    var row=el('div','actions');section.appendChild(row);
+    button(row,'Fetch Info',function(){task(async function(){if(!ready){await detect();}var value=api.validateUrl(url.value);metadata=null;lock(true);status('Fetching video information…');var info=await service.info(value);if(info._type==='playlist'||!info.formats||!info.formats.length)throw new Error('Use an individual YouTube video URL, not a playlist page.');metadata=info;fetchedUrl=value;preview.textContent='';preview.appendChild(el('strong','',info.title||'Untitled video'));preview.appendChild(el('p','muted','Duration: '+(info.duration_string||(info.duration?info.duration+' seconds':'unknown'))));if(info.thumbnail&&/^https:\/\/[a-z0-9.-]+\.ytimg\.com\//i.test(info.thumbnail)){var img=el('img','youtube-thumbnail');img.src=info.thumbnail;img.alt='Video thumbnail';preview.appendChild(img);}options();status('Choose a mode and quality.');});});
+    preview=el('div','youtube-info');section.appendChild(preview);
+    mode=field('Mode',el('select'));[['merged','Video + Audio'],['video','Video only'],['audio','Audio only']].forEach(function(v){var o=el('option','',v[1]);o.value=v[0];mode.appendChild(o);});mode.addEventListener('change',options);
+    quality=field('Quality',el('select'));options();
+    var check=el('label','check');importCheck=el('input');importCheck.type='checkbox';importCheck.checked=true;importCheck.title='Import to timeline after download';check.appendChild(importCheck);check.appendChild(el('span','','Import to timeline after download'));section.appendChild(check);controls.push(importCheck);
+    row=el('div','actions');section.appendChild(row);
+    downloadButton=button(row,'Download',function(){task(async function(){var value=api.validateUrl(url.value);if(value!==fetchedUrl)throw new Error('The URL changed. Click Fetch Info again.');var context=await call('youtubeContext');if(cancelRequested)throw new Error('Canceled.');progress.value=0;status('Starting download…');var file=await service.download(value,mode.value,quality.value,context.folder);progress.value=100;cancelButton.disabled=true;status('Saved: '+file);if(importCheck.checked){var r=await call('youtubeImport',{path:file,projectPath:context.projectPath});status(r.message+' Saved: '+file);}});},true);
+    cancelButton=button(row,'Cancel',function(){if(service){cancelRequested=true;service.cancel();status('Canceling…');cancelButton.disabled=true;}});controls.pop();
+    progress=el('progress','youtube-progress');progress.max=100;progress.value=0;progress.setAttribute('aria-label','Download progress');section.appendChild(progress);
+    message=el('p','muted','Checking yt-dlp and ffmpeg…');message.setAttribute('role','status');section.appendChild(message);
+    row=el('div','actions');section.appendChild(row);
+    updateButton=button(row,'Update yt-dlp',function(){task(async function(){status('Updating yt-dlp…');var output=await service.update();status(output.trim()||'yt-dlp update completed.');});});
+    button(row,'Check dependencies',function(){task(detect);});
+    url.addEventListener('input',function(){metadata=null;preview.textContent='';options();lock(false);});
+    task(detect);
+  }
+  async function detect() {
+    ready=false;
+    if(!service){
+      if(!window.cep_node || !window.cep_node.require)throw new Error('CEP Node integration is unavailable. Reinstall the panel and restart After Effects.');
+      var root=new CSInterface().getSystemPath(SystemPath.EXTENSION);
+      api=window.cep_node.require(root+'/youtube-process.cjs');
+      service=api.create(root,function(n,text){progress.value=n;status(text+' '+Math.round(n)+'%');});
+    }
+    status('Checking yt-dlp and ffmpeg…');await service.detect();ready=true;status('yt-dlp and ffmpeg are ready.');
+  }
+  window.addEventListener('beforeunload',function(){if(service)service.cancel();});
+  window.BokaYoutube={build:function(parent){if(!section)initialize();parent.appendChild(section);},isBusy:function(){return busy;},start:function(){if(!section)initialize();}};
+}());

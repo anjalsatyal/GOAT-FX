@@ -139,3 +139,7 @@ background belongs to the gallery only; the created text layer is transparent.
 To edit a Font Pairing, double-click the text layer, then select only the wording
 on the line you want to replace. Selecting all characters and assigning a font
 will intentionally apply that font to both lines.
+
+## YouTube Downloader
+
+The CEP panel includes a YouTube Downloader workspace. Requires yt-dlp and FFmpeg. See [setup, behavior and manual tests](docs/YOUTUBE_DOWNLOADER.md).

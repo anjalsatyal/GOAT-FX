@@ -6,7 +6,7 @@
   if (current && version) { version.textContent = 'v' + current.version; version.title = 'Loaded build ' + current.id; }
   function message(text, error) { var n=document.getElementById('status');if(n){n.textContent=text;n.className=error?'error':'success';} }
   reload.addEventListener('click',function () {
-    if (window.BokaBridge && BokaBridge.isBusy()) { message('Wait for the current action to finish, then click Reload.'); return; }
+    if ((window.BokaBridge && BokaBridge.isBusy()) || (window.BokaYoutube && BokaYoutube.isBusy())) { message('Wait for the current action to finish, then click Reload.'); return; }
     window.location.reload();
   });
   function check() {

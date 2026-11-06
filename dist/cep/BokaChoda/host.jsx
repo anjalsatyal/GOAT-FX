@@ -3498,6 +3498,38 @@ function bcPairCreate(id) {
     });
 }
 
+
+// Source: src/core/youtube.jsx
+// Project context is rechecked after the asynchronous download, before importing.
+function bcYoutubeContext() {
+    if (!app.project || !app.project.file) { throw new Error("Save your After Effects project before downloading."); }
+    return {projectPath: app.project.file.fsName, folder: app.project.file.parent.fsName};
+}
+function bcYoutubeImport(args) {
+    return runAction("Add YouTube Download", function () {
+        var context = bcYoutubeContext();
+        if (context.projectPath !== args.projectPath) { throw new Error("The active project changed. Your download is saved at: " + args.path + ". Import it into the intended project manually."); }
+        var file = new File(args.path);
+        if (!file.exists || !/\.(mp4|mp3)$/i.test(file.name)) { throw new Error("The downloaded MP4 or MP3 file could not be found."); }
+        var comp = app.project.activeItem instanceof CompItem ? app.project.activeItem : null;
+        var time = comp ? comp.time : 0, bin = null, i, item, layer;
+        for (i = 1; i <= app.project.numItems; i++) {
+            item = app.project.item(i);
+            if (item instanceof FolderItem && item.name === "BokaChoda" && item.parentFolder === app.project.rootFolder) { bin = item; break; }
+        }
+        item = app.project.importFile(new ImportOptions(file));
+        if (!bin) { bin = app.project.items.addFolder("BokaChoda"); }
+        item.parentFolder = bin;
+        if (comp) {
+            layer = comp.layers.add(item);
+            layer.startTime = time;
+            for (i = 1; i <= comp.numLayers; i++) { if (!comp.layer(i).locked) { comp.layer(i).selected = false; } }
+            layer.selected = true;
+        }
+        return {message: comp ? "Imported to " + comp.name + " at " + time + " seconds." : "Imported into the BokaChoda project bin. No active composition; no timeline layer added."};
+    });
+}
+
     function state() {
         var catalog = tasCatalog(), i;
         for (i = 0; i < catalog.length; i++) { catalog[i].directions = tasDirections(catalog[i].id); }
@@ -3510,6 +3542,8 @@ function bcPairCreate(id) {
     }
     function invoke(command, a) {
         var result, o, i;
+        if (command === "youtubeContext") { return bcYoutubeContext(); }
+        if (command === "youtubeImport") { return bcYoutubeImport(a); }
         if (command === "fontPairingContext") { return bcPairContext(); }
         if (command === "fontPairingCreate") { return bcPairCreate(a.id); }
         if (command === "transitionContext") { var transitionComp = tasActiveComp(); return {width: transitionComp ? transitionComp.width : 1920, height: transitionComp ? transitionComp.height : 1080, fps: transitionComp ? transitionComp.frameRate : 30}; }
@@ -3576,7 +3610,7 @@ function bcPairCreate(id) {
         throw new Error("Unknown panel command.");
     }
     $.global.BokaChodaCEP = {
-        version: "9bfcd74d38c97724",
+        version: "4d125efa526517f4",
         dispatch: function (encoded) {
             notices = [];
             try {

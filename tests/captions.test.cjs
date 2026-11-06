@@ -73,8 +73,7 @@ test('caption layers align to frames at 24, 30 and 60 fps, including sub-frame r
   assert.equal(e.call('createCaptions',{anchor,cues:[{start:.1,end:.1001,text:'Too short',reviewed:true}],style:'clean'}).ok,false);
  }
 });
-test('captions bundle enables no AI worker, network client or Node integration',()=>{
- assert(!fs.readFileSync('cep/CSXS/manifest.xml','utf8').includes('--enable-nodejs'));
- assert(!/child_process|WhisperModel|fetch\(|XMLHttpRequest/.test(fs.readFileSync('cep/captions.js','utf8')));
+test('captions uses no AI worker, network client or Node APIs',()=>{
+ assert(!/cep_node|child_process|WhisperModel|fetch\(|XMLHttpRequest/.test(fs.readFileSync('cep/captions.js','utf8')));
  assert(!fs.existsSync('dist/cep/BokaChoda/captions/worker.py'));
 });
