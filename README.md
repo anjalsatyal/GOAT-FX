@@ -146,6 +146,8 @@ The CEP panel includes a Video Downloader workspace for YouTube, Instagram Reels
 
 ### Font Pairings
 
-Presets → Font Pairings now includes eight editable, single-layer recipes. Editorial Classic uses Playfair Display Regular + Gilroy Light (Gilroy Regular is not required). The five additional recipes are Poster Precision (Bebas Neue + Inter), Modern Serif (DM Serif Display + Montserrat), Literary Contrast (Abril Fatface + Lora), Geometric Signal (Space Grotesk + Poppins), and Studio Display (Clash Display + Satoshi). Exact font weights appear on each card; missing fonts are reported instead of substituted. Fonts are referenced locally, not bundled.
+Presets → Font Pairings now includes fifteen editable, single-layer recipes. Editorial Classic uses Playfair Display Regular + Gilroy Light (Gilroy Regular is not required). The five additional recipes are Poster Precision (Bebas Neue + Inter), Modern Serif (DM Serif Display + Montserrat), Literary Contrast (Abril Fatface + Lora), Geometric Signal (Space Grotesk + Poppins), and Studio Display (Clash Display + Satoshi). Exact font weights appear on each card; missing fonts are reported instead of substituted. Fonts are referenced locally, not bundled.
 
 Test: double-click Editorial Classic and each new card with a composition active. Expect one selected text layer at the playhead, two correctly styled lines, and centered placement. Check a portrait comp too. Undo once to remove the created pairing.
+
+Seven expressive pairings expand the gallery: Bubble Trouble (Modak + Kalam), Disco Doodle (Matemasie + Space Grotesk), Sugar Rush (Lobster + Poppins), Comic Voltage (Kalam + Bangers), Storm Signal (Rubik Storm + Montserrat), Pixel Romance (Inter + Redaction 70 Italic), and Future Funk (Sarpanch Black + Satoshi). Each includes playful sample wording, its own colors, and two native character styles on one text layer.

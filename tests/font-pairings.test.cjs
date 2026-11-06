@@ -25,8 +25,8 @@ test('packaged CEP bridge creates one text layer through the allowlisted command
 test('paragraph break receives first font and selected existing layers are deselected',()=>{const e=environment(),c=e.project.activeItem,old=c.layers.addText('Existing');old.selected=true;assert(e.context.bcPairCreate('compressed'));const recipe=recipes.catalog[0],doc=c.layer(1).property('ADBE Text Properties').property('ADBE Text Document').value,n=recipe.lines[0].text.length;assert.equal(doc.characterRange(n,n+1).font,recipe.lines[0].font);assert.equal(doc.characterRange(n+1,n+2).font,recipe.lines[1].font);assert.equal(old.selected,false);assert.equal(c.layer(1).selected,true);});
 test('font substitution on second run rolls back the new layer',()=>{const e=environment(),c=e.project.activeItem,add=c.layers.addText;c.layers.addText=text=>{const layer=add(text),source=layer.property('ADBE Text Properties').property('ADBE Text Document'),set=source.setValue.bind(source);source.setValue=doc=>{set(doc);if(doc.characters)for(const character of doc.characters)if(character.font==='Poppins-Light')character.font='WrongFont';};return layer;};assert.equal(e.context.bcPairCreate('compressed'),null);assert.equal(c.numLayers,0);assert.match(e.alerts[0],/substituted/);assert.equal(e.begins,e.ends);});
 
-test('library contains eight distinct recipes with installed-face names and matching preview aliases',()=>{
- assert.equal(recipes.catalog.length,8);assert.equal(new Set(recipes.catalog.map(p=>p.id)).size,8);
+test('library contains fifteen distinct recipes with installed-face names and matching preview aliases',()=>{
+ assert.equal(recipes.catalog.length,15);assert.equal(new Set(recipes.catalog.map(p=>p.id)).size,15);
  const css=fs.readFileSync('cep/styles.css','utf8');
  for(const recipe of recipes.catalog){assert.equal(recipe.lines.length,2);for(const line of recipe.lines)assert(css.includes("font-family:'Pair-"+line.font+"';src:local('"+line.font+"')"),line.font);}
  assert.equal(recipes.find('editorial').lines[1].font,'Gilroy-Light');
