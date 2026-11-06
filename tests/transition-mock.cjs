@@ -10,7 +10,16 @@ function transitionEnvironment(){const e=organizerEnvironment();e.context.Marker
  function prepare(l){if(l._transitionPrepared)return l;l._transitionPrepared=true;l.groups.owner=l;l.id=next++;l.enabled=true;l.hasVideo=true;l.startTime=0;l.stretch=100;l.audioEnabled=true;l.blendingMode=1;l.canSetTimeRemapEnabled=true;if(!l.property('ADBE Marker'))l.groups.append(new Group('ADBE Marker',e));
   const markers=l.property('ADBE Marker');markers.keys=markers.keys||[];Object.defineProperty(markers,'numKeys',{get:()=>markers.keys.length});markers.setValueAtTime=(time,value)=>{const old=markers.keys.find(k=>Math.abs(k.time-time)<1e-8);if(old)old.value=value;else markers.keys.push({time,value});markers.keys.sort((a,b)=>a.time-b.time);};markers.keyTime=i=>markers.keys[i-1].time;markers.keyValue=i=>markers.keys[i-1].value;markers.removeKey=i=>markers.keys.splice(i-1,1);
   for(const n of ['ADBE Position','ADBE Anchor Point','ADBE Scale']){const p=l.property('ADBE Transform Group').property(n);p.value=p.value.slice(0,2);p.keys.forEach(k=>k.value=k.value.slice(0,2));}
-  Object.defineProperty(l,'numProperties',{get:()=>l.groups.numProperties});let remap=false;Object.defineProperty(l,'timeRemapEnabled',{get:()=>remap,set:value=>{remap=value;if(value&&!l.property('ADBE Time Remapping'))l.groups.append(new Prop('ADBE Time Remapping',0));}});
+  Object.defineProperty(l,'numProperties',{get:()=>l.groups.numProperties});let remap=false;
+  Object.defineProperty(l,'timeRemapEnabled',{get:()=>remap,set:value=>{
+   if(value&&!remap){
+    let p=l.property('ADBE Time Remapping');if(!p)p=l.groups.append(new Prop('ADBE Time Remapping',0));
+    p.canSetExpression=true;p.keys=[];p.setValueAtTime(l.startTime,0);p.setValueAtTime(l.startTime+l.source.duration,l.source.duration);
+    // AE hides Time Remap when its last key is removed before adding an expression.
+    p.removeKey=i=>{Prop.prototype.removeKey.call(p,i);if(!p.numKeys&&!p.expressionEnabled){remap=false;p.canSetExpression=false;}};
+   }
+   remap=value;
+  }});
   function move(target,after){if(e.failOrder){e.failOrder=false;throw Error('Injected reorder failure');}const list=l.containingComp._layers;list.splice(list.indexOf(l),1);list.splice(list.indexOf(target)+(after?1:0),0,l);}
   l.moveBefore=t=>move(t,false);l.moveAfter=t=>move(t,true);
   const copy=l.copyToComp.bind(l);l.copyToComp=c=>{if(e.failCopy)throw Error('Injected copy failure');copy(c);const result=prepare(c.layer(1));for(const key of ['source','startTime','stretch','enabled','audioEnabled','blendingMode','solo','guideLayer'])result[key]=l[key];};return l;

@@ -80,7 +80,8 @@ function bcTrEditablePeak(layer,x) {
     layer.timeRemapEnabled=true;
     layer.inPoint=x.start;layer.outPoint=x.end;
     var remap=layer.property('ADBE Time Remapping');
-    while(remap.numKeys){remap.removeKey(remap.numKeys);}
+    // Keep AE's initial keys so Time Remap stays enabled. The expression below
+    // supplies the source time directly and does not depend on their values.
     var marker=new MarkerValue('CUT');
     marker.duration=0;
     layer.property('ADBE Marker').setValueAtTime(x.cut,marker);

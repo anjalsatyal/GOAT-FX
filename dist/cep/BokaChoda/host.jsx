@@ -3317,7 +3317,8 @@ function bcTrEditablePeak(layer,x) {
     layer.timeRemapEnabled=true;
     layer.inPoint=x.start;layer.outPoint=x.end;
     var remap=layer.property('ADBE Time Remapping');
-    while(remap.numKeys){remap.removeKey(remap.numKeys);}
+    // Keep AE's initial keys so Time Remap stays enabled. The expression below
+    // supplies the source time directly and does not depend on their values.
     var marker=new MarkerValue('CUT');
     marker.duration=0;
     layer.property('ADBE Marker').setValueAtTime(x.cut,marker);
@@ -3659,7 +3660,7 @@ function bcYoutubeImport(args) {
         throw new Error("Unknown panel command.");
     }
     $.global.BokaChodaCEP = {
-        version: "feb6b335c2b0e93c",
+        version: "40cb5b696a4c25e9",
         dispatch: function (encoded) {
             notices = [];
             try {

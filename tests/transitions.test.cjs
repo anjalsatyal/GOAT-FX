@@ -38,6 +38,7 @@ test('peak marker is placed exactly at the playhead, including non-frame-aligned
   assert(e.call('transitionApply',{...defaults,id:'flash'}).ok);
   const root=c.layer(1),marker=root.property('ADBE Marker'),remap=root.property('ADBE Time Remapping');
   assert.equal(marker.keyValue(1).comment,'CUT');assert.equal(marker.keyTime(1),peak);assert.equal(root.timeRemapEnabled,true);
+  assert.equal(remap.numKeys,2,'Keep native Time Remap keys so AE does not disable the property');assert.equal(remap.canSetExpression,true);assert.equal(remap.expressionEnabled,true);
   assert(Math.abs(expr(remap,peak)-peak)<1e-9);
   const flash=root.source.layer('Flash color').property('ADBE Transform Group').property('ADBE Opacity');
   assert(Math.abs(expr(flash,expr(remap,peak))-(25+65*.35))<1e-7,'flash must be at its maximum exactly at the marker');
