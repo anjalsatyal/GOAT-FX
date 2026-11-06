@@ -58,6 +58,8 @@ Dockable panel with three tabs: Comps, Layers, Keyframes. Build the tabs and an 
 - Layers tab extras: Stagger selected layers by N frames, Parent selected layers to a new null.
 
 ## How to work
+Always run `npm run build && bash install-cep.sh` after making changes, so the updated CEP panel is installed. This is authorized; do not leave the command for the user to run.
+
 1. First create the whole folder structure and all config files.
 2. Then implement Step 2 and Step 3, run `npm run build` to confirm the build works (check that node is installed, and tell me if it isn't).
 3. STOP and give me a short test checklist: how to run `bash install.sh`, restart After Effects, open the panel from the Window menu, and what I should click and expect.

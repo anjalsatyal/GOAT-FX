@@ -34,7 +34,7 @@
     cancelButton=button(row,'Cancel',function(){if(service){cancelRequested=true;service.cancel();status('Canceling…');cancelButton.disabled=true;}});controls.pop();
     progress=el('progress','youtube-progress');progress.max=100;progress.value=0;progress.setAttribute('aria-label','Download progress');section.appendChild(progress);
     message=el('p','muted','Checking yt-dlp and ffmpeg…');message.setAttribute('role','status');section.appendChild(message);
-    row=el('div','actions');section.appendChild(row);
+    row=el('div','actions youtube-dependencies');section.appendChild(row);
     updateButton=button(row,'Update yt-dlp',function(){task(async function(){status('Updating yt-dlp…');var output=await service.update();status(output.trim()||'yt-dlp update completed.');});});
     button(row,'Check dependencies',function(){task(detect);});
     url.addEventListener('input',function(){metadata=null;preview.textContent='';options();lock(false);});
