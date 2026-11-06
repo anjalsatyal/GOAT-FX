@@ -3518,7 +3518,7 @@ function bcYoutubeFitLayer(layer, item, comp) {
     size.setValue(size.value.length === 3 ? [scale, scale, scale] : [scale, scale]);
 }
 function bcYoutubeImport(args) {
-    return runAction("Add YouTube Download", function () {
+    return runAction("Add Video Download", function () {
         var context = bcYoutubeContext();
         if (context.projectPath !== args.projectPath) { throw new Error("The active project changed. Your download is saved at: " + args.path + ". Import it into the intended project manually."); }
         var file = new File(args.path);
@@ -3623,7 +3623,7 @@ function bcYoutubeImport(args) {
         throw new Error("Unknown panel command.");
     }
     $.global.BokaChodaCEP = {
-        version: "b21b6223ac0c6a10",
+        version: "3df48ac9d0f99709",
         dispatch: function (encoded) {
             notices = [];
             try {

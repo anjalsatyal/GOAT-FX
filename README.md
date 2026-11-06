@@ -140,6 +140,6 @@ To edit a Font Pairing, double-click the text layer, then select only the wordin
 on the line you want to replace. Selecting all characters and assigning a font
 will intentionally apply that font to both lines.
 
-## YouTube Downloader
+## Video Downloader
 
-The CEP panel includes a YouTube Downloader workspace. Requires yt-dlp and FFmpeg. See [setup, behavior and manual tests](docs/YOUTUBE_DOWNLOADER.md).
+The CEP panel includes a Video Downloader workspace for YouTube, Instagram Reels, and TikTok. Requires yt-dlp and FFmpeg. See [setup, behavior and manual tests](docs/YOUTUBE_DOWNLOADER.md).

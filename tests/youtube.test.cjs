@@ -5,7 +5,7 @@ test('YouTube validation accepts supported hosts and rejects option injection an
  for(const url of ['--exec=bad','https://youtube.com.evil.test/a','file:///tmp/a','https://youtube.com@evil.test','https://evil.test','https://youtube.com:99/a'])assert.throws(()=>api.validateUrl(url));
 });
 test('format selectors preserve requested mode and expose all source qualities',()=>{
- assert.equal(api.formatArgs('merged','best')[1],'bv*+ba/b');assert.equal(api.formatArgs('merged','1080')[1],'bv*[height<=1080]+ba/b[height<=1080]');assert.equal(api.formatArgs('video','720')[1],'bv[height<=720]');assert(api.formatArgs('audio','best').includes('mp3'));assert.equal(api.formatArgs('audio','128').at(-1),'128K');assert.throws(()=>api.formatArgs('video','720;echo'));
+ assert.equal(api.formatArgs('merged','best')[1],'bv*+ba/b');assert.equal(api.formatArgs('merged','1080')[1],'bv*[height<=1080]+ba/b[height<=1080]');assert.equal(api.formatArgs('video','720')[1],'bv[height<=720]/b[height<=720]');assert(api.formatArgs('audio','best').includes('mp3'));assert.equal(api.formatArgs('audio','128').at(-1),'128K');assert.throws(()=>api.formatArgs('video','720;echo'));
  const formats=[144,720,1080,1440,2160].map(height=>({height,fps:60,ext:'webm',vcodec:'vp9',acodec:'none'}));formats.push({abr:128,vcodec:'none',acodec:'opus',ext:'webm'});
  assert.equal(api.qualities({formats},'video').length,5);assert.equal(api.qualities({formats},'audio')[0].value,'128');
 });
@@ -52,4 +52,13 @@ test('audio import skips visual fitting',()=>{
  const e=host();e.project.importFile=o=>e.footage(o.file.name,{hasVideo:false,width:0,height:0});
  assert(e.call('youtubeImport',{path:'/project/audio.mp3',projectPath:e.project.file.fsName}).ok);
  assert.equal(e.project.activeItem.layer(1).property('ADBE Transform Group').property('ADBE Scale').value[0],100);
+});
+
+test('Instagram Reels and TikTok video/share links are accepted without allowing arbitrary hosts or profiles',()=>{
+ for(const url of ['https://www.instagram.com/reel/ABC_123/?igsh=abc','https://instagram.com/reels/ABC-123/','https://www.instagram.com/share/reel/ABC123/','https://www.tiktok.com/@creator/video/1234567890','https://vm.tiktok.com/ZMabc/','https://vt.tiktok.com/ZSabc/','https://www.tiktok.com/t/ZT123/'])assert.equal(api.validateUrl(url),url);
+ for(const url of ['https://instagram.com.evil.test/reel/abc/','https://www.instagram.com/creator/','https://www.instagram.com/stories/user/123/','https://tiktok.com/@creator','https://tiktok.com.evil.test/@a/video/123','https://vm.tiktok.com/','https://www.tiktok.com@evil.test/@a/video/123','https://instagram.com/reel/abc/extra'])assert.throws(()=>api.validateUrl(url));
+});
+test('combined social-video formats expose audio bitrate and support video-only fallback',()=>{
+ assert.equal(api.qualities({formats:[{height:1920,abr:128,ext:'mp4',vcodec:'h264',acodec:'aac'}]},'audio')[0].value,'128');
+ assert.equal(api.formatArgs('video','best')[1],'bv/b');assert(api.compatibleVideoArgs('in.mp4','out.mp4','video').includes('-an'));
 });

@@ -3,16 +3,21 @@
 var cp = require('child_process'), fs = require('fs'), path = require('path');
 var fsp = fs.promises;
 function validateUrl(value) {
-  var url;
-  try { url = new URL(String(value).trim()); } catch (e) { throw new Error('Enter a valid YouTube URL.'); }
-  if (!/^https?:$/.test(url.protocol) || !/^(www\.|m\.|music\.)?youtube\.com$|^youtu\.be$/.test(url.hostname) || url.username || url.password || url.port) throw new Error('Enter a youtube.com or youtu.be URL.');
+  var url, message = 'Enter a YouTube video, Instagram Reel, or TikTok video URL.';
+  try { url = new URL(String(value).trim()); } catch (e) { throw new Error(message); }
+  var host = url.hostname, route = url.pathname;
+  var youtube = /^(www\.|m\.|music\.)?youtube\.com$|^youtu\.be$/.test(host);
+  var instagram = /^(www\.|m\.)?instagram\.com$/.test(host) && /^\/(?:reels?\/|share\/reel\/)[A-Za-z0-9_-]+\/?$/.test(route);
+  var tiktok = /^(www\.|m\.)?tiktok\.com$/.test(host) && /^\/(?:@[^/]+\/video\/\d+|t\/[A-Za-z0-9_-]+)\/?$/.test(route);
+  var shortTiktok = /^(vm|vt)\.tiktok\.com$/.test(host) && /^\/[A-Za-z0-9_-]+\/?$/.test(route);
+  if (!/^https?:$/.test(url.protocol) || !(youtube || instagram || tiktok || shortTiktok) || url.username || url.password || url.port) throw new Error(message);
   return url.href;
 }
 function qualities(info, mode) {
   var seen = {}, result = [];
   (info.formats || []).forEach(function (f) {
     var audio = mode === 'audio', n = Number(audio ? f.abr : f.height);
-    if (!n || !isFinite(n) || (audio ? f.acodec === 'none' || f.vcodec !== 'none' : !f.vcodec || f.vcodec === 'none')) return;
+    if (!n || !isFinite(n) || (audio ? !f.acodec || f.acodec === 'none' : !f.vcodec || f.vcodec === 'none')) return;
     var label = audio ? Math.round(n) + ' kbps · ' + f.ext : n + 'p · ' + (f.fps || '?') + ' fps · ' + f.ext;
     if (!seen[label]) { seen[label] = true; result.push({value:String(Math.round(n)),label:label,rank:n}); }
   });
@@ -23,7 +28,7 @@ function formatArgs(mode, quality) {
   if (n !== null && (!isFinite(n) || n < 1 || Math.floor(n) !== n)) throw new Error('Invalid quality.');
   if (mode === 'audio') return ['-f','ba/b','-x','--audio-format','mp3','--audio-quality',n ? n+'K' : '0'];
   if (mode !== 'video' && mode !== 'merged') throw new Error('Invalid download mode.');
-  var format = mode === 'video' ? (n ? 'bv[height<='+n+']' : 'bv') : (n ? 'bv*[height<='+n+']+ba/b[height<='+n+']' : 'bv*+ba/b');
+  var format = mode === 'video' ? (n ? 'bv[height<='+n+']/b[height<='+n+']' : 'bv/b') : (n ? 'bv*[height<='+n+']+ba/b[height<='+n+']' : 'bv*+ba/b');
   return ['-f',format,'--merge-output-format','mp4','--remux-video','mp4'];
 }
 // Remuxing alone can leave AV1/VP9 or unsupported audio inside an MP4.
@@ -36,8 +41,8 @@ function compatibleVideoArgs(input, output, mode) {
     '-progress','pipe:1','-nostats',output]);
 }
 function friendlyError(raw) {
-  if (/private|sign in|age.restrict|members.only|not available/i.test(raw)) return 'This video is private, restricted, or unavailable. Try a publicly accessible video.\n'+raw;
-  if (/network|resolve|timed out|connection|unable to download webpage/i.test(raw)) return 'Could not reach YouTube. Check your network and try again.\n'+raw;
+  if (/private|sign in|log.?in|cookies|age.restrict|members.only|not available/i.test(raw)) return 'This video is private, requires login, or is unavailable. Try a public video; account login is not supported.\n'+raw;
+  if (/network|resolve|timed out|connection|unable to download webpage/i.test(raw)) return 'Could not reach the video service. Check your network and try again.\n'+raw;
   return raw;
 }
 function create(root, notify) {

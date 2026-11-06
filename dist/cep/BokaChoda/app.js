@@ -294,7 +294,7 @@
   }
   function renderWorkspace() {
     if (!data) { return; } document.body.dataset.workspace = workspace; BokaTransitions.pause(); var parent = $('workspace'), live = $('live'); if (live) { parent.parentNode.insertBefore(live, parent); } parent.textContent = '';
-    ({'Quick Actions':buildQuick, Comps:buildComps, Animate:buildAnimate, Presets:buildPresets, Captions:BokaCaptions.build, Documentary:BokaDocumentary.build, 'YouTube Downloader':BokaYoutube.build})[workspace](parent);
+    ({'Quick Actions':buildQuick, Comps:buildComps, Animate:buildAnimate, Presets:buildPresets, Captions:BokaCaptions.build, Documentary:BokaDocumentary.build, 'Video Downloader':BokaYoutube.build})[workspace](parent);
     if (workspace === 'Presets' && presetSection === 'text') { parent.querySelector('.gallery-preview').appendChild(live); } else if (workspace === 'Animate') { parent.parentNode.appendChild(live); } else { parent.parentNode.insertBefore(live, parent); }
     $('live').hidden = workspace !== 'Animate' && (workspace !== 'Presets' || presetSection !== 'text'); updateCapabilities(); BokaPreview.refresh();
   }
@@ -321,8 +321,8 @@
       // Start each panel session with the chosen composition defaults.
       config.duration = data.keyframeDuration;
       $('connection').textContent = data.status;
-      var navIcons = {'Quick Actions':'spark',Comps:'comps',Animate:'animate',Presets:'presets',Documentary:'documentary',Captions:'captions','YouTube Downloader':'comps'};
-      ['Quick Actions','Comps','Animate','Presets','Documentary','Captions','YouTube Downloader'].forEach(function (name) { var b = button($('navigation'), '', function () { navigate(name); }); b.setAttribute('aria-label',name); b.appendChild(icon(navIcons[name])); b.appendChild(el('span','',name)); });
+      var navIcons = {'Quick Actions':'spark',Comps:'comps',Animate:'animate',Presets:'presets',Documentary:'documentary',Captions:'captions','Video Downloader':'comps'};
+      ['Quick Actions','Comps','Animate','Presets','Documentary','Captions','Video Downloader'].forEach(function (name) { var b = button($('navigation'), '', function () { navigate(name); }); b.setAttribute('aria-label',name); b.appendChild(icon(navIcons[name])); b.appendChild(el('span','',name)); });
       BokaPreview.bind(function () { return {options:previewOptions(),fps:data.fps,main:$('live-canvas'),sample:$('sample').value,timeline:$('progress'),scrub:scrub,progress:pausedProgress,cardOptions:cardOptions}; });
       BokaYoutube.start();
       navigate('Quick Actions'); feedback('Ready');

@@ -13,12 +13,18 @@
     quality.textContent='';var best=el('option','',mode.value==='audio'?'Best':'Best available');best.value='best';quality.appendChild(best);
     if(metadata)api.qualities(metadata,mode.value).forEach(function(q){var o=el('option','',q.label);o.value=q.value;quality.appendChild(o);});
   }
+  function thumbnailAllowed(value) {
+    try {
+      var image = new URL(value);
+      return image.protocol === 'https:' && /(^|\.)(ytimg\.com|cdninstagram\.com|fbcdn\.net|tiktokcdn\.com|tiktokcdn-us\.com|tiktokcdn-eu\.com|tiktokcdn-eu\.net|ibytedtos\.com|byteoversea\.com|muscdn\.com)$/.test(image.hostname);
+    } catch (e) { return false; }
+  }
   function initialize() {
-    section=el('section','surface youtube-downloader');section.id='youtube-downloader';section.appendChild(el('h3','','YouTube Downloader'));
-    section.appendChild(el('p','muted','Save compatible H.264 video or MP3 audio beside your project, then add it at the playhead. Video is centered and scaled to fit your comp without cropping. Quality sets a maximum resolution; fps and container describe the available source formats.'));
-    url=field('YouTube URL',el('input'));url.type='url';url.placeholder='https://www.youtube.com/watch?v=…';
+    section=el('section','surface youtube-downloader');section.id='youtube-downloader';section.appendChild(el('h3','','Video Downloader'));
+    section.appendChild(el('p','muted','Download YouTube videos, Instagram Reels, and TikTok videos. Save compatible H.264 video or MP3 audio beside your project, then add it at the playhead. Video is centered and scaled to fit your comp without cropping. Quality sets a maximum resolution; fps and container describe the available source formats.'));
+    url=field('Video URL',el('input'));url.type='url';url.placeholder='YouTube, Instagram Reel, or TikTok link';
     var row=el('div','actions');section.appendChild(row);
-    button(row,'Fetch Info',function(){task(async function(){if(!ready){await detect();}var value=api.validateUrl(url.value);metadata=null;lock(true);status('Fetching video information…');var info=await service.info(value);if(info._type==='playlist'||!info.formats||!info.formats.length)throw new Error('Use an individual YouTube video URL, not a playlist page.');metadata=info;fetchedUrl=value;preview.textContent='';preview.appendChild(el('strong','',info.title||'Untitled video'));preview.appendChild(el('p','muted','Duration: '+(info.duration_string||(info.duration?info.duration+' seconds':'unknown'))));if(info.thumbnail&&/^https:\/\/[a-z0-9.-]+\.ytimg\.com\//i.test(info.thumbnail)){var img=el('img','youtube-thumbnail');img.src=info.thumbnail;img.alt='Video thumbnail';preview.appendChild(img);}options();status('Choose a mode and quality.');});});
+    button(row,'Fetch Info',function(){task(async function(){if(!ready){await detect();}var value=api.validateUrl(url.value);metadata=null;lock(true);status('Fetching video information…');var info=await service.info(value);if(info.entries||info._type==='playlist'||info._type==='multi_video'||!info.formats||!info.formats.length)throw new Error('Use a single video or Reel link, not a playlist, profile, or multi-item post.');metadata=info;fetchedUrl=value;preview.textContent='';preview.appendChild(el('strong','',info.title||'Untitled video'));preview.appendChild(el('p','muted','Duration: '+(info.duration_string||(info.duration?info.duration+' seconds':'unknown'))));if(info.thumbnail&&thumbnailAllowed(info.thumbnail)){var img=el('img','youtube-thumbnail');img.src=info.thumbnail;img.alt='Video thumbnail';preview.appendChild(img);}options();status('Choose a mode and quality.');});});
     preview=el('div','youtube-info');section.appendChild(preview);
     mode=field('Mode',el('select'));[['merged','Video + Audio'],['video','Video only'],['audio','Audio only']].forEach(function(v){var o=el('option','',v[1]);o.value=v[0];mode.appendChild(o);});mode.addEventListener('change',options);
     quality=field('Quality',el('select'));options();
