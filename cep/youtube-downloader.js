@@ -15,7 +15,7 @@
   }
   function initialize() {
     section=el('section','surface youtube-downloader');section.id='youtube-downloader';section.appendChild(el('h3','','YouTube Downloader'));
-    section.appendChild(el('p','muted','Save video or MP3 audio beside your project, then add it at the current playhead. Quality sets a maximum resolution; fps and container describe the available source formats.'));
+    section.appendChild(el('p','muted','Save compatible H.264 video or MP3 audio beside your project, then add it at the playhead. Video is centered and scaled to fit your comp without cropping. Quality sets a maximum resolution; fps and container describe the available source formats.'));
     url=field('YouTube URL',el('input'));url.type='url';url.placeholder='https://www.youtube.com/watch?v=…';
     var row=el('div','actions');section.appendChild(row);
     button(row,'Fetch Info',function(){task(async function(){if(!ready){await detect();}var value=api.validateUrl(url.value);metadata=null;lock(true);status('Fetching video information…');var info=await service.info(value);if(info._type==='playlist'||!info.formats||!info.formats.length)throw new Error('Use an individual YouTube video URL, not a playlist page.');metadata=info;fetchedUrl=value;preview.textContent='';preview.appendChild(el('strong','',info.title||'Untitled video'));preview.appendChild(el('p','muted','Duration: '+(info.duration_string||(info.duration?info.duration+' seconds':'unknown'))));if(info.thumbnail&&/^https:\/\/[a-z0-9.-]+\.ytimg\.com\//i.test(info.thumbnail)){var img=el('img','youtube-thumbnail');img.src=info.thumbnail;img.alt='Video thumbnail';preview.appendChild(img);}options();status('Choose a mode and quality.');});});

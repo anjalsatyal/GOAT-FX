@@ -24,6 +24,7 @@ test('real spawned fixture verifies args, split progress, suffix collision and c
  const script=`#!${executable}
 const fs=require('fs'),path=require('path'),a=process.argv.slice(2);
 if(a.includes('--version')||a.includes('-version')){console.log('test');process.exit(0);}
+if(a.includes('-c:v')){if(a[a.indexOf('-c:v')+1]!=='libx264'||!a.includes('yuv420p'))process.exit(3);fs.copyFileSync(a[a.indexOf('-i')+1],a.at(-1));console.log('out_time=00:00:01.00');process.exit(0);}
 if(a.includes('-J')){console.log(JSON.stringify({title:'Fixture',formats:[]}));process.exit(0);}
 if(a.at(-1).includes('cancel')){setInterval(()=>{},1000);return;}
 if(!a.includes('--no-playlist')||!a.includes('--no-overwrites'))process.exit(2);
@@ -33,4 +34,22 @@ process.stderr.write('BOKA_PRO');setTimeout(()=>{console.error('GRESS: 42.0%');c
  for(const name of ['yt-dlp','ffmpeg'])fs.writeFileSync(path.join(root,'bin',name),script,{mode:0o755});
  const progress=[],service=api.create(root,n=>progress.push(n));
  try{await service.detect();assert.equal((await service.info('https://youtu.be/id')).title,'Fixture');const first=await service.download('https://youtu.be/id','merged','1080',root);const second=await service.download('https://youtu.be/id','video','720',root);assert.notEqual(first,second);assert.match(second,/\(1\)/);assert.equal(fs.readFileSync(first,'utf8'),'media');assert(progress.includes(42));const pending=service.download('https://youtu.be/cancel','merged','best',root);setTimeout(()=>service.cancel(),150);await assert.rejects(pending,/Canceled/);}finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('fit respects landscape, portrait, square, 4K and non-square pixels without changing comp timing',()=>{
+ for(const [width,height,par] of [[1920,1080,1],[1080,1920,1],[1080,1080,1],[3840,2160,1],[720,576,1.4587]]) {
+  const e=host(),comp=e.project.activeItem;comp.width=width;comp.height=height;comp.pixelAspect=par;comp.time=3.75;
+  const duration=comp.duration,workStart=comp.workAreaStart,workDuration=comp.workAreaDuration;
+  e.project.importFile=o=>e.footage(o.file.name,{width:2560,height:1440,pixelAspect:1,hasVideo:true});
+  const r=e.call('youtubeImport',{path:'/project/video.mp4',projectPath:e.project.file.fsName});assert(r.ok,JSON.stringify(r));
+  const layer=comp.layer(1),transform=layer.property('ADBE Transform Group'),scale=transform.property('ADBE Scale').value;
+  assert.equal(scale[0],100*Math.min(width*par/2560,height/1440));assert.equal(scale[0],scale[1]);
+  assert.deepEqual(Array.from(transform.property('ADBE Position').value).slice(0,2),[width/2,height/2]);
+  assert.equal(layer.startTime,3.75);assert.equal(comp.duration,duration);assert.equal(comp.workAreaStart,workStart);assert.equal(comp.workAreaDuration,workDuration);
+ }
+});
+test('audio import skips visual fitting',()=>{
+ const e=host();e.project.importFile=o=>e.footage(o.file.name,{hasVideo:false,width:0,height:0});
+ assert(e.call('youtubeImport',{path:'/project/audio.mp3',projectPath:e.project.file.fsName}).ok);
+ assert.equal(e.project.activeItem.layer(1).property('ADBE Transform Group').property('ADBE Scale').value[0],100);
 });

@@ -3505,6 +3505,18 @@ function bcYoutubeContext() {
     if (!app.project || !app.project.file) { throw new Error("Save your After Effects project before downloading."); }
     return {projectPath: app.project.file.fsName, folder: app.project.file.parent.fsName};
 }
+function bcYoutubeFitLayer(layer, item, comp) {
+    if (!item.hasVideo || !(item.width > 0) || !(item.height > 0)) { return; }
+    var sourceAspect = item.pixelAspect > 0 ? item.pixelAspect : 1;
+    var compAspect = comp.pixelAspect > 0 ? comp.pixelAspect : 1;
+    var scale = 100 * Math.min(comp.width * compAspect / (item.width * sourceAspect), comp.height / item.height);
+    var transform = layer.property("ADBE Transform Group");
+    var anchor = transform.property("ADBE Anchor Point"), position = transform.property("ADBE Position");
+    var size = transform.property("ADBE Scale");
+    anchor.setValue(anchor.value.length === 3 ? [item.width / 2, item.height / 2, 0] : [item.width / 2, item.height / 2]);
+    position.setValue(position.value.length === 3 ? [comp.width / 2, comp.height / 2, 0] : [comp.width / 2, comp.height / 2]);
+    size.setValue(size.value.length === 3 ? [scale, scale, scale] : [scale, scale]);
+}
 function bcYoutubeImport(args) {
     return runAction("Add YouTube Download", function () {
         var context = bcYoutubeContext();
@@ -3523,6 +3535,7 @@ function bcYoutubeImport(args) {
         if (comp) {
             layer = comp.layers.add(item);
             layer.startTime = time;
+            bcYoutubeFitLayer(layer, item, comp);
             for (i = 1; i <= comp.numLayers; i++) { if (!comp.layer(i).locked) { comp.layer(i).selected = false; } }
             layer.selected = true;
         }
@@ -3610,7 +3623,7 @@ function bcYoutubeImport(args) {
         throw new Error("Unknown panel command.");
     }
     $.global.BokaChodaCEP = {
-        version: "4d125efa526517f4",
+        version: "b21b6223ac0c6a10",
         dispatch: function (encoded) {
             notices = [];
             try {

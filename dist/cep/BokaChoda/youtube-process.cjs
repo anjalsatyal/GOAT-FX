@@ -26,6 +26,15 @@ function formatArgs(mode, quality) {
   var format = mode === 'video' ? (n ? 'bv[height<='+n+']' : 'bv') : (n ? 'bv*[height<='+n+']+ba/b[height<='+n+']' : 'bv*+ba/b');
   return ['-f',format,'--merge-output-format','mp4','--remux-video','mp4'];
 }
+// Remuxing alone can leave AV1/VP9 or unsupported audio inside an MP4.
+function compatibleVideoArgs(input, output, mode) {
+  var args = ['-hide_banner','-nostdin','-n','-i',input,'-map','0:v:0'];
+  if (mode === 'video') args.push('-an');
+  else args.push('-map','0:a:0?','-c:a','aac','-b:a','192k');
+  return args.concat(['-c:v','libx264','-preset','fast','-crf','18','-pix_fmt','yuv420p',
+    '-vf','pad=ceil(iw/2)*2:ceil(ih/2)*2','-tag:v','avc1','-movflags','+faststart',
+    '-progress','pipe:1','-nostats',output]);
+}
 function friendlyError(raw) {
   if (/private|sign in|age.restrict|members.only|not available/i.test(raw)) return 'This video is private, restricted, or unavailable. Try a publicly accessible video.\n'+raw;
   if (/network|resolve|timed out|connection|unable to download webpage/i.test(raw)) return 'Could not reach YouTube. Check your network and try again.\n'+raw;
@@ -91,6 +100,17 @@ function create(root, notify) {
       if(!finalPath || path.dirname(path.resolve(finalPath))!==path.resolve(staging))throw new Error('Download finished without a valid output file.');
       var stat=await fsp.stat(finalPath);if(!stat.isFile()||!stat.size)throw new Error('The downloaded file is empty.');
       var parsed=path.parse(finalPath), target, suffix=0;
+      if(mode !== 'audio') {
+        var compatible=path.join(staging,'ae-compatible.mp4');
+        notify(100,'Converting video for After Effects…');
+        await run(bins.ffmpeg,compatibleVideoArgs(finalPath,compatible,mode),function(line) {
+          if(line.indexOf('out_time=')===0)notify(100,'Converting for After Effects · '+line.slice(9));
+        });
+        if(canceled)throw new Error('Canceled.');
+        var converted=await fsp.stat(compatible);
+        if(!converted.isFile()||!converted.size)throw new Error('Video conversion produced an empty file.');
+        finalPath=compatible;parsed.ext='.mp4';
+      }
       // Exclusive copy prevents overwrite even when another panel saves concurrently.
       while(true) { target=path.join(destination,parsed.name+(suffix?' ('+suffix+')':'')+parsed.ext);try{await fsp.copyFile(finalPath,target,fs.constants.COPYFILE_EXCL);break;}catch(e){if(e.code!=='EEXIST')throw e;suffix++;} }
       if(canceled)throw new Error('Canceled. File saved without importing: '+target);
@@ -102,4 +122,4 @@ function create(root, notify) {
   }
   return {detect:detect,info:info,download:download,cancel:cancel,update:async function(){canceled=false;return run(bins['yt-dlp'],['--ignore-config','-U'],null,120000);}};
 }
-module.exports={create:create,validateUrl:validateUrl,qualities:qualities,formatArgs:formatArgs};
+module.exports={create:create,validateUrl:validateUrl,qualities:qualities,formatArgs:formatArgs,compatibleVideoArgs:compatibleVideoArgs};
