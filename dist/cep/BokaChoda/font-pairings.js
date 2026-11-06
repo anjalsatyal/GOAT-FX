@@ -6,7 +6,6 @@
   function status(text,error){var node=document.getElementById('status');node.textContent=text;node.classList.toggle('error',!!error);}
   function build(parent){
     parent.textContent='';parent.appendChild(el('h2','','Font Pairings'));
-    parent.appendChild(el('p','muted','Double-click a card to create both font styles on one editable text layer.'));
     var grid=el('div','font-pairing-grid');parent.appendChild(grid);
     data.catalog.forEach(function(recipe){
       var card=el('article','font-pairing-card');card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label','Create '+recipe.name);card.title='Double-click to create; Enter also creates this pairing.';card.dataset.pairing=recipe.id;
@@ -28,7 +27,7 @@
       }).catch(function(){unavailable('Exact preview needs '+recipe.lines.map(function(l){return l.label;}).join(' + '));});
       async function create(){if(busy)return;busy=true;card.classList.add('creating');try{var r=await BokaBridge.call('fontPairingCreate',{id:recipe.id});if(!r.ok||!r.value)throw new Error(r.error||(r.notices||[]).join('\n')||'Could not create font pairing.');status(r.value.message);}catch(e){status(e.message,true);}finally{busy=false;card.classList.remove('creating');}}
       card.addEventListener('dblclick',create);card.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();create();}});
-      BokaBridge.call('fontPairingContext').then(function(r){if(!r.ok)throw new Error(r.error);var state=r.value.filter(function(v){return v.id===recipe.id;})[0];note.textContent=state&&state.missing.length?'Missing: '+state.missing.join(', '):'Double-click to create';note.classList.toggle('missing',!!(state&&state.missing.length));}).catch(function(){note.textContent='Open in After Effects to create';});
+      BokaBridge.call('fontPairingContext').then(function(r){if(!r.ok)throw new Error(r.error);var state=r.value.filter(function(v){return v.id===recipe.id;})[0];note.textContent=state&&state.missing.length?'Missing: '+state.missing.join(', '):'';note.classList.toggle('missing',!!(state&&state.missing.length));}).catch(function(){note.textContent='Open in After Effects to create';});
     });
   }
   window.BokaFontPairings={build:build};
