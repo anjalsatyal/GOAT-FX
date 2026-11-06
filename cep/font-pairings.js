@@ -17,7 +17,7 @@
       unavailable('Loading font preview…');
       Promise.all(recipe.lines.map(function(l){return document.fonts.load('100px "Pair-'+l.font+'"').catch(function(){return [];});})).then(function(faces){
         var ctx=canvas.getContext('2d');ctx.fillStyle='#e9e8e4';ctx.fillRect(0,0,1920,1080);ctx.textAlign='left';
-        var baselines=recipe.id==='headliner'?[280,680]:recipe.id==='editorial'?[580,695]:[550,640];
+        var baselines=recipe.baselines || (recipe.id==='headliner'?[280,680]:recipe.id==='editorial'?[580,695]:[550,640]);
         recipe.lines.forEach(function(line,index){
           if(!faces[index].length){ctx.font='36px sans-serif';ctx.fillStyle='#55645d';ctx.textAlign='center';ctx.fillText(line.label+' · exact font required',960,baselines[index]);ctx.textAlign='left';return;}
           ctx.font=line.size+'px "Pair-'+line.font+'"';ctx.fillStyle='rgb('+line.color.map(function(n){return Math.round(n*255);}).join(',')+')';

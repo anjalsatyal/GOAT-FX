@@ -139,7 +139,17 @@ footer{background:#051f20e6;border-color:#8eb69b1c;color:var(--sage)}.footer-lab
 @font-face{font-family:'Pair-SFProDisplay-Black';src:local('SFProDisplay-Black')}
 @font-face{font-family:'Pair-HeadlinerNo.45';src:local('HeadlinerNo.45')}
 @font-face{font-family:'Pair-PlayfairDisplayRoman-Regular';src:local('PlayfairDisplayRoman-Regular')}
-@font-face{font-family:'Pair-Gilroy-Regular';src:local('Gilroy-Regular')}
+@font-face{font-family:'Pair-Gilroy-Light';src:local('Gilroy-Light')}
+@font-face{font-family:'Pair-BebasNeue-Regular';src:local('BebasNeue-Regular')}
+@font-face{font-family:'Pair-Inter-Regular';src:local('Inter-Regular')}
+@font-face{font-family:'Pair-DMSerifDisplay-Regular';src:local('DMSerifDisplay-Regular')}
+@font-face{font-family:'Pair-Montserrat-Medium';src:local('Montserrat-Medium')}
+@font-face{font-family:'Pair-AbrilFatface-Regular';src:local('AbrilFatface-Regular')}
+@font-face{font-family:'Pair-Lora-Regular';src:local('Lora-Regular')}
+@font-face{font-family:'Pair-SpaceGrotesk-Bold';src:local('SpaceGrotesk-Bold')}
+@font-face{font-family:'Pair-Poppins-Regular';src:local('Poppins-Regular')}
+@font-face{font-family:'Pair-ClashDisplay-Semibold';src:local('ClashDisplay-Semibold')}
+@font-face{font-family:'Pair-Satoshi-Regular';src:local('Satoshi-Regular')}
 .font-pairing-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px;margin-top:24px}
 .font-pairing-card{border:1px solid var(--border,#33534a);border-radius:28px;overflow:hidden;cursor:pointer;background:rgba(255,255,255,.025);transition:border-color .2s,transform .2s;min-width:0}
 .font-pairing-card:hover,.font-pairing-card:focus-visible{border-color:#b5d5c0;transform:translateY(-2px);outline:2px solid transparent}

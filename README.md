@@ -143,3 +143,9 @@ will intentionally apply that font to both lines.
 ## Video Downloader
 
 The CEP panel includes a Video Downloader workspace for YouTube, Instagram Reels, and TikTok. Requires yt-dlp and FFmpeg. See [setup, behavior and manual tests](docs/YOUTUBE_DOWNLOADER.md).
+
+### Font Pairings
+
+Presets → Font Pairings now includes eight editable, single-layer recipes. Editorial Classic uses Playfair Display Regular + Gilroy Light (Gilroy Regular is not required). The five additional recipes are Poster Precision (Bebas Neue + Inter), Modern Serif (DM Serif Display + Montserrat), Literary Contrast (Abril Fatface + Lora), Geometric Signal (Space Grotesk + Poppins), and Studio Display (Clash Display + Satoshi). Exact font weights appear on each card; missing fonts are reported instead of substituted. Fonts are referenced locally, not bundled.
+
+Test: double-click Editorial Classic and each new card with a composition active. Expect one selected text layer at the playhead, two correctly styled lines, and centered placement. Check a portrait comp too. Undo once to remove the created pairing.
