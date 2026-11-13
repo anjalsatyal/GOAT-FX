@@ -31,6 +31,30 @@ function formatArgs(mode, quality) {
   var format = mode === 'video' ? (n ? 'bv[height<='+n+']/b[height<='+n+']' : 'bv/b') : (n ? 'bv*[height<='+n+']+ba/b[height<='+n+']' : 'bv*+ba/b');
   return ['-f',format,'--merge-output-format','mp4','--remux-video','mp4'];
 }
+function parseTime(value) {
+  var text=String(value).trim(), parts=text.split(':'), seconds=0;
+  if (!/^\d+(?::\d{1,2}){0,2}(?:\.\d+)?$/.test(text)) throw new Error('Use seconds, MM:SS, or HH:MM:SS for trim times.');
+  parts.forEach(function(part,index) {
+    var n=Number(part);
+    if(index>0&&n>=60)throw new Error('Minutes and seconds after a colon must be below 60.');
+    seconds=seconds*60+n;
+  });
+  if(!isFinite(seconds))throw new Error('Enter a finite trim time.');
+  return seconds;
+}
+function validateTrim(trim) {
+  if(trim===undefined||trim===null)return null;
+  var start=trim.start,end=trim.end,duration=trim.duration;
+  if(typeof duration!=='number'||!isFinite(duration)||duration<=0)throw new Error('Fetch a video with a known duration before trimming.');
+  if(typeof start!=='number'||typeof end!=='number'||!isFinite(start)||!isFinite(end)||start<0||end<=start)throw new Error('Trim start must be zero or later, and end must be after start.');
+  if(end>duration)throw new Error('Trim end cannot exceed the video length ('+duration+' seconds).');
+  return {start:start,end:end,duration:duration};
+}
+function sectionArgs(trim) {
+  trim=validateTrim(trim);
+  // Let yt-dlp request the range through FFmpeg and re-encode cut boundaries.
+  return trim ? ['--download-sections','*'+trim.start+'-'+trim.end,'--force-keyframes-at-cuts'] : [];
+}
 // Remuxing alone can leave AV1/VP9 or unsupported audio inside an MP4.
 function compatibleVideoArgs(input, output, mode) {
   var args = ['-hide_banner','-nostdin','-n','-i',input,'-map','0:v:0'];
@@ -88,14 +112,16 @@ function create(root, notify) {
   }
   function base() { return ['--ignore-config','--no-playlist','--socket-timeout','20','--retries','3']; }
   async function info(url) { canceled=false;return JSON.parse(await run(bins['yt-dlp'],base().concat(['-J','--',validateUrl(url)]),null,120000)); }
-  async function download(url,mode,quality,projectFolder) {
+  async function download(url,mode,quality,projectFolder,trim) {
     canceled=false;url=validateUrl(url);
+    trim=validateTrim(trim);
+    var rangeArgs=sectionArgs(trim);
     var home=path.join(projectFolder,'BokaChoda');
     await fsp.mkdir(path.join(home,'Video'),{recursive:true});await fsp.mkdir(path.join(home,'Audio'),{recursive:true});
     var destination=path.join(home,mode==='audio'?'Audio':'Video'), staging=await fsp.mkdtemp(path.join(destination,'.download-')), finalPath='';
     try {
       if(canceled)throw new Error('Canceled.');
-      var args=base().concat(['--ffmpeg-location',bins.ffmpeg,'--no-overwrites','--restrict-filenames','--newline','--progress','--no-simulate','--progress-template','download:BOKA_PROGRESS:%(progress._percent_str)s','--print','after_move:BOKA_FILE:%(filepath)j','-P',staging,'-o','%(title).150B [%(id)s].%(ext)s'],formatArgs(mode,quality),['--',url]);
+      var args=base().concat(['--ffmpeg-location',bins.ffmpeg,'--no-overwrites','--restrict-filenames','--newline','--progress','--no-simulate','--progress-template','download:BOKA_PROGRESS:%(progress._percent_str)s','--print','after_move:BOKA_FILE:%(filepath)j','-P',staging,'-o','%(title).150B [%(id)s].%(ext)s'],formatArgs(mode,quality),rangeArgs,['--',url]);
       await run(bins['yt-dlp'],args,function (line) {
         if(line.indexOf('BOKA_PROGRESS:')===0) { var n=parseFloat(line.slice(14));notify(isFinite(n)?n:0,'Downloading…'); }
         if(line.indexOf('BOKA_FILE:')===0) { try { finalPath=JSON.parse(line.slice(10)); } catch(e) {} }
@@ -105,6 +131,7 @@ function create(root, notify) {
       if(!finalPath || path.dirname(path.resolve(finalPath))!==path.resolve(staging))throw new Error('Download finished without a valid output file.');
       var stat=await fsp.stat(finalPath);if(!stat.isFile()||!stat.size)throw new Error('The downloaded file is empty.');
       var parsed=path.parse(finalPath), target, suffix=0;
+      if(trim)parsed.name+=' [clip '+trim.start+'-'+trim.end+'s]';
       if(mode !== 'audio') {
         var compatible=path.join(staging,'ae-compatible.mp4');
         notify(100,'Converting video for After Effects…');
@@ -127,4 +154,4 @@ function create(root, notify) {
   }
   return {detect:detect,info:info,download:download,cancel:cancel,update:async function(){canceled=false;return run(bins['yt-dlp'],['--ignore-config','-U'],null,120000);}};
 }
-module.exports={create:create,validateUrl:validateUrl,qualities:qualities,formatArgs:formatArgs,compatibleVideoArgs:compatibleVideoArgs};
+module.exports={create:create,validateUrl:validateUrl,qualities:qualities,formatArgs:formatArgs,compatibleVideoArgs:compatibleVideoArgs,parseTime:parseTime,validateTrim:validateTrim,sectionArgs:sectionArgs};

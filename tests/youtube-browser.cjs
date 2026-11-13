@@ -7,16 +7,28 @@ const assert=require('node:assert/strict'),path=require('node:path'),{pathToFile
  await page.goto(pathToFileURL(path.resolve('dist/cep/BokaChoda/index.html')).href);
  await page.evaluate(()=>{
  window.CSInterface=function(){};window.CSInterface.prototype.getSystemPath=()=>'/extension';
- window.cep_node={require:()=>({validateUrl:s=>s,qualities:()=>[{value:'1080',label:'1080p · 60 fps · mp4'}],create:(root,notify)=>({detect:async()=>{},info:async()=>({title:'A <special> title',duration:20,formats:[{}]}),download:async()=>{notify(42,'Downloading…');return '/project/BokaChoda/Video/test.mp4';},update:async()=>'Current',cancel:()=>{}})})};
+ window.downloads=[];window.cep_node={require:()=>({validateUrl:s=>s,parseTime:s=>{if(!/^\d+(?::\d+){0,2}(?:\.\d+)?$/.test(s))throw new Error('Invalid trim time');return s.split(':').reduce((n,v)=>n*60+Number(v),0);},validateTrim:t=>{if(t.start<0||t.end<=t.start||t.end>t.duration)throw new Error('Invalid trim range');return t;},qualities:()=>[{value:'1080',label:'1080p · 60 fps · mp4'}],create:(root,notify)=>({detect:async()=>{},info:async()=>window.videoInfo||({title:'A <special> title',duration:20,formats:[{}]}),download:async(...args)=>{window.downloads.push(args);notify(42,'Downloading…');return '/project/BokaChoda/Video/test.mp4';},update:async()=>'Current',cancel:()=>{}})})};
  window.BokaBridge={call:async(command)=>({ok:true,value:command==='youtubeContext'?{projectPath:'/project/test.aep',folder:'/project'}:{message:'Imported at 4.25 seconds.'}})};
  document.getElementById('workspace').textContent='';BokaYoutube.build(document.getElementById('workspace'));
  });
  await page.getByLabel('Video URL',{exact:true}).fill('https://www.instagram.com/reel/ABC123/');await page.getByRole('button',{name:'Fetch Info',exact:true}).click();
  await page.getByText('A <special> title',{exact:true}).waitFor();assert(await page.getByLabel('Import to timeline after download',{exact:true}).isChecked());
  assert.equal(await page.getByLabel('Quality',{exact:true}).inputValue(),'best');
- await page.getByRole('button',{name:'Download',exact:true}).click();await page.getByText(/Imported at 4.25/).waitFor();
+ const toggle=page.getByRole('switch',{name:'Trim clip'});
+ assert.equal(await toggle.getAttribute('aria-checked'),'false');assert(await page.getByLabel('Start time',{exact:true}).isHidden());
+ await page.getByRole('button',{name:'Download',exact:true}).click();await page.getByText(/Imported at 4.25/).waitFor();assert.equal(await page.evaluate(()=>downloads[0][4]),null);
+ await toggle.click();assert.equal(await page.getByLabel('End time',{exact:true}).inputValue(),'20');
+ await page.getByLabel('Start time',{exact:true}).fill('0:05');await page.getByLabel('End time',{exact:true}).fill('12.5');
+ await page.getByText('Selected clip · 7.5 seconds',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Download',exact:true}).click();await page.getByText(/Imported at 4.25/).waitFor();assert.deepEqual(await page.evaluate(()=>downloads[1][4]),{start:5,end:12.5,duration:20});
+ await page.getByLabel('End time',{exact:true}).fill('3');await page.getByRole('button',{name:'Download',exact:true}).click();await page.locator('.youtube-downloader [role=status]').getByText('Invalid trim range',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>downloads.length),2);
+ await page.getByLabel('End time',{exact:true}).fill('30');await page.getByRole('button',{name:'Download',exact:true}).click();assert.equal(await page.evaluate(()=>downloads.length),2);
+ await page.getByLabel('End time',{exact:true}).fill('15');
+ await page.locator('.youtube-trim').screenshot({path:'/tmp/bokachoda-downloader-trim.png'});
+ await toggle.click();await page.getByRole('button',{name:'Download',exact:true}).click();await page.getByText(/Imported at 4.25/).waitFor();assert.equal(await page.evaluate(()=>downloads[2][4]),null);
+ await toggle.click();
  for(const width of [240,420,900]){await page.setViewportSize({width,height:650});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No horizontal overflow');}
  await page.getByLabel('Video URL',{exact:true}).fill('https://vm.tiktok.com/ZMabc/');await page.getByRole('button',{name:'Fetch Info',exact:true}).click();await page.getByText('A <special> title',{exact:true}).waitFor();
- assert.deepEqual(errors,[]);console.log('PASS: YouTube UI fetch, selection, import feedback and narrow layouts.');
+ assert.equal(await toggle.getAttribute('aria-checked'),'false');assert(await page.getByLabel('Start time',{exact:true}).isHidden());await page.evaluate(()=>{window.videoInfo={title:'Unknown length',formats:[{}]};});await page.getByRole('button',{name:'Fetch Info',exact:true}).click();await page.getByText('Unknown length',{exact:true}).waitFor();assert(await toggle.isDisabled());assert(await page.getByRole('button',{name:'Download',exact:true}).isEnabled());assert.deepEqual(errors,[]);console.log('PASS: YouTube UI fetch, selection, import feedback and narrow layouts.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
