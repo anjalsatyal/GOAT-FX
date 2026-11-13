@@ -22,7 +22,7 @@ Official references: https://github.com/yt-dlp/yt-dlp#installation and https://g
 - Titles are displayed as Unicode text; output names use yt-dlp's restricted filename template. Repeat downloads get numeric suffixes and never overwrite existing outputs. Staging files are removed after normal completion, errors, or cancellation; a force-quit can leave a hidden `.download-*` folder.
 - Playhead and active comp are sampled when import begins after download. A project-path change blocks automatic import and reports the saved file location. No active comp means project-bin import only. The checkbox OFF means save only, with no AE import.
 - Cancel stops the running yt-dlp/ffmpeg process tree. Panel Reload is blocked during work; closing the panel requests cancellation. Once import begins, its short host operation completes normally.
-- No playlists or authentication/cookie handling. Use an individual publicly accessible YouTube video, Instagram Reel, or TikTok video URL. Instagram `/reel/`, `/reels/`, `/share/reel/` and TikTok `@user/video`, `/t/`, `vm.tiktok.com`, and `vt.tiktok.com` links are accepted. Profiles, stories, and multi-item posts are excluded. Errors include missing tools, restricted/private videos and network failures.
+- No playlists or authentication/cookie handling. Use an individual publicly accessible YouTube video, Instagram Reel, or TikTok video URL. Instagram video posts at `/p/`, `/reel/`, `/reels/`, `/share/reel/` and TikTok `@user/video`, `/t/`, `vm.tiktok.com`, and `vt.tiktok.com` links are accepted. Profiles, stories, and multi-item posts are excluded. Errors include missing tools, restricted/private videos and network failures.
 
 ## Manual test checklist
 
@@ -41,6 +41,6 @@ Official references: https://github.com/yt-dlp/yt-dlp#installation and https://g
 
 `npm run build`, `npm run lint`, `npm test`, and `node tests/youtube-browser.cjs`. Tests use spawned local executable fixtures and mocked AE APIs; they do not download YouTube media or prove real AE codec support.
 
-11. Fetch a public Instagram Reel and a public TikTok video (including a `vm.tiktok.com` share link). Check metadata and available qualities, then download each with Video + Audio. Verify H.264/AAC MP4, project-bin import and centered fit at a nonzero playhead. Repeat Video only and verify silence; repeat Audio only and verify MP3. Test a login-required post and a profile URL for clear errors.
+11. Fetch a public Instagram video post (`/p/`), a Reel, and a public TikTok video (including a `vm.tiktok.com` share link). Check metadata and available qualities, then download each with Video + Audio. Verify H.264/AAC MP4, project-bin import and centered fit at a nonzero playhead. Repeat Video only and verify silence; repeat Audio only and verify MP3. Test a login-required post and a profile URL for clear errors.
 
 Site support is provided by yt-dlp and can change when platforms change: https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md. No browser cookies are read and no accounts are connected. Automated tests cover validation and media processing; real social-service access still needs a public-link manual test.

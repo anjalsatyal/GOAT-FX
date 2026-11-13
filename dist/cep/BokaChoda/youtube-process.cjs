@@ -3,11 +3,11 @@
 var cp = require('child_process'), fs = require('fs'), path = require('path');
 var fsp = fs.promises;
 function validateUrl(value) {
-  var url, message = 'Enter a YouTube video, Instagram Reel, or TikTok video URL.';
+  var url, message = 'Enter a YouTube video, Instagram video post/Reel, or TikTok video URL.';
   try { url = new URL(String(value).trim()); } catch (e) { throw new Error(message); }
   var host = url.hostname, route = url.pathname;
   var youtube = /^(www\.|m\.|music\.)?youtube\.com$|^youtu\.be$/.test(host);
-  var instagram = /^(www\.|m\.)?instagram\.com$/.test(host) && /^\/(?:reels?\/|share\/reel\/)[A-Za-z0-9_-]+\/?$/.test(route);
+  var instagram = /^(www\.|m\.)?instagram\.com$/.test(host) && /^\/(?:p\/|reels?\/|share\/reel\/)[A-Za-z0-9_-]+\/?$/.test(route);
   var tiktok = /^(www\.|m\.)?tiktok\.com$/.test(host) && /^\/(?:@[^/]+\/video\/\d+|t\/[A-Za-z0-9_-]+)\/?$/.test(route);
   var shortTiktok = /^(vm|vt)\.tiktok\.com$/.test(host) && /^\/[A-Za-z0-9_-]+\/?$/.test(route);
   if (!/^https?:$/.test(url.protocol) || !(youtube || instagram || tiktok || shortTiktok) || url.username || url.password || url.port) throw new Error(message);

@@ -7,13 +7,13 @@ const assert=require('node:assert/strict'),path=require('node:path'),{pathToFile
  await page.goto(pathToFileURL(path.resolve('dist/cep/BokaChoda/index.html')).href);
  await page.evaluate(()=>{
  window.CSInterface=function(){};window.CSInterface.prototype.getSystemPath=()=>'/extension';
- window.downloads=[];window.cep_node={require:()=>({validateUrl:s=>s,parseTime:s=>{if(!/^\d+(?::\d+){0,2}(?:\.\d+)?$/.test(s))throw new Error('Invalid trim time');return s.split(':').reduce((n,v)=>n*60+Number(v),0);},validateTrim:t=>{if(t.start<0||t.end<=t.start||t.end>t.duration)throw new Error('Invalid trim range');return t;},qualities:()=>[{value:'1080',label:'1080p · 60 fps · mp4'}],create:(root,notify)=>({detect:async()=>{},info:async()=>window.videoInfo||({title:'A <special> title',duration:20,formats:[{}]}),download:async(...args)=>{window.downloads.push(args);notify(42,'Downloading…');return '/project/BokaChoda/Video/test.mp4';},update:async()=>'Current',cancel:()=>{}})})};
+ window.downloads=[];window.cep_node={require:()=>{window.moduleWasFresh=!window.cep_node.require.cache['/extension/youtube-process.cjs'];return ({validateUrl:s=>s,parseTime:s=>{if(!/^\d+(?::\d+){0,2}(?:\.\d+)?$/.test(s))throw new Error('Invalid trim time');return s.split(':').reduce((n,v)=>n*60+Number(v),0);},validateTrim:t=>{if(t.start<0||t.end<=t.start||t.end>t.duration)throw new Error('Invalid trim range');return t;},qualities:()=>[{value:'1080',label:'1080p · 60 fps · mp4'}],create:(root,notify)=>({detect:async()=>{},info:async()=>window.videoInfo||({title:'A <special> title',duration:20,formats:[{}]}),download:async(...args)=>{window.downloads.push(args);notify(42,'Downloading…');return '/project/BokaChoda/Video/test.mp4';},update:async()=>'Current',cancel:()=>{}})});}};window.cep_node.require.resolve=s=>s;window.cep_node.require.cache={'/extension/youtube-process.cjs':{exports:{}}};
  window.BokaBridge={call:async(command)=>({ok:true,value:command==='youtubeContext'?{projectPath:'/project/test.aep',folder:'/project'}:{message:'Imported at 4.25 seconds.'}})};
  document.getElementById('workspace').textContent='';BokaYoutube.build(document.getElementById('workspace'));
  });
- await page.getByLabel('Video URL',{exact:true}).fill('https://www.instagram.com/reel/ABC123/');await page.getByRole('button',{name:'Fetch Info',exact:true}).click();
+ await page.getByLabel('Video URL',{exact:true}).fill('https://www.instagram.com/p/DfpD3plhZcw/');await page.getByRole('button',{name:'Fetch Info',exact:true}).click();
  await page.getByText('A <special> title',{exact:true}).waitFor();assert(await page.getByLabel('Import to timeline after download',{exact:true}).isChecked());
- assert.equal(await page.getByLabel('Quality',{exact:true}).inputValue(),'best');
+ assert.equal(await page.evaluate(()=>moduleWasFresh),true);assert.equal(await page.getByLabel('Quality',{exact:true}).inputValue(),'best');
  const toggle=page.getByRole('switch',{name:'Trim clip'});
  assert.equal(await toggle.getAttribute('aria-checked'),'false');assert(await page.getByLabel('Start time',{exact:true}).isHidden());
  await page.getByRole('button',{name:'Download',exact:true}).click();await page.getByText(/Imported at 4.25/).waitFor();assert.equal(await page.evaluate(()=>downloads[0][4]),null);

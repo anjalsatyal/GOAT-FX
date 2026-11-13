@@ -34,8 +34,8 @@ process.stderr.write('BOKA_PRO');setTimeout(()=>{console.error('GRESS: 42.0%');c
 `;
  for(const name of ['yt-dlp','ffmpeg'])fs.writeFileSync(path.join(root,'bin',name),script,{mode:0o755});
  const progress=[],service=api.create(root,n=>progress.push(n));
- try{await service.detect();assert.equal((await service.info('https://youtu.be/id')).title,'Fixture');const first=await service.download('https://youtu.be/id','merged','1080',root);const second=await service.download('https://youtu.be/id','video','720',root);assert.notEqual(first,second);assert.match(second,/\(1\)/);assert.equal(fs.readFileSync(first,'utf8'),'media');assert(progress.includes(42));
-const clipped=await service.download('https://youtu.be/id','merged','1080',root,{start:2.5,end:8,duration:20});assert.match(clipped,/clip 2.5-8s/);
+ try{await service.detect();assert.equal((await service.info('https://www.instagram.com/p/DfpD3plhZcw/')).title,'Fixture');const first=await service.download('https://youtu.be/id','merged','1080',root);const second=await service.download('https://youtu.be/id','video','720',root);assert.notEqual(first,second);assert.match(second,/\(1\)/);assert.equal(fs.readFileSync(first,'utf8'),'media');assert(progress.includes(42));
+const clipped=await service.download('https://www.instagram.com/p/DfpD3plhZcw/','merged','1080',root,{start:2.5,end:8,duration:20});assert.match(clipped,/clip 2.5-8s/);
 await service.download('https://youtu.be/id','audio','best',root,{start:0,end:5,duration:20});
 const calls=fs.readFileSync(path.join(root,'calls.jsonl'),'utf8').trim().split('\n').map(JSON.parse),downloads=calls.filter(a=>a.includes('--no-simulate'));
 assert.equal(downloads[0].includes('--download-sections'),false);assert.equal(downloads[2][downloads[2].indexOf('--download-sections')+1],'*2.5-8');assert(downloads[2].includes('--force-keyframes-at-cuts'));assert.equal(downloads[3][downloads[3].indexOf('--download-sections')+1],'*0-5');
@@ -61,9 +61,9 @@ test('audio import skips visual fitting',()=>{
  assert.equal(e.project.activeItem.layer(1).property('ADBE Transform Group').property('ADBE Scale').value[0],100);
 });
 
-test('Instagram Reels and TikTok video/share links are accepted without allowing arbitrary hosts or profiles',()=>{
- for(const url of ['https://www.instagram.com/reel/ABC_123/?igsh=abc','https://instagram.com/reels/ABC-123/','https://www.instagram.com/share/reel/ABC123/','https://www.tiktok.com/@creator/video/1234567890','https://vm.tiktok.com/ZMabc/','https://vt.tiktok.com/ZSabc/','https://www.tiktok.com/t/ZT123/'])assert.equal(api.validateUrl(url),url);
- for(const url of ['https://instagram.com.evil.test/reel/abc/','https://www.instagram.com/creator/','https://www.instagram.com/stories/user/123/','https://tiktok.com/@creator','https://tiktok.com.evil.test/@a/video/123','https://vm.tiktok.com/','https://www.tiktok.com@evil.test/@a/video/123','https://instagram.com/reel/abc/extra'])assert.throws(()=>api.validateUrl(url));
+test('Instagram video posts/Reels and TikTok video/share links are accepted without allowing arbitrary hosts or profiles',()=>{
+ for(const url of ['https://www.instagram.com/p/DfpD3plhZcw/','https://instagram.com/p/ABC_123?igsh=abc','https://www.instagram.com/reel/ABC_123/?igsh=abc','https://instagram.com/reels/ABC-123/','https://www.instagram.com/share/reel/ABC123/','https://www.tiktok.com/@creator/video/1234567890','https://vm.tiktok.com/ZMabc/','https://vt.tiktok.com/ZSabc/','https://www.tiktok.com/t/ZT123/'])assert.equal(api.validateUrl(url),url);
+ for(const url of ['https://instagram.com/p/','https://instagram.com/p/abc/extra','https://instagram.com.evil.test/p/abc/','https://instagram.com.evil.test/reel/abc/','https://www.instagram.com/creator/','https://www.instagram.com/stories/user/123/','https://tiktok.com/@creator','https://tiktok.com.evil.test/@a/video/123','https://vm.tiktok.com/','https://www.tiktok.com@evil.test/@a/video/123','https://instagram.com/reel/abc/extra'])assert.throws(()=>api.validateUrl(url));
 });
 test('combined social-video formats expose audio bitrate and support video-only fallback',()=>{
  assert.equal(api.qualities({formats:[{height:1920,abr:128,ext:'mp4',vcodec:'h264',acodec:'aac'}]},'audio')[0].value,'128');

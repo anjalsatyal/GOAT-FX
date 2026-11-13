@@ -35,10 +35,10 @@
   }
   function initialize() {
     section=el('section','surface youtube-downloader');section.id='youtube-downloader';section.appendChild(el('h3','','Video Downloader'));
-    section.appendChild(el('p','muted','Download YouTube videos, Instagram Reels, and TikTok videos. Save compatible H.264 video or MP3 audio beside your project, then add it at the playhead. Video is centered and scaled to fit your comp without cropping. Quality sets a maximum resolution; fps and container describe the available source formats.'));
-    url=field('Video URL',el('input'));url.type='url';url.placeholder='YouTube, Instagram Reel, or TikTok link';
+    section.appendChild(el('p','muted','Download YouTube videos, Instagram video posts/Reels, and TikTok videos. Save compatible H.264 video or MP3 audio beside your project, then add it at the playhead. Video is centered and scaled to fit your comp without cropping. Quality sets a maximum resolution; fps and container describe the available source formats.'));
+    url=field('Video URL',el('input'));url.type='url';url.placeholder='YouTube, Instagram video post/Reel, or TikTok link';
     var row=el('div','actions');section.appendChild(row);
-    button(row,'Fetch Info',function(){task(async function(){if(!ready){await detect();}var value=api.validateUrl(url.value);metadata=null;lock(true);status('Fetching video information…');var info=await service.info(value);if(info.entries||info._type==='playlist'||info._type==='multi_video'||!info.formats||!info.formats.length)throw new Error('Use a single video or Reel link, not a playlist, profile, or multi-item post.');metadata=info;fetchedUrl=value;preview.textContent='';preview.appendChild(el('strong','',info.title||'Untitled video'));preview.appendChild(el('p','muted','Duration: '+(info.duration_string||(info.duration?info.duration+' seconds':'unknown'))));if(info.thumbnail&&thumbnailAllowed(info.thumbnail)){var img=el('img','youtube-thumbnail');img.src=info.thumbnail;img.alt='Video thumbnail';preview.appendChild(img);}options();resetTrim();status('Choose a mode and quality.');});});
+    button(row,'Fetch Info',function(){task(async function(){if(!ready){await detect();}var value=api.validateUrl(url.value);metadata=null;lock(true);status('Fetching video information…');var info=await service.info(value);if(info.entries||info._type==='playlist'||info._type==='multi_video'||!info.formats||!info.formats.length)throw new Error('Use a single video post or Reel, not a photo, playlist, profile, or multi-item post.');metadata=info;fetchedUrl=value;preview.textContent='';preview.appendChild(el('strong','',info.title||'Untitled video'));preview.appendChild(el('p','muted','Duration: '+(info.duration_string||(info.duration?info.duration+' seconds':'unknown'))));if(info.thumbnail&&thumbnailAllowed(info.thumbnail)){var img=el('img','youtube-thumbnail');img.src=info.thumbnail;img.alt='Video thumbnail';preview.appendChild(img);}options();resetTrim();status('Choose a mode and quality.');});});
     preview=el('div','youtube-info');section.appendChild(preview);
     mode=field('Mode',el('select'));[['merged','Video + Audio'],['video','Video only'],['audio','Audio only']].forEach(function(v){var o=el('option','',v[1]);o.value=v[0];mode.appendChild(o);});mode.addEventListener('change',options);
     quality=field('Quality',el('select'));options();
@@ -66,7 +66,10 @@
     if(!service){
       if(!window.cep_node || !window.cep_node.require)throw new Error('CEP Node integration is unavailable. Reinstall the panel and restart After Effects.');
       var root=new CSInterface().getSystemPath(SystemPath.EXTENSION);
-      api=window.cep_node.require(root+'/youtube-process.cjs');
+      // CEP can retain Node modules across a panel Reload after installation.
+      var nodeRequire=window.cep_node.require, modulePath=root+'/youtube-process.cjs';
+      if(nodeRequire.resolve&&nodeRequire.cache)delete nodeRequire.cache[nodeRequire.resolve(modulePath)];
+      api=nodeRequire(modulePath);
       service=api.create(root,function(n,text){progress.value=n;status(text+' '+Math.round(n)+'%');});
     }
     status('Checking yt-dlp and ffmpeg…');await service.detect();ready=true;status('yt-dlp and ffmpeg are ready.');
