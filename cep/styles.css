@@ -183,3 +183,47 @@ footer{background:#051f20e6;border-color:#8eb69b1c;color:var(--sage)}.footer-lab
 .transition-settings .transport{flex-wrap:wrap}
 .transition-settings .transport input[type=range]{flex:1 1 130px;min-width:0}
 .transition-settings .transition-speed{width:auto;flex:0 1 auto;font-size:10px;padding:5px 7px}
+
+/* Motion tools inherit the established evergreen panel theme. */
+.motion-studio{color:var(--text);min-width:0}
+.motion-studio .workspace-heading{margin-bottom:18px}
+.motion-studio .ms-tabs{display:flex;gap:5px;padding:5px;border:1px solid var(--border);border-radius:18px;background:#051f2077}
+.motion-studio .ms-tabs button{flex:1;min-width:0;line-height:1.4;min-height:34px;border-color:transparent;border-radius:14px;background:transparent;box-shadow:none;color:var(--muted)}
+.motion-studio .ms-tabs button[aria-pressed=true]{background:var(--selected);border-color:#8eb69b45;color:var(--mint)}
+.ms-selection{padding:10px 12px;background:#0b2b2680;border:1px solid var(--border);border-radius:12px;font-size:11px;overflow-wrap:anywhere;color:var(--muted)}
+.motion-studio .ms-status:empty{display:none}
+.motion-studio .library-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0}
+.motion-studio .library-tools>*{min-width:0;font-size:11px}
+.motion-studio .library-tools input[type=search]{grid-column:1/-1}
+.ms-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:10px}
+.ms-card{min-width:0;background:linear-gradient(155deg,var(--forest),var(--pine));border:1px solid var(--border);border-radius:var(--radius-card);overflow:hidden;box-shadow:inset 0 1px 0 #daf1de07}
+.ms-card:hover{border-color:#8eb69b70}
+.ms-card.selected{border-color:var(--accent);box-shadow:0 0 0 1px #8eb69b20,0 6px 18px #0002}
+.motion-studio .ms-card-preview{width:100%;display:block;aspect-ratio:16/9;min-height:0;padding:0;border:0;border-bottom:1px solid var(--border);border-radius:0;overflow:hidden;background:var(--ink);box-shadow:none}
+.ms-card canvas{display:block;width:100%;height:100%}
+.ms-card-title{display:flex;align-items:center;gap:5px;padding:8px 12px 2px}
+.motion-studio .ms-card-name{flex:1;min-width:0;min-height:28px;border:0;background:transparent;box-shadow:none;text-align:left;padding:0;font-size:11px;line-height:1.4}
+.motion-studio .ms-card-name:hover{color:var(--accent)}
+.motion-studio .ms-favorite{flex:none;min-height:28px;min-width:24px;border:0;padding:0;font-size:18px;background:transparent;box-shadow:none;color:var(--accent)}
+.ms-category{display:block;font-size:10px;color:var(--muted);padding:0 12px 12px}
+.ms-pages{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;font-size:10px;margin:12px 0}
+.ms-pages:empty{margin:0}.ms-pages button{min-height:28px;padding:4px 10px;font-size:10px;border-radius:999px}
+.motion-studio .ms-settings{margin-top:18px}
+.motion-studio .ms-settings .section-heading{align-items:flex-start;flex-wrap:wrap;gap:8px}
+.motion-studio .ms-settings h3{font-size:15px;margin:0}
+.motion-studio .badge{white-space:normal}
+.ms-main{display:block;width:100%;height:auto;max-height:280px;aspect-ratio:16/9;background:var(--ink);border:1px solid var(--border);border-radius:16px;margin-top:12px}
+.motion-studio .transport{flex-wrap:wrap;gap:6px}
+.motion-studio .transport input{flex:1 1 100px;min-width:0;padding:0}
+.motion-studio .fields{gap:12px}.motion-studio .field{min-width:0}
+.motion-studio .check{align-self:center;font-size:11px;gap:7px}
+.motion-studio .ms-apply{margin-top:16px;width:100%;min-height:38px}
+.motion-studio .muted{font-size:11px;line-height:1.6}
+/* A single scrollable row keeps full tool names and leaves room for content. */
+@media(max-width:759px){
+ #navigation{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px;padding:5px;margin-bottom:10px;border-radius:20px;scrollbar-width:thin}
+ #navigation button{flex:none;min-height:30px;padding:6px 11px;font-size:11px;gap:6px}
+ #navigation button span{overflow:visible}
+ #navigation::-webkit-scrollbar{height:4px}
+}
+@media(max-width:340px){.motion-studio .library-tools{grid-template-columns:minmax(0,1fr)}}
