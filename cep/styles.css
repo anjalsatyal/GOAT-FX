@@ -317,3 +317,5 @@ summary{transition:color 160ms var(--ease-ui)}summary::marker{color:var(--muted)
 .segment-selection{position:absolute;left:0;top:0;z-index:0;pointer-events:none;border-radius:var(--radius-control);border:1px solid #ffffff20;background:linear-gradient(135deg,#ffffff14,#ffffff08);box-shadow:var(--glass-highlight)}
 /* Clip the moving selection during narrow resizes without clipping control focus. */
 .preset-sections,.motion-studio .ms-tabs{overflow:hidden}
+.preset-sections button,.motion-studio .ms-tabs button{flex:1 1 0;min-width:0;white-space:normal;padding-left:6px;padding-right:6px}
+@media(max-width:340px){.preset-sections button{font-size:9px}}

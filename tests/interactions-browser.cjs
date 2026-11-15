@@ -46,7 +46,7 @@ const {pathToFileURL}=require('node:url'),{makeEnvironment}=require('./ae-mock.c
   await format.click();await page.waitForTimeout(20);assert.equal(await page.locator('.dropdown-menu').evaluate(n=>n.getAnimations().length),0);await format.press('Escape');
   await nav.getByRole('button',{name:'Presets',exact:true}).click();await page.getByRole('button',{name:'Transitions',exact:true}).click();await page.waitForTimeout(30);
   assert.equal(await page.locator('.workspace-view').evaluate(n=>n.getAnimations().length),0);
-  for(const width of [240,480,1000]){await page.setViewportSize({width,height:780});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:'/tmp/bokachoda-interactions-'+width+'.png',animations:'disabled'});}
+  for(const width of [240,480,1000]){await page.setViewportSize({width,height:780});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert(await page.locator('.preset-sections').evaluate(g=>{const box=g.getBoundingClientRect();return Array.from(g.querySelectorAll('button')).every(b=>{const r=b.getBoundingClientRect();return r.left>=box.left&&r.right<=box.right;});}),'All nested tabs must fit at '+width);await page.screenshot({path:'/tmp/bokachoda-interactions-'+width+'.png',animations:'disabled'});}
   assert.equal(e.begins,0);assert.deepEqual(errors,[]);
   console.log('PASS: nested tabs, filters, disclosure open/close/rapid reversal, menu entry, shared radii, graphite preview glass, reduced motion and project safety. AE mocked.');
  } finally {await browser.close();}
