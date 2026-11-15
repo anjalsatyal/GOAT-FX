@@ -7,7 +7,7 @@
     "build": "node build.js",
     "test": "node --test tests/*.test.cjs",
     "lint": "node tests/check-es3.cjs",
-    "test:ui": "node tests/cep-browser.cjs && node tests/focus-preview-browser.cjs && node tests/documentary-browser.cjs && node tests/selects-browser.cjs && node tests/organizer-browser.cjs && node tests/transitions-browser.cjs && node tests/font-pairings-browser.cjs && node tests/updates-browser.cjs && node tests/redesign-browser.cjs"
+    "test:ui": "node tests/cep-browser.cjs && node tests/focus-preview-browser.cjs && node tests/documentary-browser.cjs && node tests/selects-browser.cjs && node tests/organizer-browser.cjs && node tests/transitions-browser.cjs && node tests/font-pairings-browser.cjs && node tests/updates-browser.cjs && node tests/redesign-browser.cjs && node tests/interactions-browser.cjs"
   },
   "devDependencies": {
     "acorn": "^8.19.0",

@@ -157,3 +157,20 @@ After reloading the installed panel, check narrow and wide docking, rapid tab
 switches, keyboard focus/menus, macOS Reduce Motion, preview scrubbing and a download
 across navigation. Apply one layer action and verify one Cmd+Z reverses it. Confirm
 the glass tint stays steady and the dock size/position does not change.
+
+Shared micro-interactions now also cover nested preset/studio tabs (one sliding
+selection highlight per group), category/filter changes, rebuilt settings, button
+presses, checkboxes, status updates, menus, and disclosure expansion/collapse.
+`cep/interactions.js` delegates UI feedback without delaying action handlers.
+Reversing a disclosure cancels its previous geometry animation, leaves its native
+open/closed semantics intact, and never leaves a fixed inline height behind.
+Reduce Motion cancels active feedback animations as well as skipping new ones.
+
+Navigation, nested segments and controls share 12px corners; grouped shells and
+cards use related 18px and 20px radii. Text preview canvases now draw a graphite,
+diffusely lit background instead of the old evergreen artwork. Preview cards use
+a static satin lens and inner highlights, keeping glyphs and scene artwork sharp.
+Only floating menus use feature-detected backdrop blur; no blur filters are
+stacked on parent panels or preview canvases. The menu fallback remains readable.
+`tests/interactions-browser.cjs` checks nested entry/selection motion, disclosure
+reversals, preview glass, common radii, reduced motion, and project safety.

@@ -40,18 +40,14 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
     var ratio = window.devicePixelRatio || 1, w = Math.round(rect.width * ratio), h = Math.round(rect.height * ratio);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     var ctx = canvas.getContext('2d'); ctx.setTransform(ratio, 0, 0, ratio, 0, 0); ctx.textBaseline = 'top';
-    var tone = String(options.preset || '').split('').reduce(function (sum, ch) { return sum + ch.charCodeAt(0); }, 0);
     var background = ctx.createLinearGradient(0, 0, rect.width, rect.height);
-    background.addColorStop(0, '#051F20'); background.addColorStop(.65, '#0B2B26'); background.addColorStop(1, '#163832');
+    background.addColorStop(0, '#333945'); background.addColorStop(.65, '#272a32'); background.addColorStop(1, '#202126');
     function backdrop() {
-      if (!canvas.closest('.preset-card')) { return; }
-      ctx.save(); ctx.translate(rect.width * .5, rect.height * .5); ctx.rotate((tone % 4 - 1.5) * .4);
-      var band = ctx.createLinearGradient(-rect.width * .4, -rect.height, rect.width * .35, rect.height);
-      band.addColorStop(0, '#051F20'); band.addColorStop(.4, '#163832'); band.addColorStop(.5, '#235347');
-      band.addColorStop(.53, 'rgba(142,182,155,.42)'); band.addColorStop(.6, '#0B2B26'); band.addColorStop(1, '#051F20');
-      ctx.strokeStyle = band; ctx.lineWidth = rect.width * .2; ctx.globalAlpha = .58;
-      ctx.beginPath(); ctx.ellipse(rect.width * .17, rect.height * .45, rect.width * .53, rect.height * 1.1, -.65, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
+      // Diffuse light within the glass, behind the animated glyphs (never blur text).
+      ctx.save();
+      var light = ctx.createRadialGradient(rect.width*.16, 0, 0, rect.width*.16, 0, rect.width*.8);
+      light.addColorStop(0, 'rgba(211,224,255,.075)'); light.addColorStop(1, 'rgba(211,224,255,0)');
+      ctx.fillStyle = light; ctx.fillRect(0, 0, rect.width, rect.height); ctx.restore();
     }
     var graphics = {alphaPens: true, editorialCard: !!options.editorialCard, font: {name: 'Inter Tight', size: 24}, BrushType: {SOLID_COLOR: 0}, PenType: {SOLID_COLOR: 0},
       newPath: function () { ctx.beginPath(); }, rectPath: function (x, y, width, height) { ctx.rect(x, y, width, height); },

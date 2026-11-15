@@ -281,3 +281,39 @@ footer{background:rgba(24,25,29,.9);border-color:#ffffff0d;color:var(--muted)}#s
 
 input[type=checkbox]{min-height:0}input[type=range]{min-height:24px}
 .font-pairing-card:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+/* One geometry and material system, from workspace navigation to preview chrome. */
+:root{--radius-control:12px;--radius-card:20px;--radius-group:18px;--radius-inset:12px;--glass-fill:rgba(43,46,55,.70);--glass-edge:rgba(255,255,255,.12);--glass-highlight:inset 0 1px 0 rgba(255,255,255,.09);--ease-ui:cubic-bezier(.2,.8,.2,1)}
+#navigation{border-radius:var(--radius-group)}
+#navigation button,#navigation .nav-selection{border-radius:var(--radius-control)}
+.preset-sections,.motion-studio .ms-tabs{padding:5px;gap:5px;border-radius:var(--radius-group);background:rgba(15,17,22,.32);border:1px solid var(--glass-edge)}
+.preset-sections button,.motion-studio .ms-tabs button,.categories button,.preset-edges button,.transport button,.ms-pages button{border-radius:var(--radius-control)}
+.preset-sections button,.ms-tabs button,.categories button{transition:background 200ms var(--ease-ui),border-color 200ms var(--ease-ui),color 160ms var(--ease-ui)}
+.preset-sections button[aria-pressed=true],.motion-studio .ms-tabs button[aria-pressed=true],.categories button.selected{background:linear-gradient(135deg,#ffffff14,#ffffff08);border-color:#ffffff20;box-shadow:var(--glass-highlight);color:var(--text)}
+.surface,#live,.preset-card,.ms-card,.font-pairing-card,.collection-link,.collection-link:nth-child(2){border-radius:var(--radius-card);border-color:var(--glass-edge);background:linear-gradient(140deg,#ffffff05,transparent 70%),var(--glass-fill);box-shadow:var(--glass-highlight),0 6px 20px #00000012}
+.gallery-preview,.youtube-trim,.ms-selection,.organizer-group{border-radius:var(--radius-group);background:rgba(43,46,55,.48);border-color:var(--glass-edge);box-shadow:var(--glass-highlight)}
+.preset-preview,.motion-studio .ms-card-preview{position:relative;isolation:isolate;border-radius:0;overflow:hidden;background:linear-gradient(145deg,#363b46,#202126)}
+/* A clear satin lens inside the preview: motion and text remain sharp beneath it. */
+.preset-preview::after,.motion-studio .ms-card-preview::after{content:'';position:absolute;pointer-events:none;inset:0;z-index:1;background:linear-gradient(145deg,#e0e9ff0c,transparent 48%,#ffffff03);box-shadow:inset 0 1px 0 #ffffff14,inset 0 -1px 0 #ffffff0b;border-bottom:1px solid #ffffff0b}
+#live-canvas,.ms-main,.transition-main,.doc-preview-viewport{border-radius:var(--radius-inset);border:1px solid #ffffff1a;box-shadow:inset 0 1px 0 #ffffff0d,0 2px 8px #0002;background:linear-gradient(145deg,#343945,#202126)}
+.dropdown-menu,#search-results{border-radius:var(--radius-group);background:linear-gradient(140deg,#ffffff06,transparent),rgba(39,42,50,.97);border-color:#ffffff24;box-shadow:var(--glass-highlight),0 14px 36px #0005;transform-origin:50% 0}
+.dropdown-menu[style*="bottom"]{transform-origin:50% 100%}.dropdown-option{border-radius:var(--radius-control);transition:background 140ms var(--ease-ui),color 140ms var(--ease-ui)}
+button{transition:background 180ms var(--ease-ui),border-color 180ms var(--ease-ui),box-shadow 180ms var(--ease-ui),color 160ms var(--ease-ui),transform 140ms var(--ease-ui)}
+button:active:not(:disabled){transform:scale(.975)}
+input,select,textarea{transition:border-color 180ms var(--ease-ui),box-shadow 180ms var(--ease-ui),background 180ms var(--ease-ui)}
+summary{transition:color 160ms var(--ease-ui)}summary::marker{color:var(--muted)}
+#status,.ms-status,.caption-error{transform-origin:left center}
+/* Single frosted layer only on floating menus. Panels and preview lenses never
+   stack backdrop filters; the opaque fallback above remains readable in CEP. */
+@supports ((backdrop-filter:blur(14px)) or (-webkit-backdrop-filter:blur(14px))){
+ .dropdown-menu,#search-results{background-color:rgba(39,42,50,.90);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+.shortcut-grid button,.shortcut-grid button[data-kind]{border-radius:var(--radius-card)}
+.preset-sections,.motion-studio .ms-tabs{position:relative;isolation:isolate}
+.preset-sections button,.motion-studio .ms-tabs button{position:relative;z-index:1}
+.preset-sections button[aria-pressed=true],.motion-studio .ms-tabs button[aria-pressed=true]{background:transparent;border-color:transparent;box-shadow:none}
+.segment-selection{position:absolute;left:0;top:0;z-index:0;pointer-events:none;border-radius:var(--radius-control);border:1px solid #ffffff20;background:linear-gradient(135deg,#ffffff14,#ffffff08);box-shadow:var(--glass-highlight)}
+/* Clip the moving selection during narrow resizes without clipping control focus. */
+.preset-sections,.motion-studio .ms-tabs{overflow:hidden}
