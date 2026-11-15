@@ -114,3 +114,46 @@ If the extension is missing, confirm the CEP extension directory, restart AE, ch
 ## References
 
 The manifest, host bridge and local-install approach follow Adobe's [CEP 12 extension cookbook](https://github.com/Adobe-CEP/CEP-Resources/blob/master/CEP_12.x/Documentation/CEP%2012%20HTML%20Extension%20Cookbook.md), [sample manifest](https://github.com/Adobe-CEP/CEP-Resources/blob/master/CEP_12.x/Samples/CEP_HTML_Test_Extension-12.0/CSXS/manifest.xml), and [CSInterface library](https://github.com/Adobe-CEP/CEP-Resources/blob/master/CEP_12.x/CSInterface.js). The accompanying SDK license is included with the vendored library.
+
+## Graphite interface redesign (2026-11-15)
+
+The primary CEP interface now uses system typography, graphite translucent surfaces,
+soft highlights, rounded controls and one blue accent. The body owns a fixed,
+viewport-sized backdrop; workspace height and navigation never alter its gradient.
+There are no stacked blur/saturation filters, panel opacity transitions or window
+resize/reposition calls. Opaque-enough surface fills provide readable CSS glass
+without requiring native macOS vibrancy or backdrop filtering.
+
+The installed AE 2026 CEF framework's Info.plist reports **99.2.15.0**; the manifest
+requires CEP 12. Adobe's linked CEP cookbook above confirms Chromium 99. The new
+UI uses CSS transforms, media queries, Web Animations with feature detection,
+MutationObserver and standard focus/keyboard events. It does not require View
+Transitions, `inert`, modern Electron APIs or native window vibrancy. Actual CEP
+rendering still needs host acceptance testing.
+
+Navigation has one sliding selection surface and 12px directional content motion
+for 280ms. Rapid navigation cancels the previous animation without completion
+callbacks. Reduce Motion skips content movement and cancels an animation already
+in progress. Arrow keys and Home/End navigate the segmented workspace buttons;
+Tab and visible focus outlines remain available. Inactive workspace controls are
+detached, retaining their values while leaving the focus and accessibility trees.
+Stateful caption/documentary modules keep separate roots; Motion Studio restores
+its search, category, selection and scrub state. Download jobs keep their original
+DOM and progress across navigation. Dependency maintenance is under **Tools &
+maintenance**, and progress is hidden while idle.
+
+Shared dropdowns retain native select values and change events, with a rounded
+listbox, text-only labels, accent checkmarks, keyboard/type-ahead support, viewport
+bounds, outside dismissal and explicit cleanup on navigation or disabling.
+
+Validation: ES3/browser parsing, 410 Node/mock tests, the existing browser workflow
+checks, and redesigned workspaces at 240, 320, 420, 800 and 1100px widths. The
+redesign checks include retained forms and pending download progress, rapid
+switching, keyboard access, reduced motion, stable backdrop pixels and screenshots.
+These are Chrome tests with mocked After Effects; they do not establish real-host
+API or GPU behavior.
+
+After reloading the installed panel, check narrow and wide docking, rapid tab
+switches, keyboard focus/menus, macOS Reduce Motion, preview scrubbing and a download
+across navigation. Apply one layer action and verify one Cmd+Z reverses it. Confirm
+the glass tint stays steady and the dock size/position does not change.

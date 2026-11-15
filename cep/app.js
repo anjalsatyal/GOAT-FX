@@ -1,6 +1,7 @@
 (function () {
   'use strict';
   var data, options, selectedId, workspace = 'Quick Actions', busy = false;
+  var workspaceViews = {}, workspaceScroll = {}, currentView = null, navigationAnimation = null;
   var basic = null, scrub = null, pausedProgress = 1;
   var presetSection = 'text';
   var query = '', category = 'All', filter = 'All';
@@ -55,6 +56,10 @@
     var choicesByKey = {units:['Seconds','Frames'], phase:p.id === 'marquee' ? ['Loop'] : ['Entrance','Exit','Entrance + Exit'].concat(p.tags.indexOf('Loop') >= 0 ? ['Loop'] : []), mode:p.modes, direction:p.directions, easing:['Smooth','Linear','Snappy'], target:['New text','Selected text'], alignment:['Left','Center','Right'], anchor:['Center','Top left'], axis:['X','Y','Z']};
     return choicesByKey[key];
   }
+  function invalidateStudioCache() {
+    var other = workspace === 'Animate' ? 'Presets' : 'Animate';
+    if (workspace === 'Animate' || workspace === 'Presets') { delete workspaceViews[other]; }
+  }
   function field(parent, key, obj, values, label, onChange) {
     var wrap = el('label', 'field'), value = obj[key], input;
     var name = label || labels[key] || key;
@@ -68,7 +73,7 @@
     input.title = name; input.dataset.key = key;
     input.addEventListener(values || input.type === 'checkbox' ? 'change' : 'input', function () {
       obj[key] = input.type === 'checkbox' ? input.checked : input.value;
-      if (obj === options) { basic = null; updateCapabilities(); restartPreview(); }
+      if (obj === options) { invalidateStudioCache(); basic = null; updateCapabilities(); restartPreview(); }
       if (onChange) { onChange(); }
     });
     parent.appendChild(wrap); return input;
@@ -77,7 +82,7 @@
     var wrap = el('label', 'field'); wrap.appendChild(el('span', '', labels[key])); var row = el('div', 'color-field');
     var hex = el('input'); hex.type = 'text'; hex.value = options[key]; hex.maxLength = 7; hex.title = 'Six-digit RGB hex';
     var picker = el('input'); picker.type = 'color'; picker.value = '#' + options[key]; picker.title = labels[key] + ' color';
-    function set(v) { options[key] = v.replace(/^#/, '').toUpperCase(); hex.value = options[key]; if (/^[0-9a-f]{6}$/i.test(options[key])) { picker.value = '#' + options[key]; } basic = null; restartPreview(); }
+    function set(v) { invalidateStudioCache(); options[key] = v.replace(/^#/, '').toUpperCase(); hex.value = options[key]; if (/^[0-9a-f]{6}$/i.test(options[key])) { picker.value = '#' + options[key]; } basic = null; restartPreview(); }
     hex.addEventListener('input', function () { set(hex.value); }); picker.addEventListener('input', function () { set(picker.value); });
     row.appendChild(picker); row.appendChild(hex); wrap.appendChild(row); parent.appendChild(wrap);
   }
@@ -124,7 +129,7 @@
     var text = options.text;
     if (!item.builtin) { options = Object.assign(copy(data.defaults), copy(item.options)); options.text = text; }
     else { options.preset = item.id; Object.keys(item.defaults).forEach(function (key) { if (key !== 'duration' && key !== 'stagger') { options[key] = item.defaults[key]; } }); }
-    selectedId = item.id; basic = null;
+    invalidateStudioCache(); selectedId = item.id; basic = null;
     var p = activePreset(); if (p.modes.indexOf(options.mode) < 0) { options.mode = p.modes[0]; }
     if (p.directions.indexOf(options.direction) < 0) { options.direction = p.directions[0]; }
     if (choices('phase').indexOf(options.phase) < 0) { options.phase = choices('phase')[0]; }
@@ -144,7 +149,7 @@
     var extra = el('div', 'actions'); more.appendChild(extra);
     button(extra, 'AE Preview', function () { apply('preview'); });
     button(extra, 'Close Preview', function () { run('closePreview', {}, 'Preview removed.'); });
-    button(extra, 'Reset Studio', function () { options = copy(data.defaults); selectedId = options.preset; basic = null; renderWorkspace(); restartPreview(); });
+    button(extra, 'Reset Studio', function () { invalidateStudioCache(); options = copy(data.defaults); selectedId = options.preset; basic = null; renderWorkspace(); restartPreview(); });
   }
   function buildStudio(parent) {
     $('preview-name').textContent = activePreset().name;
@@ -177,7 +182,7 @@
     var actions = el('div', 'actions'); extra.appendChild(actions);
     button(actions, 'AE Preview', function () { apply('preview'); });
     button(actions, 'Close Preview', function () { run('closePreview', {}, 'Preview removed.'); });
-    button(actions, 'Reset text settings', function () { options = copy(data.defaults); selectedId = options.preset; basic = null; renderWorkspace(); restartPreview(); });
+    button(actions, 'Reset text settings', function () { invalidateStudioCache(); options = copy(data.defaults); selectedId = options.preset; basic = null; renderWorkspace(); restartPreview(); });
   }
   function buildComps(parent) {
     heading(parent, 'Compositions', 'Create, organize and set your work area.');
@@ -292,18 +297,71 @@
     button(save, 'Save as Preset', async function () { if (await run('savePreset', {name:name.value, options:copy(options)}, 'Preset saved.')) { await refreshLibrary(); } });
     updateCapabilities();
   }
+  function placePreview() {
+    var parent = currentView, live = $('live');
+    if (workspace === 'Presets' && presetSection === 'text') { parent.querySelector('.gallery-preview').appendChild(live); }
+    else { $('scroll-area').appendChild(live); }
+    live.hidden = (workspace !== 'Animate' || config.animateMode === 'universal') && (workspace !== 'Presets' || presetSection !== 'text');
+  }
   function renderWorkspace() {
-    if (!data) { return; } document.body.dataset.workspace = workspace; BokaTransitions.pause(); var parent = $('workspace'), live = $('live'); if (live) { parent.parentNode.insertBefore(live, parent); } parent.textContent = '';
+    if (!data) { return; }
+    if (window.BokaSelects) { BokaSelects.close(); }
+    // Each workspace owns its controls, so async jobs never rebuild another workspace.
+    var parent = currentView, live = $('live');
+    if (!parent) { return; }
+    $('scroll-area').appendChild(live); parent.textContent = '';
+    BokaTransitions.pause();
     ({'Quick Actions':buildQuick, Comps:buildComps, Animate:buildAnimate, Presets:buildPresets, Captions:BokaCaptions.build, Documentary:BokaDocumentary.build, 'Video Downloader':BokaYoutube.build})[workspace](parent);
-    if (workspace === 'Presets' && presetSection === 'text') { parent.querySelector('.gallery-preview').appendChild(live); } else if (workspace === 'Animate') { parent.parentNode.appendChild(live); } else { parent.parentNode.insertBefore(live, parent); }
-    $('live').hidden = workspace !== 'Animate' && (workspace !== 'Presets' || presetSection !== 'text'); updateCapabilities(); BokaPreview.refresh();
+    placePreview(); updateCapabilities(); BokaPreview.refresh();
+  }
+  function positionSelection() {
+    var nav = $('navigation'), active = nav.querySelector('[aria-current=page]'), highlight = nav.querySelector('.nav-selection');
+    if (!active || !highlight) { return; }
+    highlight.style.width = active.offsetWidth + 'px'; highlight.style.height = active.offsetHeight + 'px';
+    highlight.style.transform = 'translate(' + active.offsetLeft + 'px,' + active.offsetTop + 'px)';
   }
   function navigate(name) {
-    if (name !== 'Documentary') { BokaDocumentary.pause(); }
-    workspace = name; if (name !== 'Animate' && name !== 'Presets') { BokaPreview.pause(); }
-    document.querySelectorAll('#navigation button').forEach(function (b) { if (b.textContent === name) { b.setAttribute('aria-current','page'); } else { b.removeAttribute('aria-current'); } });
-    renderWorkspace(); $('scroll-area').scrollTop = 0;
+    if (!data || (workspace === name && currentView)) { return; }
+    var previousIndex = Array.prototype.indexOf.call($('navigation').querySelectorAll('button'), $('navigation').querySelector('[aria-current=page]'));
+    if (window.BokaSelects) { BokaSelects.close(); }
+    if (navigationAnimation) { navigationAnimation.cancel(); navigationAnimation = null; }
+    $('scroll-area').appendChild($('live'));
+    if (currentView) {
+      workspaceScroll[workspace] = $('scroll-area').scrollTop;
+      currentView.hidden = true; currentView.setAttribute('aria-hidden','true'); currentView.remove();
+    }
+    BokaDocumentary.pause(); BokaTransitions.pause();
+    workspace = name; document.body.dataset.workspace = name;
+    basic = name === 'Animate' && config.animateMode === 'layers' ? motionPreviewId() : null;
+    if (name !== 'Animate' && name !== 'Presets') { BokaPreview.pause(); }
+    document.querySelectorAll('#navigation button').forEach(function (b) {
+      var selected = b.textContent === name; b.setAttribute('aria-pressed',String(selected));
+      if (selected) { b.setAttribute('aria-current','page'); b.scrollIntoView({block:'nearest',inline:'nearest'}); } else { b.removeAttribute('aria-current'); }
+    });
+    var fresh = !workspaceViews[name];
+    currentView = workspaceViews[name] || el('div','workspace-view'); workspaceViews[name] = currentView;
+    currentView.id = 'view-' + name.toLowerCase().replace(/ /g,'-'); currentView.setAttribute('role','region'); currentView.setAttribute('aria-label',name);
+    currentView.hidden = false; currentView.removeAttribute('aria-hidden'); $('workspace').appendChild(currentView);
+    // Modules with their own asynchronous state refresh it on re-entry.
+    if (fresh || /^(Captions|Documentary)$/.test(name)) { renderWorkspace(); }
+    else { placePreview(); updateCapabilities(); BokaPreview.refresh(); }
+    $('scroll-area').scrollTop = workspaceScroll[name] || 0; positionSelection();
+    var selectedIndex = Array.prototype.indexOf.call($('navigation').querySelectorAll('button'), $('navigation').querySelector('[aria-current=page]'));
+    // Transform only: never fade a glass surface or animate its tint. No delayed callbacks.
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && currentView.animate) {
+      navigationAnimation = currentView.animate([{transform:'translateX(' + (selectedIndex >= previousIndex ? 12 : -12) + 'px)'},{transform:'translateX(0)'}],{duration:280,easing:'cubic-bezier(.2,.8,.2,1)'});
+    }
   }
+  var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  reducedMotion.addListener(function () { if (reducedMotion.matches && navigationAnimation) { navigationAnimation.cancel(); navigationAnimation = null; } });
+  window.addEventListener('resize', positionSelection);
+  $('navigation').addEventListener('keydown', function (event) {
+    if (['ArrowRight','ArrowLeft','ArrowDown','ArrowUp','Home','End'].indexOf(event.key) < 0 || event.target.tagName !== 'BUTTON') { return; }
+    event.preventDefault();
+    var buttons = Array.prototype.slice.call(this.querySelectorAll('button')), index = buttons.indexOf(event.target);
+    index = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length-1 : (index + (/Right|Down/.test(event.key) ? 1 : -1) + buttons.length) % buttons.length;
+    buttons[index].focus(); buttons[index].click();
+  });
   function searchAll() {
     var q = $('global-search').value.toLowerCase().trim(), results = $('search-results'); results.textContent = ''; results.hidden = !q; if (!q || !data) { return; }
     function result(label, fn) { button(results, label, function () { results.hidden = true; $('global-search').value = ''; fn(); }); }
@@ -322,7 +380,8 @@
       config.duration = data.keyframeDuration;
       $('connection').textContent = data.status;
       var navIcons = {'Quick Actions':'spark',Comps:'comps',Animate:'animate',Presets:'presets',Documentary:'documentary',Captions:'captions','Video Downloader':'comps'};
-      ['Quick Actions','Comps','Animate','Presets','Documentary','Captions','Video Downloader'].forEach(function (name) { var b = button($('navigation'), '', function () { navigate(name); }); b.setAttribute('aria-label',name); b.appendChild(icon(navIcons[name])); b.appendChild(el('span','',name)); });
+      ['Quick Actions','Comps','Animate','Presets','Documentary','Captions','Video Downloader'].forEach(function (name) { var b = button($('navigation'), '', function () { navigate(name); }); b.setAttribute('aria-label',name); b.title = name; b.appendChild(icon(navIcons[name])); b.appendChild(el('span','',name)); });
+      var selection = el('span','nav-selection'); selection.setAttribute('aria-hidden','true'); $('navigation').appendChild(selection);
       BokaPreview.bind(function () { return {options:previewOptions(),fps:data.fps,main:$('live-canvas'),sample:$('sample').value,timeline:$('progress'),scrub:scrub,progress:pausedProgress,cardOptions:cardOptions}; });
       BokaYoutube.start();
       navigate('Quick Actions'); feedback('Ready');

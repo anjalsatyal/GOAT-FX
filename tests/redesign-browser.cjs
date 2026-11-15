@@ -6,7 +6,7 @@ const {makeEnvironment}=require('./ae-mock.cjs');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.BOKACHODA_CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
  try{
-  const e=makeEnvironment();e.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/BokaChoda/host.jsx','utf8'),e.context);
+  const e=makeEnvironment();e.project.file={fsName:'/project/test.aep',parent:{fsName:'/project'}};e.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/BokaChoda/host.jsx','utf8'),e.context);
   const page=await browser.newPage({viewport:{width:1100,height:850},deviceScaleFactor:1}),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.exposeFunction('__host',script=>vm.runInContext(script,e.context));
@@ -14,11 +14,11 @@ const {makeEnvironment}=require('./ae-mock.cjs');
   await page.goto(pathToFileURL(path.resolve('dist/cep/BokaChoda/index.html')).href);
   await page.getByRole('button',{name:'Organize Project',exact:true}).waitFor();
   await page.evaluate(()=>document.fonts.ready);
-  assert(await page.evaluate(()=>document.fonts.check('600 12px "Inter Tight"')&&document.fonts.check('italic 30px "Bodoni Moda"')),'Bundled fonts must load offline');
+  assert.match(await page.locator('body').evaluate(el=>getComputedStyle(el).fontFamily),/apple-system|BlinkMacSystemFont/,'Use system typography');
   const palette=await page.evaluate(()=>{const s=getComputedStyle(document.documentElement);return ['--ink','--pine','--forest','--jade','--sage','--mint'].map(k=>s.getPropertyValue(k).trim().toUpperCase());});
-  assert.deepEqual(palette,['#051F20','#0B2B26','#163832','#235347','#8EB69B','#DAF1DE'],'Use the exact supplied reference palette');
+  assert.deepEqual(palette,['#18191D','#202126','#2B2D34','#3D414C','#A5ACBA','#F0F2F6'],'Use the graphite palette');
   assert(await page.locator('.shortcut-grid button').first().evaluate(el=>parseFloat(getComputedStyle(el).borderTopLeftRadius)>=16),'Shortcut corners should be soft');
-  assert(await page.locator('#navigation button').first().evaluate(el=>parseFloat(getComputedStyle(el).borderTopLeftRadius)>=100),'Navigation should use pills');
+  assert(await page.locator('#navigation button').first().evaluate(el=>parseFloat(getComputedStyle(el).borderTopLeftRadius)>=10),'Navigation should use rounded segments');
   for(const workspace of ['Quick Actions','Comps','Animate','Presets','Documentary','Captions']){
    await page.locator('#navigation').getByRole('button',{name:workspace,exact:true}).click();
    for(const size of [{width:240,height:300},{width:320,height:600},{width:420,height:850},{width:800,height:800},{width:1100,height:320},{width:1100,height:850}]){
@@ -33,6 +33,57 @@ const {makeEnvironment}=require('./ae-mock.cjs');
    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
    await page.screenshot({animations:'disabled',path:'/tmp/bokachoda-redesign-'+workspace.toLowerCase().replace(/ /g,'-')+'-docked.png'});
   }
+  await page.setViewportSize({width:420,height:700});
+  const nav=page.locator('#navigation');
+  await nav.getByRole('button',{name:'Comps',exact:true}).click();
+  await page.locator('[data-key=compName]').fill('A long composition name — preserved across navigation');
+  const backdrop=await page.locator('body').evaluate(el=>[getComputedStyle(el).backgroundImage,getComputedStyle(el).backgroundAttachment]);
+  const corner=await page.screenshot({clip:{x:418,y:0,width:2,height:2}});
+  for (const tab of ['Captions','Quick Actions','Presets','Animate','Comps','Quick Actions','Comps']) {
+   await nav.getByRole('button',{name:tab,exact:true}).click();
+   assert.deepEqual(await page.locator('body').evaluate(el=>[getComputedStyle(el).backgroundImage,getComputedStyle(el).backgroundAttachment]),backdrop);
+   assert.equal(await page.locator('.workspace-view').count(),1,'Inactive controls must be detached from keyboard and accessibility trees');
+   assert.equal(await page.locator('.workspace-view').evaluate(el=>getComputedStyle(el).opacity),'1');
+   assert((await page.screenshot({clip:{x:418,y:0,width:2,height:2}})).equals(corner),'Backdrop pixels must stay stable');
+  }
+  assert.equal(await page.locator('[data-key=compName]').inputValue(),'A long composition name — preserved across navigation');
+  assert.equal(await page.locator('#navigation .nav-selection').count(),1);
+  await page.locator('[data-key=compFormat]').click();
+  await page.keyboard.press('End');await page.keyboard.press('Enter');
+  assert.equal(await page.locator('[data-key=compFormat]').inputValue(),'youtube');
+  await page.locator('[data-key=compFormat]').click();
+  await nav.getByRole('button',{name:'Captions',exact:true}).click();
+  assert.equal(await page.getByRole('listbox').count(),0);
+  await nav.getByRole('button',{name:'Comps',exact:true}).focus();await page.keyboard.press('ArrowRight');
+  assert.equal(await nav.locator('[aria-current=page]').textContent(),'Animate');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await nav.getByRole('button',{name:'Comps',exact:true}).click();
+  assert.equal(await page.locator('.workspace-view').evaluate(el=>el.getAnimations().filter(a=>a.playState==='running').length),0);
+  assert.equal(await nav.locator('.nav-selection').evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await nav.getByRole('button',{name:'Video Downloader',exact:true}).click();
+  assert(await page.locator('.youtube-progress').isHidden(),'Idle progress must be hidden');
+  await page.locator('.youtube-downloader input[type=url]').fill('https://youtu.be/retained');
+  await nav.getByRole('button',{name:'Quick Actions',exact:true}).click();
+  await nav.getByRole('button',{name:'Video Downloader',exact:true}).click();
+  assert.equal(await page.locator('.youtube-downloader input[type=url]').inputValue(),'https://youtu.be/retained');
+  // Deliberately leave a real UI job pending while navigating through other tools.
+  await page.evaluate(()=>{
+   CSInterface.prototype.getSystemPath=function(){return '/extension';};
+   window.cep_node={require:()=>({validateUrl:s=>s,qualities:()=>[],create:(root,notify)=>({detect:async()=>{},info:async()=>({title:'Long <label> stays text',duration:20,formats:[{}]}),download:()=>new Promise(resolve=>{window.finishDownload=resolve;notify(42,'Downloading');}),cancel:()=>{}})})};
+  });
+  await page.getByRole('button',{name:'Fetch Info',exact:true}).click();
+  await page.getByText('Long <label> stays text',{exact:true}).waitFor();
+  await page.getByLabel('Import to timeline after download',{exact:true}).uncheck();
+  await page.getByRole('button',{name:'Download',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('.youtube-progress').value===42);
+  await nav.getByRole('button',{name:'Captions',exact:true}).click();
+  await nav.getByRole('button',{name:'Video Downloader',exact:true}).click();
+  assert.equal(await page.locator('.youtube-progress').evaluate(el=>el.value),42);
+  assert(await page.getByRole('button',{name:'Download',exact:true}).isDisabled());
+  await page.evaluate(()=>finishDownload('/project/finished.mp4'));
+  await page.getByText('Saved: /project/finished.mp4',{exact:true}).waitFor();
+  assert(await page.locator('.youtube-progress').isHidden());
   await page.keyboard.press('Meta+k');assert(await page.locator('#global-search').evaluate(el=>document.activeElement===el));
   await page.keyboard.type('fade');await page.locator('#search-results button').first().waitFor();
   await page.keyboard.press('Escape');assert(await page.locator('#search-results').isHidden());
@@ -41,6 +92,6 @@ const {makeEnvironment}=require('./ae-mock.cjs');
   const first=page.locator('.preset-card').first();
   for(const edge of ['In','Out','Both'])assert(await first.getByRole('button',{name:edge,exact:true}).isVisible(),'All edge actions must stay discoverable');
   assert.equal(e.begins,0,'Navigation and visual previews must not mutate AE');assert.deepEqual(errors,[]);
-  console.log('PASS: six redesigned workspaces at six sizes, reference palette, rounded controls, offline font pair, keyboard search, discoverable edges, project safety and screenshots.');
+  console.log('PASS: six redesigned workspaces at six sizes, graphite glass, stable backdrop pixels, retained forms, rapid switching, Reduce Motion, keyboard navigation, keyboard search, discoverable edges, project safety and screenshots.');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
