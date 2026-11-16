@@ -421,3 +421,11 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .actions>button,.comp-create-actions>button,.youtube-fetch>button,.doc-tools button{border-radius:999px}
 /* Gallery previews follow their containing card, with a straight internal seam. */
 .preset-preview,.motion-studio .ms-card-preview{border-radius:calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0}
+
+/* Resize the text gallery in place; the preview renderer follows canvas bounds. */
+.preset-preview-size{display:flex;align-items:center;gap:12px;margin:0 0 16px;color:var(--muted);font-size:11px}
+.preset-preview-size>span{white-space:nowrap}
+.preset-preview-size input{flex:1;min-width:0;max-width:220px;margin:0;padding:0}
+.preset-preview-size output{min-width:4ch;text-align:right;color:var(--text);font-variant-numeric:tabular-nums}
+.preset-library .preset-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(210px * var(--preset-preview-scale,1))),1fr))}
+.preset-library .preset-preview{aspect-ratio:calc(1.9 / var(--preset-preview-scale,1))}

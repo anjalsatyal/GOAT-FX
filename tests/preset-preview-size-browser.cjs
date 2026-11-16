@@ -1,0 +1,32 @@
+// Gallery resizing must preserve cards, preferences, and the AE project.
+const {chromium}=require('playwright-core');
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {pathToFileURL}=require('node:url'),{makeEnvironment}=require('./ae-mock.cjs');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.BOKACHODA_CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+ try{
+  const env=makeEnvironment();env.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/BokaChoda/host.jsx','utf8'),env.context);
+  const page=await browser.newPage({viewport:{width:1100,height:850}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.exposeFunction('__host',s=>vm.runInContext(s,env.context));
+  await page.addInitScript(()=>{window.__adobe_cep__={getHostEnvironment:()=>JSON.stringify({appId:'AEFT'}),evalScript:(s,cb)=>window.__host(s).then(cb)};});
+  await page.goto(pathToFileURL(path.resolve('dist/cep/BokaChoda/index.html')).href);
+  const nav=page.locator('#navigation');await nav.getByRole('button',{name:'Presets',exact:true}).click();
+  const slider=page.getByRole('slider',{name:'Preview size',exact:true});assert.equal(await slider.inputValue(),'100');
+  const count=await page.locator('.preset-card').count();await page.evaluate(()=>{window.originalCard=document.querySelector('.preset-card');});
+  for(const width of [1100,420,240]){
+   await page.setViewportSize({width,height:850});
+   await slider.fill('70');const small=await page.locator('.preset-preview').first().boundingBox();
+   await slider.fill('150');const large=await page.locator('.preset-preview').first().boundingBox();
+   assert(large.height>small.height+20,'Slider visibly resizes previews at '+width);
+   assert.equal(await page.locator('.preset-card').count(),count);
+   assert(await page.evaluate(()=>originalCard===document.querySelector('.preset-card')),'Resizing preserves existing cards');
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No horizontal overflow at '+width);
+  }
+  assert.equal(await page.locator('.preset-preview-size output').textContent(),'150%');
+  await nav.getByRole('button',{name:'Quick Actions',exact:true}).click();await nav.getByRole('button',{name:'Presets',exact:true}).click();assert.equal(await slider.inputValue(),'150');
+  await page.reload();await nav.getByRole('button',{name:'Presets',exact:true}).click();assert.equal(await slider.inputValue(),'150','Preference survives reload');
+  await page.getByRole('searchbox',{name:'Search presets',exact:true}).fill('Word Focus');assert.equal(await slider.inputValue(),'150');assert(await page.locator('.preset-card').count()>0);
+  assert.equal(env.begins,0,'Changing display size must not mutate AE');assert.deepEqual(errors,[]);
+  console.log('PASS: preview resizing at 240/420/1100px, stable cards, saved size, filtering, reload and AE safety.');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
