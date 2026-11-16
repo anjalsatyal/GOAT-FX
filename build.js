@@ -28,6 +28,8 @@ console.log("Built dist/BokaChoda.jsx (single self-contained file)");
 const cepDir = path.join(root, "dist", "cep", "BokaChoda");
 fs.mkdirSync(cepDir, { recursive: true });
 fs.cpSync(path.join(root, "cep"), cepDir, { recursive: true });
+// Static CSS data keeps exit snapshots styled inside an isolated shadow tree.
+fs.writeFileSync(path.join(cepDir,"motion-style-data.js"),"window.BokaMotionStyles = " + JSON.stringify(fs.readFileSync(path.join(root,"cep","styles.css"),"utf8")) + ";\n");
 // Inline the existing logo for origin-clean Canvas luminance/pixel operations.
 const transitionLogo = "data:image/png;base64," + fs.readFileSync(path.join(root, "cep", "assets", "bokachoda-goat-logo-v1.png")).toString("base64");
 const transitionUI = fs.readFileSync(path.join(root, "cep", "transitions.js"), "utf8").replace("__BOKACHODA_TRANSITION_LOGO__", transitionLogo);

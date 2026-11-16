@@ -11,7 +11,7 @@
     var message=el('p','muted','Loading project…');message.setAttribute('role','status');section.appendChild(message);
     var controls=el('div');section.appendChild(controls);var review=el('div');section.appendChild(review);
     function status(text,error){message.textContent=text;message.className=error?'caption-error':'muted';var footer=document.getElementById('status');footer.textContent=text;footer.className=error?'error':'success';}
-    function invalidate(){token=null;review.textContent='';}
+    function invalidate(){token=null;if(window.BokaMotion)BokaMotion.beforeUpdate(review);review.textContent='';}
     function button(container,text,fn,primary){var b=el('button',primary?'primary':'',text);b.type='button';b.addEventListener('click',fn);container.appendChild(b);return b;}
     async function call(command,args){if(busy)return null;busy=true;section.setAttribute('aria-busy','true');section.querySelectorAll('button,input,select').forEach(function(n){n.disabled=true;});launch.disabled=true;undo.disabled=true;
       try{var r=await BokaBridge.call(command,args||{});if(!r.ok)throw new Error(r.error||(r.notices||[])[0]||'Organizer could not finish.');return r.value;}
@@ -20,7 +20,7 @@
     }
     function check(container,item,checked,kind){var label=el('label','check'),input=el('input');input.type='checkbox';input.checked=checked;input.dataset.orgKind=kind;input.value=item.id;input.addEventListener('change',invalidate);label.appendChild(input);label.appendChild(el('span','',item.name+(kind==='main'&&item.suggested?' · suggested':'')));container.appendChild(label);}
     function details(text){var d=el('details');d.appendChild(el('summary','',text));controls.appendChild(d);return d;}
-    async function load(){invalidate();var r=await call('organizerContext');if(!r)return;context=r;controls.textContent='';
+    async function load(){invalidate();var r=await call('organizerContext');if(!r)return;context=r;BokaMotion.beforeUpdate(controls);controls.textContent='';
       var label=el('label','field');label.appendChild(el('span','','Scope'));var scope=el('select');scope.id='organizer-scope';scope.title='Organization scope';[['loose','Loose items only — preserve existing folders'],['all','Entire project — respect protected folders']].forEach(function(v){var option=el('option','',v[1]);option.value=v[0];scope.appendChild(option);});scope.addEventListener('change',invalidate);label.appendChild(scope);controls.appendChild(label);
       var main=details('Main compositions ('+r.comps.length+')');main.appendChild(el('p','muted','Choose your final outputs. Suggestions are compositions not nested in other comps; review them before organizing.'));r.comps.forEach(function(c){check(main,c,c.suggested,'main');});
       var protect=details('Protected folders ('+r.folders.length+')');protect.appendChild(el('p','muted','All existing folders start protected, including plugin folders such as Copy Pasta. Protection includes every subfolder. For Entire project, uncheck only folders you want reorganized; a checked ancestor still protects its children.'));r.folders.forEach(function(f){check(protect,f,true,'protect');});if(!r.folders.length)protect.appendChild(el('p','muted','No existing folders to protect.'));
@@ -35,8 +35,8 @@
       if(r.count){var apply=button(review,'Organize '+r.count+' items',async function(){var result=await call('organizerApply',{token:token});invalidate();if(result){context.undoAvailable=true;undo.disabled=false;status(result.message);} },true);apply.id='organizer-apply';}
       status(r.count?'Review ready. No items have moved yet.':'Everything in this scope is already organized.');
     }
-    launch.addEventListener('click',function(){section.hidden=false;load().then(function(){section.scrollIntoView({block:'start'});});});
-    undo.addEventListener('click',async function(){section.hidden=false;var r=await call('organizerRestore');invalidate();if(r){context.undoAvailable=false;undo.disabled=true;status(r.message+(r.skipped.length?' Skipped: '+r.skipped.join(', '):''));}section.scrollIntoView({block:'start'});});
+    launch.addEventListener('click',function(){BokaMotion.setVisible(section,true);load().then(function(){section.scrollIntoView({block:'start'});});});
+    undo.addEventListener('click',async function(){BokaMotion.setVisible(section,true);var r=await call('organizerRestore');invalidate();if(r){context.undoAvailable=false;undo.disabled=true;status(r.message+(r.skipped.length?' Skipped: '+r.skipped.join(', '):''));}section.scrollIntoView({block:'start'});});
     BokaBridge.call('organizerContext').then(function(r){if(r.ok){context=r.value;undo.disabled=!context.undoAvailable;}}).catch(function(){});
   }
   window.BokaOrganizer={attach:attach};

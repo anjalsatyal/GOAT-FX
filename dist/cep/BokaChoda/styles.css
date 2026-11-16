@@ -331,3 +331,16 @@ button{transition:background-color 200ms var(--ease-ui),border-color 200ms var(-
 /* Blur is static material styling; only the menu's composite layer travels. */
 #workspace details[data-closing]>:not(summary),#live details[data-closing]>:not(summary){pointer-events:none}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Shared motion only: existing colors, typography, dimensions and layout stay intact. */
+:root{--motion-ease:cubic-bezier(.22,1,.36,1);--motion-enter:560ms;--motion-feedback:200ms}
+.motion-boot .app-shell{visibility:hidden}
+.motion-pending{opacity:0;transform:translateY(16px);pointer-events:none}
+.motion-departure{pointer-events:none!important;user-select:none!important}
+button,input,select,textarea,summary,[role=button],[role=option]{transition:background-color var(--motion-feedback) var(--motion-ease),border-color var(--motion-feedback) var(--motion-ease),color var(--motion-feedback) var(--motion-ease),box-shadow var(--motion-feedback) var(--motion-ease),opacity var(--motion-feedback) var(--motion-ease),transform var(--motion-feedback) var(--motion-ease)}
+button:active:not(:disabled){transform:translateY(1px)}
+.shortcut-grid button:not([data-motion-enter]):hover,.shortcut-grid button[data-kind]:not([data-motion-enter]):hover,.preset-card:not([data-motion-enter]):hover,.font-pairing-card:not([data-motion-enter]):hover,.ms-card:not([data-motion-enter]):hover{transform:translateY(-2px)}
+.preset-card,.font-pairing-card,.ms-card{transition:border-color var(--motion-feedback) var(--motion-ease),transform var(--motion-feedback) var(--motion-ease)}
+.motion-tooltip{position:fixed;z-index:120;pointer-events:none;max-height:40vh;overflow:hidden;padding:8px 11px;border:1px solid var(--glass-edge);border-radius:var(--radius-control);background:var(--surface);box-shadow:var(--glass-highlight),0 6px 20px #0003;color:var(--text);font:11px/1.5 var(--sans);overflow-wrap:anywhere}
+progress::-webkit-progress-value{transition:width 180ms var(--motion-ease)}
+@media(prefers-reduced-motion:reduce){.motion-boot .app-shell{visibility:visible}.motion-pending{opacity:1;transform:none}*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

@@ -14,3 +14,5 @@ console.log('PASS: CEP host parses as ES3 and browser modules parse successfully
 acorn.parse(fs.readFileSync('dist/cep/BokaChoda/interactions.js','utf8'),{ecmaVersion:2020});
 
 acorn.parse(fs.readFileSync('dist/cep/BokaChoda/frame-clock.js','utf8'),{ecmaVersion:2020});
+
+for(const name of ['motion-bootstrap','motion-style-data'])acorn.parse(fs.readFileSync('dist/cep/BokaChoda/'+name+'.js','utf8'),{ecmaVersion:2020});

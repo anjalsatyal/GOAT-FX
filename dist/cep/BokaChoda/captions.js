@@ -52,7 +52,7 @@
     var url=URL.createObjectURL(new Blob([BokaCaptionData.exportSrt(state.cues)],{type:'text/plain;charset=utf-8'})),link=el('a');link.href=url;link.download='BokaChoda-captions.srt';link.click();setTimeout(function(){URL.revokeObjectURL(url);},1000);
   }
   function build(parent) {
-    panel=parent;parent.textContent='';parent.appendChild(el('h1','','Captions'));note(parent,'Import timed subtitles or add timing to your script. No AI model, upload or API fee.');
+    panel=parent;if(window.BokaMotion)BokaMotion.beforeUpdate(parent);parent.textContent='';parent.appendChild(el('h1','','Captions'));note(parent,'Import timed subtitles or add timing to your script. No AI model, upload or API fee.');
     var feedback=el('p',state.error?'caption-error':'muted',state.message);feedback.id='caption-status';feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');parent.appendChild(feedback);status(state.message,state.error);
     var source=el('section','surface');source.appendChild(el('h3','','1 · Choose where captions start'));parent.appendChild(source);
     note(source,state.anchor?(state.anchor.path?state.anchor.name:'Playhead origin')+' · '+state.anchor.offset.toFixed(2)+' seconds in this comp':'Use the selected footage’s visible beginning, or the current playhead. SRT times and manual times are relative to this origin.');

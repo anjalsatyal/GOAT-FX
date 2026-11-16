@@ -5,7 +5,7 @@
   function eligible(node) { return node && node.tagName === 'SELECT' && !node.disabled && !node.multiple && node.size <= 1; }
   function close() {
     if (owner) { owner.setAttribute('aria-expanded','false'); owner.removeAttribute('aria-controls'); owner.removeAttribute('aria-activedescendant'); }
-    if (menu) menu.remove();
+    if (menu) { if (window.BokaMotion) BokaMotion.depart(menu,{popup:true}); menu.remove(); }
     owner = null; menu = null; active = -1; typed = '';
   }
   function items() { return menu ? Array.prototype.slice.call(menu.children) : []; }
