@@ -260,3 +260,19 @@ runtime flag as v1.3.5, so a panel reload suffices when v1.3.5's process is alre
 running. A process starting from a normal build still needs a full AE restart.
 The local report identifies whether callbacks use `native` or `paced-60`, and holds
 the loaded build identity even when the update checker discovers a newer build.
+
+## Single-clock correction (v1.3.7)
+
+The v1.3.6 native capture still had uneven callback spacing and 53–163ms long tasks.
+Its paced scheduler mixed native frame timestamps with `performance.now()` timer
+deadlines. The experimental clock now batches timer-driven drawing against one
+monotonic `performance.now()` timebase; it no longer depends on the uncapped CEF
+frame timestamp. Missed intervals are discarded, callbacks in one batch share the
+same time, cancellation remains supported, and hidden-panel drawing is suspended.
+Normal builds still pass through native requestAnimationFrame unchanged. The local
+probe measures its sample intervals from performance.now independently as well.
+
+A regression injects a large native timestamp offset and verifies bounded callback
+counts and monotonic preview time. This corrects application scheduling; it does not
+establish native presentation smoothness. The approved runtime test flag remains
+unchanged and can still be reverted with a normal build plus full host restart.

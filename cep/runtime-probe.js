@@ -19,6 +19,6 @@
     frames=[];paints=[];tasks=[];
   }
   function stop(){if(!active)return;active=false;if(frame!==null)cancelFrame(frame);if(observer)observer.disconnect();if(window.bcPaintPreview===wrapped)window.bcPaintPreview=original;save();}
-  function tick(now){frame=null;if(!active)return;if(document.hidden){previous=null;}else{if(previous!==null){var delta=now-previous;frames.push(delta);visibleMs+=delta;}previous=now;}if(visibleMs-lastSave>=3000){save();lastSave=visibleMs;}if(visibleMs>=30000){stop();return;}frame=requestFrame(tick);}
+  function tick(){var now=performance.now();frame=null;if(!active)return;if(document.hidden){previous=null;}else{if(previous!==null){var delta=now-previous;frames.push(delta);visibleMs+=delta;}previous=now;}if(visibleMs-lastSave>=3000){save();lastSave=visibleMs;}if(visibleMs>=30000){stop();return;}frame=requestFrame(tick);}
   save();frame=requestFrame(tick);window.addEventListener('beforeunload',stop);
 }());
