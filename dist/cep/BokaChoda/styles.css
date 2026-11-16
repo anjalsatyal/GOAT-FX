@@ -319,3 +319,15 @@ summary{transition:color 160ms var(--ease-ui)}summary::marker{color:var(--muted)
 .preset-sections,.motion-studio .ms-tabs{overflow:hidden}
 .preset-sections button,.motion-studio .ms-tabs button{flex:1 1 0;min-width:0;white-space:normal;padding-left:6px;padding-right:6px}
 @media(max-width:340px){.preset-sections button{font-size:9px}}
+
+/* Quiet, compositor-led motion. Selection sizes change once, never every frame. */
+:root{--ease-ui:cubic-bezier(.22,1,.36,1)}
+.nav-selection,.segment-selection{transition:none;transform-origin:0 0}
+#scroll-area{overflow-anchor:none}
+button:active:not(:disabled){transform:scale(.99)}
+.shortcut-grid button:hover,.shortcut-grid button[data-kind]:hover,.preset-card:hover,.font-pairing-card:hover,.font-pairing-card:focus-visible{transform:none}
+button{transition:background-color 200ms var(--ease-ui),border-color 200ms var(--ease-ui),color 200ms var(--ease-ui),transform 220ms var(--ease-ui)}
+.preset-card,.font-pairing-card,.ms-card{transition:border-color 200ms var(--ease-ui)}
+/* Blur is static material styling; only the menu's composite layer travels. */
+#workspace details[data-closing]>:not(summary),#live details[data-closing]>:not(summary){pointer-events:none}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

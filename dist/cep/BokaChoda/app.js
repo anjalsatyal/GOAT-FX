@@ -314,11 +314,10 @@
     ({'Quick Actions':buildQuick, Comps:buildComps, Animate:buildAnimate, Presets:buildPresets, Captions:BokaCaptions.build, Documentary:BokaDocumentary.build, 'Video Downloader':BokaYoutube.build})[workspace](parent);
     placePreview(); updateCapabilities(); BokaPreview.refresh();
   }
-  function positionSelection() {
+  function positionSelection(snap) {
     var nav = $('navigation'), active = nav.querySelector('[aria-current=page]'), highlight = nav.querySelector('.nav-selection');
     if (!active || !highlight) { return; }
-    highlight.style.width = active.offsetWidth + 'px'; highlight.style.height = active.offsetHeight + 'px';
-    highlight.style.transform = 'translate(' + active.offsetLeft + 'px,' + active.offsetTop + 'px)';
+    BokaMotion.selection(highlight, {x:active.offsetLeft,y:active.offsetTop,w:active.offsetWidth,h:active.offsetHeight}, snap === true || !!(snap && snap.type === 'resize'));
   }
   function navigate(name) {
     if (!data || (workspace === name && currentView)) { return; }
@@ -349,7 +348,7 @@
     var selectedIndex = Array.prototype.indexOf.call($('navigation').querySelectorAll('button'), $('navigation').querySelector('[aria-current=page]'));
     // Transform only: never fade a glass surface or animate its tint. No delayed callbacks.
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && currentView.animate) {
-      navigationAnimation = currentView.animate([{transform:'translateX(' + (selectedIndex >= previousIndex ? 12 : -12) + 'px)'},{transform:'translateX(0)'}],{duration:280,easing:'cubic-bezier(.2,.8,.2,1)'});
+      navigationAnimation = BokaMotion.enter(currentView, 'x', selectedIndex >= previousIndex ? 10 : -10);
     }
   }
   var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');

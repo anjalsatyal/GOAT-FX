@@ -174,3 +174,33 @@ Only floating menus use feature-detected backdrop blur; no blur filters are
 stacked on parent panels or preview canvases. The menu fallback remains readable.
 `tests/interactions-browser.cjs` checks nested entry/selection motion, disclosure
 reversals, preview glass, common radii, reduced motion, and project safety.
+
+## Motion continuity refinement (2026-11-16)
+
+The broad micro-interaction pass is superseded by a quieter motion scheduler.
+Incoming content starts in MutationObserver delivery before paint, rather than
+appearing in place and then jumping back on the next frame. Main and nested
+selection highlights share interruptible transform-only movement: their bounds
+change once, while translation/scale animate on the compositor. Retargeting reads
+the current presented position. Entry uses a consistent 320ms ease-out; menus use
+220ms. Repeated button clicks use one CSS press/release transition instead of
+restarting a second scale animation. Filtering and status text keep their position.
+The observer no longer scans tab geometry for every status/preview mutation.
+
+Disclosures retain their content during their 300ms collapse, prevent focus from
+entering closing content, and safely reverse from their current height. No fixed
+height is left behind. Reduce Motion settles active disclosures immediately.
+
+New preview canvases receive an initial painted frame before moving. Existing
+preview clocks briefly hold during content/layout motion, then resume without
+skipping ahead. Canvas reads are batched before drawing, offscreen cards are
+culled to the actual content viewport, and unchanged studio/transition frames are
+cached. The fixed 25/30fps preview throttles are removed; active playback uses
+requestAnimationFrame. These changes affect illustrative browser previews only.
+AE commands, animation timing, undo and the host bridge remain unchanged.
+
+Browser regressions cover presentation continuity during interrupted selection,
+transform-only selection keyframes, zero geometry scans during status churn,
+visible collapse contents, focus exclusion, rapid reversal, preview safety and
+Reduce Motion. Chrome verification does not establish frame rate on AE's CEP GPU;
+check rapid main/nested switching, preview playback and disclosure reversal in AE.

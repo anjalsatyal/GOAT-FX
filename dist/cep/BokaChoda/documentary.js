@@ -38,7 +38,7 @@
     }catch(error){status(error.message,true);}finally{state.busy=false;if(panel&&panel.isConnected)build(panel);BokaBridge.call('status').then(function(r){var connection=document.getElementById('connection');if(r.ok&&connection)connection.textContent=r.value.status;}).catch(function(){});}
   }
   function stop(){state.playing=false;if(frame!==null){cancelAnimationFrame(frame);frame=null;}}
-  function play(){stop();state.playing=true;var start=performance.now();function tick(now){frame=null;if(!panel||!panel.isConnected||document.hidden){stop();return;}state.t=Math.min(1,(now-start)/(Number(o().onScreen)*1000));renderPreview();if(state.t<1)frame=requestAnimationFrame(tick);else stop();}frame=requestAnimationFrame(tick);}
+  function play(){stop();state.playing=true;var start=performance.now(),last=start;function tick(now){frame=null;if(!panel||!panel.isConnected||document.hidden){stop();return;}var delta=now-last;last=now;if(window.BokaMotion&&BokaMotion.busy()){start+=delta;frame=requestAnimationFrame(tick);return;}state.t=Math.min(1,(now-start)/(Number(o().onScreen)*1000));renderPreview();if(state.t<1)frame=requestAnimationFrame(tick);else stop();}frame=requestAnimationFrame(tick);}
   function ease(v){v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);}
   function renderPreview(){
     var stage=document.getElementById('doc-sketch');if(!stage)return;var viewport=stage.parentNode,ratio=state.context.width/state.context.height,previewWidth=Math.min(viewport.clientWidth,viewport.clientHeight*ratio);stage.style.width=previewWidth+'px';stage.style.height=(previewWidth/ratio)+'px';stage.textContent='';var options=valid();if(typeof options==='string'){note(stage,'Complete the fields to preview this layout.');return;}
