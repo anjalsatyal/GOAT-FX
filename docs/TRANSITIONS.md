@@ -1,6 +1,6 @@
 # Transitions
 
-Open **Presets → Transitions**. The 20 presets retain their native transforms, masks and effects. The gallery uses the BokaChoda goat logo as white on black and black on white. Inputs alternate between preview loops so the next loop starts from the preceding final image. Previews never create AE resources.
+Open **Presets → Transitions**. The 27 presets retain their native transforms, masks and effects. The gallery uses the BokaChoda goat logo as white on black and black on white. Inputs alternate between preview loops so the next loop starts from the preceding final image. Previews never create AE resources.
 
 ## Select and Apply
 
@@ -39,5 +39,21 @@ Automated tests mock AE. Verify native rendering and timeline gestures in a dupl
 1. Open a layered text/background composition, place the playhead inside a scene (for example 6.5 seconds), choose **Punch Zoom**, and click **Apply** without selecting layers. CUT must sit exactly under the playhead; inspect its first, peak and final frames.
 2. Drag CUT off-center. Check the strongest zoom/blur or flash stays on CUT, with both ends clean.
 3. Trim both edges independently, extend the clip, and move the whole clip. Check the animation still follows the marker without blank frames at the ends. Original audio and layers must remain unchanged.
-4. Test portrait/landscape at 24/30/60 fps and 1080p/4K, all 20 styles, full-scene snapshots and optional isolated shot-pair handles.
+4. Test portrait/landscape at 24/30/60 fps and 1080p/4K, all 27 styles, full-scene snapshots and optional isolated shot-pair handles.
 5. Undo, redo, remove and reapply. Try empty compositions, composition-edge timing and overlapping transitions; expect no partial generated resources.
+
+## Light Flashes
+
+Choose **Light Flashes** in the Transitions category selector. It contains seven new treatments plus the existing Flash Cut, Light Leak and Film Burn:
+
+- White Burst: a sharp full-frame pulse.
+- Golden Bloom: an expanding amber halo and central flash.
+- Ice Flash: a cyan wash and off-center bloom.
+- Double Flash: two pulses on either side of CUT.
+- Triple Strobe: three short pulses across the transition.
+- Anamorphic Flare: a horizontal streak and central halo.
+- Prism Flash: moving pink, violet and cyan blooms.
+
+Duration and Strength apply to all seven; Accent color controls the neutral flash components. Fixed warm, cool and prism tints retain each treatment's character. Native output uses editable Screen-blended shape layers, opacity expressions and feathered masks. The pulse envelopes and geometry are shared with the logo previews; Canvas gradients illustrate AE's mask feathering. Source layers and audio follow the existing preservation and undo workflow.
+
+In After Effects, test each new style in a short composition: place the playhead away from the edges, Apply, scrub across CUT, then Undo. Check the clean first/last frames, distinct pulse patterns, feathering in portrait and landscape, and editable generated shape layers. Double Flash peaks before/after CUT; Triple Strobe has three peaks. Native rendering still requires this manual AE check.

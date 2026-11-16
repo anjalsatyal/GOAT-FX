@@ -3173,6 +3173,13 @@ var BokaTransitionData = (function () {
         ['leak','Light Leak','Light','A feathered warm light sweep crosses the cut.'],
         ['burn','Film Burn','Light','A soft irregular burn edge reveals the next shot.'],
         ['flash','Flash Cut','Light','A brief adjustable color flash bridges the edit.'],
+        ['lightWhite','White Burst','Light Flashes','A sharp full-frame light burst at the cut.'],
+        ['lightWarm','Golden Bloom','Light Flashes','A warm expanding halo with a bright central pulse.'],
+        ['lightCool','Ice Flash','Light Flashes','A cool cyan wash with a soft off-center bloom.'],
+        ['lightDouble','Double Flash','Light Flashes','Two clean light pulses straddle the cut.'],
+        ['lightStrobe','Triple Strobe','Light Flashes','Three short rhythmic flashes bridge the shots.'],
+        ['lightAnamorphic','Anamorphic Flare','Light Flashes','A horizontal light streak expands across a central halo.'],
+        ['lightPrism','Prism Flash','Light Flashes','Pink, violet and cyan blooms sweep across the frame.'],
         ['paper','Paper Tear','Organic','A jagged reveal with a paper-colored leading edge.'],
         ['ink','Ink Spread','Organic','An uneven ink-like blot expands across the frame.'],
         ['split','Split Slide','Motion','Two outgoing panels slide apart.'],
@@ -3205,6 +3212,26 @@ var BokaTransitionData = (function () {
         if(id==='split'){m.bo=1;m.ao=0;}
         return m;
     }
+    function isLightFlash(id) { return /^(lightWhite|lightWarm|lightCool|lightDouble|lightStrobe|lightAnamorphic|lightPrism)$/.test(id); }
+    // Normalized descriptors drive the browser and editable native shape overlays.
+    function lightProfile(id,p,s,color) {
+        p=Math.max(0,Math.min(1,p));s=Math.max(0,Math.min(1,s));
+        var pulse=Math.max(0,Math.sin(Math.PI*p)),env=p===0||p===1?0:pulse*pulse,gain=.5+.5*s,out=[];
+        function bump(center,width) { return Math.exp(-Math.pow((p-center)/width,2)); }
+        function add(kind,alpha,tint,cx,cy,rx,ry,feather) { out.push({kind:kind,alpha:Math.max(0,Math.min(1,alpha*gain*env)),color:tint,cx:cx,cy:cy,rx:rx,ry:ry,feather:feather}); }
+        color=color||'FFFFFF';
+        if(id==='lightWhite')add('full',Math.pow(pulse,8),color,.5,.5,1,1,0);
+        if(id==='lightWarm'){add('ellipse',.9,'FFB45F',.5,.5,.12+.75*p,.12+.75*p,.13);add('full',.6*Math.pow(pulse,6),color,.5,.5,1,1,0);}
+        if(id==='lightCool'){add('full',.7*Math.pow(pulse,2),'A5E8FF',.5,.5,1,1,0);add('ellipse',Math.pow(pulse,6),color,.65,.35,.4,.55,.12);}
+        if(id==='lightDouble')add('full',Math.max(bump(.35,.065),bump(.65,.065)),color,.5,.5,1,1,0);
+        if(id==='lightStrobe')add('full',Math.max(bump(.25,.06),bump(.5,.06),bump(.75,.06)),color,.5,.5,1,1,0);
+        if(id==='lightAnamorphic'){add('ellipse',1,'AFDFFF',.5,.5,.25+.95*p,.035,.04);add('ellipse',.8*Math.pow(pulse,4),color,.5,.5,.13,.25,.08);}
+        if(id==='lightPrism'){add('ellipse',.9,'FF649F',-.2+1.4*p,.35,.32,.65,.1);add('ellipse',.8,'B68AFF',.5,.5,.3,.7,.12);add('ellipse',.9,'79EAFF',1.2-1.4*p,.65,.32,.65,.1);}
+        return out;
+    }
+    function lightGeometry(part,w,h) {
+        var pts=[],i,a;for(i=0;i<64;i++){a=i/64*Math.PI*2;pts.push([(part.cx+Math.cos(a)*part.rx)*w,(part.cy+Math.sin(a)*part.ry)*h]);}return pts;
+    }
     function geometry(kind,p,w,h,s,dir,offset) {
         p=Math.max(0,Math.min(1,p));var u=p*p*(3-2*p),pts=[],i,x,y,a,r,edge,vertical=dir==='up'||dir==='down',reverse=dir==='right'||dir==='down';offset=(offset||0)*Math.sin(Math.PI*p);
         if(kind==='paper'||kind==='burn') {
@@ -3229,7 +3256,7 @@ var BokaTransitionData = (function () {
         var p=progressAt(time,start,peak,end);
         return p<=.5?sourceStart+(sourcePeak-sourceStart)*p*2:sourcePeak+(sourceEnd-sourcePeak)*(p-.5)*2;
     }
-    return {catalog:catalog,find:find,validate:validate,motion:motion,geometry:geometry,progressAt:progressAt,clipTime:clipTime};
+    return {catalog:catalog,find:find,validate:validate,motion:motion,isLightFlash:isLightFlash,lightProfile:lightProfile,lightGeometry:lightGeometry,geometry:geometry,progressAt:progressAt,clipTime:clipTime};
 }());
 if (typeof module !== 'undefined' && module.exports) { module.exports=BokaTransitionData; }
 
@@ -3346,6 +3373,20 @@ function bcTrMask(l,x,kind,offset,feather){var masks=l.property('ADBE Mask Parad
 function bcTrRectMask(l,pts){var m=l.property('ADBE Mask Parade').addProperty('ADBE Mask Atom'),shape=new Shape();shape.vertices=pts;shape.inTangents=[];shape.outTangents=[];for(var i=0;i<pts.length;i++){shape.inTangents.push([0,0]);shape.outTangents.push([0,0]);}shape.closed=true;m.maskMode=MaskMode.ADD;m.property('ADBE Mask Shape').setValue(shape);}
 function bcTrColor(hex){var n=parseInt(hex,16);return [((n>>16)&255)/255,((n>>8)&255)/255,(n&255)/255];}
 function bcTrShape(c,name,color){var l=c.layers.addShape();l.name=name;var v=l.property('ADBE Root Vectors Group'),g=v.addProperty('ADBE Vector Group'),idx=g.propertyIndex,r=g.property('ADBE Vectors Group').addProperty('ADBE Vector Shape - Rect');r.property('ADBE Vector Rect Size').setValue([c.width,c.height]);tasSetValue(v.property(idx).property('ADBE Vectors Group').addProperty('ADBE Vector Graphic - Fill').property('ADBE Vector Fill Color'),[color[0],color[1],color[2]]);bcTrTransform(l,'ADBE Position').setValue([0,0]);v.property(idx).property('ADBE Vectors Group').property('ADBE Vector Shape - Rect').property('ADBE Vector Rect Position').setValue([c.width/2,c.height/2]);return l;}
+// Seven light treatments use generated shapes only; source layers stay untouched.
+function bcTrLightFlash(t,x) {
+    var parts=BokaTransitionData.lightProfile(x.o.id,.5,x.o.strength/100,x.o.color),i,l,m,code,base=bcTrHeader(x),w=x.c.width,h=x.c.height;
+    for(i=0;i<parts.length;i++){
+        l=bcTrShape(t,'Light flash / '+BokaTransitionData.find(x.o.id)[1]+' / '+(i+1),bcTrColor(parts[i].color));l.blendingMode=BlendingMode.SCREEN;
+        code=base+'var part=('+BokaTransitionData.lightProfile.toString()+')('+JSON.stringify(x.o.id)+',p,s,'+JSON.stringify(x.o.color)+')['+i+'];\n';
+        bcTrExpr(bcTrTransform(l,'ADBE Opacity'),code+'part.alpha*100;');
+        if(parts[i].kind!=='full'){
+            m=l.property('ADBE Mask Parade').addProperty('ADBE Mask Atom');m.name='Light flash envelope';m.maskMode=MaskMode.ADD;
+            bcTrExpr(m.property('ADBE Mask Shape'),code+'var pts=('+BokaTransitionData.lightGeometry.toString()+')(part,'+w+','+h+');createPath(pts,[],[],true);');
+            m.property('ADBE Mask Feather').setValue([parts[i].feather*w,parts[i].feather*h]);
+        }
+    }
+}
 function bcTrWrapper(c,source,name,x){var l=c.layers.add(source);l.name=name;l.startTime=0;l.inPoint=x.start;l.outPoint=x.end;l.audioEnabled=false;bcTrTransform(l,'ADBE Anchor Point').setValue([c.width/2,c.height/2]);bcTrTransform(l,'ADBE Position').setValue([c.width/2,c.height/2]);return l;}
 function bcTrBuild(x,resources,folder){
     var c=x.c,w=c.width,h=c.height,code=bcTrHeader(x),id=x.o.id,i,l,shot,copy,shots=[],t,a,b,fx,overlay,top,mask,shift;
@@ -3387,6 +3428,7 @@ function bcTrBuild(x,resources,folder){
         for(i=0;i<2;i++){l=bcTrWrapper(t,i?shots[1]:shots[0],i?'Cyan luminance echo':'Red luminance echo',x);l.blendingMode=BlendingMode.ADD;fx=bcTrFx(l,'ADBE Tint');tasSetValue(fx.property(1),[0,0,0]);tasSetValue(fx.property(2),i?[0,1,1]:[1,0,0]);bcTrExpr(bcTrTransform(l,'ADBE Position'),code+'['+w+'*(.5+'+(i?-1:1)+'*pulse*.018*s),'+h/2+'];');bcTrExpr(bcTrTransform(l,'ADBE Opacity'),code+'pulse*45*s;');}
     }
     if(id==='pixel'){for(i=0;i<2;i++){fx=bcTrFx(i?b:a,'ADBE Mosaic');bcTrExpr(fx.property(1),code+'Math.round('+w+'/(1+pulse*30*s));');bcTrExpr(fx.property(2),code+'Math.round('+h+'/(1+pulse*30*s));');fx.property(3).setValue(true);}}
+    if(BokaTransitionData.isLightFlash(id)){bcTrLightFlash(t,x);}
     if(id==='flash'){l=bcTrShape(t,'Flash color',bcTrColor(x.o.color));bcTrExpr(bcTrTransform(l,'ADBE Opacity'),code+'Math.pow(pulse,4)*(25+65*s);');}
     if(id==='leak'){
         for(i=0;i<2;i++){l=bcTrShape(t,'Light sweep '+(i+1),i?bcTrColor(x.o.color):[1,.25,.08]);l.blendingMode=BlendingMode.SCREEN;mask=l.property('ADBE Mask Parade').addProperty('ADBE Mask Atom');mask.maskMode=MaskMode.ADD;

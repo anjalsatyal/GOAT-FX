@@ -15,6 +15,13 @@ var BokaTransitionData = (function () {
         ['leak','Light Leak','Light','A feathered warm light sweep crosses the cut.'],
         ['burn','Film Burn','Light','A soft irregular burn edge reveals the next shot.'],
         ['flash','Flash Cut','Light','A brief adjustable color flash bridges the edit.'],
+        ['lightWhite','White Burst','Light Flashes','A sharp full-frame light burst at the cut.'],
+        ['lightWarm','Golden Bloom','Light Flashes','A warm expanding halo with a bright central pulse.'],
+        ['lightCool','Ice Flash','Light Flashes','A cool cyan wash with a soft off-center bloom.'],
+        ['lightDouble','Double Flash','Light Flashes','Two clean light pulses straddle the cut.'],
+        ['lightStrobe','Triple Strobe','Light Flashes','Three short rhythmic flashes bridge the shots.'],
+        ['lightAnamorphic','Anamorphic Flare','Light Flashes','A horizontal light streak expands across a central halo.'],
+        ['lightPrism','Prism Flash','Light Flashes','Pink, violet and cyan blooms sweep across the frame.'],
         ['paper','Paper Tear','Organic','A jagged reveal with a paper-colored leading edge.'],
         ['ink','Ink Spread','Organic','An uneven ink-like blot expands across the frame.'],
         ['split','Split Slide','Motion','Two outgoing panels slide apart.'],
@@ -47,6 +54,26 @@ var BokaTransitionData = (function () {
         if(id==='split'){m.bo=1;m.ao=0;}
         return m;
     }
+    function isLightFlash(id) { return /^(lightWhite|lightWarm|lightCool|lightDouble|lightStrobe|lightAnamorphic|lightPrism)$/.test(id); }
+    // Normalized descriptors drive the browser and editable native shape overlays.
+    function lightProfile(id,p,s,color) {
+        p=Math.max(0,Math.min(1,p));s=Math.max(0,Math.min(1,s));
+        var pulse=Math.max(0,Math.sin(Math.PI*p)),env=p===0||p===1?0:pulse*pulse,gain=.5+.5*s,out=[];
+        function bump(center,width) { return Math.exp(-Math.pow((p-center)/width,2)); }
+        function add(kind,alpha,tint,cx,cy,rx,ry,feather) { out.push({kind:kind,alpha:Math.max(0,Math.min(1,alpha*gain*env)),color:tint,cx:cx,cy:cy,rx:rx,ry:ry,feather:feather}); }
+        color=color||'FFFFFF';
+        if(id==='lightWhite')add('full',Math.pow(pulse,8),color,.5,.5,1,1,0);
+        if(id==='lightWarm'){add('ellipse',.9,'FFB45F',.5,.5,.12+.75*p,.12+.75*p,.13);add('full',.6*Math.pow(pulse,6),color,.5,.5,1,1,0);}
+        if(id==='lightCool'){add('full',.7*Math.pow(pulse,2),'A5E8FF',.5,.5,1,1,0);add('ellipse',Math.pow(pulse,6),color,.65,.35,.4,.55,.12);}
+        if(id==='lightDouble')add('full',Math.max(bump(.35,.065),bump(.65,.065)),color,.5,.5,1,1,0);
+        if(id==='lightStrobe')add('full',Math.max(bump(.25,.06),bump(.5,.06),bump(.75,.06)),color,.5,.5,1,1,0);
+        if(id==='lightAnamorphic'){add('ellipse',1,'AFDFFF',.5,.5,.25+.95*p,.035,.04);add('ellipse',.8*Math.pow(pulse,4),color,.5,.5,.13,.25,.08);}
+        if(id==='lightPrism'){add('ellipse',.9,'FF649F',-.2+1.4*p,.35,.32,.65,.1);add('ellipse',.8,'B68AFF',.5,.5,.3,.7,.12);add('ellipse',.9,'79EAFF',1.2-1.4*p,.65,.32,.65,.1);}
+        return out;
+    }
+    function lightGeometry(part,w,h) {
+        var pts=[],i,a;for(i=0;i<64;i++){a=i/64*Math.PI*2;pts.push([(part.cx+Math.cos(a)*part.rx)*w,(part.cy+Math.sin(a)*part.ry)*h]);}return pts;
+    }
     function geometry(kind,p,w,h,s,dir,offset) {
         p=Math.max(0,Math.min(1,p));var u=p*p*(3-2*p),pts=[],i,x,y,a,r,edge,vertical=dir==='up'||dir==='down',reverse=dir==='right'||dir==='down';offset=(offset||0)*Math.sin(Math.PI*p);
         if(kind==='paper'||kind==='burn') {
@@ -71,6 +98,6 @@ var BokaTransitionData = (function () {
         var p=progressAt(time,start,peak,end);
         return p<=.5?sourceStart+(sourcePeak-sourceStart)*p*2:sourcePeak+(sourceEnd-sourcePeak)*(p-.5)*2;
     }
-    return {catalog:catalog,find:find,validate:validate,motion:motion,geometry:geometry,progressAt:progressAt,clipTime:clipTime};
+    return {catalog:catalog,find:find,validate:validate,motion:motion,isLightFlash:isLightFlash,lightProfile:lightProfile,lightGeometry:lightGeometry,geometry:geometry,progressAt:progressAt,clipTime:clipTime};
 }());
 if (typeof module !== 'undefined' && module.exports) { module.exports=BokaTransitionData; }

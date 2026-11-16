@@ -10,7 +10,7 @@ The **Documentary** workspace adds editable statistic counters, phrase highlight
 
 **Quick Actions → Color Corrector** creates a full-duration adjustment layer at the top of the active comp with Lumetri Color. Basic Correction uses **Saturation 107, Contrast 5, Shadows -5**; all other effect settings remain at their defaults. No layer selection is needed. To test in AE, click the button, inspect these three values in Effect Controls, and undo once to remove the layer. The shortcut is added to existing saved dashboards once and can be reordered or removed under Customize shortcuts.
 
-**Presets → Transitions** includes 20 transitions with black/white logo previews, full-composition Apply at any valid playhead position, a draggable CUT peak marker, editable clip length and one-step undo. [Usage and AE verification](docs/TRANSITIONS.md).
+**Presets → Transitions** includes 27 transitions with BokaChoda logo previews, including seven new Light Flashes, full-composition Apply at any valid playhead position, a draggable CUT peak marker, editable clip length and one-step undo. [Usage and AE verification](docs/TRANSITIONS.md).
 
 ```sh
 npm run build

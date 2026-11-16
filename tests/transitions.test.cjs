@@ -15,7 +15,7 @@ for(const preset of data.catalog)test('native '+preset[1]+' builds editable trea
  for(const item of e.items)if(item._layers)for(const layer of item._layers)for(const p of properties(layer.groups))if(p.expression){acorn.parse(p.expression,{ecmaVersion:3});for(const t of [root.inPoint,4,root.outPoint-c.frameDuration])finite(expr(p,t));}
  const incoming=comp.layer('B / incoming'),start=expr(incoming.property('ADBE Transform Group').property('ADBE Opacity'),root.inPoint),end=expr(incoming.property('ADBE Transform Group').property('ADBE Opacity'),root.outPoint-c.frameDuration);assert.equal(end,100);if(!/^(circle|ripple|ink|paper|burn|luma|split)$/.test(preset[0]))assert.equal(start,0);
 });
-test('20 distinct treatments have meaningful branches and validated shared motion/geometry',()=>{assert.equal(data.catalog.length,20);assert.equal(new Set(data.catalog.map(p=>p[0])).size,20);for(const kind of ['circle','ripple','ink','paper','burn'])for(const p of [0,.25,.5,.75,1])for(const dir of ['left','right','up','down'])finite(data.geometry(kind,p,1080,1920,1,dir,10));assert.notDeepEqual(data.geometry('ink',.5,1920,1080,1,'left'),data.geometry('circle',.5,1920,1080,1,'left'));assert.notDeepEqual(data.motion('spin',.5,.35,'left'),data.motion('whip',.5,.35,'left'));assert.throws(()=>data.validate({...defaults,id:'unknown'}));assert.throws(()=>data.validate({...defaults,color:'0);evil()'}));});
+test('27 distinct treatments have meaningful branches and validated shared motion/geometry',()=>{assert.equal(data.catalog.length,27);assert.equal(new Set(data.catalog.map(p=>p[0])).size,27);for(const kind of ['circle','ripple','ink','paper','burn'])for(const p of [0,.25,.5,.75,1])for(const dir of ['left','right','up','down'])finite(data.geometry(kind,p,1080,1920,1,dir,10));assert.notDeepEqual(data.geometry('ink',.5,1920,1080,1,'left'),data.geometry('circle',.5,1920,1080,1,'left'));assert.notDeepEqual(data.motion('spin',.5,.35,'left'),data.motion('whip',.5,.35,'left'));assert.throws(()=>data.validate({...defaults,id:'unknown'}));assert.throws(()=>data.validate({...defaults,color:'0);evil()'}));});
 test('frame-aligned windows at 24/30/60fps and 1080/4K portrait landscape; endpoints are clean',()=>{for(const fps of [24,30,60])for(const [w,h] of [[1920,1080],[1080,1920],[3840,2160],[2160,3840]]){const e=host(),{c}=e.shots(fps,w,h);const r=e.call('transitionInspect',{...defaults,duration:.43});assert(r.ok,JSON.stringify(r));assert.equal(r.value.frames,Math.round(.43*fps));assert(Math.abs(r.value.start*fps-Math.round(r.value.start*fps))<1e-8);assert(e.call('transitionApply',{...defaults,id:'spin',duration:.43}).ok);const root=c.layer(1),b=root.source.layer('B / incoming');assert(Math.abs(expr(b.property('ADBE Transform Group').property('ADBE Rotate Z'),root.outPoint-c.frameDuration))<1e-8);assert(Math.abs(expr(b.property('ADBE Transform Group').property('ADBE Scale'),root.outPoint-c.frameDuration)[0]-100)<1e-8);}});
 test('short source handles are explicitly reported and held only on generated copies; strict mode aborts',()=>{const e=host(),{a,b,c}=e.shots();a.source.duration=4;b.startTime=4;const r=e.call('transitionInspect');assert(r.ok);assert.equal(r.value.held.length,2);const before=e.items.length;assert.equal(e.call('transitionApply',{...defaults,handles:'strict'}).ok,false);assert.equal(e.items.length,before);assert(e.call('transitionApply').ok);assert.equal(a.timeRemapEnabled,false);assert.equal(b.timeRemapEnabled,false);for(const name of ['A / outgoing','B / incoming']){const copy=c.layer(1).source.layer(name).source.layer(1),p=copy.property('ADBE Time Remapping');assert(copy.timeRemapEnabled);for(const t of [3.8,4,4.2]){const n=expr(p,t);assert(n>=0);assert(n<copy.source.duration);}}});
 test('validation rejects unsafe selections, dependencies, gaps and overlaps before creating resources',()=>{for(const mutate of [({a})=>a.locked=true,({a})=>a.threeDLayer=true,({a})=>a.parent={},({a})=>a.timeRemapEnabled=true,({a})=>a.stretch=50,({a})=>a.hasTrackMatte=true,({a})=>a.blendingMode=2,({a})=>a.enabled=false,({a})=>a.source.footageMissing=true,({a})=>a.outPoint-=.1,({b})=>b.inPoint-=.2,({a})=>a.property('ADBE Transform Group').property('ADBE Position').expressionEnabled=true&&Boolean(a.property('ADBE Transform Group').property('ADBE Position').expression='[0,0]')]){const e=host(),shots=e.shots();mutate(shots);const count=e.items.length;assert.equal(e.call('transitionApply').ok,false);assert.equal(e.items.length,count);assert.equal(shots.c.numLayers,2);}});
@@ -181,4 +181,36 @@ test('whole-scene transition participates in Solo without changing the original 
  assert.equal(title.solo,true);assert.equal(c.layer(1).solo,true);
  const snapshot=c.layer(1).source.layer('A / outgoing').source.layer(1).source;
  assert.equal(snapshot.layer('Text').solo,true);
+});
+
+
+test('seven light flashes have distinct, bounded profiles and clean endpoints',()=>{
+ const flashes=data.catalog.filter(p=>data.isLightFlash(p[0]));assert.equal(flashes.length,7);
+ const signatures=[];
+ for(const [id] of flashes){
+  const samples=[];
+  for(let i=0;i<=100;i++){
+   const p=i/100,parts=data.lightProfile(id,p,.8,'FFEEDD');assert(parts.length>0);
+   for(const part of parts){assert(part.alpha>=0&&part.alpha<=1);if(i===0||i===100)assert.equal(part.alpha,0);if(part.kind!=='full')finite(data.lightGeometry(part,1080,1920));}
+   samples.push(parts.map(part=>[part.alpha,part.cx,part.cy,part.rx,part.ry,part.color]));
+  }
+  signatures.push(JSON.stringify(samples));
+ }
+ assert.equal(new Set(signatures).size,7);
+ assert(data.lightProfile('lightDouble',.35,1)[0].alpha>data.lightProfile('lightDouble',.5,1)[0].alpha*5);
+ assert(data.lightProfile('lightStrobe',.5,1)[0].alpha>data.lightProfile('lightStrobe',.375,1)[0].alpha*5);
+});
+test('native light overlays match shared opacity profiles and stay editable after retiming',()=>{
+ for(const [id,name] of data.catalog.filter(p=>data.isLightFlash(p[0]))){
+  const e=host(),{c}=e.shots();assert(e.call('transitionApply',{...defaults,id}).ok);
+  const root=c.layer(1),parts=data.lightProfile(id,.5,defaults.strength/100,defaults.color);
+  for(let i=0;i<parts.length;i++){
+   const layer=root.source.layer('Light flash / '+name+' / '+(i+1));assert(layer);assert.equal(layer.blendingMode,3);
+   const opacity=layer.property('ADBE Transform Group').property('ADBE Opacity');assert(opacity.expressionEnabled);
+   for(const p of [0,.25,.35,.5,.65,.75,1]){
+    const end=root.outPoint-c.frameDuration,time=p<=.5?root.inPoint+(c.time-root.inPoint)*p*2:c.time+(end-c.time)*(p-.5)*2;
+    assert(Math.abs(expr(opacity,time)-data.lightProfile(id,p,defaults.strength/100,defaults.color)[i].alpha*100)<1e-6,id+' opacity at '+p);
+   }
+  }
+ }
 });
