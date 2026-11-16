@@ -204,3 +204,29 @@ transform-only selection keyframes, zero geometry scans during status churn,
 visible collapse contents, focus exclusion, rapid reversal, preview safety and
 Reduce Motion. Chrome verification does not establish frame rate on AE's CEP GPU;
 check rapid main/nested switching, preview playback and disclosure reversal in AE.
+
+## Native CEP investigation (2026-11-16)
+
+Do not treat the Chrome regression results as proof of native AE smoothness.
+Adobe's CEP maintainer documented a 30fps macOS offscreen-rendering clamp and
+explicitly discouraged `--disable-frame-rate-limit`, since it can increase CPU/GPU
+usage and stutter. A report on the same issue names Mac AE 26 in September 2026:
+https://github.com/Adobe-CEP/CEP-Resources/issues/467
+The issue remains a relevant host limitation, not a measured diagnosis of every
+machine. No uncapping, GPU-disable or vsync-disable flags have been added.
+
+`node tests/motion-performance-browser.cjs` records Chrome timing at 900×900,
+Retina 2×, and 4× CPU throttling. The captured baseline had a roughly 16.7ms
+median/p95 rAF interval and no >50ms gaps or long tasks across idle Comps, text
+gallery, open gallery menu and rapid navigation. These numbers describe Chrome
+callbacks and JS work, not native CEP presentation.
+
+For an actual-host capture, build with `BOKACHODA_RUNTIME_PROBE=1 npm run build`.
+The optional `runtime-probe.js` records 30 seconds of callback cadence, long-task
+counts and text-canvas drawing cost into `bokachoda-cep-frame-probe.json` in the
+user's OS temporary directory. It never dispatches host commands, reads projects,
+records text/layer names or sends anything remotely. Its wrapper restores the
+original renderer when the capture ends. Normal builds disable the capture.
+rAF callbacks can run faster than CEP presents frames, so the report deliberately
+does not label callback frequency as measured display FPS. Version 1.3.4 marks
+this diagnostic update; it does not claim to remove Adobe's presentation limit.
