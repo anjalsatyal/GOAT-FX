@@ -444,3 +444,9 @@ footer.has-preview-size[data-idle=true]>.footer-content{display:none}
 .preset-card .preset-category,.ms-card .ms-category{display:none}
 .preset-card .preset-title{padding-bottom:12px}
 .ms-card .ms-card-title{padding-bottom:10px}
+
+/* Compact text-preset footers by roughly 30%, keeping the preview untouched. */
+.preset-library .preset-card .preset-title{padding:6px 12px 4px}
+.preset-library .preset-name,.preset-library .favorite{min-height:22px}
+.preset-library .preset-edges{padding:0 12px 7px}
+.preset-library .preset-edges button{min-height:22px;padding:1px 8px}
