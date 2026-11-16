@@ -283,7 +283,7 @@ input[type=checkbox]{min-height:0}input[type=range]{min-height:24px}
 .font-pairing-card:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 
 /* One geometry and material system, from workspace navigation to preview chrome. */
-:root{--radius-control:12px;--radius-card:20px;--radius-group:18px;--radius-inset:12px;--glass-fill:rgba(43,46,55,.70);--glass-edge:rgba(255,255,255,.12);--glass-highlight:inset 0 1px 0 rgba(255,255,255,.09);--ease-ui:cubic-bezier(.2,.8,.2,1)}
+:root{--radius-control:14px;--radius-card:24px;--radius-group:22px;--radius-inset:16px;--glass-fill:rgba(43,46,55,.70);--glass-edge:rgba(255,255,255,.12);--glass-highlight:inset 0 1px 0 rgba(255,255,255,.09);--ease-ui:cubic-bezier(.2,.8,.2,1)}
 #navigation{border-radius:var(--radius-group)}
 #navigation button,#navigation .nav-selection{border-radius:var(--radius-control)}
 .preset-sections,.motion-studio .ms-tabs{padding:5px;gap:5px;border-radius:var(--radius-group);background:rgba(15,17,22,.32);border:1px solid var(--glass-edge)}
@@ -348,3 +348,68 @@ progress::-webkit-progress-value{transition:width 180ms var(--motion-ease)}
 /* Reserve room for collection descriptions so the shared tab row does not jump. */
 .preset-heading>.muted{min-height:3.4em;line-height:1.7}
 @media(max-width:340px){.preset-heading>.muted{min-height:6.8em}}
+
+/* Animate: separate the mode selector, align the editor and its live preview. */
+.animate-mode{margin-bottom:18px;max-width:540px}
+.animate-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+.animate-layout>.surface{min-width:0;margin:0;padding:18px;border-radius:20px}
+.animate-controls h3{margin-bottom:14px}
+.animate-controls .fields{gap:12px}
+.animate-controls>.muted{margin:10px 0 0;font-size:11px}
+.animate-controls .actions{margin-top:16px;gap:8px}
+.animate-controls .actions button{min-width:0;white-space:normal;line-height:1.4}
+.animate-controls details{margin-top:14px;padding-top:12px}
+.animate-controls summary{margin-bottom:0}
+.animate-controls details[open] summary{margin-bottom:12px}
+.animate-layout #live .section-heading{margin-bottom:12px}
+.animate-layout #live-canvas{height:clamp(110px,20vh,170px)}
+.animate-layout #live .transport{display:grid;grid-template-columns:repeat(3,minmax(0,auto)) minmax(48px,1fr);gap:6px}
+.animate-layout #live .transport button{min-width:0;padding:6px 9px;min-height:30px;font-size:10px}
+.animate-layout #progress{width:100%;min-width:0;margin:0;padding:0;box-shadow:none}
+.animate-layout #live summary{margin-bottom:0}
+.animate-layout #live details[open] summary{margin-bottom:12px}
+@media(min-width:1100px){.animate-layout{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+@media(max-width:340px){.animate-layout>.surface{padding:14px}.animate-layout #live .transport{grid-template-columns:repeat(3,minmax(0,1fr))}.animate-layout #progress{grid-column:1/-1}.animate-controls .actions{flex-direction:column}.animate-controls .actions>*{flex:auto}}
+
+/* Downloader follows the reference: a quiet, single-column form on the backdrop. */
+.youtube-downloader{max-width:900px;margin:0 auto;--download-accent:var(--accent)}
+.youtube-downloader .workspace-heading{margin:0 0 28px}
+.youtube-downloader .workspace-heading .muted{margin-top:10px}
+.youtube-source{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}
+.youtube-source .field,.youtube-options .field{font-size:12px;font-weight:450;gap:9px}
+.youtube-source input,.youtube-source button,.youtube-options select{min-height:44px}
+.youtube-source input,.youtube-options select{background-color:#ffffff03;border-color:#ffffff26;box-shadow:inset 0 1px 0 #ffffff04}
+.youtube-fetch button{min-width:92px;background:#ffffff03}
+.youtube-info:empty{display:none}
+.youtube-info{padding:16px 0 0;margin:0;overflow-wrap:anywhere}
+.youtube-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:26px 0 20px;padding-top:22px;border-top:1px solid #ffffff12}
+.youtube-downloader .youtube-trim{margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+.youtube-downloader .youtube-trim-header{justify-content:flex-start}
+.youtube-downloader .youtube-trim-toggle{display:inline-flex;align-items:center;gap:11px;padding:2px 0;min-height:28px;min-width:0;border:0;border-radius:4px;background:none;box-shadow:none;color:#cdd0d7;font-size:12px;font-weight:450}
+.youtube-trim-toggle::before{content:'';display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;flex:none;border:1px solid #ffffff26;border-radius:5px;background:#ffffff04;font-size:13px;font-weight:700}
+.youtube-downloader .youtube-trim-toggle[aria-checked=true]{color:#cdd0d7;background:none}
+.youtube-trim-toggle[aria-checked=true]::before{content:'✓';background:var(--download-accent);border-color:var(--download-accent);color:#17233b}
+.youtube-downloader .youtube-trim>p{display:none}.youtube-downloader .youtube-trim.trim-active>p{display:block}
+.youtube-downloader>.check{margin:18px 0 0;gap:11px;font-size:12px;color:#cdd0d7}
+.youtube-downloader>.check input{width:17px;height:17px;margin:0;accent-color:var(--download-accent);flex:none}
+.youtube-downloader .youtube-download-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;margin-top:28px}
+.youtube-download-actions button{min-height:44px}
+.youtube-download-actions button:last-child{min-width:80px}
+.youtube-downloader .youtube-download-actions .primary{font-size:13px;font-weight:650}
+.youtube-downloader [role=status]{font-size:12px;line-height:1.6;margin:14px 0 0;min-height:20px}
+.youtube-downloader .youtube-storage{margin-top:58px;padding-top:20px;border-top:1px solid #ffffff12}
+.youtube-storage summary{font-size:12px;color:#cdd0d7;margin:0}
+.youtube-storage-hint{float:right;color:var(--muted);font-size:11px;font-weight:400}
+.youtube-storage[open] summary{margin-bottom:14px}
+@media(max-width:340px){.youtube-source{gap:8px}.youtube-fetch button{min-width:0;padding:7px 10px}.youtube-options{grid-template-columns:minmax(0,1fr);gap:14px}.youtube-storage-hint{display:none}.youtube-downloader .youtube-storage{margin-top:36px}}
+
+/* Give each navigation tool a distinct, optically balanced outline symbol. */
+#navigation button>svg{width:18px;height:18px;flex:none;stroke-width:1.65}
+@media(max-width:759px){#navigation button>svg{width:16px;height:16px}}
+
+/* Carry the shared corner scale through smaller, workspace-specific surfaces. */
+.shortcut-icon,.shortcut-grid button[data-kind] .shortcut-icon{border-radius:var(--radius-control)}
+.organizer-groups,.empty{border-radius:var(--radius-group)}
+.youtube-thumbnail{border-radius:var(--radius-inset)}
+.youtube-downloader .youtube-dependencies>button{border-radius:var(--radius-control)}
+.youtube-trim-toggle::before{border-radius:6px}
