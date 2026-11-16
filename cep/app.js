@@ -49,7 +49,7 @@
   function surface(parent, title) { var section = el('section', 'surface'); section.appendChild(el('h3', '', title)); parent.appendChild(section); return section; }
   function details(parent, title) { var d = el('details'); d.appendChild(el('summary', '', title)); parent.appendChild(d); return d; }
   function fields(parent) { var f = el('div', 'fields'); parent.appendChild(f); return f; }
-  function feedback(text, error, notices) { $('status').textContent = text; $('status').className = error ? 'error' : 'success'; BokaMotion.setVisible($('notice-details'), !!(notices && notices.length)); $('notices').textContent = (notices || []).join('\n\n'); }
+  function feedback(text, error, notices) { document.querySelector('footer').dataset.idle = String(text === 'Ready'); $('status').textContent = text; $('status').className = error ? 'error' : 'success'; BokaMotion.setVisible($('notice-details'), !!(notices && notices.length)); $('notices').textContent = (notices || []).join('\n\n'); }
   function activePreset() { return data.catalog.find(function (p) { return p.id === options.preset; }); }
   function libraryItem(id) { return data.library.find(function (p) { return p.id === id; }); }
   function choices(key) {
@@ -269,7 +269,10 @@
     var layout = el('div', 'library preset-library'), grid = el('div', 'preset-grid'); layout.appendChild(grid); parent.appendChild(layout);
     var sizeControl = el('label', 'preset-preview-size'), sizeLabel = el('span', '', 'Preview size'), sizeSlider = el('input'), sizeValue = el('output');
     sizeSlider.type = 'range'; sizeSlider.min = '70'; sizeSlider.max = '150'; sizeSlider.step = '5'; sizeSlider.value = presetPreviewSize; sizeSlider.setAttribute('aria-label', 'Preview size'); sizeSlider.title = 'Resize preset previews';
-    sizeControl.appendChild(sizeLabel); sizeControl.appendChild(sizeSlider); sizeControl.appendChild(sizeValue); parent.insertBefore(sizeControl, layout);
+    sizeControl.appendChild(sizeLabel); sizeControl.appendChild(sizeSlider); sizeControl.appendChild(sizeValue);
+    var sizeFooter = $('preset-size-footer');
+    if (!sizeFooter) { sizeFooter = el('div'); sizeFooter.id = 'preset-size-footer'; document.querySelector('footer').prepend(sizeFooter); }
+    sizeFooter.textContent = ''; sizeFooter.appendChild(sizeControl);
     function resizePreviews() { presetPreviewSize = Number(sizeSlider.value); layout.style.setProperty('--preset-preview-scale', presetPreviewSize / 100); sizeValue.textContent = presetPreviewSize + '%'; sizeSlider.setAttribute('aria-valuetext', presetPreviewSize + ' percent'); BokaPreview.refresh(); }
     sizeSlider.addEventListener('input', resizePreviews);
     sizeSlider.addEventListener('change', function () { try { localStorage.setItem('boka.presetPreviewSize', String(presetPreviewSize)); } catch (error) { /* The chosen size remains available for this session. */ } });
@@ -311,7 +314,9 @@
     updateCapabilities();
   }
   function placePreview() {
-    var parent = currentView, live = $('live');
+    var parent = currentView, live = $('live'), sizeFooter = $('preset-size-footer'), showSize = workspace === 'Presets' && presetSection === 'text';
+    if (sizeFooter) { sizeFooter.hidden = !showSize; }
+    document.querySelector('footer').classList.toggle('has-preview-size', showSize);
     if (workspace === 'Presets' && presetSection === 'text') { parent.querySelector('.gallery-preview').appendChild(live); }
     else { $('scroll-area').appendChild(live); }
     BokaMotion.setVisible(live, !((workspace !== 'Animate' || config.animateMode === 'universal') && (workspace !== 'Presets' || presetSection !== 'text')));

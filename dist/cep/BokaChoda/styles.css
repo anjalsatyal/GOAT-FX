@@ -429,3 +429,13 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .preset-preview-size output{min-width:4ch;text-align:right;color:var(--text);font-variant-numeric:tabular-nums}
 .preset-library .preset-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(210px * var(--preset-preview-scale,1))),1fr))}
 .preset-library .preset-preview{aspect-ratio:calc(1.9 / var(--preset-preview-scale,1))}
+
+/* Keep gallery sizing reachable while scrolling, in place of the idle status. */
+footer.has-preview-size{align-items:center;flex-wrap:wrap;gap:8px 16px}
+footer.has-preview-size>.footer-dot{display:none}
+#preset-size-footer{flex:1 1 190px;max-width:360px;min-width:0;order:0}
+#preset-size-footer .preset-preview-size{margin:0;gap:10px;font-size:11px}
+#preset-size-footer .preset-preview-size input{min-height:22px}
+footer.has-preview-size>.footer-label{margin-left:auto;order:1}
+footer.has-preview-size>.footer-content{order:2;flex:1 1 100%}
+footer.has-preview-size[data-idle=true]>.footer-content{display:none}

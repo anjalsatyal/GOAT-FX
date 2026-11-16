@@ -11,7 +11,10 @@ const {pathToFileURL}=require('node:url'),{makeEnvironment}=require('./ae-mock.c
   await page.addInitScript(()=>{window.__adobe_cep__={getHostEnvironment:()=>JSON.stringify({appId:'AEFT'}),evalScript:(s,cb)=>window.__host(s).then(cb)};});
   await page.goto(pathToFileURL(path.resolve('dist/cep/BokaChoda/index.html')).href);
   const nav=page.locator('#navigation');await nav.getByRole('button',{name:'Presets',exact:true}).click();
-  const slider=page.getByRole('slider',{name:'Preview size',exact:true});assert.equal(await slider.inputValue(),'100');
+  const slider=page.getByRole('slider',{name:'Preview size',exact:true});
+  assert.equal(await page.locator('footer').getByRole('slider',{name:'Preview size'}).count(),1,'Size control belongs in the footer');
+  assert(await page.locator('#status').isHidden(),'Idle Ready status is replaced by sizing');
+  assert.equal(await slider.inputValue(),'100');
   const count=await page.locator('.preset-card').count();await page.evaluate(()=>{window.originalCard=document.querySelector('.preset-card');});
   for(const width of [1100,420,240]){
    await page.setViewportSize({width,height:850});
@@ -23,9 +26,12 @@ const {pathToFileURL}=require('node:url'),{makeEnvironment}=require('./ae-mock.c
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No horizontal overflow at '+width);
   }
   assert.equal(await page.locator('.preset-preview-size output').textContent(),'150%');
-  await nav.getByRole('button',{name:'Quick Actions',exact:true}).click();await nav.getByRole('button',{name:'Presets',exact:true}).click();assert.equal(await slider.inputValue(),'150');
+  await page.locator('#scroll-area').evaluate(n=>n.scrollTop=n.scrollHeight);assert(await slider.isVisible(),'Slider stays visible while scrolling');
+  await nav.getByRole('button',{name:'Quick Actions',exact:true}).click();assert(await slider.isHidden(),'Gallery control is hidden outside text presets');assert(await page.locator('#status').isVisible());await nav.getByRole('button',{name:'Presets',exact:true}).click();assert.equal(await slider.inputValue(),'150');
   await page.reload();await nav.getByRole('button',{name:'Presets',exact:true}).click();assert.equal(await slider.inputValue(),'150','Preference survives reload');
   await page.getByRole('searchbox',{name:'Search presets',exact:true}).fill('Word Focus');assert.equal(await slider.inputValue(),'150');assert(await page.locator('.preset-card').count()>0);
+  await page.getByRole('button',{name:'Transitions',exact:true}).click();assert(await slider.isHidden());
+  await page.getByRole('button',{name:'Text animations',exact:true}).click();assert(await slider.isVisible());assert.equal(await slider.count(),1);
   assert.equal(env.begins,0,'Changing display size must not mutate AE');assert.deepEqual(errors,[]);
   console.log('PASS: preview resizing at 240/420/1100px, stable cards, saved size, filtering, reload and AE safety.');
  }finally{await browser.close();}
