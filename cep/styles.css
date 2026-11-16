@@ -439,3 +439,8 @@ footer.has-preview-size>.footer-dot{display:none}
 footer.has-preview-size>.footer-label{margin-left:auto;order:1}
 footer.has-preview-size>.footer-content{order:2;flex:1 1 100%}
 footer.has-preview-size[data-idle=true]>.footer-content{display:none}
+
+/* Gallery cards show the preview and its name without repeated category subtitles. */
+.preset-card .preset-category,.ms-card .ms-category{display:none}
+.preset-card .preset-title{padding-bottom:12px}
+.ms-card .ms-card-title{padding-bottom:10px}
