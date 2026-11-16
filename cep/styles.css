@@ -285,7 +285,8 @@ input[type=checkbox]{min-height:0}input[type=range]{min-height:24px}
 /* One geometry and material system, from workspace navigation to preview chrome. */
 :root{--radius-control:16px;--radius-card:28px;--radius-group:26px;--radius-inset:20px;--glass-fill:rgba(43,46,55,.70);--glass-edge:rgba(255,255,255,.12);--glass-highlight:inset 0 1px 0 rgba(255,255,255,.09);--ease-ui:cubic-bezier(.2,.8,.2,1)}
 #navigation{border-radius:var(--radius-group)}
-#navigation button,#navigation .nav-selection{border-radius:var(--radius-control)}
+/* Match the outer curve after the 5px padding and 1px frame border. */
+#navigation button,#navigation .nav-selection{border-radius:calc(var(--radius-group) - 6px)}
 .preset-sections,.motion-studio .ms-tabs{padding:5px;gap:5px;border-radius:var(--radius-group);background:rgba(15,17,22,.32);border:1px solid var(--glass-edge)}
 .preset-sections button,.motion-studio .ms-tabs button,.categories button,.preset-edges button,.transport button,.ms-pages button{border-radius:var(--radius-control)}
 .preset-sections button,.ms-tabs button,.categories button{transition:background 200ms var(--ease-ui),border-color 200ms var(--ease-ui),color 160ms var(--ease-ui)}
