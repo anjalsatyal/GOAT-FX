@@ -344,3 +344,7 @@ button:active:not(:disabled){transform:translateY(1px)}
 .motion-tooltip{position:fixed;z-index:120;pointer-events:none;max-height:40vh;overflow:hidden;padding:8px 11px;border:1px solid var(--glass-edge);border-radius:var(--radius-control);background:var(--surface);box-shadow:var(--glass-highlight),0 6px 20px #0003;color:var(--text);font:11px/1.5 var(--sans);overflow-wrap:anywhere}
 progress::-webkit-progress-value{transition:width 180ms var(--motion-ease)}
 @media(prefers-reduced-motion:reduce){.motion-boot .app-shell{visibility:visible}.motion-pending{opacity:1;transform:none}*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Reserve room for collection descriptions so the shared tab row does not jump. */
+.preset-heading>.muted{min-height:3.4em;line-height:1.7}
+@media(max-width:340px){.preset-heading>.muted{min-height:6.8em}}

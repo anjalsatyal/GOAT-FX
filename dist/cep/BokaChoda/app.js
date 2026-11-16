@@ -251,11 +251,16 @@
   function normalize(o) { Object.keys(data.defaults).forEach(function (k) { if (typeof data.defaults[k] === 'number') { o[k] = isFinite(Number(o[k])) ? Number(o[k]) : data.defaults[k]; } }); o.sections = Math.max(1, o.sections); return o; }
   function previewOptions() { var o = copy(options); if (basic) { Object.assign(o, {preset:basic,duration:config.duration,units:'Seconds',direction:config.direction,mode:'Whole layer',phase:'Entrance'}); } return normalize(o); }
   function buildPresets(parent) {
-    if (presetSection === 'text') { heading(parent, 'Text presets'); }
+    var intro = {
+      text:['Text presets','Browse text animations, preview a style, then apply it to your selected layers.'],
+      transitions:['Transitions','Preview a transition, then apply it at the playhead across your full scene.'],
+      fonts:['Font Pairings','Browse font pairings. Double-click a card or press Enter to create editable text layers.']
+    }[presetSection];
+    heading(parent, intro[0], intro[1]); parent.lastElementChild.classList.add('preset-heading');
     var sections = el('div', 'preset-sections'); sections.setAttribute('role','group'); sections.setAttribute('aria-label','Preset collection'); parent.appendChild(sections);
     [['text','Text animations'],['transitions','Transitions'],['fonts','Font Pairings']].forEach(function (v) { var b = button(sections, v[1], function () { presetSection = v[0]; BokaPreview.pause(); renderWorkspace(); }); b.setAttribute('aria-pressed', presetSection === v[0] ? 'true' : 'false'); });
-    if (presetSection === 'fonts') { var fontBody = el('div'); parent.appendChild(fontBody); BokaFontPairings.build(fontBody); return; }
-    if (presetSection === 'transitions') { var body = el('div'); parent.appendChild(body); BokaTransitions.build(body); return; }
+    if (presetSection === 'fonts') { var fontBody = el('div'); parent.appendChild(fontBody); BokaFontPairings.build(fontBody, true); return; }
+    if (presetSection === 'transitions') { var body = el('div'); parent.appendChild(body); BokaTransitions.build(body, true); return; }
     var previewStudio = details(parent, 'Preview studio'); previewStudio.className = 'gallery-preview';
     var categoryBar = el('div', 'categories preset-categories'); categoryBar.setAttribute('role','group'); categoryBar.setAttribute('aria-label','Preset categories'); parent.appendChild(categoryBar);
     var tools = el('div', 'library-tools'), search = el('input'); search.type = 'search'; search.placeholder = 'Search text presets…'; search.value = query; search.setAttribute('aria-label','Search presets'); tools.appendChild(search);

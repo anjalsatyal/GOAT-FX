@@ -4,8 +4,8 @@
   var data=BokaFontPairingData,busy=false;
   function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;}
   function status(text,error){var node=document.getElementById('status');node.textContent=text;node.classList.toggle('error',!!error);}
-  function build(parent){
-    if(window.BokaMotion)BokaMotion.beforeUpdate(parent);parent.textContent='';parent.appendChild(el('h2','','Font Pairings'));
+  function build(parent, embedded){
+    if(window.BokaMotion)BokaMotion.beforeUpdate(parent);parent.textContent='';if(!embedded)parent.appendChild(el('h2','','Font Pairings'));
     var grid=el('div','font-pairing-grid');parent.appendChild(grid);
     data.catalog.forEach(function(recipe){
       var card=el('article','font-pairing-card');card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label','Create '+recipe.name);card.title='Double-click to create; Enter also creates this pairing.';card.dataset.pairing=recipe.id;
