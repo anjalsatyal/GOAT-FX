@@ -27,12 +27,19 @@ const {pathToFileURL}=require('node:url'),{makeEnvironment}=require('./ae-mock.c
   }
   assert.equal(await page.locator('.preset-preview-size output').textContent(),'150%');
   await page.locator('#scroll-area').evaluate(n=>n.scrollTop=n.scrollHeight);assert(await slider.isVisible(),'Slider stays visible while scrolling');
-  await nav.getByRole('button',{name:'Quick Actions',exact:true}).click();assert(await slider.isHidden(),'Gallery control is hidden outside text presets');assert(await page.locator('#status').isVisible());await nav.getByRole('button',{name:'Presets',exact:true}).click();assert.equal(await slider.inputValue(),'150');
+  await nav.getByRole('button',{name:'Quick Actions',exact:true}).click();assert(await slider.isHidden(),'Gallery control is hidden outside Presets');assert(await page.locator('#status').isVisible());await nav.getByRole('button',{name:'Presets',exact:true}).click();assert.equal(await slider.inputValue(),'150');
   await page.reload();await nav.getByRole('button',{name:'Presets',exact:true}).click();assert.equal(await slider.inputValue(),'150','Preference survives reload');
   await page.getByRole('searchbox',{name:'Search presets',exact:true}).fill('Word Focus');assert.equal(await slider.inputValue(),'150');assert(await page.locator('.preset-card').count()>0);
-  await page.getByRole('button',{name:'Transitions',exact:true}).click();assert(await slider.isHidden());
+  for(const [tab,preview] of [['Transitions','.transition-card .preset-preview'],['Font Pairings','.font-pairing-preview']]){
+   await page.getByRole('button',{name:tab,exact:true}).click();assert(await slider.isVisible());assert.equal(await slider.inputValue(),'150');
+   for(const width of [1100,420,240]){
+    await page.setViewportSize({width,height:850});await slider.fill('70');const small=await page.locator(preview).first().boundingBox();
+    await slider.fill('150');const large=await page.locator(preview).first().boundingBox();assert(large.height>small.height+15,tab+' resizes at '+width);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),tab+' does not overflow');
+   }
+  }
   await page.getByRole('button',{name:'Text animations',exact:true}).click();assert(await slider.isVisible());assert.equal(await slider.count(),1);
   assert.equal(env.begins,0,'Changing display size must not mutate AE');assert.deepEqual(errors,[]);
-  console.log('PASS: preview resizing at 240/420/1100px, stable cards, saved size, filtering, reload and AE safety.');
+  console.log('PASS: all three preset collections resize at 240/420/1100px, stable cards, saved size, filtering, reload and AE safety.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

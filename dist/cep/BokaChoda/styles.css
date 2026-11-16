@@ -450,3 +450,9 @@ footer.has-preview-size[data-idle=true]>.footer-content{display:none}
 .preset-library .preset-name,.preset-library .favorite{min-height:22px}
 .preset-library .preset-edges{padding:0 12px 7px}
 .preset-library .preset-edges button{min-height:22px;padding:1px 8px}
+
+/* The footer size preference applies to each collection in Presets. */
+#view-presets .transition-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(180px * var(--preset-preview-scale,1))),1fr))}
+#view-presets .transition-card .preset-preview{aspect-ratio:calc(var(--transition-ratio,1.777778) / var(--preset-preview-scale,1))}
+#view-presets .font-pairing-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(180px * var(--preset-preview-scale,1))),1fr))}
+#view-presets .font-pairing-preview{aspect-ratio:calc(1.777778 / var(--preset-preview-scale,1));object-fit:contain}
