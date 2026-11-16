@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.bokachoda.panel" ExtensionBundleVersion="1.3.4" ExtensionBundleName="BokaChoda">
-  <ExtensionList><Extension Id="com.bokachoda.panel.main" Version="1.3.4"/></ExtensionList>
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.bokachoda.panel" ExtensionBundleVersion="1.3.6" ExtensionBundleName="BokaChoda">
+  <ExtensionList><Extension Id="com.bokachoda.panel.main" Version="1.3.6"/></ExtensionList>
   <ExecutionEnvironment>
     <HostList><Host Name="AEFT" Version="[25.0,99.9]"/></HostList>
     <LocaleList><Locale Code="All"/></LocaleList>

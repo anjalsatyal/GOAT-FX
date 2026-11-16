@@ -12,3 +12,5 @@ for(const name of ['youtube-downloader','app','bridge','preview','preview-engine
 console.log('PASS: CEP host parses as ES3 and browser modules parse successfully.');
 
 acorn.parse(fs.readFileSync('dist/cep/BokaChoda/interactions.js','utf8'),{ecmaVersion:2020});
+
+acorn.parse(fs.readFileSync('dist/cep/BokaChoda/frame-clock.js','utf8'),{ecmaVersion:2020});

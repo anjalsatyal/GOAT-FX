@@ -230,3 +230,33 @@ original renderer when the capture ends. Normal builds disable the capture.
 rAF callbacks can run faster than CEP presents frames, so the report deliberately
 does not label callback frequency as measured display FPS. Version 1.3.4 marks
 this diagnostic update; it does not claim to remove Adobe's presentation limit.
+
+## Presets and Documentary pacing trial (v1.3.6)
+
+The approved v1.3.5 native trace showed that uncapping can produce sub-millisecond
+callback bursts (up to 4,834 callbacks in a three-second window), interrupted by
+long gaps. Faster callbacks alone do not establish smooth presentation.
+
+The trial now has a shared `frame-clock.js` for preview playback and diagnostic
+sampling. Normal builds pass through the native scheduler. Experimental builds
+pace application callbacks to a near-60Hz budget, batch consumers on one timestamp,
+yield with timers between frames and discard missed-frame catch-up. Scheduling
+joins an already-vsynced refresh early enough to avoid halving its rate. Cancellation
+also works between callbacks in the same frame. CSS/Web Animations remain owned by
+the browser compositor; this clock does not claim to override native presentation.
+
+Documentary preview markup, validation and fitting are now built only when inputs,
+context or viewport dimensions change. Playback retains the same nodes, updating
+counter text, transforms, opacity, highlight sweep, tracking and time labels.
+The fitting pass reserves the widest counter endpoint and both date layouts.
+Browser regressions assert stable nodes, no repeated validation and no forced
+geometry reads during steady playback, alongside the existing five-tool checks.
+
+Reproduce the current user-approved trial:
+`BOKACHODA_FRAME_TEST=1 BOKACHODA_RUNTIME_PROBE=1 npm run build && bash install-cep.sh`.
+The build adds the previously approved `--disable-frame-rate-limit` flag only in
+this mode. Normal builds retain Adobe's default runtime flags. v1.3.6 uses the same
+runtime flag as v1.3.5, so a panel reload suffices when v1.3.5's process is already
+running. A process starting from a normal build still needs a full AE restart.
+The local report identifies whether callbacks use `native` or `paced-60`, and holds
+the loaded build identity even when the update checker discovers a newer build.

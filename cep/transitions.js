@@ -1,6 +1,7 @@
 /* Distinct sample scenes share native transition motion and geometry. */
 (function(){
   'use strict';
+  var requestFrame=window.BokaFrames?BokaFrames.request:requestAnimationFrame, cancelFrame=window.BokaFrames?BokaFrames.cancel:cancelAnimationFrame;
   var data=BokaTransitionData,state={id:'punch',duration:.4,strength:35,direction:'left',color:'FFFFFF',handles:'hold',sourceMode:'composition'},panel=null,frame=null,playing=false,progress=.5,query='',category='All',busy=false,picked=false,swapped=false;
   var previewContext={width:1920,height:1080,fps:30},previewSpeed=.5;
   var logo=new Image(),logoData='__BOKACHODA_TRANSITION_LOGO__';logo.onload=function(){scenes={};paint();};logo.src=logoData.charAt(0)==='_'?'assets/bokachoda-goat-logo-v1.png':logoData;
@@ -8,7 +9,7 @@
   function button(parent,text,fn,primary){var b=el('button',primary?'primary':'',text);b.type='button';b.addEventListener('click',fn);parent.appendChild(b);return b;}
   function options(){return Object.assign({},state);}
   function note(parent,text){parent.appendChild(el('p','muted',text));}
-  function stop(){playing=false;if(frame!==null)cancelAnimationFrame(frame);frame=null;}
+  function stop(){playing=false;if(frame!==null)cancelFrame(frame);frame=null;}
   function status(text,error){['transition-status','status'].forEach(function(id){var n=document.getElementById(id);if(n){n.textContent=text;n.className=error?'caption-error':id==='status'?'success':'muted';}});}
   function source(which,w,h){
     var c=document.createElement('canvas');c.width=w;c.height=h;var ctx=c.getContext('2d');
@@ -46,13 +47,13 @@
       var glow=ctx.createRadialGradient(cx,cy,Math.max(0,r-feather/2),cx,cy,r+feather/2);glow.addColorStop(0,light?'#'+settings.color:'#FF4014');glow.addColorStop(1,'#000000');ctx.fillStyle=glow;ctx.globalAlpha=pulse*(.2+.55*s);ctx.fillRect(0,0,w,h);ctx.restore();
     }}else if(id==='flash'){ctx.save();ctx.fillStyle='#'+settings.color;ctx.globalAlpha=m.flash;ctx.fillRect(0,0,w,h);ctx.restore();}
   }
-  function paint(){if(!panel||!panel.isConnected)return;var busy=window.BokaMotion&&BokaMotion.busy(),incoming=panel.querySelectorAll('canvas[data-transition]');if(busy&&!Array.prototype.some.call(incoming,function(c){return !c._bokaWarm;})){if(repaint===null)repaint=requestAnimationFrame(function(){repaint=null;paint();});return;}var area=document.getElementById('scroll-area').getBoundingClientRect(),settings=options(),signature=JSON.stringify(settings)+':'+progress+':'+swapped+':'+logo.complete+':'+logo.naturalWidth+':'+devicePixelRatio;var cards=Array.prototype.map.call(panel.querySelectorAll('canvas[data-transition]'),function(c){return {canvas:c,rect:c.getBoundingClientRect()};});cards.forEach(function(card){var c=card.canvas,rect=card.rect;c._bokaWarm=true;if(busy&&c._bokaPainted)return;if(rect.bottom<area.top||rect.top>area.bottom)return;var key=signature+':'+c.dataset.transition+':'+rect.width+':'+rect.height;if(c._bokaFrame===key)return;c._bokaFrame=key;var o=Object.assign({},settings,{id:c.dataset.transition});draw(c,progress,o,rect);c._bokaPainted=true;});var range=document.getElementById('transition-progress');if(range)range.value=Math.round(progress*100);}
+  function paint(){if(!panel||!panel.isConnected)return;var busy=window.BokaMotion&&BokaMotion.busy(),incoming=panel.querySelectorAll('canvas[data-transition]');if(busy&&!Array.prototype.some.call(incoming,function(c){return !c._bokaWarm;})){if(repaint===null)repaint=requestFrame(function(){repaint=null;paint();});return;}var area=document.getElementById('scroll-area').getBoundingClientRect(),settings=options(),signature=JSON.stringify(settings)+':'+progress+':'+swapped+':'+logo.complete+':'+logo.naturalWidth+':'+devicePixelRatio;var cards=Array.prototype.map.call(panel.querySelectorAll('canvas[data-transition]'),function(c){return {canvas:c,rect:c.getBoundingClientRect()};});cards.forEach(function(card){var c=card.canvas,rect=card.rect;c._bokaWarm=true;if(busy&&c._bokaPainted)return;if(rect.bottom<area.top||rect.top>area.bottom)return;var key=signature+':'+c.dataset.transition+':'+rect.width+':'+rect.height;if(c._bokaFrame===key)return;c._bokaFrame=key;var o=Object.assign({},settings,{id:c.dataset.transition});draw(c,progress,o,rect);c._bokaPainted=true;});var range=document.getElementById('transition-progress');if(range)range.value=Math.round(progress*100);}
   function play(){stop();playing=true;var start=performance.now(),last=start;
-    function tick(now){if(!panel||!panel.isConnected||document.hidden){stop();return;}var delta=now-last;last=now;if(window.BokaMotion&&BokaMotion.busy()){start+=delta;frame=requestAnimationFrame(tick);return;}
+    function tick(now){if(!panel||!panel.isConnected||document.hidden){stop();return;}var delta=now-last;last=now;if(window.BokaMotion&&BokaMotion.busy()){start+=delta;frame=requestFrame(tick);return;}
       var frames=Math.max(3,Math.round((Number(state.duration)||.4)*previewContext.fps)),duration=frames/previewContext.fps*1000/previewSpeed,hold=650,cycle=duration+hold*2,elapsed=(now-start)%cycle;
       progress=data.progressAt(elapsed-hold,0,Math.floor(frames/2)/previewContext.fps*1000/previewSpeed,(frames-1)/previewContext.fps*1000/previewSpeed);swapped=false;
-      paint();frame=requestAnimationFrame(tick);
-    }frame=requestAnimationFrame(tick);
+      paint();frame=requestFrame(tick);
+    }frame=requestFrame(tick);
   }
   function select(id){if(busy||!data.find(id))return;picked=true;state.id=id;swapped=false;if(id==='split')state.direction=/^(up|down)$/.test(state.direction)?'up':'left';progress=0;if(panel&&panel.isConnected){build(panel);var card=panel.querySelector('.transition-card.selected');if(card)card.scrollIntoView({block:'nearest'});}}
   async function action(command){if(busy)return;stop();var o;try{o=command==='transitionRemove'?null:data.validate(options());}catch(e){status(e.message,true);return;}busy=true;panel.querySelectorAll('[data-transition-action]').forEach(function(b){b.disabled=true;});
@@ -73,5 +74,5 @@
     function gallery(){grid.textContent='';data.catalog.filter(function(p){return(category==='All'||p[2]===category)&&(p[1]+' '+p[2]+' '+p[3]).toLowerCase().indexOf(query.toLowerCase())>=0;}).forEach(function(p){var card=el('article','preset-card transition-card');card.dataset.transitionId=p[0];card.classList.toggle('selected',picked&&p[0]===state.id);var b=button(card,'',function(){select(p[0]);});b.className='preset-preview';b.title='Preview '+p[1];b.setAttribute('aria-label',b.title);var canvas=el('canvas');canvas.dataset.transition=p[0];b.appendChild(canvas);var title=el('div','preset-title');card.appendChild(title);var name=button(title,p[1],function(){select(p[0]);});name.className='preset-name';name.title=p[1];card.appendChild(el('div','preset-category',p[2]));if(picked&&p[0]===state.id){var apply=button(card,'Apply',function(){action('transitionApply');},true);apply.classList.add('transition-apply');apply.dataset.transitionAction='transitionApply';apply.disabled=busy;}grid.appendChild(card);});if(!grid.children.length)note(grid,'No transitions match these filters.');paint();}
     search.addEventListener('input',function(){query=search.value;gallery();});categories.addEventListener('change',function(){category=categories.value;gallery();});gallery();play();
   }
-  window.BokaTransitions={build:build,pause:stop,select:select,logoReady:function(){return logo.complete&&logo.naturalWidth>0;}};window.addEventListener('resize',paint);var repaint=null;document.addEventListener('scroll',function(){if(panel&&panel.isConnected&&repaint===null){repaint=requestAnimationFrame(function(){repaint=null;paint();});}},true);document.addEventListener('visibilitychange',function(){if(document.hidden)stop();});window.addEventListener('beforeunload',stop);
+  window.BokaTransitions={build:build,pause:stop,select:select,logoReady:function(){return logo.complete&&logo.naturalWidth>0;}};window.addEventListener('resize',paint);var repaint=null;document.addEventListener('scroll',function(){if(panel&&panel.isConnected&&repaint===null){repaint=requestFrame(function(){repaint=null;paint();});}},true);document.addEventListener('visibilitychange',function(){if(document.hidden)stop();});window.addEventListener('beforeunload',stop);
 }());

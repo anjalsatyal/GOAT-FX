@@ -3,6 +3,7 @@ window.colorToRGB = function (n) { return [((n >> 16) & 255) / 255, ((n >> 8) & 
 window.ScriptUI = {newFont: function (name, style, size) { return {name: name || 'sans-serif', style: style, size: size}; }};
 (function () {
   'use strict';
+  var requestFrame=window.BokaFrames?BokaFrames.request:requestAnimationFrame, cancelFrame=window.BokaFrames?BokaFrames.cancel:cancelAnimationFrame;
   // Canvas has reliable glyph metrics: keep condensed lettering tightly set.
   var legacyAdvance = window.bcPreviewAdvance;
   window.bcPreviewAdvance = function (graphics, character, font, size) {
@@ -90,7 +91,7 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
       if (suspendedAt === null) { suspendedAt = now; }
       var coldMain = state.main && !state.main.closest('[hidden]') && !state.main._bokaWarm;
       var coldCards = Array.prototype.some.call(document.querySelectorAll('.preset-preview canvas[data-id]'), function(c) { return !c._bokaWarm; });
-      if (!coldMain && !coldCards) { frame = requestAnimationFrame(paint); return; }
+      if (!coldMain && !coldCards) { frame = requestFrame(paint); return; }
     } else {
       if (suspendedAt !== null) { var held = now - suspendedAt; start += held; cardOffset += held; suspendedAt = null; }
       if (playing) { elapsed = now - start; }
@@ -120,16 +121,16 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
       var sample = 'BokaChoda';
       draw(canvas, cardOptions, cardProgress, sample, d, rect);
     });
-    if ((!document.hidden && document.querySelectorAll('.preset-preview canvas[data-id]').length) || (playing && !document.hidden)) { frame = requestAnimationFrame(paint); }
+    if ((!document.hidden && document.querySelectorAll('.preset-preview canvas[data-id]').length) || (playing && !document.hidden)) { frame = requestFrame(paint); }
   }
-  function stop() { suspendedAt = null; playing = false; if (frame !== null) { cancelAnimationFrame(frame); frame = null; } }
+  function stop() { suspendedAt = null; playing = false; if (frame !== null) { cancelFrame(frame); frame = null; } }
   window.BokaPreview = {
     bind: function (fn) { read = fn; },
     play: function () { stop(); fullCycle = true; elapsed = 0; start = performance.now(); playing = true; paint(start); },
     pause: function () { stop(); },
     refresh: function () {
       var cold = Array.prototype.some.call(document.querySelectorAll('.preset-preview canvas[data-id]'), function(c) { return !c._bokaWarm; });
-      if (cold && frame !== null) { cancelAnimationFrame(frame); frame = null; }
+      if (cold && frame !== null) { cancelFrame(frame); frame = null; }
       if (frame === null) { paint(performance.now()); }
     },
     playing: function () { return playing; },
