@@ -1,14 +1,15 @@
-/* The browser displays state; After Effects owns the ten-second save timer. */
+/* The browser displays state; After Effects owns the selected save interval. */
 (function(){
   'use strict';
-  var button=null,label=null,detail=null,notice=null,recoveries=null,pause=null,state=null,pending=false,refreshing=false;
+  var button=null,label=null,detail=null,notice=null,intervalInput=null,pause=null,state=null,pending=false,refreshing=false;
   function paint(){
     if(!button)return;button.disabled=pending||refreshing;if(!state)return;
     button.dataset.enabled=String(state.enabled);
-    label.textContent='Auto Save';detail.textContent=state.enabled?(state.error?'Recovery needs attention':state.lastSaved?'Protected · every 10 sec':'Starting protection…'):'Paused · click to protect';button.dataset.failed=String(!!state.error);
-    button.title='Save a recovery checkpoint now. Protection runs automatically every 10 seconds.';
-    if(pause){pause.textContent=state.enabled?'Pause protection':'Resume protection';pause.disabled=pending||refreshing;}
-    notice.textContent=state.message;notice.classList.toggle('caption-error',!!state.error);
+    label.textContent='Auto Save';detail.textContent=state.enabled?(state.error?'Save needs attention':'On · every '+state.interval+' sec'):'Paused · click to save';button.dataset.failed=String(!!state.error);
+    button.title='Save the current project now and keep saving at the selected interval.';
+    if(intervalInput){intervalInput.disabled=pending;if(document.activeElement!==intervalInput)intervalInput.value=state.interval;}
+    if(pause){pause.textContent=state.enabled?'Pause Auto Save':'Resume Auto Save';pause.disabled=pending||refreshing;}
+    notice.textContent=state.message;notice.title=state.path||'';notice.classList.toggle('caption-error',!!state.error);
     if(state.lastSaved){notice.textContent+=' Last saved '+new Date(state.lastSaved).toLocaleTimeString()+'.';}
   }
   async function refresh(){
@@ -34,23 +35,20 @@
     var path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2ZM7 3v6h9V3M7 21v-8h10v8');svg.appendChild(path);symbol.appendChild(svg);button.appendChild(symbol);
     var name=document.createElement('span');name.className='shortcut-name';label=document.createElement('span');label.textContent='Auto Save';detail=document.createElement('small');name.appendChild(label);name.appendChild(detail);button.appendChild(name);grid.appendChild(button);
     notice=document.createElement('p');notice.className='muted auto-save-status';notice.setAttribute('role','status');parent.appendChild(notice);
-    var recovery=document.createElement('details');recovery.className='auto-recovery';var summary=document.createElement('summary');summary.textContent='Recovery copies';recovery.appendChild(summary);parent.appendChild(recovery);
-    var actions=document.createElement('div');actions.className='actions';recovery.appendChild(actions);
-    function action(text,fn){var b=document.createElement('button');b.type='button';b.textContent=text;b.addEventListener('click',fn);actions.appendChild(b);return b;}
-    action('Open Recovery folder',async function(){try{var r=await BokaBridge.call('autoSaveOpenFolder');if(!r.ok)throw new Error(r.error||'Cannot open Recovery.');}catch(error){notice.textContent=error.message;notice.classList.add('caption-error');}});
-    action('Refresh copies',loadRecoveries);
-    pause=action('Pause protection',async function(){if(pending)return;pending=true;paint();try{var r=await BokaBridge.call(state&&state.enabled?'autoSaveStop':'autoSaveStart');if(!r.ok)throw new Error(r.error||'Cannot change protection.');state=r.value;}catch(error){notice.textContent=error.message;}finally{pending=false;paint();}});
-    var hint=document.createElement('p');hint.className='muted';hint.textContent='After restarting AE, open a completed recovery copy below, then use Save As. Recent completed copies are retained even if the next save fails.';recovery.appendChild(hint);
-    recoveries=document.createElement('div');recoveries.className='auto-recovery-list';recovery.appendChild(recoveries);recovery.addEventListener('toggle',function(){if(recovery.open)loadRecoveries();});
+    var controls=document.createElement('div');controls.className='auto-save-controls';parent.appendChild(controls);
+    var intervalLabel=document.createElement('label');intervalLabel.className='field';var intervalTitle=document.createElement('span');intervalTitle.textContent='Save every (seconds)';intervalLabel.appendChild(intervalTitle);
+    intervalInput=document.createElement('input');intervalInput.type='number';intervalInput.min='1';intervalInput.max='3600';intervalInput.step='1';intervalInput.value='10';intervalInput.setAttribute('aria-label','Auto Save interval (seconds)');intervalInput.title='Choose the number of seconds between automatic saves';intervalLabel.appendChild(intervalInput);controls.appendChild(intervalLabel);
+    intervalInput.addEventListener('change',async function(){
+      if(pending)return;var seconds=Number(intervalInput.value);
+      if(!Number.isInteger(seconds)||seconds<1||seconds>3600){notice.textContent='Choose a whole number from 1 to 3600 seconds.';notice.classList.add('caption-error');return;}
+      pending=true;paint();try{var r=await BokaBridge.call('autoSaveInterval',{seconds:seconds});if(!r.ok)throw new Error(r.error||'Cannot change the save interval.');state=r.value;intervalInput.value=state.interval;}
+      catch(error){notice.textContent=error.message;notice.classList.add('caption-error');if(state)intervalInput.value=state.interval;}
+      finally{pending=false;paint();}
+    });
+    function action(text,fn){var b=document.createElement('button');b.type='button';b.textContent=text;b.addEventListener('click',fn);controls.appendChild(b);return b;}
+    pause=action('Pause Auto Save',async function(){if(pending)return;pending=true;paint();try{var r=await BokaBridge.call(state&&state.enabled?'autoSaveStop':'autoSaveStart');if(!r.ok)throw new Error(r.error||'Cannot change Auto Save.');state=r.value;}catch(error){notice.textContent=error.message;}finally{pending=false;paint();}});
+    action('Open untitled project folder',async function(){try{var r=await BokaBridge.call('autoSaveOpenFolder');if(!r.ok)throw new Error(r.error||'Cannot open Auto Save folder.');}catch(error){notice.textContent=error.message;notice.classList.add('caption-error');}});
     paint();refresh();
-  }
-  async function loadRecoveries(){
-    if(!recoveries)return;var list=recoveries;list.textContent='Loading recovery copies…';
-    try{var reply=await BokaBridge.call('autoSaveRecoveries');if(!reply.ok)throw new Error(reply.error||'Cannot list recovery copies.');if(list!==recoveries)return;list.textContent='';
-      if(!reply.value.files.length){list.textContent='No completed recovery copies yet. Protection creates its first copy as soon as AE is available.';return;}
-      reply.value.files.forEach(function(file){var row=document.createElement('div');row.className='auto-recovery-row';var info=document.createElement('span');info.textContent=file.name+' · '+new Date(file.modified).toLocaleString();info.title=file.path;row.appendChild(info);var open=document.createElement('button');open.type='button';open.textContent='Open copy';open.title=file.path;
-        open.addEventListener('click',async function(){open.disabled=true;try{var result=await BokaBridge.call('autoSaveRecover',{id:file.id});if(!result.ok)throw new Error(result.error||'Cannot open this copy.');if(!result.value.canceled)notice.textContent=result.value.message;}catch(error){notice.textContent=error.message;notice.classList.add('caption-error');}finally{open.disabled=false;}});row.appendChild(open);list.appendChild(row);});
-    }catch(error){list.textContent=error.message;}
   }
   setInterval(refresh,3000);window.addEventListener('focus',refresh);
   window.BokaAutoSave={attach:attach,refresh:refresh};

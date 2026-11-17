@@ -465,8 +465,9 @@ footer.has-preview-size[data-idle=true]>.footer-content{display:none}
 .auto-save-status{margin:10px 0 0;font-size:10px}
 .auto-save-status.caption-error{color:#ffb4a1}
 
-.auto-recovery-row{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--border)}
-.auto-recovery-row>span{flex:1;min-width:0;overflow-wrap:anywhere;font-size:11px;color:var(--muted)}
-.auto-recovery-row>button{flex:none;font-size:10px;min-height:30px}
-.auto-recovery .muted{font-size:11px;margin-top:14px}
 .shortcut-grid .auto-save-shortcut[data-failed=true]{border-color:#ffb4a1}
+
+.auto-save-controls{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-top:14px}
+.auto-save-controls>.field{flex:0 1 150px;min-width:0}
+.auto-save-controls>button{font-size:11px}
+@media(max-width:340px){.auto-save-controls>.field{flex-basis:100%}.auto-save-controls>button{flex:1;white-space:normal}}

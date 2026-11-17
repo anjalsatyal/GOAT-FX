@@ -1,10 +1,10 @@
 const fs=require('node:fs'),vm=require('node:vm');
 const {makeEnvironment}=require('./ae-mock.cjs');
 function autoSaveEnvironment(){
- const e=makeEnvironment();e.context.$.global={};e.saves=0;e.dialogs=0;e.tasks=new Map();e.nextTask=0;e.disk=new Map();e.dirs=new Set(['/userData','/project']);e.clock=Date.now();e.content='initial project';
+ const e=makeEnvironment();e.context.$.global={};e.saves=0;e.dialogs=0;e.copies=0;e.tasks=new Map();e.nextTask=0;e.disk=new Map();e.dirs=new Set(['/userData','/project']);e.clock=Date.now();e.content='initial project';
  function File(path){if(!(this instanceof File))return new File(path);this.fsName=String(path);}
  Object.defineProperties(File.prototype,{name:{get(){return this.fsName.split('/').pop();}},parent:{get(){return new Folder(this.fsName.slice(0,this.fsName.lastIndexOf('/')));}},exists:{get(){return e.disk.has(this.fsName);}},length:{get(){return (e.disk.get(this.fsName)?.data||'').length;}},modified:{get(){return new Date(e.disk.get(this.fsName)?.modified||0);}}});
- File.prototype.copy=function(path){if(e.copyError){e.disk.set(path,{data:'',modified:++e.clock});return false;}const f=e.disk.get(this.fsName);if(!f)return false;e.disk.set(path,{data:f.data,modified:++e.clock});return true;};
+ File.prototype.copy=function(path){e.copies++;if(e.copyError){e.disk.set(path,{data:'',modified:++e.clock});return false;}const f=e.disk.get(this.fsName);if(!f)return false;e.disk.set(path,{data:f.data,modified:++e.clock});return true;};
  File.prototype.rename=function(name){if(e.renameError)return false;const path=this.parent.fsName+'/'+name;if(e.disk.has(path))return false;const f=e.disk.get(this.fsName);if(!f)return false;e.disk.delete(this.fsName);e.disk.set(path,f);this.fsName=path;return true;};
  File.prototype.remove=function(){return e.disk.delete(this.fsName);};
  function Folder(path){if(!(this instanceof Folder))return new Folder(path);this.fsName=String(path);}

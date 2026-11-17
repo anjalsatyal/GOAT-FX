@@ -36,9 +36,8 @@
     function invoke(command, a) {
         var result, o, i;
         if (command === "autoSaveNow") { return bcAutoSaveController().saveNow(); }
-        if (command === "autoSaveRecoveries") { return bcAutoSaveController().list(); }
         if (command === "autoSaveOpenFolder") { return bcAutoSaveController().openFolder(); }
-        if (command === "autoSaveRecover") { return bcAutoSaveController().recover(a.id); }
+        if (command === "autoSaveInterval") { return bcAutoSaveController().setInterval(a.seconds); }
         if (command === "autoSaveStatus") { return bcAutoSaveController().status(); }
         if (command === "autoSaveStart") { return bcAutoSaveController().start(); }
         if (command === "autoSaveStop") { return bcAutoSaveController().stop(); }
