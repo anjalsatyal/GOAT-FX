@@ -543,17 +543,30 @@ function applyLabel(layer, key) {
     } catch (error) { /* Label assignment must never interrupt an action. */ }
 }
 
-// All project-changing actions share one undo group and clear error reporting.
-function runAction(name, fn) {
+// Edits use undo groups; file I/O shares the error boundary without touching undo.
+var bokaActionState;
+try {
+    if (!$.global.BokaChodaActionState) { $.global.BokaChodaActionState = {undoDepth: 0}; }
+    bokaActionState = $.global.BokaChodaActionState;
+} catch (stateError) { bokaActionState = {undoDepth: 0}; }
+function isUndoActionRunning() { return bokaActionState.undoDepth > 0; }
+function runAction(name, fn, options) {
     var started = false;
+    var useUndo = !(options && options.undo === false);
     try {
-        app.beginUndoGroup("BokaChoda: " + name);
-        started = true;
+        if (useUndo) {
+            app.beginUndoGroup("BokaChoda: " + name);
+            started = true;
+            bokaActionState.undoDepth++;
+        }
         return fn();
     } catch (error) {
-        alert(name + " could not finish.\n\n" + error.toString() + "\n\nIf any layers were created, use Edit > Undo to remove them.", "BokaChoda");
+        alert(name + " could not finish.\n\n" + error.toString() + (useUndo ? "\n\nIf any layers were created, use Edit > Undo to remove them." : ""), "BokaChoda");
     } finally {
-        if (started) { app.endUndoGroup(); }
+        if (started) {
+            try { app.endUndoGroup(); }
+            finally { bokaActionState.undoDepth--; }
+        }
     }
     return null;
 }

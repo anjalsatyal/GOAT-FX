@@ -158,6 +158,8 @@ Auto Save starts when the panel opens and saves the current project in place, li
 
 Each project uses one `.aep` file. The feature does not create snapshot versions or recovery-copy history. Untitled projects automatically receive a single file in BokaChoda’s persistent AutoSave folder, and subsequent saves update it. Use Save As to choose a location yourself; **Open untitled project folder** reveals automatically named files in Finder.
 
+File saves run outside undo groups and wait for BokaChoda edits to finish. Layer, composition and keyframe edits retain their normal undo groups. When upgrading from the earlier Auto Save engine, the timer pauses until AE restarts, because reloading the panel cannot repair an already mismatched native undo stack.
+
 Automatic checks skip an unchanged project, avoiding unnecessary writes and save flashes. While saving, supported AE versions have their scripting progress dialog suppressed just for that operation; the previous setting is restored afterward. The panel updates saved-status text quietly. AE can still show its own file-save progress on some versions.
 
 Click **Auto Save** for an immediate save. **Pause Auto Save** stops the timer; clicking Auto Save or Resume Auto Save starts it again. Tab changes and panel reloads keep the native AE timer running. It continues for new projects and Save As, waits while AE renders, and retries failed saves at your selected interval. AE may delay saves while busy; work since the last completed save can still be lost in a crash or power cut.

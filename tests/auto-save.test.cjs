@@ -17,3 +17,20 @@ test('automatic checks skip clean projects without an undo group, while manual S
 test('untitled projects save even if the dirty flag is false',()=>{const e=autoSaveEnvironment();e.project.file=null;e.project.dirty=false;e.call('init');e.fire();assert.equal(e.saves,1);assert(e.project.file);});
 test('scripting progress is suppressed only for the save, and the previous setting is restored',()=>{for(const previous of [false,true]){const e=autoSaveEnvironment();e.context.app.disableScriptingProgressDialog=previous;e.call('autoSaveNow');assert.deepEqual(e.progressDuringSave,[true]);assert.equal(e.context.app.disableScriptingProgressDialog,previous);e.saveError='Disk full';e.fire();assert.equal(e.context.app.disableScriptingProgressDialog,previous);assert.match(e.call('autoSaveStatus').value.error,/Disk full/);}});
 test('hosts without the scripting progress setting still save normally',()=>{const e=autoSaveEnvironment();e.call('autoSaveNow');assert.equal(e.saves,1);assert.equal('disableScriptingProgressDialog' in e.context.app,false);});
+
+
+test('saving never opens/closes undo groups, even if AE resets undo during Save',()=>{const e=autoSaveEnvironment();e.clearUndoOnSave=true;assert(e.call('autoSaveNow').ok);e.fire();assert.equal(e.saves,2);assert.equal(e.begins,0);assert.equal(e.ends,0);assert.equal(e.nativeUndoDepth,0);assert.equal(e.call('autoSaveStatus').value.error,'');});
+test('timer callbacks defer during plugin edits and save only after the undo group closes',()=>{
+ const e=autoSaveEnvironment();e.call('init');const layers=e.project.activeItem.layers,original=layers.addText;
+ layers.addText=function(){assert.equal(e.nativeUndoDepth,1);e.fire();assert.equal(e.saves,0);return original.apply(this,arguments);};
+ assert(e.call('action',{id:'Add Text Layer',text:'Edited'}).ok);assert.equal(e.begins,1);assert.equal(e.ends,1);assert.equal(e.tasks.size,1);e.fire();assert.equal(e.saves,1);assert.equal(e.begins,1);assert.equal(e.ends,1);
+});
+test('a hot host reload shares edit-depth state with the existing save controller',()=>{
+ const e=autoSaveEnvironment();e.call('init');e.load();const layers=e.project.activeItem.layers,original=layers.addText;
+ layers.addText=function(){e.fire();assert.equal(e.saves,0);return original.apply(this,arguments);};
+ assert(e.call('action',{id:'Add Text Layer',text:'Edited'}).ok);e.fire();assert.equal(e.saves,1);assert.equal(e.nativeUndoDepth,0);
+});
+test('upgrading the unsafe timer pauses it until AE restarts',()=>{
+ const e=autoSaveEnvironment();let stopped=false;e.context.$.global.BokaChodaAutoSave={version:5,stop(){stopped=true;}};e.call('init');assert(stopped);let state=e.call('autoSaveStatus').value;assert.equal(state.enabled,false);assert.equal(state.restartRequired,true);assert.equal(e.tasks.size,0);e.call('autoSaveNow');assert.equal(e.saves,0);assert.equal(e.call('autoSaveStatus').value.enabled,false);
+ e.context.$.global={};e.load();e.call('init');state=e.call('autoSaveStatus').value;assert.equal(state.restartRequired,false);assert.equal(state.enabled,true);
+});

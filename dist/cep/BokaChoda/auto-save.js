@@ -5,10 +5,10 @@
   function paint(){
     if(!button)return;button.disabled=pending;if(!state)return;
     button.dataset.enabled=String(state.enabled);card.dataset.enabled=String(state.enabled);card.dataset.failed=String(!!state.error);
-    label.textContent='Auto Save';detail.textContent=state.enabled?(state.error?'Save needs attention':'On · '+state.interval+' sec'):'Paused';button.dataset.failed=String(!!state.error);
+    label.textContent='Auto Save';detail.textContent=state.restartRequired?'Restart AE':state.enabled?(state.error?'Save needs attention':'On · '+state.interval+' sec'):'Paused';button.dataset.failed=String(!!state.error);
     button.title='Save the current project now and keep saving at the selected interval.';
     if(intervalInput){intervalInput.disabled=pending;if(document.activeElement!==intervalInput)intervalInput.value=state.interval;}
-    if(pause){pause.textContent=state.enabled?'Pause Auto Save':'Resume Auto Save';pause.disabled=pending;}
+    if(pause){pause.textContent=state.restartRequired?'Restart AE to resume':state.enabled?'Pause Auto Save':'Resume Auto Save';pause.disabled=pending||!!state.restartRequired;}
     var statusText=state.message;if(state.lastSaved)statusText+=' Last saved '+new Date(state.lastSaved).toLocaleTimeString()+'.';
     if(notice.textContent!==statusText)notice.textContent=statusText;notice.title=state.path||'';notice.classList.toggle('caption-error',!!state.error);
   }

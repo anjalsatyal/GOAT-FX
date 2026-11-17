@@ -13,12 +13,17 @@ function autoSaveEnvironment(){
  Folder.prototype.execute=function(){e.openedFolder=this.fsName;return true;};
  Folder.prototype.getFiles=function(pattern){const prefix=this.fsName+'/';let paths=[...e.dirs].filter(p=>p.startsWith(prefix)&&!p.slice(prefix.length).includes('/')).map(p=>new Folder(p));paths=paths.concat([...e.disk.keys()].filter(p=>p.startsWith(prefix)&&!p.slice(prefix.length).includes('/')).map(p=>new File(p)));if(!pattern)return paths;const re=new RegExp('^'+pattern.replace(/[.+?^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'.*')+'$');return paths.filter(f=>re.test(f.name));};
  Folder.userData=new Folder('/userData');e.context.File=File;e.context.Folder=Folder;e.context.CloseOptions={PROMPT_TO_SAVE_CHANGES:2};e.File=File;
+ const textLayers=e.project.activeItem.layers,addText=textLayers.addText;
+ textLayers.addText=function(){const layer=addText.apply(this,arguments);for(const name of ['ADBE Anchor Point','ADBE Position']){const prop=layer.property('ADBE Transform Group').property(name);prop.value=prop.value.slice(0,2);}return layer;};
  e.project.file=new File('/project/edit.aep');e.disk.set(e.project.file.fsName,{data:'initial project',modified:++e.clock});e.project.renderQueue={rendering:false};
- e.progressDuringSave=[];e.project.save=file=>{e.progressDuringSave.push(e.context.app.disableScriptingProgressDialog);if(e.saveError){if(e.partialSave)e.disk.set(e.project.file.fsName,{data:'broken write',modified:++e.clock});throw Error(e.saveError);}if(file)e.project.file=file;if(!e.project.file)throw Error('Save dialog would be required');e.saves++;e.disk.set(e.project.file.fsName,{data:e.content,modified:++e.clock});};
+ e.progressDuringSave=[];e.project.save=file=>{if(e.clearUndoOnSave)e.nativeUndoDepth=0;e.progressDuringSave.push(e.context.app.disableScriptingProgressDialog);if(e.saveError){if(e.partialSave)e.disk.set(e.project.file.fsName,{data:'broken write',modified:++e.clock});throw Error(e.saveError);}if(file)e.project.file=file;if(!e.project.file)throw Error('Save dialog would be required');e.saves++;e.disk.set(e.project.file.fsName,{data:e.content,modified:++e.clock});};
  e.project.saveWithDialog=()=>{e.dialogs++;throw Error('Recovery must never show a first-save dialog');};
  e.project.close=()=>!e.cancelClose;e.context.app.open=file=>{e.opened=file.fsName;e.project.file=file;return e.project;};
  e.context.app.scheduleTask=(script,delay,repeat)=>{if(e.scheduleError)throw Error('Timer unavailable');const id=++e.nextTask;e.tasks.set(id,{script,delay,repeat});return id;};
  e.context.app.cancelTask=id=>e.tasks.delete(id);
+ e.nativeUndoDepth=0;const begin=e.context.app.beginUndoGroup,end=e.context.app.endUndoGroup;
+ e.context.app.beginUndoGroup=()=>{e.nativeUndoDepth++;begin();};
+ e.context.app.endUndoGroup=()=>{if(e.nativeUndoDepth<1)throw Error('Undo group mismatch');e.nativeUndoDepth--;end();};
  e.load=()=>vm.runInContext(fs.readFileSync('dist/cep/BokaChoda/host.jsx','utf8'),e.context);e.load();
  e.call=(command,args={})=>JSON.parse(e.context.$.global.BokaChodaCEP.dispatch(encodeURIComponent(JSON.stringify({command,args}))));
  e.fire=()=>{const [id,task]=e.tasks.entries().next().value;e.tasks.delete(id);vm.runInContext(task.script,e.context);};

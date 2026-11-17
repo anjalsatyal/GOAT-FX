@@ -14,7 +14,7 @@ Product name: "BokaChoda" (do NOT use "Mr. Horse" or any third-party names, logo
 - No let/const, arrow functions, template strings, classes, forEach/map/filter, or native JSON. Use var, function, for-loops. Include a json2.js polyfill in src/lib/ when JSON is needed.
 - Layer, comp and keyframe indexes start at 1. Times are in seconds.
 - Use property match names ("ADBE Position", "ADBE Opacity", "ADBE Scale", "ADBE Transform Group") so it works in any AE language.
-- Every action runs through runAction(name, fn) in utils.jsx, which wraps app.beginUndoGroup/endUndoGroup, try/catch and a user-friendly alert. Never call beginUndoGroup directly elsewhere.
+- Every action runs through runAction(name, fn, options) in utils.jsx for shared try/catch and user-friendly errors. Project edits use balanced app.beginUndoGroup/endUndoGroup calls by default. File-save operations must pass {undo:false}: saving inside an undo group can invalidate AE undo state. Auto Save must defer while a BokaChoda edit is running. Never call beginUndoGroup/endUndoGroup directly elsewhere.
 - Always check app.project.activeItem instanceof CompItem before acting, and alert clearly if no comp is active.
 - Actions that need layers use comp.selectedLayers and alert if nothing is selected.
 - Skip or warn about locked layers. Don't crash on 3D layers or layers that already have keyframes.
