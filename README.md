@@ -151,3 +151,9 @@ Presets → Font Pairings now includes fifteen editable, single-layer recipes. E
 Test: double-click Editorial Classic and each new card with a composition active. Expect one selected text layer at the playhead, two correctly styled lines, and centered placement. Check a portrait comp too. Undo once to remove the created pairing.
 
 Seven expressive pairings expand the gallery: Bubble Trouble (Modak + Kalam), Disco Doodle (Matemasie + Space Grotesk), Sugar Rush (Lobster + Poppins), Comic Voltage (Kalam + Bangers), Storm Signal (Rubik Storm + Montserrat), Pixel Romance (Inter + Redaction 70 Italic), and Future Funk (Sarpanch Black + Satoshi). Each includes playful sample wording, its own colors, and two native character styles on one text layer.
+
+## Quick Actions → Auto Save
+
+Click **Auto Save** to save the current project immediately and enable saving every 10 seconds. An unsaved project first opens AE's Save dialog; canceling leaves Auto Save off. Click the button again to stop. The button shows its On/Off state and the latest saved time. The native AE timer continues across workspace changes and panel reloads; it stops when the project/file changes or saving fails. Saving works without an active composition. Busy renders defer a save until the next timer check. This saves the current `.aep`, like Cmd+S.
+
+Test in After Effects: reload the panel, open Quick Actions, click Auto Save on an unsaved project and cancel once. Click again and save it. Make an edit, wait at least 10 seconds with AE idle, and verify the saved time updates. Switch to another panel tab and repeat. Return to Quick Actions and click Auto Save to stop; further edits should remain unsaved after 10 seconds. Open a different project and confirm Auto Save is off before enabling it for that project.
