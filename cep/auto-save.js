@@ -3,14 +3,14 @@
   'use strict';
   var card=null,button=null,label=null,detail=null,notice=null,intervalInput=null,pause=null,state=null,pending=false,refreshing=false;
   function paint(){
-    if(!button)return;button.disabled=pending||refreshing;if(!state)return;
+    if(!button)return;button.disabled=pending;if(!state)return;
     button.dataset.enabled=String(state.enabled);card.dataset.enabled=String(state.enabled);card.dataset.failed=String(!!state.error);
     label.textContent='Auto Save';detail.textContent=state.enabled?(state.error?'Save needs attention':'On · '+state.interval+' sec'):'Paused';button.dataset.failed=String(!!state.error);
     button.title='Save the current project now and keep saving at the selected interval.';
     if(intervalInput){intervalInput.disabled=pending;if(document.activeElement!==intervalInput)intervalInput.value=state.interval;}
-    if(pause){pause.textContent=state.enabled?'Pause Auto Save':'Resume Auto Save';pause.disabled=pending||refreshing;}
-    notice.textContent=state.message;notice.title=state.path||'';notice.classList.toggle('caption-error',!!state.error);
-    if(state.lastSaved){notice.textContent+=' Last saved '+new Date(state.lastSaved).toLocaleTimeString()+'.';}
+    if(pause){pause.textContent=state.enabled?'Pause Auto Save':'Resume Auto Save';pause.disabled=pending;}
+    var statusText=state.message;if(state.lastSaved)statusText+=' Last saved '+new Date(state.lastSaved).toLocaleTimeString()+'.';
+    if(notice.textContent!==statusText)notice.textContent=statusText;notice.title=state.path||'';notice.classList.toggle('caption-error',!!state.error);
   }
   async function refresh(){
     if(refreshing||pending||document.hidden||!button||!button.isConnected)return;
@@ -20,7 +20,7 @@
     finally{refreshing=false;paint();if(problem&&notice){notice.textContent=problem;notice.classList.add('caption-error');}}
   }
   async function toggle(){
-    if(pending||refreshing)return;pending=true;paint();
+    if(pending)return;pending=true;paint();
     try{
       var reply=await BokaBridge.call('autoSaveNow');
       if(!reply.ok)throw new Error(reply.error||(reply.notices||[]).join('\n')||'The project could not be saved.');
@@ -36,7 +36,7 @@
     var path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2ZM7 3v6h9V3M7 21v-8h10v8');svg.appendChild(path);symbol.appendChild(svg);button.appendChild(symbol);
     var name=document.createElement('span');name.className='shortcut-name';label=document.createElement('span');label.textContent='Auto Save';detail=document.createElement('small');name.appendChild(label);name.appendChild(detail);button.appendChild(name);card.appendChild(button);
     var settings=document.createElement('details');settings.className='auto-save-settings';var summary=document.createElement('summary');summary.textContent='Settings';settings.appendChild(summary);card.appendChild(settings);
-    notice=document.createElement('p');notice.className='muted auto-save-status';notice.setAttribute('role','status');settings.appendChild(notice);
+    notice=document.createElement('p');notice.className='muted auto-save-status';notice.setAttribute('role','status');notice.setAttribute('data-quiet-feedback','true');settings.appendChild(notice);
     var controls=document.createElement('div');controls.className='auto-save-controls';settings.appendChild(controls);
     var intervalLabel=document.createElement('label');intervalLabel.className='field';var intervalTitle=document.createElement('span');intervalTitle.textContent='Save every (seconds)';intervalLabel.appendChild(intervalTitle);
     intervalInput=document.createElement('input');intervalInput.type='number';intervalInput.min='1';intervalInput.max='3600';intervalInput.step='1';intervalInput.value='10';intervalInput.setAttribute('aria-label','Auto Save interval (seconds)');intervalInput.title='Choose the number of seconds between automatic saves';intervalLabel.appendChild(intervalInput);controls.appendChild(intervalLabel);

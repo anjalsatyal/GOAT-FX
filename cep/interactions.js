@@ -234,7 +234,7 @@
       if(target.closest(preview))return;
       if(mutation.type==='attributes'){if(!target.hidden)candidates.add(target);return;}
       var isFeedback=target.matches('[role=status],#status,#connection,.ms-status,.caption-error,.font-pairing-state,#doc-validation,#doc-timing');
-      if(isFeedback){var oldText=Array.from(mutation.removedNodes).map(function(n){return n.textContent;}).join('');if(oldText!==target.textContent)feedback.set(target,oldText);return;}
+      if(isFeedback){if(target.hasAttribute('data-quiet-feedback')&&!target.classList.contains('caption-error'))return;var oldText=Array.from(mutation.removedNodes).map(function(n){return n.textContent;}).join('');if(oldText!==target.textContent)feedback.set(target,oldText);return;}
       var added=Array.from(mutation.addedNodes).filter(function(n){return n.nodeType===1;});if(!added.length)return;
       added.forEach(function(node){
         if(node.matches('.preset-sections,.ms-tabs')||node.querySelector('.preset-sections,.ms-tabs'))segmentDirty=true;
