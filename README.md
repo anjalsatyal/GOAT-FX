@@ -154,10 +154,10 @@ Seven expressive pairings expand the gallery: Bubble Trouble (Modak + Kalam), Di
 
 ## Quick Actions → Auto Save
 
-Auto Save starts when the panel opens and saves the current project in place, like Cmd+S. Set **Save every (seconds)** to any whole number from 1 to 3600, including 3 seconds. The default is 10 seconds; your selected interval is remembered across panel reloads and AE sessions. Interval changes replace the running timer rather than adding another one.
+Auto Save starts when the panel opens and saves the current project in place, like Cmd+S. Expand **Auto Save → Settings** and set **Save every (seconds)** to any whole number from 1 to 3600, including 3 seconds. The default is 10 seconds; your selected interval is remembered across panel reloads and AE sessions. Interval changes replace the running timer rather than adding another one.
 
 Each project uses one `.aep` file. The feature does not create snapshot versions or recovery-copy history. Untitled projects automatically receive a single file in BokaChoda’s persistent AutoSave folder, and subsequent saves update it. Use Save As to choose a location yourself; **Open untitled project folder** reveals automatically named files in Finder.
 
 Click **Auto Save** for an immediate save. **Pause Auto Save** stops the timer; clicking Auto Save or Resume Auto Save starts it again. Tab changes and panel reloads keep the native AE timer running. It continues for new projects and Save As, waits while AE renders, and retries failed saves at your selected interval. AE may delay saves while busy; work since the last completed save can still be lost in a crash or power cut.
 
-Manual check: reload, choose 3 seconds, make an edit, and wait with AE idle. Verify the saved time updates and the same project file is overwritten. Reload again and verify 3 seconds is retained. Repeat in an untitled project without pressing Cmd+S; its automatically named file should be reused rather than new copies being created. Pause and confirm saves stop.
+Manual check: reload, expand Auto Save’s Settings, choose 3 seconds, make an edit, and wait with AE idle. Verify the saved time updates and the same project file is overwritten. Reload again and verify 3 seconds is retained. Repeat in an untitled project without pressing Cmd+S; its automatically named file should be reused rather than new copies being created. Pause and confirm saves stop.

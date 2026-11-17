@@ -1,10 +1,10 @@
 /* The browser displays state; After Effects owns the selected save interval. */
 (function(){
   'use strict';
-  var button=null,label=null,detail=null,notice=null,intervalInput=null,pause=null,state=null,pending=false,refreshing=false;
+  var card=null,button=null,label=null,detail=null,notice=null,intervalInput=null,pause=null,state=null,pending=false,refreshing=false;
   function paint(){
     if(!button)return;button.disabled=pending||refreshing;if(!state)return;
-    button.dataset.enabled=String(state.enabled);
+    button.dataset.enabled=String(state.enabled);card.dataset.enabled=String(state.enabled);card.dataset.failed=String(!!state.error);
     label.textContent='Auto Save';detail.textContent=state.enabled?(state.error?'Save needs attention':'On · every '+state.interval+' sec'):'Paused · click to save';button.dataset.failed=String(!!state.error);
     button.title='Save the current project now and keep saving at the selected interval.';
     if(intervalInput){intervalInput.disabled=pending;if(document.activeElement!==intervalInput)intervalInput.value=state.interval;}
@@ -29,13 +29,15 @@
     finally{pending=false;paint();}
   }
   function attach(parent,grid){
+    card=document.createElement('div');card.className='auto-save-card';card.setAttribute('role','group');card.setAttribute('aria-label','Auto Save and settings');grid.appendChild(card);
     button=document.createElement('button');button.type='button';button.className='auto-save-shortcut';button.dataset.kind='save';button.setAttribute('aria-label','Auto Save');button.dataset.enabled='false';button.addEventListener('click',toggle);
     var symbol=document.createElement('span');symbol.className='shortcut-icon';
     var svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.6');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');
     var path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2ZM7 3v6h9V3M7 21v-8h10v8');svg.appendChild(path);symbol.appendChild(svg);button.appendChild(symbol);
-    var name=document.createElement('span');name.className='shortcut-name';label=document.createElement('span');label.textContent='Auto Save';detail=document.createElement('small');name.appendChild(label);name.appendChild(detail);button.appendChild(name);grid.appendChild(button);
-    notice=document.createElement('p');notice.className='muted auto-save-status';notice.setAttribute('role','status');parent.appendChild(notice);
-    var controls=document.createElement('div');controls.className='auto-save-controls';parent.appendChild(controls);
+    var name=document.createElement('span');name.className='shortcut-name';label=document.createElement('span');label.textContent='Auto Save';detail=document.createElement('small');name.appendChild(label);name.appendChild(detail);button.appendChild(name);card.appendChild(button);
+    var settings=document.createElement('details');settings.className='auto-save-settings';var summary=document.createElement('summary');summary.textContent='Settings';settings.appendChild(summary);card.appendChild(settings);
+    notice=document.createElement('p');notice.className='muted auto-save-status';notice.setAttribute('role','status');settings.appendChild(notice);
+    var controls=document.createElement('div');controls.className='auto-save-controls';settings.appendChild(controls);
     var intervalLabel=document.createElement('label');intervalLabel.className='field';var intervalTitle=document.createElement('span');intervalTitle.textContent='Save every (seconds)';intervalLabel.appendChild(intervalTitle);
     intervalInput=document.createElement('input');intervalInput.type='number';intervalInput.min='1';intervalInput.max='3600';intervalInput.step='1';intervalInput.value='10';intervalInput.setAttribute('aria-label','Auto Save interval (seconds)');intervalInput.title='Choose the number of seconds between automatic saves';intervalLabel.appendChild(intervalInput);controls.appendChild(intervalLabel);
     intervalInput.addEventListener('change',async function(){
