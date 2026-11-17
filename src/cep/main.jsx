@@ -35,6 +35,10 @@
     }
     function invoke(command, a) {
         var result, o, i;
+        if (command === "autoSaveNow") { return bcAutoSaveController().saveNow(); }
+        if (command === "autoSaveRecoveries") { return bcAutoSaveController().list(); }
+        if (command === "autoSaveOpenFolder") { return bcAutoSaveController().openFolder(); }
+        if (command === "autoSaveRecover") { return bcAutoSaveController().recover(a.id); }
         if (command === "autoSaveStatus") { return bcAutoSaveController().status(); }
         if (command === "autoSaveStart") { return bcAutoSaveController().start(); }
         if (command === "autoSaveStop") { return bcAutoSaveController().stop(); }
@@ -50,7 +54,7 @@
         if (command === "organizerPreview") { return bcOrgPreview(a.options); }
         if (command === "organizerApply") { return bcOrgApply(a.token); }
         if (command === "organizerRestore") { return bcOrgRestore(); }
-        if (command === "init") { return state(); }
+        if (command === "init") { bcAutoSaveController().ensure(); return state(); }
         if (command === "captionContext") { return bcCaptionContext(); }
         if (command === "captionSource") { return bcCaptionSource(); }
         if (command === "createCaptions") { return bcCreateCaptions(a.cues, a.anchor, a.style); }

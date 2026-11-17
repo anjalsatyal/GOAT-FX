@@ -460,7 +460,13 @@ footer.has-preview-size[data-idle=true]>.footer-content{display:none}
 /* Auto Save remains a fixed Quick Action so its stop control is always available. */
 .auto-save-shortcut .shortcut-name>span,.auto-save-shortcut .shortcut-name>small{display:block}
 .auto-save-shortcut .shortcut-name>small{margin-top:3px;font-size:10px;font-weight:400;color:var(--muted)}
-.shortcut-grid .auto-save-shortcut[aria-pressed=true]{border-color:var(--accent)}
-.auto-save-shortcut[aria-pressed=true] .shortcut-icon{color:var(--accent)}
+.shortcut-grid .auto-save-shortcut[data-enabled=true]{border-color:var(--accent)}
+.auto-save-shortcut[data-enabled=true] .shortcut-icon{color:var(--accent)}
 .auto-save-status{margin:10px 0 0;font-size:10px}
 .auto-save-status.caption-error{color:#ffb4a1}
+
+.auto-recovery-row{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--border)}
+.auto-recovery-row>span{flex:1;min-width:0;overflow-wrap:anywhere;font-size:11px;color:var(--muted)}
+.auto-recovery-row>button{flex:none;font-size:10px;min-height:30px}
+.auto-recovery .muted{font-size:11px;margin-top:14px}
+.shortcut-grid .auto-save-shortcut[data-failed=true]{border-color:#ffb4a1}
