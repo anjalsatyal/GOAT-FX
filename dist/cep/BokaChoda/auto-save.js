@@ -5,7 +5,7 @@
   function paint(){
     if(!button)return;button.disabled=pending||refreshing;if(!state)return;
     button.dataset.enabled=String(state.enabled);card.dataset.enabled=String(state.enabled);card.dataset.failed=String(!!state.error);
-    label.textContent='Auto Save';detail.textContent=state.enabled?(state.error?'Save needs attention':'On · every '+state.interval+' sec'):'Paused · click to save';button.dataset.failed=String(!!state.error);
+    label.textContent='Auto Save';detail.textContent=state.enabled?(state.error?'Save needs attention':'On · '+state.interval+' sec'):'Paused';button.dataset.failed=String(!!state.error);
     button.title='Save the current project now and keep saving at the selected interval.';
     if(intervalInput){intervalInput.disabled=pending;if(document.activeElement!==intervalInput)intervalInput.value=state.interval;}
     if(pause){pause.textContent=state.enabled?'Pause Auto Save':'Resume Auto Save';pause.disabled=pending||refreshing;}
