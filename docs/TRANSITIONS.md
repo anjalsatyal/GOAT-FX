@@ -57,3 +57,7 @@ Choose **Light Flashes** in the Transitions category selector. It contains seven
 Duration and Strength apply to all seven; Accent color controls the neutral flash components. Fixed warm, cool and prism tints retain each treatment's character. Native output uses editable Screen-blended shape layers, opacity expressions and feathered masks. The pulse envelopes and geometry are shared with the logo previews; Canvas gradients illustrate AE's mask feathering. Source layers and audio follow the existing preservation and undo workflow.
 
 In After Effects, test each new style in a short composition: place the playhead away from the edges, Apply, scrub across CUT, then Undo. Check the clean first/last frames, distinct pulse patterns, feathering in portrait and landscape, and editable generated shape layers. Double Flash peaks before/after CUT; Triple Strobe has three peaks. Native rendering still requires this manual AE check.
+
+## Intensity
+
+Newly applied transitions use a 2× intensity boost at the same Strength setting: motion, blur, distortion, light overlays and digital effects are stronger. Fades and simple reveals use a steeper hand-off while keeping the selected duration and CUT timing. Opacity stops at 100%. Existing applied transitions retain their original expressions; remove and reapply to use the stronger treatment.

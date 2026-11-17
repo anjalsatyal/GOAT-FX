@@ -40,7 +40,8 @@ var BokaTransitionData = (function () {
     }
     // The same function drives native wrapper expressions and Canvas sketches.
     function motion(id,p,s,dir,aspect) {
-        p=Math.max(0,Math.min(1,p));var u=p*p*(3-2*p),pulse=Math.sin(Math.PI*p),dx=dir==='left'?-1:dir==='right'?1:0,dy=dir==='up'?-1:dir==='down'?1:0;
+        p=Math.max(0,Math.min(1,p));var boost=2,rawStrength=s,u=Math.max(0,Math.min(1,(p*p*(3-2*p)-.5)*boost+.5)),pulse=Math.sin(Math.PI*p),dx=dir==='left'?-1:dir==='right'?1:0,dy=dir==='up'?-1:dir==='down'?1:0;
+        s*=boost;
         var m={ax:0,ay:0,as:1,ar:0,ao:1,bx:0,by:0,bs:1,br:0,bo:u,blur:0,flash:0};
         if(id==='punch'){m.as=1+u*.5*s;m.bs=1-(1-u)*.12*s;m.blur=pulse*22*s;}
         if(id==='pullback'){m.as=1+u*.12*s;m.bs=1+(1-u)*.5*s;m.blur=pulse*22*s;}
@@ -49,7 +50,7 @@ var BokaTransitionData = (function () {
         if(id==='shake'){m.ax=m.bx=Math.sin(p*35)*pulse*.018*s;m.ay=m.by=Math.cos(p*43)*pulse*.012*s;m.as=m.bs=1+pulse*.08*s;m.blur=pulse*6*s;}
         if(id==='defocus'){m.blur=pulse*44*s;}
         if(id==='lens'){m.as=m.bs=1+pulse*.1*s;m.blur=pulse*8*s;}
-        if(id==='flash'){m.flash=Math.pow(pulse,4)*(.25+.65*s);}
+        if(id==='flash'){m.flash=Math.min(1,Math.pow(pulse,4)*(.25+.65*rawStrength)*boost);}
         if(id==='ripple'||id==='paper'||id==='burn'||id==='ink'||id==='circle'||id==='luma'){m.bo=1;}
         if(id==='split'){m.bo=1;m.ao=0;}
         return m;
@@ -58,7 +59,7 @@ var BokaTransitionData = (function () {
     // Normalized descriptors drive the browser and editable native shape overlays.
     function lightProfile(id,p,s,color) {
         p=Math.max(0,Math.min(1,p));s=Math.max(0,Math.min(1,s));
-        var pulse=Math.max(0,Math.sin(Math.PI*p)),env=p===0||p===1?0:pulse*pulse,gain=.5+.5*s,out=[];
+        var pulse=Math.max(0,Math.sin(Math.PI*p)),env=p===0||p===1?0:pulse*pulse,gain=(.5+.5*s)*2,out=[];
         function bump(center,width) { return Math.exp(-Math.pow((p-center)/width,2)); }
         function add(kind,alpha,tint,cx,cy,rx,ry,feather) { out.push({kind:kind,alpha:Math.max(0,Math.min(1,alpha*gain*env)),color:tint,cx:cx,cy:cy,rx:rx,ry:ry,feather:feather}); }
         color=color||'FFFFFF';
@@ -75,7 +76,7 @@ var BokaTransitionData = (function () {
         var pts=[],i,a;for(i=0;i<64;i++){a=i/64*Math.PI*2;pts.push([(part.cx+Math.cos(a)*part.rx)*w,(part.cy+Math.sin(a)*part.ry)*h]);}return pts;
     }
     function geometry(kind,p,w,h,s,dir,offset) {
-        p=Math.max(0,Math.min(1,p));var u=p*p*(3-2*p),pts=[],i,x,y,a,r,edge,vertical=dir==='up'||dir==='down',reverse=dir==='right'||dir==='down';offset=(offset||0)*Math.sin(Math.PI*p);
+        p=Math.max(0,Math.min(1,p));s*=2;var u=Math.max(0,Math.min(1,(p*p*(3-2*p)-.5)*2+.5)),pts=[],i,x,y,a,r,edge,vertical=dir==='up'||dir==='down',reverse=dir==='right'||dir==='down';offset=(offset||0)*2*Math.sin(Math.PI*p);
         if(kind==='paper'||kind==='burn') {
             var size=vertical?h:w,other=vertical?w:h,amp=(kind==='paper'?.025:.08)*size*s,reach=u*(size+amp*4)-amp*2+offset;
             pts.push([-size,-other]);pts.push([reach,-other]);

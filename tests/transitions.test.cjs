@@ -41,7 +41,7 @@ test('peak marker is placed exactly at the playhead, including non-frame-aligned
   assert.equal(remap.numKeys,2,'Keep native Time Remap keys so AE does not disable the property');assert.equal(remap.canSetExpression,true);assert.equal(remap.expressionEnabled,true);
   assert(Math.abs(expr(remap,peak)-peak)<1e-9);
   const flash=root.source.layer('Flash color').property('ADBE Transform Group').property('ADBE Opacity');
-  assert(Math.abs(expr(flash,expr(remap,peak))-(25+65*.35))<1e-7,'flash must be at its maximum exactly at the marker');
+  assert(Math.abs(expr(flash,expr(remap,peak))-Math.min(100,(25+65*.35)*2))<1e-7,'flash must be at its maximum exactly at the marker');
  }
 });
 
@@ -213,4 +213,21 @@ test('native light overlays match shared opacity profiles and stay editable afte
    }
   }
  }
+});
+
+
+test('transition intensity is doubled at the same strength while opacity stays valid',()=>{
+ const strength=.35,punch=data.motion('punch',.5,strength,'left',16/9);
+ assert(Math.abs((punch.as-1)-.175)<1e-9);assert(Math.abs(punch.blur-15.4)<1e-9);
+ assert(Math.abs(data.motion('flash',.5,strength,'left').flash-.955)<1e-9);
+ assert(Math.abs(data.lightProfile('lightWhite',.5,strength)[0].alpha-1)<1e-9);
+ assert.equal(data.motion('flash',.5,1,'left').flash,1);
+ assert(data.motion('dissolve',.25,strength,'left').bo<.01,'Simple fades have a stronger hand-off');
+ for(const [id] of data.catalog)for(const p of [0,.1,.25,.5,.75,.9,1]){
+  const m=data.motion(id,p,1,'left',9/16);finite(Object.values(m));
+  assert(m.ao>=0&&m.ao<=1&&m.bo>=0&&m.bo<=1&&m.flash<=1);
+ }
+ const e=host(),{c}=e.shots();assert(e.call('transitionApply',{...defaults,id:'defocus'}).ok);
+ const layer=c.layer(1).source.layer('A / outgoing'),blur=layer.property('ADBE Effect Parade').property(1).property(1);
+ assert(Math.abs(expr(blur,c.time)-44*defaults.strength/100*2)<1e-8,'Native blur receives the same doubled intensity');
 });

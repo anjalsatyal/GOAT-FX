@@ -75,7 +75,7 @@ function bcTrCheck(raw) {
 function bcTrInspect(raw){var x=bcTrCheck(raw);if(x.scene){return {scope:'composition',cut:x.cut,start:x.start,end:x.end,frames:x.frames,held:[],message:'Whole composition, including text and backgrounds. CUT at playhead '+x.cut.toFixed(3)+' s; '+x.frames+' frames. No selection or edit boundary is required.'};}return {outgoing:x.a.name,incoming:x.b.name,cut:x.cut,start:x.start,end:x.end,frames:x.frames,held:x.held,message:'A: '+x.a.name+' → B: '+x.b.name+'. Peak at playhead '+x.cut.toFixed(3)+' s; '+x.frames+' frames'+(x.held.length?'. Edge frames will hold for: '+x.held.join(', '):'. Extra source frames are available.')};}
 function bcTrTransform(l,name){return l.property('ADBE Transform Group').property(name);}
 function bcTrExpr(prop,code){if(!prop||!prop.canSetExpression){throw new Error('A required native property is unavailable.');}prop.expression=code;prop.expressionEnabled=true;if(prop.expressionError){throw new Error(prop.expressionError);}}
-function bcTrHeader(x){return 'var p=('+BokaTransitionData.progressAt.toString()+')(time,'+x.start+','+x.cut+','+(x.end-x.c.frameDuration)+'),s='+x.o.strength/100+',u=p*p*(3-2*p),pulse=Math.sin(Math.PI*p);\n';}
+function bcTrHeader(x){return 'var p=('+BokaTransitionData.progressAt.toString()+')(time,'+x.start+','+x.cut+','+(x.end-x.c.frameDuration)+'),s='+x.o.strength/100+',boost=2,u=Math.max(0,Math.min(1,(p*p*(3-2*p)-.5)*boost+.5)),pulse=Math.sin(Math.PI*p);\n';}
 function bcTrEditablePeak(layer,x) {
     layer.timeRemapEnabled=true;
     layer.inPoint=x.start;layer.outPoint=x.end;
@@ -102,10 +102,10 @@ function bcTrMotion(l,x,side){
 }
 function bcTrFx(l,name){var effects=l.property('ADBE Effect Parade');if(!effects.canAddProperty(name)){throw new Error('Required built-in effect unavailable: '+name+'. No transition was applied.');}var fx=effects.addProperty(name);fx.name='Transition / '+name;return fx;}
 function bcTrBlur(l,x,directional){var fx=bcTrFx(l,directional?'ADBE Motion Blur':'ADBE Gaussian Blur 2'),code=bcTrHeader(x),amp=x.o.id==='whip'?60:x.o.id==='spin'?24:x.o.id==='defocus'?44:x.o.id==='shake'?6:22;
-    if(directional){fx.property(1).setValue(x.o.direction==='up'||x.o.direction==='down'?0:90);bcTrExpr(fx.property(2),code+'pulse*'+amp+'*s*'+x.c.width/1920+';');}
-    else{bcTrExpr(fx.property(1),code+'pulse*'+amp+'*s*'+x.c.width/1920+';');fx.property(3).setValue(true);}
+    if(directional){fx.property(1).setValue(x.o.direction==='up'||x.o.direction==='down'?0:90);bcTrExpr(fx.property(2),code+'pulse*'+amp+'*s*boost*'+x.c.width/1920+';');}
+    else{bcTrExpr(fx.property(1),code+'pulse*'+amp+'*s*boost*'+x.c.width/1920+';');fx.property(3).setValue(true);}
 }
-function bcTrMask(l,x,kind,offset,feather){var masks=l.property('ADBE Mask Parade'),m=masks.addProperty('ADBE Mask Atom');m.name='Transition / '+kind;m.maskMode=MaskMode.ADD;var index=m.propertyIndex;bcTrExpr(m.property('ADBE Mask Shape'),bcTrHeader(x)+'var pts=('+BokaTransitionData.geometry.toString()+')('+JSON.stringify(kind)+',p,'+x.c.width+','+x.c.height+',s,'+JSON.stringify(x.o.direction)+','+(offset||0)+');createPath(pts,[],[],true);');bcTrExpr(masks.property(index).property('ADBE Mask Feather'),bcTrHeader(x)+'var f='+(feather||0)+'*pulse;[f,f];');return index;}
+function bcTrMask(l,x,kind,offset,feather){var masks=l.property('ADBE Mask Parade'),m=masks.addProperty('ADBE Mask Atom');m.name='Transition / '+kind;m.maskMode=MaskMode.ADD;var index=m.propertyIndex;bcTrExpr(m.property('ADBE Mask Shape'),bcTrHeader(x)+'var pts=('+BokaTransitionData.geometry.toString()+')('+JSON.stringify(kind)+',p,'+x.c.width+','+x.c.height+',s,'+JSON.stringify(x.o.direction)+','+(offset||0)+');createPath(pts,[],[],true);');bcTrExpr(masks.property(index).property('ADBE Mask Feather'),bcTrHeader(x)+'var f='+(feather||0)+'*pulse*boost;[f,f];');return index;}
 function bcTrRectMask(l,pts){var m=l.property('ADBE Mask Parade').addProperty('ADBE Mask Atom'),shape=new Shape();shape.vertices=pts;shape.inTangents=[];shape.outTangents=[];for(var i=0;i<pts.length;i++){shape.inTangents.push([0,0]);shape.outTangents.push([0,0]);}shape.closed=true;m.maskMode=MaskMode.ADD;m.property('ADBE Mask Shape').setValue(shape);}
 function bcTrColor(hex){var n=parseInt(hex,16);return [((n>>16)&255)/255,((n>>8)&255)/255,(n&255)/255];}
 function bcTrShape(c,name,color){var l=c.layers.addShape();l.name=name;var v=l.property('ADBE Root Vectors Group'),g=v.addProperty('ADBE Vector Group'),idx=g.propertyIndex,r=g.property('ADBE Vectors Group').addProperty('ADBE Vector Shape - Rect');r.property('ADBE Vector Rect Size').setValue([c.width,c.height]);tasSetValue(v.property(idx).property('ADBE Vectors Group').addProperty('ADBE Vector Graphic - Fill').property('ADBE Vector Fill Color'),[color[0],color[1],color[2]]);bcTrTransform(l,'ADBE Position').setValue([0,0]);v.property(idx).property('ADBE Vectors Group').property('ADBE Vector Shape - Rect').property('ADBE Vector Rect Position').setValue([c.width/2,c.height/2]);return l;}
@@ -149,7 +149,7 @@ function bcTrBuild(x,resources,folder){
     }
     t=comp(BokaTransitionData.find(id)[1]);bcTrShape(t,'Opaque transition backing',c.bgColor||[0,0,0]);a=bcTrWrapper(t,shots[0],'A / outgoing',x);b=bcTrWrapper(t,shots[1],'B / incoming',x);bcTrMotion(a,x,'a');bcTrMotion(b,x,'b');
     if(/^(punch|pullback|whip|spin|shake|defocus)$/.test(id)){bcTrBlur(a,x,id==='whip');bcTrBlur(b,x,id==='whip');}
-    if(id==='lens'){for(i=0;i<2;i++){l=i?b:a;fx=bcTrFx(l,'ADBE Spherize');bcTrExpr(fx.property(1),code+'pulse*45*s;');fx.property(2).setValue([w/2,h/2]);}}
+    if(id==='lens'){for(i=0;i<2;i++){l=i?b:a;fx=bcTrFx(l,'ADBE Spherize');bcTrExpr(fx.property(1),code+'pulse*90*s;');fx.property(2).setValue([w/2,h/2]);}}
     if(/^(circle|ripple|ink|paper|burn)$/.test(id)){
         if(id==='paper'||id==='burn'){
             var colors=id==='paper'?[[.12,.1,.08],bcTrColor(x.o.color)]:[[.85,.12,.015],bcTrColor(x.o.color)];
@@ -158,23 +158,23 @@ function bcTrBuild(x,resources,folder){
         bcTrMask(b,x,id,0,id==='burn'?18*w/1920:id==='ink'?2*w/1920:0);
     }
     if(id==='glitch'){
-        for(i=0;i<8;i++){l=bcTrWrapper(t,i%2?shots[1]:shots[0],'Glitch slice '+(i+1),x);bcTrRectMask(l,[[0,h*i/8],[w,h*i/8],[w,h*(i+1)/8],[0,h*(i+1)/8]]);bcTrExpr(bcTrTransform(l,'ADBE Position'),code+'['+w+'*(.5+Math.sin(Math.floor(p*18)*17+'+i+')*pulse*.065*s),'+h/2+'];');bcTrExpr(bcTrTransform(l,'ADBE Opacity'),code+'Math.pow(pulse,2)*80*s;');}
+        for(i=0;i<8;i++){l=bcTrWrapper(t,i%2?shots[1]:shots[0],'Glitch slice '+(i+1),x);bcTrRectMask(l,[[0,h*i/8],[w,h*i/8],[w,h*(i+1)/8],[0,h*(i+1)/8]]);bcTrExpr(bcTrTransform(l,'ADBE Position'),code+'['+w+'*(.5+Math.sin(Math.floor(p*18)*17+'+i+')*pulse*.13*s),'+h/2+'];');bcTrExpr(bcTrTransform(l,'ADBE Opacity'),code+'Math.min(100,Math.pow(pulse,2)*160*s);');}
     }
     if(id==='rgb'){
-        for(i=0;i<2;i++){l=bcTrWrapper(t,i?shots[1]:shots[0],i?'Cyan luminance echo':'Red luminance echo',x);l.blendingMode=BlendingMode.ADD;fx=bcTrFx(l,'ADBE Tint');tasSetValue(fx.property(1),[0,0,0]);tasSetValue(fx.property(2),i?[0,1,1]:[1,0,0]);bcTrExpr(bcTrTransform(l,'ADBE Position'),code+'['+w+'*(.5+'+(i?-1:1)+'*pulse*.018*s),'+h/2+'];');bcTrExpr(bcTrTransform(l,'ADBE Opacity'),code+'pulse*45*s;');}
+        for(i=0;i<2;i++){l=bcTrWrapper(t,i?shots[1]:shots[0],i?'Cyan luminance echo':'Red luminance echo',x);l.blendingMode=BlendingMode.ADD;fx=bcTrFx(l,'ADBE Tint');tasSetValue(fx.property(1),[0,0,0]);tasSetValue(fx.property(2),i?[0,1,1]:[1,0,0]);bcTrExpr(bcTrTransform(l,'ADBE Position'),code+'['+w+'*(.5+'+(i?-1:1)+'*pulse*.036*s),'+h/2+'];');bcTrExpr(bcTrTransform(l,'ADBE Opacity'),code+'pulse*90*s;');}
     }
-    if(id==='pixel'){for(i=0;i<2;i++){fx=bcTrFx(i?b:a,'ADBE Mosaic');bcTrExpr(fx.property(1),code+'Math.round('+w+'/(1+pulse*30*s));');bcTrExpr(fx.property(2),code+'Math.round('+h+'/(1+pulse*30*s));');fx.property(3).setValue(true);}}
+    if(id==='pixel'){for(i=0;i<2;i++){fx=bcTrFx(i?b:a,'ADBE Mosaic');bcTrExpr(fx.property(1),code+'Math.round('+w+'/(1+pulse*60*s));');bcTrExpr(fx.property(2),code+'Math.round('+h+'/(1+pulse*60*s));');fx.property(3).setValue(true);}}
     if(BokaTransitionData.isLightFlash(id)){bcTrLightFlash(t,x);}
-    if(id==='flash'){l=bcTrShape(t,'Flash color',bcTrColor(x.o.color));bcTrExpr(bcTrTransform(l,'ADBE Opacity'),code+'Math.pow(pulse,4)*(25+65*s);');}
+    if(id==='flash'){l=bcTrShape(t,'Flash color',bcTrColor(x.o.color));bcTrExpr(bcTrTransform(l,'ADBE Opacity'),code+'Math.min(100,Math.pow(pulse,4)*(25+65*s)*boost);');}
     if(id==='leak'){
         for(i=0;i<2;i++){l=bcTrShape(t,'Light sweep '+(i+1),i?bcTrColor(x.o.color):[1,.25,.08]);l.blendingMode=BlendingMode.SCREEN;mask=l.property('ADBE Mask Parade').addProperty('ADBE Mask Atom');mask.maskMode=MaskMode.ADD;
-            bcTrExpr(mask.property('ADBE Mask Shape'),code+'var cx=(-.4+1.8*u)*'+w+',cy='+h*(i?.35:.7)+',r='+w*(i?.4:.28)+';var pts=[];for(var k=0;k<48;k++){var ang=k/48*Math.PI*2;pts.push([cx+Math.cos(ang)*r,cy+Math.sin(ang)*r]);}createPath(pts,[],[],true);');mask.property('ADBE Mask Feather').setValue([w*.18,w*.18]);bcTrExpr(bcTrTransform(l,'ADBE Opacity'),code+'pulse*(20+55*s);');}
+            bcTrExpr(mask.property('ADBE Mask Shape'),code+'var cx=(-.4+1.8*u)*'+w+',cy='+h*(i?.35:.7)+',r='+w*(i?.4:.28)+';var pts=[];for(var k=0;k<48;k++){var ang=k/48*Math.PI*2;pts.push([cx+Math.cos(ang)*r,cy+Math.sin(ang)*r]);}createPath(pts,[],[],true);');mask.property('ADBE Mask Feather').setValue([w*.18,w*.18]);bcTrExpr(bcTrTransform(l,'ADBE Opacity'),code+'Math.min(100,pulse*(20+55*s)*boost);');}
     }
     if(id==='split'){
         var vert=x.o.direction==='up'||x.o.direction==='down';
         for(i=0;i<2;i++){l=bcTrWrapper(t,shots[0],'Outgoing panel '+(i+1),x);bcTrRectMask(l,vert?[[0,h*i/2],[w,h*i/2],[w,h*(i+1)/2],[0,h*(i+1)/2]]:[[w*i/2,0],[w*(i+1)/2,0],[w*(i+1)/2,h],[w*i/2,h]]);shift=(i?1:-1);bcTrExpr(bcTrTransform(l,'ADBE Position'),code+'['+w/2+(vert?'':('+'+shift+'*u*'+w/2))+','+h/2+(vert?('+'+shift+'*u*'+h/2):'')+'];');}
     }
-    if(id==='luma'){fx=bcTrFx(b,'ADBE Gradient Wipe');bcTrExpr(fx.property(1),code+'100*(1-u);');fx.property(2).setValue(4+x.o.strength*.3);fx.property(3).setValue(a.index);}
+    if(id==='luma'){fx=bcTrFx(b,'ADBE Gradient Wipe');bcTrExpr(fx.property(1),code+'100*(1-u);');fx.property(2).setValue(8+x.o.strength*.6);fx.property(3).setValue(a.index);}
     // Put the fully built overlay immediately above the selected pair; titles above it remain visible.
     top=x.scene?c.layer(1):(x.a.index<x.b.index?x.a:x.b);overlay=c.layers.add(t);resources.push(overlay);overlay.name='Transition / '+BokaTransitionData.find(id)[1];overlay.startTime=0;overlay.inPoint=x.start;overlay.outPoint=x.end;overlay.audioEnabled=false;if(x.scene&&x.solo){overlay.solo=true;}overlay.label=8;overlay.comment=BC_TR_TAG+JSON.stringify({folder:folder.id,comp:t.id,peak:x.cut,version:2,sourceMode:x.o.sourceMode});bcTrEditablePeak(overlay,x);overlay.moveBefore(top);return overlay;
 }
