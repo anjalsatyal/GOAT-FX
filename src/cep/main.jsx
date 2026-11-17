@@ -5,6 +5,7 @@
     // Keep core alerts visible in the panel's persistent feedback area.
     function alert(message) { notices.push(String(message)); }
     #include "../core/utils.jsx"
+    #include "../core/autoSave.jsx"
     #include "../core/comps.jsx"
     #include "../core/layers.jsx"
     #include "../core/keyframes.jsx"
@@ -34,6 +35,9 @@
     }
     function invoke(command, a) {
         var result, o, i;
+        if (command === "autoSaveStatus") { return bcAutoSaveController().status(); }
+        if (command === "autoSaveStart") { return bcAutoSaveController().start(); }
+        if (command === "autoSaveStop") { return bcAutoSaveController().stop(); }
         if (command === "youtubeContext") { return bcYoutubeContext(); }
         if (command === "youtubeImport") { return bcYoutubeImport(a); }
         if (command === "fontPairingContext") { return bcPairContext(); }
