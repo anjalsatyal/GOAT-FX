@@ -863,7 +863,7 @@ function addColorCorrector() {
             if (!saturation || !contrast || !shadows) {
                 throw new Error("This Lumetri Color version does not expose the expected Basic Correction controls.");
             }
-            saturation.setValue(105);
+            saturation.setValue(104);
             contrast.setValue(5);
             shadows.setValue(-5);
             return layer;
@@ -3282,7 +3282,7 @@ function buildPanel(thisObj) {
     swatch.onDraw = function () { var g = this.graphics, rgb = colorToRGB(solidColor); g.newPath(); g.rectPath(0, 0, this.size.width, this.size.height); g.fillPath(g.newBrush(g.BrushType.SOLID_COLOR, [rgb[0], rgb[1], rgb[2], 1])); };
     addButton(layersTab, "Add Null", "Create a null at the center of the active composition.", function () { return addNull(); });
     addButton(layersTab, "Add Adjustment Layer", "Create a composition-sized adjustment layer.", function () { return addAdjustmentLayer(); });
-    addButton(layersTab, "Color Corrector", "Create a full-comp Lumetri adjustment layer: Saturation 105, Contrast 5, Shadows -5.", function () { return addColorCorrector(); });
+    addButton(layersTab, "Color Corrector", "Create a full-comp Lumetri adjustment layer: Saturation 104, Contrast 5, Shadows -5.", function () { return addColorCorrector(); });
     var durationRow = keyframesTab.add("group");
     durationRow.helpTip = "Animation length in seconds.";
     addNote(durationRow, "Duration (seconds)");

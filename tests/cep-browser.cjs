@@ -17,7 +17,7 @@ const {makeEnvironment}=require('./ae-mock.cjs');
   await page.goto(pathToFileURL(path.resolve('dist/cep/BokaChoda/index.html')).href);
   await page.getByRole('button',{name:'Quick Actions',exact:true}).waitFor();
   assert(await page.getByRole('button',{name:'Color Corrector',exact:true}).isVisible());
-  assert.match(await page.getByRole('button',{name:'Color Corrector',exact:true}).getAttribute('title'),/Saturation 105, Contrast 5, Shadows -5/);
+  assert.match(await page.getByRole('button',{name:'Color Corrector',exact:true}).getAttribute('title'),/Saturation 104, Contrast 5, Shadows -5/);
   for(const workspace of ['Quick Actions','Comps','Animate','Presets','Captions'])assert(await page.locator('#navigation').getByRole('button',{name:workspace,exact:true}).isVisible());
   for(const size of [{width:240,height:300},{width:320,height:420},{width:800,height:800}]){
    await page.setViewportSize(size);await page.getByRole('button',{name:'Presets',exact:true}).click();

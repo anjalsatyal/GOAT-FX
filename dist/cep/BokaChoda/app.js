@@ -229,7 +229,7 @@
     var grid = el('div', 'shortcut-grid'); parent.appendChild(grid);
     data.shortcuts.forEach(function (id) {
       var shortcut = button(grid, id, function () { action(id); });
-      if (id === 'Color Corrector') { shortcut.title = 'Add a Lumetri Color adjustment layer: Saturation 105, Contrast 5, Shadows -5. Undo once to remove.'; }
+      if (id === 'Color Corrector') { shortcut.title = 'Add a Lumetri Color adjustment layer: Saturation 104, Contrast 5, Shadows -5. Undo once to remove.'; }
     });
     BokaOrganizer.attach(parent, grid);
     grid.querySelectorAll('button').forEach(decorateShortcut);
