@@ -45,7 +45,7 @@ test('Color Corrector creates a full-comp adjustment above locked 3D footage wit
   assert.equal(layer.adjustmentLayer,true); assert.equal(layer.label,5);
   assert.deepEqual([layer.startTime,layer.inPoint,layer.outPoint],[0,0,comp.duration]);
   assert.deepEqual([e.solids[0].width,e.solids[0].height,e.solids[0].aspect,e.solids[0].duration],[comp.width,comp.height,comp.pixelAspect,comp.duration]);
-  for (const [id,value] of [['0020',107],['0012',5],['0014',-5],['0011',0],['0031',100]]) {
+  for (const [id,value] of [['0020',105],['0012',5],['0014',-5],['0011',0],['0031',100]]) {
     assert.equal(effect.property('ADBE Lumetri-'+id).value,value);
     assert.equal(effect.property('ADBE Lumetri-'+id).numKeys,0);
   }

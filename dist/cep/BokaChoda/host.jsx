@@ -956,7 +956,7 @@ function addColorCorrector() {
             if (!saturation || !contrast || !shadows) {
                 throw new Error("This Lumetri Color version does not expose the expected Basic Correction controls.");
             }
-            saturation.setValue(107);
+            saturation.setValue(105);
             contrast.setValue(5);
             shadows.setValue(-5);
             return layer;
