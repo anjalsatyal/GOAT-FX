@@ -162,3 +162,66 @@ function writeAnimationKeys(property, times, values) {
         }
     }
 }
+
+// Absolute Scale ping-pong, anchored to the playhead (not the layer in-point).
+function zoomLoop(from, to, interval) {
+    return runAction("Zoom Loop", function () {
+        var comp = getActiveComp();
+        var layers = comp.selectedLayers;
+        from = Number(from); to = Number(to); interval = Number(interval);
+        if (!isFinite(from) || !isFinite(to) || from <= 0 || to <= 0) {
+            throw new Error("Enter start and end scale percentages greater than zero.");
+        }
+        if (!isFinite(interval) || interval <= 0) { throw new Error("Enter an interval greater than zero, in seconds."); }
+        if (!layers.length) { throw new Error("Select at least one layer in the active composition."); }
+        var start = comp.time;
+        var end = comp.duration;
+        if (start < 0 || start >= end) { throw new Error("Move the playhead inside the composition before its end."); }
+        var steps = Math.ceil((end - start) / interval);
+        if (steps > 10000 || (steps + 1) * layers.length > 50000) {
+            throw new Error("Too many zoom keyframes. Increase the interval or select fewer layers.");
+        }
+        var completed = 0;
+        var warnings = [];
+        var i, j, k;
+        for (i = 0; i < layers.length; i++) {
+            var layer = layers[i];
+            try {
+                if (layer.locked) { throw new Error("Skipped locked layer."); }
+                var transform = layer.property("ADBE Transform Group");
+                var scale = transform ? transform.property("ADBE Scale") : null;
+                if (!scale || !scale.canVaryOverTime || scale.expressionEnabled) {
+                    throw new Error("Skipped: Scale is unavailable or expression-driven.");
+                }
+                var current = scale.valueAtTime(start, false);
+                if (!current || current.length < 2) { throw new Error("Skipped: unsupported Scale dimensions."); }
+                var times = [], values = [];
+                for (j = 0; j <= steps; j++) {
+                    var time = Math.min(start + j * interval, end);
+                    // A partial final leg ends at its interpolated scale, without changing speed.
+                    var phase = (time - start) / interval;
+                    var leg = Math.floor(phase);
+                    var fraction = phase - leg;
+                    var value = leg % 2 === 0 ? from + (to - from) * fraction : to + (from - to) * fraction;
+                    var vector = [];
+                    for (k = 0; k < current.length; k++) { vector.push(value); }
+                    times.push(time); values.push(vector);
+                }
+                for (j = scale.numKeys; j >= 1; j--) {
+                    if (scale.keyTime(j) >= start && scale.keyTime(j) <= end) { scale.removeKey(j); }
+                }
+                for (j = 0; j < times.length; j++) {
+                    scale.setValueAtTime(times[j], values[j]);
+                    k = scale.nearestKeyIndex(times[j]);
+                    scale.setInterpolationTypeAtKey(k, KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.LINEAR);
+                }
+                completed++;
+            } catch (error) { warnings.push(layer.name + ": " + error.toString()); }
+        }
+        if (warnings.length) {
+            alert("Zoom Loop: animated " + completed + " layer(s).\n\n" + warnings.join("\n") +
+                "\n\nIf a layer was partially changed, use Edit > Undo.", "BokaChoda");
+        }
+        return completed;
+    });
+}

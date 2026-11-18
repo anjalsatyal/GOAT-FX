@@ -101,6 +101,7 @@
             else if (a.id === "Fade In") { return fadeIn(a.duration, a.startAt); }
             else if (a.id === "Fade Out") { return fadeOut(a.duration, a.startAt); }
             else if (a.id === "Slide In") { return slideIn(a.duration, a.startAt, a.direction); }
+            else if (a.id === "Zoom Loop") { return zoomLoop(a.from, a.to, a.interval); }
             else if (a.id === "Pop Scale") { return popScale(a.duration, a.startAt); }
             else { throw new Error("Unknown action."); }
             // Do not serialize native Layer/Comp objects across the bridge.

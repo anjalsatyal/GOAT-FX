@@ -7,6 +7,7 @@
   var query = '', category = 'All', filter = 'All', presetPreviewSize = 100;
   try { var savedPreviewSize = Number(localStorage.getItem('boka.presetPreviewSize')); if (isFinite(savedPreviewSize) && savedPreviewSize >= 70 && savedPreviewSize <= 150) { presetPreviewSize = Math.round(savedPreviewSize / 5) * 5; } } catch (error) { /* Keep the session default if browser storage is unavailable. */ }
   var config = {text: 'Hello world', compName: 'VIDEO', compDuration: 40, animateMode: 'layers', motion: 'Fade In', compFormat: 'vertical', compResolution: '1080', compFrameRate: '30', precompName: 'Pre-comp', duration: 0.5, startAt: 'inPoint', direction: 'left'};
+  var zoomConfig = {zoomFrom:100, zoomTo:105, zoomInterval:5};
   var labels = {duration:'Duration', units:'Units', phase:'Animation', mode:'Segmentation', direction:'Direction', easing:'Easing', stagger:'Stagger (seconds)', startOffset:'Start offset (seconds)', endOffset:'End offset (seconds)', intensity:'Intensity (%)', seed:'Random seed', motionBlur:'Motion blur', target:'Target', duplicate:'Apply to a duplicate', replace:'Replace touched expressions', newComp:'Create comp if needed', font:'Font (PostScript name)', fontSize:'Font size', bold:'Faux bold', fill:'Fill', stroke:'Stroke', strokeWidth:'Stroke width', tracking:'Tracking', leading:'Leading (0 = auto)', alignment:'Alignment', anchor:'Anchor', box:'Wrap in text box', boxWidth:'Box width', boxHeight:'Box height', distance:'Distance / spread', angle:'Rotation (degrees)', frequency:'Frequency (Hz)', overshoot:'Overshoot (%)', damping:'Damping', depth:'Depth', axis:'Rotation axis', sections:'Section count', trackingFrom:'Tracking start', trackingTo:'Tracking end', softness:'Edge softness', contrast:'Mask contrast', beamWidth:'Highlight width', blur:'Blur amount', cursor:'Blinking cursor', softReveal:'Soft opacity reveal', alphabet:'Scramble alphabet', stepped:'Stepped motion', continuous:'Continuous treatment', rgb:'RGB text echoes', glow:'Glow intensity', outline:'Outline treatment', grid:'Grid reveal', density:'Grid / edge density', highlight:'Highlight pass', colorA:'Color 1', colorB:'Color 2', colorC:'Color 3', colorD:'Color 4', speed:'Speed (px/sec)', spacing:'Copy spacing', repetitions:'Minimum copies', seamless:'Seamless loop'};
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var node = document.createElement(tag); if (cls) { node.className = cls; } if (text !== undefined) { node.textContent = text; } return node; }
@@ -39,7 +40,7 @@
     var path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d',paths[name] || paths.spark); svg.appendChild(path); return svg;
   }
   function decorateShortcut(b) {
-    var name = b.textContent, kind = /Text/.test(name) ? 'text' : /Solid/.test(name) ? 'solid' : /Null/.test(name) ? 'null' : /Adjustment/.test(name) ? 'adjustment' : /Color Corrector/.test(name) ? 'color' : /Stagger/.test(name) ? 'stagger' : /Parent/.test(name) ? 'parent' : /Fade/.test(name) ? 'fade' : /Slide/.test(name) ? 'slide' : /Pop/.test(name) ? 'pop' : /Undo/.test(name) ? 'undo' : 'folder';
+    var name = b.textContent, kind = /Text/.test(name) ? 'text' : /Solid/.test(name) ? 'solid' : /Null/.test(name) ? 'null' : /Adjustment/.test(name) ? 'adjustment' : /Color Corrector/.test(name) ? 'color' : /Stagger/.test(name) ? 'stagger' : /Parent/.test(name) ? 'parent' : /Fade/.test(name) ? 'fade' : /Slide/.test(name) ? 'slide' : /Pop|Zoom/.test(name) ? 'pop' : /Undo/.test(name) ? 'undo' : 'folder';
     b.textContent = ''; b.setAttribute('aria-label',name); b.dataset.kind = kind;
     var symbol = el('span','shortcut-icon'); symbol.appendChild(icon(kind)); b.appendChild(symbol);
     b.appendChild(el('span','shortcut-name',name)); b.appendChild(el('span','shortcut-arrow','↗'));
@@ -231,6 +232,24 @@
       var shortcut = button(grid, id, function () { action(id); });
       if (id === 'Color Corrector') { shortcut.title = 'Add a Lumetri Color adjustment layer: Saturation 107, Contrast 5, Shadows -5. Undo once to remove.'; }
     });
+    var zoomPanel = surface(parent, 'Zoom Loop');
+    zoomPanel.hidden = true;
+    var zoomButton = button(grid, 'Zoom Loop', function () {
+      zoomPanel.hidden = !zoomPanel.hidden;
+      zoomButton.setAttribute('aria-expanded', String(!zoomPanel.hidden));
+      if (!zoomPanel.hidden) { zoomPanel.querySelector('input').focus(); }
+    });
+    zoomButton.title = 'Repeat Scale keyframes on selected layers from the playhead to the composition end';
+    zoomButton.setAttribute('aria-expanded', 'false');
+    var zoomFields = fields(zoomPanel);
+    [['zoomFrom','Start scale (%)'],['zoomTo','End scale (%)'],['zoomInterval','Interval (seconds)']].forEach(function (entry) {
+      var input = field(zoomFields, entry[0], zoomConfig, null, entry[1]);
+      input.type = 'number'; input.min = '0.001'; input.step = 'any';
+    });
+    note(zoomPanel, 'Selected layers: start → end → start, one interval per direction, until the composition ends. Uses absolute Scale percentages and constant-speed zoom. Replaces Scale keys from the playhead onward; earlier keys stay.');
+    button(zoomPanel, 'Apply Zoom Loop', function () {
+      run('action', {id:'Zoom Loop', from:zoomConfig.zoomFrom, to:zoomConfig.zoomTo, interval:zoomConfig.zoomInterval});
+    }, true).title = 'Add repeating zoom keyframes from the current playhead. Undo once to restore.';
     BokaOrganizer.attach(parent, grid);
     grid.querySelectorAll('button').forEach(decorateShortcut);
     BokaAutoSave.attach(parent, grid);
