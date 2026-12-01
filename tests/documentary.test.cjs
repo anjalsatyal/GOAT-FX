@@ -6,7 +6,7 @@ const acorn=require('acorn');
 const {makeEnvironment,properties}=require('./ae-mock.cjs');
 const data=require('../src/lib/documentary-data.js');
 function host(realExpressions=false){
- const e=makeEnvironment();e.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/EditSuite/host.jsx','utf8'),e.context);
+ const e=makeEnvironment();e.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/GoatFX/host.jsx','utf8'),e.context);
  const raw=new WeakMap();
  function proxy(layer){return {text:{get sourceText(){const doc=layer.property('ADBE Text Properties').property('ADBE Text Document').value;return {toString:()=>doc.text,getStyleAt:()=>({setText:text=>text})};}},sourceRectAtTime:t=>layer.sourceRectAtTime(t,false),transform:{get position(){return evaluate(layer,layer.property('ADBE Transform Group').property('ADBE Position'),timeNow);},get anchorPoint(){return evaluate(layer,layer.property('ADBE Transform Group').property('ADBE Anchor Point'),timeNow);},get scale(){return layer.property('ADBE Transform Group').property('ADBE Scale').value;}}};}
  let timeNow=0;
@@ -25,11 +25,11 @@ function host(realExpressions=false){
   };
  }
  e.evaluate=evaluate;
- e.call=(command,args={})=>JSON.parse(e.context.$.global.EditSuiteCEP.dispatch(encodeURIComponent(JSON.stringify({command,args}))));return e;
+ e.call=(command,args={})=>JSON.parse(e.context.$.global.GoatFXCEP.dispatch(encodeURIComponent(JSON.stringify({command,args}))));return e;
 }
 const kinds=['statistic','highlight','quote','lowerThird','date'];
 function create(e,kind,extra={},mode='new'){return e.call('documentary',{options:Object.assign(data.defaults(kind),extra),mode});}
-function primary(e){return e.project.activeItem._layers.find(l=>l.comment.startsWith('[EDIT SUITE Documentary v1]\n'));}
+function primary(e){return e.project.activeItem._layers.find(l=>l.comment.startsWith('[GOAT FX Documentary v1]\n'));}
 test('exact decimal formatting, signs, Western and Indian grouping, currencies and percentages',()=>{
  for(const [value,decimals,grouping,expected] of [['1250000',0,'western','1,250,000'],['1250000',0,'indian','12,50,000'],['123456789',2,'indian','12,34,56,789.00'],['1.005',2,'none','1.01'],['-1.005',2,'none','-1.01'],['-0.0001',2,'none','0.00'],['999.995',2,'western','1,000.00'],['.5',3,'none','0.500'],['1000000000000.123456',6,'western','1,000,000,000,000.123456']])assert.equal(data.format(value,decimals,grouping,'',''),expected);
  assert.equal(data.format('42.5',1,'western','Rs. ','%'),'Rs. 42.5%');
@@ -167,7 +167,7 @@ test('wrapping preserves explicit lines and handles long unbroken tokens',()=>{
 });
 
 test('wrapped text reflows before rejecting the minimum readable font size',()=>{
- const context={EditSuiteDocData:data,tasSource:layer=>layer.source};
+ const context={GoatFXDocData:data,tasSource:layer=>layer.source};
  vm.createContext(context);vm.runInContext(fs.readFileSync('src/core/documentary.jsx','utf8'),context);
  const layer={source:{value:{fontSize:200,text:'',leading:244},setValue(doc){this.value=Object.assign({},doc);}},sourceRectAtTime(){const d=this.source.value,lines=d.text.split('\r');return {width:Math.max(...lines.map(s=>s.length))*d.fontSize*.5,height:lines.length*d.leading};}};
  const text='A readable sentence with several words';

@@ -1,5 +1,5 @@
 /* Shared ES3 data/validation/number formatting for the host and browser sketch. */
-var EditSuiteDocData = (function () {
+var GoatFXDocData = (function () {
     function defaults(kind) {
         return {kind: kind || "statistic", placement: kind === "statistic" ? "center" : "left", style: "clean", motion: "lift", duration: 0.55, onScreen: 6,
             font: "", fontSize: 0, width: 78, padding: 14, accent: "FFD166", color: "FFFFFF", background: "121A20", travel: 16,
@@ -115,4 +115,4 @@ var EditSuiteDocData = (function () {
     }
     return {defaults: defaults, format: format, matches: matches, highlightLines: highlightLines, validate: validate, fitTiming: fitTiming, autoSize: autoSize, wrapLines: wrapLines};
 }());
-if (typeof module !== "undefined" && module.exports) { module.exports = EditSuiteDocData; }
+if (typeof module !== "undefined" && module.exports) { module.exports = GoatFXDocData; }

@@ -3,13 +3,13 @@ const {chromium}=require('playwright-core');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {pathToFileURL}=require('node:url'),{makeEnvironment}=require('./ae-mock.cjs');
 (async()=>{
- const browser=await chromium.launch({executablePath:process.env.EDIT_SUITE_CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+ const browser=await chromium.launch({executablePath:process.env.GOAT_FX_CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
  try{
-  const env=makeEnvironment();env.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/EditSuite/host.jsx','utf8'),env.context);
+  const env=makeEnvironment();env.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/GoatFX/host.jsx','utf8'),env.context);
   const page=await browser.newPage({viewport:{width:1100,height:850}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.exposeFunction('__host',s=>vm.runInContext(s,env.context));
   await page.addInitScript(()=>{window.__adobe_cep__={getHostEnvironment:()=>JSON.stringify({appId:'AEFT'}),evalScript:(s,cb)=>window.__host(s).then(cb)};});
-  await page.goto(pathToFileURL(path.resolve('dist/cep/EditSuite/index.html')).href);
+  await page.goto(pathToFileURL(path.resolve('dist/cep/GoatFX/index.html')).href);
   const nav=page.locator('#navigation');await nav.getByRole('button',{name:'Presets',exact:true}).click();
   const slider=page.getByRole('slider',{name:'Preview size',exact:true});
   assert.equal(await page.locator('footer').getByRole('slider',{name:'Preview size'}).count(),1,'Size control belongs in the footer');

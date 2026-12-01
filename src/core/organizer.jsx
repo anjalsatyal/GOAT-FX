@@ -1,6 +1,6 @@
 // Project-panel organization is project-wide: it does not require an active comp.
 var bcOrgPlan = null, bcOrgUndo = null, bcOrgSerial = 0;
-var BC_ORG_TAG = "[EDIT SUITE Organizer v1] ";
+var BC_ORG_TAG = "[GOAT FX Organizer v1] ";
 function bcOrgItems() {
     if (!app.project) { throw new Error("Open a project first."); }
     var a = [], i; for (i = 1; i <= app.project.numItems; i++) { a.push(app.project.item(i)); } return a;
@@ -56,7 +56,7 @@ function bcOrgDestination(bucket, items, cache) {
             for (j = 0; j < items.length; j++) { if (parent && items[j] instanceof FolderItem && items[j].parentFolder === parent && currentPanelComment(items[j].comment) === BC_ORG_TAG + path) { found = items[j]; break; } }
             if (found) { name = found.name; }
             else {
-                do { conflict = false; for (j = 0; j < items.length; j++) { if (parent && items[j].parentFolder === parent && items[j].name === name) { conflict = true; break; } } if (conflict) { suffix++; name = parts[i] + " (EDIT SUITE" + (suffix > 1 ? " " + suffix : "") + ")"; } } while (conflict);
+                do { conflict = false; for (j = 0; j < items.length; j++) { if (parent && items[j].parentFolder === parent && items[j].name === name) { conflict = true; break; } } if (conflict) { suffix++; name = parts[i] + " (GOAT FX" + (suffix > 1 ? " " + suffix : "") + ")"; } } while (conflict);
             }
             cache[path] = {folder:found, display:display + (i ? " / " : "") + name};
         }
@@ -91,7 +91,7 @@ function bcOrgFolder(path, created) {
         for (j = 0; j < items.length; j++) { if (items[j] instanceof FolderItem && items[j].parentFolder === parent && currentPanelComment(items[j].comment) === BC_ORG_TAG + key) { found = items[j]; break; } }
         if (!found) {
             name = parts[i]; suffix = 0;
-            do { conflict = false; for (j = 0; j < items.length; j++) { if (items[j].parentFolder === parent && items[j].name === name) { conflict = true; break; } } if (conflict) { suffix++; name = parts[i] + " (EDIT SUITE" + (suffix > 1 ? " " + suffix : "") + ")"; } } while (conflict);
+            do { conflict = false; for (j = 0; j < items.length; j++) { if (items[j].parentFolder === parent && items[j].name === name) { conflict = true; break; } } if (conflict) { suffix++; name = parts[i] + " (GOAT FX" + (suffix > 1 ? " " + suffix : "") + ")"; } } while (conflict);
             folder = app.project.items.addFolder(name); created.push(folder); folder.comment = BC_ORG_TAG + key; folder.parentFolder = parent; found = folder;
         } parent = found;
     } return parent;

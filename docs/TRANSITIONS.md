@@ -1,6 +1,6 @@
 # Transitions
 
-Open **Presets → Transitions**. The 27 presets retain their native transforms, masks and effects. The gallery uses the EDIT SUITE goat logo as white on black and black on white. Inputs alternate between preview loops so the next loop starts from the preceding final image. Previews never create AE resources.
+Open **Presets → Transitions**. The 27 presets retain their native transforms, masks and effects. The gallery uses the GOAT FX goat logo as white on black and black on white. Inputs alternate between preview loops so the next loop starts from the preceding final image. Previews never create AE resources.
 
 ## Select and Apply
 

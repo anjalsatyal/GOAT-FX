@@ -15,23 +15,23 @@ function buildLivePreview(parent) {
     var canvas = box.add("panel"); canvas.preferredSize = [260, 125]; canvas.minimumSize = [180, 90];
     canvas.helpTip = "Animated approximation. Font shaping, masks, glow, blur, 3D and selected-layer formatting require the exact AE Preview.";
 
-    var caption = box.add("statictext", undefined, "EDIT SUITE", {truncate: "end"});
+    var caption = box.add("statictext", undefined, "GOAT FX", {truncate: "end"});
     var transport = box.add("group"); transport.spacing = 4;
     var play = button("Play", function () { start(false); });
     button("Pause", stop); button("Replay", function () { start(true); });
     var timeline = box.add("slider", undefined, 100, 0, 100); timeline.helpTip = "Scrub the illustrative animation; pauses playback.";
     timeline.onChanging = function () { stop(); progress = timeline.value / 100; repaint(); };
-    var sample = box.add("edittext", undefined, "EDIT SUITE", {multiline: true, wantReturn: true});
+    var sample = box.add("edittext", undefined, "GOAT FX", {multiline: true, wantReturn: true});
     sample.preferredSize.height = 38; sample.helpTip = "Preview sample only; does not replace the Studio text or selected layers. Up to 240 characters shown.";
     sample.onChanging = function () { repaint(); };
-    var reset = transport.add("button", undefined, "Reset Preview"); reset.helpTip = "Restore EDIT SUITE and show the resting frame.";
+    var reset = transport.add("button", undefined, "Reset Preview"); reset.helpTip = "Restore GOAT FX and show the resting frame.";
     reset.preferredSize = [90, 24]; reset.maximumSize = [90, 24];
-    reset.onClick = function () { stop(); sample.text = "EDIT SUITE"; progress = 1; repaint(); };
+    reset.onClick = function () { stop(); sample.text = "GOAT FX"; progress = 1; repaint(); };
     var frameListener = null;
     var source = null, basic = null, progress = 1, task = null, playing = false, started = 0, looping = true;
-    var global = $.global || $, registry = global.EditSuitePreview;
+    var global = $.global || $, registry = global.GoatFXPreview;
     if (registry && registry.dispose) { registry.dispose(); }
-    registry = {tick: tick, dispose: stop}; global.EditSuitePreview = registry;
+    registry = {tick: tick, dispose: stop}; global.GoatFXPreview = registry;
     function button(label, fn) { var b = transport.add("button", undefined, label); b.preferredSize = [54, 24]; b.maximumSize = [54, 24]; b.helpTip = label + " illustrative playback (no project changes)."; b.onClick = fn; return b; }
     function config() {
         var o = source ? source() : tasDefaults();
@@ -54,7 +54,7 @@ function buildLivePreview(parent) {
             var elapsed = new Date().getTime() - started, duration = seconds(config()) * 1000;
             if (looping && elapsed >= duration + 450) { started = new Date().getTime(); elapsed = 0; }
             progress = Math.min(1, elapsed / duration); repaint();
-            if (looping || progress < 1) { task = app.scheduleTask("$.global.EditSuitePreview.tick()", 50, false); } else { stop(); }
+            if (looping || progress < 1) { task = app.scheduleTask("$.global.GoatFXPreview.tick()", 50, false); } else { stop(); }
         } catch (e) { stop(); caption.text = "Playback stopped. Use AE Preview for this host."; }
     }
     function repaint() { timeline.value = progress * 100; canvas.visible = false; canvas.visible = true; if (frameListener) { frameListener(progress); } }

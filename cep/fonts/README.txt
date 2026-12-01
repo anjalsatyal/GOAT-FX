@@ -1,4 +1,4 @@
-EDIT SUITE interface fonts
+GOAT FX interface fonts
 
 Inter Tight — The Inter Project Authors.
 Bodoni Moda — The Bodoni Moda Project Authors.

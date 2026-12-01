@@ -1,8 +1,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{execFile}=require('node:child_process'),{promisify}=require('node:util');
 const run=promisify(execFile),{compatibleVideoArgs}=require('../cep/youtube-process.cjs');
-const ffmpeg=process.env.EDIT_SUITE_FFMPEG||'/opt/homebrew/bin/ffmpeg',ffprobe=process.env.EDIT_SUITE_FFPROBE||'/opt/homebrew/bin/ffprobe';
+const ffmpeg=process.env.GOAT_FX_FFMPEG||'/opt/homebrew/bin/ffmpeg',ffprobe=process.env.GOAT_FX_FFPROBE||'/opt/homebrew/bin/ffprobe';
 test('real FFmpeg converts VP9/Opus to H.264/AAC and strips audio for video-only',{skip:!fs.existsSync(ffmpeg)||!fs.existsSync(ffprobe)},async()=>{
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'edit-suite-media-'));
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'goat-fx-media-'));
  try {
   const input=path.join(dir,'日本語 source.webm');
   await run(ffmpeg,['-hide_banner','-nostdin','-f','lavfi','-i','testsrc2=size=320x180:rate=24','-f','lavfi','-i','sine=frequency=440:sample_rate=48000','-t','0.5','-c:v','libvpx-vp9','-c:a','libopus',input]);

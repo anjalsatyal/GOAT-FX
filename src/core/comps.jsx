@@ -52,7 +52,7 @@ function createComp(name, duration, presetIndex, settings) {
         comp.openInViewer();
         var nameSaved = saveSetting("compName", name);
         var durationSaved = saveSetting("compDuration", duration);
-        if (!nameSaved || !durationSaved) { alert("The composition was created, but its defaults could not be saved to preferences.", "EDIT SUITE"); }
+        if (!nameSaved || !durationSaved) { alert("The composition was created, but its defaults could not be saved to preferences.", "GOAT FX"); }
         return comp;
     });
 }

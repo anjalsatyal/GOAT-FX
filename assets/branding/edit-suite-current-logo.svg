@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 32 32" role="img" aria-label="EDIT SUITE panel logo">
-  <title>EDIT SUITE current panel logo</title>
-  <defs><linearGradient id="panel-gradient" x1="21.3%" y1="9.05%" x2="78.7%" y2="90.95%"><stop stop-color="#235347"/><stop offset="1" stop-color="#163832"/></linearGradient></defs>
-  <rect width="32" height="32" rx="11" fill="url(#panel-gradient)"/>
-  <rect x="0.5" y="0.5" width="31" height="31" rx="10.5" fill="none" stroke="#8EB69B" stroke-opacity="0.2"/>
-  <svg x="5" y="5" width="22" height="22" viewBox="0 0 32 32"><path d="M7 5h8v10a7 7 0 1 1 0 12H7V5Zm8 15v2a2 2 0 1 0 0-2Z" fill="#DAF1DE"/></svg>
-</svg>

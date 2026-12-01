@@ -4,7 +4,7 @@ This version follows the final constraint: **no local AI model and no paid API c
 
 ## Use in After Effects
 
-1. Build and install the CEP panel (`npm run build`, `bash install-cep.sh`), then restart AE and open **Window → Extensions → EDIT SUITE → Captions**.
+1. Build and install the CEP panel (`npm run build`, `bash install-cep.sh`), then restart AE and open **Window → Extensions → GOAT FX → Captions**.
 2. In the active composition, choose **Use selected footage** to anchor cue zero at the selected layer's visible beginning. Or place the playhead and choose **Use current playhead**. Imported SRT and manually entered times are relative to that captured origin.
 3. Import a timed `.srt` from your existing caption/timing tool, or paste a script with one caption per line and click **Prepare script for manual timing**. Script lines begin with blank start/end fields. Listen in AE and enter the actual spoken times, use each row’s **Start at playhead / End at playhead** buttons, or replace the draft with timed SRT. The playhead buttons capture your explicit positions; they do not analyze speech.
 4. Review each caption's wording and start/end seconds. Devanagari is converted with a small deterministic transliteration table; it is approximate Romanized spelling, not a translation or an AI language correction. Existing Romanized Nepali and English remain editable. **Original wording** lets you compare. Adjust names, pronunciation and preferred Nepali spelling yourself.

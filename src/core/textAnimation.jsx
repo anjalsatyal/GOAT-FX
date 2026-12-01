@@ -13,11 +13,24 @@ function tasSetValue(property, value) {
     property.setValue(value);
 }
 function tasEffects(layer) { return layer.property("ADBE Effect Parade"); }
-var TAS_LEGACY_PREFIX = PREVIOUS_PANEL_NAME + " Text / ";
 function tasControlPrefix(layer) {
-    return tasEffects(layer).property(TAS_LEGACY_PREFIX + "Progress") ? TAS_LEGACY_PREFIX : TAS_PREFIX;
+    var effects = tasEffects(layer), i;
+    if (effects.property(TAS_PREFIX + "Progress")) { return TAS_PREFIX; }
+    for (i = 0; i < PREVIOUS_PANEL_NAMES.length; i++) {
+        var prefix = PREVIOUS_PANEL_NAMES[i] + " Text / ";
+        if (effects.property(prefix + "Progress")) { return prefix; }
+    }
+    return TAS_PREFIX;
 }
-function tasHasStudioPrefix(name) { return name.indexOf(TAS_PREFIX) === 0 || name.indexOf(TAS_LEGACY_PREFIX) === 0; }
+function tasHasStudioPrefix(value, expression) {
+    var index = value.indexOf(TAS_BASE_PREFIX), i;
+    if (expression ? index >= 0 : index === 0) { return true; }
+    for (i = 0; i < PREVIOUS_PANEL_NAMES.length; i++) {
+        index = value.indexOf(PREVIOUS_PANEL_NAMES[i] + " Text / ");
+        if (expression ? index >= 0 : index === 0) { return true; }
+    }
+    return false;
+}
 function tasAnimators(layer) { return layer.property("ADBE Text Properties").property("ADBE Text Animators"); }
 // Temporary native-host evidence for the reported reversed text animation.
 // Reading properties does not move the playhead or change the project.
@@ -140,7 +153,7 @@ function tasUpgradeProgress(layer, tx) {
     if (!control) { return; }
     var progress = control.property(1);
     if (progress.numKeys < 2) { return; }
-    var state = /\[EDIT SUITE Text Edges (in|out|both)\]/.exec(currentPanelComment(layer.comment));
+    var state = /\[GOAT FX Text Edges (in|out|both)\]/.exec(currentPanelComment(layer.comment));
     var phase = state ? (state[1] === "out" ? "Exit" : "Entrance") :
         (Math.abs(progress.keyTime(1) - layer.inPoint) < layer.containingComp.frameDuration / 2 ? "Entrance" : "Exit");
     var replacement = tasProgressExpression({o: {phase: phase}}, prefix);
@@ -249,7 +262,7 @@ function tasVector(o, amount) {
 }
 function tasTextExpression(ctx, body) {
     var source = tasSource(ctx.layer);
-    if ((source.numKeys > 0 || (source.expression && !(ctx.o.sameLayerEdges && (source.expression.indexOf("EDIT SUITE Text / ") >= 0 || source.expression.indexOf(TAS_LEGACY_PREFIX) >= 0)))) && !ctx.o.replace) {
+    if ((source.numKeys > 0 || (source.expression && !(ctx.o.sameLayerEdges && tasHasStudioPrefix(source.expression, true)))) && !ctx.o.replace) {
         throw new Error("This preset needs Source Text expression access. Enable Replace touched expressions, or use a fresh text layer. Existing Source Text keys are retained underneath the expression.");
     }
     var easing = ctx.o.easing === "Smooth" ? 'p=p*p*(3-2*p);' : (ctx.o.easing === "Snappy" ? 'p=1-Math.pow(1-p,3);' : '');

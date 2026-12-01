@@ -116,12 +116,12 @@ function create(root, notify) {
     canceled=false;url=validateUrl(url);
     trim=validateTrim(trim);
     var rangeArgs=sectionArgs(trim);
-    var home=path.join(projectFolder,'EDIT SUITE');
+    var home=path.join(projectFolder,'GOAT FX');
     await fsp.mkdir(path.join(home,'Video'),{recursive:true});await fsp.mkdir(path.join(home,'Audio'),{recursive:true});
     var destination=path.join(home,mode==='audio'?'Audio':'Video'), staging=await fsp.mkdtemp(path.join(destination,'.download-')), finalPath='';
     try {
       if(canceled)throw new Error('Canceled.');
-      var progressPrefix='EDIT_SUITE_PROGRESS:', filePrefix='EDIT_SUITE_FILE:';
+      var progressPrefix='GOAT_FX_PROGRESS:', filePrefix='GOAT_FX_FILE:';
       var args=base().concat(['--ffmpeg-location',bins.ffmpeg,'--no-overwrites','--restrict-filenames','--newline','--progress','--no-simulate','--progress-template','download:'+progressPrefix+'%(progress._percent_str)s','--print','after_move:'+filePrefix+'%(filepath)j','-P',staging,'-o','%(title).150B [%(id)s].%(ext)s'],formatArgs(mode,quality),rangeArgs,['--',url]);
       await run(bins['yt-dlp'],args,function (line) {
         if(line.indexOf(progressPrefix)===0) { var n=parseFloat(line.slice(progressPrefix.length));notify(isFinite(n)?n:0,'Downloading…'); }

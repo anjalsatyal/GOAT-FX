@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const {makeEnvironment}=require('./ae-mock.cjs');
 const data=require('../cep/captions-data.js');
-function host(){const e=makeEnvironment();e.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/EditSuite/host.jsx','utf8'),e.context);e.call=(command,args={})=>JSON.parse(e.context.$.global.EditSuiteCEP.dispatch(encodeURIComponent(JSON.stringify({command,args}))));return e;}
+function host(){const e=makeEnvironment();e.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/GoatFX/host.jsx','utf8'),e.context);e.call=(command,args={})=>JSON.parse(e.context.$.global.GoatFXCEP.dispatch(encodeURIComponent(JSON.stringify({command,args}))));return e;}
 function source(e){const l=e.project.activeItem.layers.addText('Video mock');Object.assign(l,{hasAudio:true,source:{file:{fsName:'/tmp/footage with spaces.mp4'}},stretch:100,startTime:1,inPoint:2,outPoint:8,id:123});return l;}
 const approved=[{start:0,end:1,text:'Namaste everyone',reviewed:true},{start:1.2,end:2,text:'Yo demo ho',reviewed:true}];
 test('romanization leaves English and spoken meaning intact, and converts Devanagari without translation',()=>{
@@ -75,5 +75,5 @@ test('caption layers align to frames at 24, 30 and 60 fps, including sub-frame r
 });
 test('captions uses no AI worker, network client or Node APIs',()=>{
  assert(!/cep_node|child_process|WhisperModel|fetch\(|XMLHttpRequest/.test(fs.readFileSync('cep/captions.js','utf8')));
- assert(!fs.existsSync('dist/cep/EditSuite/captions/worker.py'));
+ assert(!fs.existsSync('dist/cep/GoatFX/captions/worker.py'));
 });

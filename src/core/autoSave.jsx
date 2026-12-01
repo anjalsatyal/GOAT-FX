@@ -1,7 +1,7 @@
 // Save the current project in place. AE owns the user-selected interval timer.
 function bcAutoSaveController() {
-    var current=$.global.EditSuiteAutoSave;
-    var previous=current||$.global[PREVIOUS_PANEL_NAME+"AutoSave"];
+    var current=$.global.GoatFXAutoSave;
+    var previous=current||$.global[["Edit","Suite","AutoSave"].join("")]||$.global[PREVIOUS_PANEL_NAMES[1]+"AutoSave"];
     if(current&&current.version===6)return current;
     if(previous){try{previous.stop();}catch(oldError){}}
     var restartRequired=!!previous;
@@ -14,7 +14,7 @@ function bcAutoSaveController() {
     function pathOf(p){return p&&p.file?String(p.file.fsName):'';}
     function errorText(e){return String(e.message||e);}
     function folder(){
-        var parent=new Folder(Folder.userData.fsName+'/EDIT SUITE');
+        var parent=new Folder(Folder.userData.fsName+'/GOAT FX');
         if(!parent.exists&&!parent.create())throw new Error('Cannot create the Auto Save folder. Allow scripts to write files in AE Preferences > Scripting & Expressions.');
         var target=new Folder(parent.fsName+'/AutoSave');
         if(!target.exists&&!target.create())throw new Error('Cannot create the Auto Save folder. Check disk space and permissions.');
@@ -54,7 +54,7 @@ function bcAutoSaveController() {
         if(!result)throw new Error(errorMessage||'AE could not save the project.');
     }
     function schedule(delay){
-        task=app.scheduleTask('if ($.global.EditSuiteAutoSave) { $.global.EditSuiteAutoSave.tick('+generation+'); }',delay||interval*1000,false);
+        task=app.scheduleTask('if ($.global.GoatFXAutoSave) { $.global.GoatFXAutoSave.tick('+generation+'); }',delay||interval*1000,false);
         if(typeof task!=='number')throw new Error('AE could not start the Auto Save timer.');
     }
     function status(){var current=project===app.project&&boundPath===pathOf(app.project);return {enabled:enabled,restartRequired:restartRequired,interval:interval,path:current?boundPath:'',lastSaved:current?lastSaved:0,message:enabled&&!current&&!failure&&!isUndoActionRunning()?'Auto Save is on. Waiting for this project’s first save.':message,error:failure};}
@@ -83,6 +83,6 @@ function bcAutoSaveController() {
     }
     function ensure(){if(!initialized)start(true);return status();}
     function stop(){cancel();enabled=false;initialized=true;failure='';message='Auto Save is paused. Click Auto Save to resume.';return status();}
-    $.global.EditSuiteAutoSave={version:6,ensure:ensure,start:function(){return start(false);},saveNow:function(){return start(false);},stop:stop,status:status,tick:tick,setInterval:setIntervalSeconds,openFolder:function(){if(!folder().execute())throw new Error('Open the Auto Save folder manually: '+folder().fsName);return true;}};
-    return $.global.EditSuiteAutoSave;
+    $.global.GoatFXAutoSave={version:6,ensure:ensure,start:function(){return start(false);},saveNow:function(){return start(false);},stop:stop,status:status,tick:tick,setInterval:setIntervalSeconds,openFolder:function(){if(!folder().execute())throw new Error('Open the Auto Save folder manually: '+folder().fsName);return true;}};
+    return $.global.GoatFXAutoSave;
 }

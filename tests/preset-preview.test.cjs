@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const context=vm.createContext({JSON,ScriptUI:{newFont:(name,style,size)=>({name,style,size})},colorToRGB:n=>[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]});
 vm.runInContext(fs.readFileSync('src/core/textCatalog.jsx','utf8')+fs.readFileSync('src/ui/preview.jsx','utf8'),context);
 function options(p){return Object.assign(context.tasDefaults(),p.defaults,{preset:p.id});}
-function render(o,p,text='EDIT SUITE'){
+function render(o,p,text='GOAT FX'){
  const calls=[],g={font:{size:24},BrushType:{SOLID_COLOR:0},PenType:{SOLID_COLOR:0},newPath(){},rectPath(){},fillPath(){},newBrush:(_,c)=>c,newPen:(_,c)=>c,measureString:(t,f)=>({width:t.length*f.size*.7}),drawString(){},drawGlyph:(ch,color,x,y,font,style)=>calls.push({ch,color,x,y,font,style})};
  context.bcPaintPreview({graphics:g,size:{width:260,height:120}},o,p,text,.8);return calls;
 }
@@ -52,14 +52,14 @@ test('letter focus sketch resolves letters inside the same word separately',()=>
  assert(frame[3].color.slice(0,3).every(v=>v===0));assert(frame[3].style.blur>0);
 });
 
-test('EDIT SUITE word previews animate the two words separately',()=>{
+test('GOAT FX word previews animate the two words separately',()=>{
  for(const id of ['wordCurrent','wordFocus']) {
   const optionsForPreset=Object.assign(options(context.tasFindPreset(id)),{duration:2,stagger:0});
-  const glyphs=render(optionsForPreset,.5,'EDIT SUITE');
+  const glyphs=render(optionsForPreset,.5,'GOAT FX');
   const frame=glyphs.filter(g=>g.ch!==' ');
-  assert.equal(frame.map(g=>g.ch).join(''),'EDITSUITE');
+  assert.equal(frame.map(g=>g.ch).join(''),'GOATFX');
   assert.deepEqual(frame.slice(0,4).map(g=>g.color),Array(4).fill(frame[0].color));
-  assert.deepEqual(frame.slice(4).map(g=>g.color),Array(5).fill(frame[4].color));
-  assert.notDeepEqual(frame[0].color,frame[4].color,id+' must stagger EDIT and SUITE');
+  assert.deepEqual(frame.slice(4).map(g=>g.color),Array(2).fill(frame[4].color));
+  assert.notDeepEqual(frame[0].color,frame[4].color,id+' must stagger GOAT and FX');
  }
 });

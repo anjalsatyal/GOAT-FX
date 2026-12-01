@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var nativeRequest=window.requestAnimationFrame.bind(window),nativeCancel=window.cancelAnimationFrame.bind(window);
-  if(!window.EditSuiteBuild||!EditSuiteBuild.frameExperiment){window.EditSuiteFrames={request:nativeRequest,cancel:nativeCancel,mode:'native'};return;}
+  if(!window.GoatFXBuild||!GoatFXBuild.frameExperiment){window.GoatFXFrames={request:nativeRequest,cancel:nativeCancel,mode:'native'};return;}
   var callbacks=new Map(),nextId=1,timer=null,pumping=false,deadline=0,interval=1000/60;
   function schedule(){
     if(pumping||timer!==null||!callbacks.size)return;
@@ -23,5 +23,5 @@
   function request(callback){var id=nextId++;callbacks.set(id,callback);schedule();return id;}
   function cancel(id){callbacks.delete(id);if(!callbacks.size&&!pumping&&timer!==null){clearTimeout(timer);timer=null;}}
   if(window.document)window.document.addEventListener('visibilitychange',function(){if(!window.document.hidden&&callbacks.size){if(timer!==null)clearTimeout(timer);timer=null;deadline=performance.now();schedule();}});
-  window.EditSuiteFrames={request:request,cancel:cancel,mode:'paced-60'};
+  window.GoatFXFrames={request:request,cancel:cancel,mode:'paced-60'};
 }());

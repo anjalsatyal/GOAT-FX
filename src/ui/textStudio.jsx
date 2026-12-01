@@ -56,7 +56,7 @@ function buildTextStudio(parent, host, libraryTab, preview) {
     button(paging, "Next", "Show next preset cards.", function () { if ((page + 1) * pageSize < results.length) { page++; renderCards(); } });
     var description = note(libraryTab, ""); description.preferredSize.height = 34;
     var compatibility = {text: ""};
-    button(libraryTab, "Preset details", "Description and compatibility notes for the current preset.", function () { alert(description.text + "\n\n" + compatibility.text, "EDIT SUITE"); });
+    button(libraryTab, "Preset details", "Description and compatibility notes for the current preset.", function () { alert(description.text + "\n\n" + compatibility.text, "GOAT FX"); });
     var saveRow = row(libraryTab);
     var saveName = saveRow.add("edittext", undefined, "My text preset"); saveName.characters = 16;
     saveName.helpTip = "Name for a reusable copy of the current style and timing settings; text itself is not saved.";
@@ -277,7 +277,7 @@ function buildTextStudio(parent, host, libraryTab, preview) {
         if (item.builtin) { o.preset = item.id; }
         // Same motion sketch renderer as the main preview, scaled for the card.
         o.fontSize = 30; o.distance = Math.min(Number(o.distance), 70); o.mode = tasFindPreset(o.preset).modes[0];
-        bcPaintPreview(canvas, o, thumbnailProgress, "EDIT SUITE", Math.max(0.05, Number(o.duration) || 0.8));
+        bcPaintPreview(canvas, o, thumbnailProgress, "GOAT FX", Math.max(0.05, Number(o.duration) || 0.8));
     }
     function showStyleDialog() {
         collect(); styleControls = {};

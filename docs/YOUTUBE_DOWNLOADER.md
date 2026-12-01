@@ -6,7 +6,7 @@ CEP workspace for YouTube videos, Instagram Reels, and TikTok videos: fetching m
 
 Install current yt-dlp and FFmpeg. On macOS with Homebrew: `brew install yt-dlp ffmpeg`. On Windows, install the official executables and add their directories to PATH. Restart After Effects after changing PATH. macOS detection also checks `/opt/homebrew/bin` and `/usr/local/bin`, since GUI applications may not inherit terminal PATH.
 
-Optional bundles go in `cep/bin/<platform>/<arch>/` or `cep/bin/`; see `cep/bin/README.txt`. No executables are shipped in this change. Build with `npm run build`, then install with `bash install-cep.sh` without sudo. Restart After Effects and open Window → Extensions → EDIT SUITE → Video Downloader. Node integration requires the updated manifest.
+Optional bundles go in `cep/bin/<platform>/<arch>/` or `cep/bin/`; see `cep/bin/README.txt`. No executables are shipped in this change. Build with `npm run build`, then install with `bash install-cep.sh` without sudo. Restart After Effects and open Window → Extensions → GOAT FX → Video Downloader. Node integration requires the updated manifest.
 
 The Update yt-dlp button runs `yt-dlp -U`. Package-manager installations may reject self-update; use `brew upgrade yt-dlp` or your installation's package manager instead. Current YouTube extraction may also require a supported JavaScript runtime/EJS setup; follow the official yt-dlp guidance if the status reports this requirement.
 
@@ -15,7 +15,7 @@ Official references: https://github.com/yt-dlp/yt-dlp#installation and https://g
 ## Behavior and assumptions
 
 - **Trim clip** is Off by default: download the entire video. After Fetch Info, turn it On and enter Start time and End time as seconds, MM:SS, or HH:MM:SS (fractional seconds supported). The selected duration appears below. Start must be zero or later, end must follow start and cannot exceed the source duration. Trimming requires a known, finite video duration; live streams cannot be trimmed here. Turning it Off ignores the entered range. Fetching a new video resets it to Off. Applies to all three download modes. yt-dlp requests the selected section through FFmpeg with keyframes at the cut boundaries; some sources may still transfer additional data. Clip filenames include the requested time range.
-- Save the AE project before downloading. Outputs go beside it in `EDIT SUITE/Video` or `EDIT SUITE/Audio`; no fallback folder is used.
+- Save the AE project before downloading. Outputs go beside it in `GOAT FX/Video` or `GOAT FX/Audio`; no fallback folder is used.
 - Quality rows list available resolutions, fps and source containers. A resolution is a maximum-height selection, as requested; fps/container labels describe available sources rather than forcing an exact format ID. All audio outputs are MP3; a selected bitrate requests that MP3 bitrate.
 - Video + Audio uses `bv*+ba/b` or its maximum-height equivalent. Video only uses `bv/b` (or its maximum-height equivalent); FFmpeg strips audio even when a service supplies only combined streams. Before saving/importing, FFmpeg converts video to H.264 8-bit 4:2:0 MP4 and optional audio to AAC. This avoids importing unsupported source codecs merely wrapped in MP4. Conversion takes extra time and re-encodes video at CRF 18; cancel also stops this stage.
 - Video layers are centered and uniformly scaled to fit inside the active comp, accounting for source and comp pixel aspect ratios. Portrait, landscape, square and 4K comps are supported; differing aspect ratios leave empty space without stretching or cropping. Audio layers skip visual fitting. Comp timing and duration remain unchanged.
@@ -26,9 +26,9 @@ Official references: https://github.com/yt-dlp/yt-dlp#installation and https://g
 
 ## Manual test checklist
 
-1. Save a project; set its active comp playhead to 4.25 seconds. Fetch a public video with 1080p available. Verify title, thumbnail, duration, default Best, and listed qualities. Choose Video + Audio / 1080p; download. Confirm MP4 under `EDIT SUITE/Video`, footage under the EDIT SUITE project bin, selected layer at 4.25 seconds, audio present, and one Undo removes the import/layer.
+1. Save a project; set its active comp playhead to 4.25 seconds. Fetch a public video with 1080p available. Verify title, thumbnail, duration, default Best, and listed qualities. Choose Video + Audio / 1080p; download. Confirm MP4 under `GOAT FX/Video`, footage under the GOAT FX project bin, selected layer at 4.25 seconds, audio present, and one Undo removes the import/layer.
 2. Download Video only / 720p. Verify no audio stream and timeline placement at the playhead.
-3. Download Audio only / Best, then a listed bitrate. Verify MP3 under `EDIT SUITE/Audio`, audio-only layers and exact playhead placement.
+3. Download Audio only / Best, then a listed bitrate. Verify MP3 under `GOAT FX/Audio`, audio-only layers and exact playhead placement.
 4. Fetch a video longer than 25 seconds. Verify Trim clip is Off and the entire video downloads. Turn it On, enter 0:10 to 0:25, and check the 15-second selection summary. Download in each mode and verify the saved clip begins at the requested content and is approximately 15 seconds long; check audio sync and timeline placement. Try end before start and end beyond the video length: download must be blocked with clear feedback. Turn it Off and confirm full length again. Fetch another URL and verify trimming resets to Off.
 5. Try an unsaved project. Download must ask to save and create no output folders.
 6. With a saved project and no active comp, download. Verify project-bin import and the explicit no-active-composition message.

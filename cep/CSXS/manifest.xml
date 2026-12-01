@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.editsuite.panel" ExtensionBundleVersion="1.3.9" ExtensionBundleName="EDIT SUITE">
-  <ExtensionList><Extension Id="com.editsuite.panel.main" Version="1.3.9"/></ExtensionList>
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.goatfx.panel" ExtensionBundleVersion="1.3.9" ExtensionBundleName="GOAT FX">
+  <ExtensionList><Extension Id="com.goatfx.panel.main" Version="1.3.9"/></ExtensionList>
   <ExecutionEnvironment>
     <HostList><Host Name="AEFT" Version="[25.0,99.9]"/></HostList>
     <LocaleList><Locale Code="All"/></LocaleList>
     <RequiredRuntimeList><RequiredRuntime Name="CSXS" Version="12.0"/></RequiredRuntimeList>
   </ExecutionEnvironment>
-  <DispatchInfoList><Extension Id="com.editsuite.panel.main"><DispatchInfo>
+  <DispatchInfoList><Extension Id="com.goatfx.panel.main"><DispatchInfo>
     <Resources><MainPath>./index.html</MainPath><ScriptPath>./host.jsx</ScriptPath><CEFCommandLine><Parameter>--enable-nodejs</Parameter></CEFCommandLine></Resources>
     <Lifecycle><AutoVisible>true</AutoVisible></Lifecycle>
-    <UI><Type>Panel</Type><Menu>EDIT SUITE</Menu><Geometry>
+    <UI><Type>Panel</Type><Menu>GOAT FX</Menu><Geometry>
       <Size><Height>640</Height><Width>440</Width></Size>
       <MinSize><Height>180</Height><Width>240</Width></MinSize>
     </Geometry></UI>

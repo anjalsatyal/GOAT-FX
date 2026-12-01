@@ -1,6 +1,6 @@
 # Loading updated tools
 
-The CEP panel shows **v1.2.2** in its header and has a **Reload** button. If an already-open older panel has neither, save your work and restart After Effects once. Open **Window → Extensions → EDIT SUITE** (Extensions (Legacy) on some hosts).
+The CEP panel shows **v1.2.2** in its header and has a **Reload** button. If an already-open older panel has neither, save your work and restart After Effects once. Open **Window → Extensions → GOAT FX** (Extensions (Legacy) on some hosts).
 
 Installing files does not replace JavaScript already running in an open panel. Builds now fingerprint every browser asset and identify the host engine separately. On startup the bridge verifies the engine, loading the installed `host.jsx` when it differs. Missing build information or engine-load errors produce a visible error instead of sending actions to stale code.
 

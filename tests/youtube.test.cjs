@@ -9,17 +9,17 @@ test('format selectors preserve requested mode and expose all source qualities',
  const formats=[144,720,1080,1440,2160].map(height=>({height,fps:60,ext:'webm',vcodec:'vp9',acodec:'none'}));formats.push({abr:128,vcodec:'none',acodec:'opus',ext:'webm'});
  assert.equal(api.qualities({formats},'video').length,5);assert.equal(api.qualities({formats},'audio')[0].value,'128');
 });
-function host(){const e=require('./organizer-mock.cjs').organizerEnvironment();e.project.file={fsName:'/project/日本語.aep',parent:{fsName:'/project'}};e.context.File=function(p){this.fsName=p;this.name=p.split('/').pop();this.exists=true;};e.context.ImportOptions=function(f){this.file=f;};e.project.importFile=o=>e.footage(o.file.name);e.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/EditSuite/host.jsx','utf8'),e.context);e.call=(command,args={})=>JSON.parse(e.context.$.global.EditSuiteCEP.dispatch(encodeURIComponent(JSON.stringify({command,args}))));return e;}
+function host(){const e=require('./organizer-mock.cjs').organizerEnvironment();e.project.file={fsName:'/project/日本語.aep',parent:{fsName:'/project'}};e.context.File=function(p){this.fsName=p;this.name=p.split('/').pop();this.exists=true;};e.context.ImportOptions=function(f){this.file=f;};e.project.importFile=o=>e.footage(o.file.name);e.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/GoatFX/host.jsx','utf8'),e.context);e.call=(command,args={})=>JSON.parse(e.context.$.global.GoatFXCEP.dispatch(encodeURIComponent(JSON.stringify({command,args}))));return e;}
 test('host rejects unsaved and switched projects; imports audio/video at nonzero playhead and reuses bin',()=>{
  const e=host(),comp=e.project.activeItem;comp.time=4.25;
- for(const ext of ['mp4','mp3']){const r=e.call('youtubeImport',{path:'/project/EDIT SUITE/日本語 "quote".'+ext,projectPath:e.project.file.fsName});assert(r.ok,JSON.stringify(r));assert.equal(comp.layer(1).startTime,4.25);assert.equal(comp.layer(1).selected,true);}
- assert.equal(e.items.filter(i=>i.name==='EDIT SUITE').length,1);assert.equal(e.begins,e.ends);
+ for(const ext of ['mp4','mp3']){const r=e.call('youtubeImport',{path:'/project/GOAT FX/日本語 "quote".'+ext,projectPath:e.project.file.fsName});assert(r.ok,JSON.stringify(r));assert.equal(comp.layer(1).startTime,4.25);assert.equal(comp.layer(1).selected,true);}
+ assert.equal(e.items.filter(i=>i.name==='GOAT FX').length,1);assert.equal(e.begins,e.ends);
  assert.equal(e.call('youtubeImport',{path:'/tmp/a.mp4',projectPath:'/other.aep'}).ok,false);
  e.project.activeItem=null;assert.match(e.call('youtubeImport',{path:'/project/a.mp3',projectPath:e.project.file.fsName}).value.message,/No active composition/);
  e.project.file=null;assert.equal(e.call('youtubeContext').ok,false);
 });
 test('real spawned fixture verifies args, split progress, suffix collision and cancellation',async()=>{
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'edit-suite-youtube-'));fs.mkdirSync(path.join(root,'bin'));
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'goat-fx-youtube-'));fs.mkdirSync(path.join(root,'bin'));
  const executable=process.execPath;
  const script=`#!${executable}
 const fs=require('fs'),path=require('path'),a=process.argv.slice(2);
@@ -30,7 +30,7 @@ if(a.includes('-J')){console.log(JSON.stringify({title:'Fixture',formats:[]}));p
 if(a.at(-1).includes('cancel')){setInterval(()=>{},1000);return;}
 if(!a.includes('--no-playlist')||!a.includes('--no-overwrites'))process.exit(2);
 const folder=a[a.indexOf('-P')+1],file=path.join(folder,'safe [id].mp4');fs.writeFileSync(file,'media');
-process.stderr.write('EDIT_SUITE_PRO');setTimeout(()=>{console.error('GRESS: 42.0%');console.log('EDIT_SUITE_FILE:'+JSON.stringify(file));},20);
+process.stderr.write('GOAT_FX_PRO');setTimeout(()=>{console.error('GRESS: 42.0%');console.log('GOAT_FX_FILE:'+JSON.stringify(file));},20);
 `;
  for(const name of ['yt-dlp','ffmpeg'])fs.writeFileSync(path.join(root,'bin',name),script,{mode:0o755});
  const progress=[],service=api.create(root,n=>progress.push(n));

@@ -5,7 +5,7 @@
   function eligible(node) { return node && node.tagName === 'SELECT' && !node.disabled && !node.multiple && node.size <= 1; }
   function close() {
     if (owner) { owner.setAttribute('aria-expanded','false'); owner.removeAttribute('aria-controls'); owner.removeAttribute('aria-activedescendant'); }
-    if (menu) { if (window.EditSuiteMotion) EditSuiteMotion.depart(menu,{popup:true}); menu.remove(); }
+    if (menu) { if (window.GoatFXMotion) GoatFXMotion.depart(menu,{popup:true}); menu.remove(); }
     owner = null; menu = null; active = -1; typed = '';
   }
   function items() { return menu ? Array.prototype.slice.call(menu.children) : []; }
@@ -32,10 +32,10 @@
   function open(select) {
     if (owner === select) { close(); return; }
     close(); owner = select; select.setAttribute('role','combobox'); select.setAttribute('aria-haspopup','listbox'); select.focus({preventScroll:true});
-    menu = document.createElement('div'); menu.id = 'edit-suite-dropdown'; menu.className = 'dropdown-menu'; menu.setAttribute('role','listbox');
+    menu = document.createElement('div'); menu.id = 'goat-fx-dropdown'; menu.className = 'dropdown-menu'; menu.setAttribute('role','listbox');
     menu.setAttribute('aria-label',select.getAttribute('aria-label') || select.title || 'Options');
     Array.prototype.forEach.call(select.options, function (option, index) {
-      var row = document.createElement('div'); row.id = 'edit-suite-option-' + index; row.className = 'dropdown-option'; row.setAttribute('role','option'); row.setAttribute('aria-selected',option.selected ? 'true' : 'false'); row.setAttribute('aria-disabled',option.disabled || option.parentNode.disabled ? 'true' : 'false');
+      var row = document.createElement('div'); row.id = 'goat-fx-option-' + index; row.className = 'dropdown-option'; row.setAttribute('role','option'); row.setAttribute('aria-selected',option.selected ? 'true' : 'false'); row.setAttribute('aria-disabled',option.disabled || option.parentNode.disabled ? 'true' : 'false');
       var label = document.createElement('span'); label.textContent = option.text; row.appendChild(label);
       var mark = document.createElement('span'); mark.className = 'dropdown-check'; mark.textContent = option.selected ? '✓' : ''; mark.setAttribute('aria-hidden','true'); row.appendChild(mark);
       row.addEventListener('mousedown',function (event) { event.preventDefault(); choose(index); });
@@ -75,7 +75,7 @@
   document.addEventListener('focusin',function (event) { if (owner && event.target !== owner) close(); });
   document.addEventListener('change',function (event) { if (event.target === owner) close(); });
   document.addEventListener('scroll',function (event) { if (owner && menu && !menu.contains(event.target)) { var box = owner.getBoundingClientRect(); if (Math.abs(box.top-anchor.top)>1 || Math.abs(box.left-anchor.left)>1) close(); } },true);
-  window.EditSuiteSelects = {close:close};
+  window.GoatFXSelects = {close:close};
   window.addEventListener('resize',close); window.addEventListener('blur',close);
   new MutationObserver(function () { if (owner && (!owner.isConnected || owner.disabled)) close(); }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']});
 }());

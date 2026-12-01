@@ -10,7 +10,7 @@ Open **Quick Actions → Organize Project** in the CEP panel. This works on the 
 
 The structure is `01 Main Comps`, `02 Precomps`, `03 Assets` (Video, Audio, Images, Design Files, Data & Other), `04 Solids`, and `99 Missing Media`. Only needed folders are created. Classification uses AE source information and extensions for design/data formats. Image sequences remain video when AE treats them as moving footage. Missing sources/placeholders are separated; they are not relinked.
 
-Existing folders are never renamed or deleted by organization. Matching folder names are preserved; EDIT SUITE creates its own suffixed folder when needed and shows that destination in the preview. Repeat runs reuse EDIT SUITE's marked folders. Item names, disk files, layers, effects and render queue settings are not changed. Unused assets are retained.
+Existing folders are never renamed or deleted by organization. Matching folder names are preserved; GOAT FX creates its own suffixed folder when needed and shows that destination in the preview. Repeat runs reuse GOAT FX's marked folders. Item names, disk files, layers, effects and render queue settings are not changed. Unused assets are retained.
 
 ## Undo
 

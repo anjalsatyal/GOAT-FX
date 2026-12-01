@@ -1,6 +1,6 @@
 # Documentary / Explainer
 
-Build and run `bash install-cep.sh`, save your work, then restart After Effects. Open **Window → Extensions → EDIT SUITE → Documentary** (Extensions (Legacy) on some versions). The Presets page also links to this collection. The old Window → EDIT SUITE ScriptUI panel does not contain it.
+Build and run `bash install-cep.sh`, save your work, then restart After Effects. Open **Window → Extensions → GOAT FX → Documentary** (Extensions (Legacy) on some versions). The Presets page also links to this collection. The old Window → GOAT FX ScriptUI panel does not contain it.
 
 Choose one of five original layouts:
 
