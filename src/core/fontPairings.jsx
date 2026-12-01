@@ -6,7 +6,7 @@ function bcPairFont(name) {
     return null;
 }
 function bcPairContext() {
-    var result=[], catalog=BokaFontPairingData.catalog, i,j,missing;
+    var result=[], catalog=EditSuiteFontPairingData.catalog, i,j,missing;
     for(i=0;i<catalog.length;i++) { missing=[];for(j=0;j<catalog[i].lines.length;j++){if(!bcPairFont(catalog[i].lines[j].font))missing.push(catalog[i].lines[j].label);}result.push({id:catalog[i].id,missing:missing}); }
     return result;
 }
@@ -19,7 +19,7 @@ function bcPairVector(property, x, y, z) {
 function bcPairCreate(id) {
     return runAction("Create Font Pairing", function () {
         var comp=getActiveComp();if(!comp)return null;
-        var recipe=BokaFontPairingData.find(id),fonts=[],missing=[],i,line,layer=null;
+        var recipe=EditSuiteFontPairingData.find(id),fonts=[],missing=[],i,line,layer=null;
         if(!recipe)throw new Error("Unknown font pairing.");
         for(i=0;i<recipe.lines.length;i++){fonts[i]=bcPairFont(recipe.lines[i].font);if(!fonts[i])missing.push(recipe.lines[i].label);}
         if(missing.length)throw new Error("Install these exact fonts, then restart After Effects: "+missing.join(", ")+". No substitute fonts were applied.");

@@ -8,7 +8,7 @@
   function button(p,label,fn,primary) { var b=el('button',primary?'primary':'',label);b.type='button';b.addEventListener('click',fn);p.appendChild(b);return b; }
   function field(p,label,value,change,type) { var wrap=el('label','field');wrap.appendChild(el('span','',label));var input=el('input');input.type=type||'text';input.value=value===null?'':value;input.title=label;input.disabled=state.running;input.addEventListener('input',function(){change(input.value);});wrap.appendChild(input);p.appendChild(wrap);return input; }
   function status(message,error) { state.message=message;state.error=!!error;var node=document.getElementById('caption-status');if(node){node.textContent=message;node.className=error?'caption-error':'muted';}var footer=document.getElementById('status');if(footer){footer.textContent=message;footer.className=error?'error':'success';} }
-  async function host(command,args) { var r=await BokaBridge.call(command,args||{});if(!r.ok)throw new Error(r.error||(r.notices||[])[0]||'Caption action failed.');return r.value; }
+  async function host(command,args) { var r=await EditSuiteBridge.call(command,args||{});if(!r.ok)throw new Error(r.error||(r.notices||[])[0]||'Caption action failed.');return r.value; }
   function fail(error) { status(error.message||String(error),true); }
   function refresh(){if(panel&&panel.isConnected){build(panel);}}
   async function capture(command) {
@@ -19,7 +19,7 @@
     if(!file||state.running)return;
     try {
       if(file.size>1000000)throw new Error('Import an SRT smaller than 1 MB.');
-      var cues=BokaCaptionData.parseSrt(await file.text());
+      var cues=EditSuiteCaptionData.parseSrt(await file.text());
       var anchor=state.anchor||await host('captionContext');
       state.created=false;state.anchor=anchor;state.cues=cues;status('Imported '+cues.length+' timed cues. Times are relative to '+anchor.offset.toFixed(2)+' seconds in this comp. Review before creating layers.');refresh();
     }catch(error){fail(error);}
@@ -27,7 +27,7 @@
   async function prepareScript() {
     if(state.running)return;
     try {
-      var cues=BokaCaptionData.scriptDraft(state.script),anchor=state.anchor||await host('captionContext');
+      var cues=EditSuiteCaptionData.scriptDraft(state.script),anchor=state.anchor||await host('captionContext');
       state.created=false;state.anchor=anchor;state.cues=cues;status('Prepared '+cues.length+' untimed lines. Enter the spoken timing manually; no audio alignment has been performed.');refresh();
     }catch(error){fail(error);}
   }
@@ -49,10 +49,10 @@
   }
   function exportSrt() {
     var reason=validation(true);if(reason){status(reason,true);return;}
-    var url=URL.createObjectURL(new Blob([BokaCaptionData.exportSrt(state.cues)],{type:'text/plain;charset=utf-8'})),link=el('a');link.href=url;link.download='BokaChoda-captions.srt';link.click();setTimeout(function(){URL.revokeObjectURL(url);},1000);
+    var url=URL.createObjectURL(new Blob([EditSuiteCaptionData.exportSrt(state.cues)],{type:'text/plain;charset=utf-8'})),link=el('a');link.href=url;link.download='EditSuite-captions.srt';link.click();setTimeout(function(){URL.revokeObjectURL(url);},1000);
   }
   function build(parent) {
-    panel=parent;if(window.BokaMotion)BokaMotion.beforeUpdate(parent);parent.textContent='';parent.appendChild(el('h1','','Captions'));note(parent,'Import timed subtitles or add timing to your script. No AI model, upload or API fee.');
+    panel=parent;if(window.EditSuiteMotion)EditSuiteMotion.beforeUpdate(parent);parent.textContent='';parent.appendChild(el('h1','','Captions'));note(parent,'Import timed subtitles or add timing to your script. No AI model, upload or API fee.');
     var feedback=el('p',state.error?'caption-error':'muted',state.message);feedback.id='caption-status';feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');parent.appendChild(feedback);status(state.message,state.error);
     var source=el('section','surface');source.appendChild(el('h3','','1 · Choose where captions start'));parent.appendChild(source);
     note(source,state.anchor?(state.anchor.path?state.anchor.name:'Playhead origin')+' · '+state.anchor.offset.toFixed(2)+' seconds in this comp':'Use the selected footage’s visible beginning, or the current playhead. SRT times and manual times are relative to this origin.');
@@ -81,5 +81,5 @@
     var style=el('label','field');style.appendChild(el('span','','Caption style'));var styles=el('select');styles.setAttribute('aria-label','Caption style');[['clean','Clean white'],['yellow','Bold yellow'],['outline','White with black outline']].forEach(function(v){var o=el('option','',v[1]);o.value=v[0];styles.appendChild(o);});styles.value=state.style;styles.disabled=state.running;styles.addEventListener('change',function(){state.style=styles.value;});style.appendChild(styles);output.appendChild(style);
     var apply=button(output,'Create editable captions',create,true);apply.id='caption-create';var save=button(output,'Export reviewed SRT',exportSrt);save.id='caption-export';updateCreate();note(output,'Creates one timed text layer per reviewed cue, in one undo step. Your footage stays unchanged. Exported SRT uses times relative to the origin above.');
   }
-  window.BokaCaptions={build:build};
+  window.EditSuiteCaptions={build:build};
 }());

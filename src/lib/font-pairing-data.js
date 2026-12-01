@@ -1,5 +1,5 @@
 /* Shared typography recipes. Sizes are relative to a 1920px composition. */
-var BokaFontPairingData = (function () {
+var EditSuiteFontPairingData = (function () {
     var catalog = [
         {id:"compressed", name:"Compressed Contrast", lines:[
             {text:"COLLVETICA HEAVY COMPRESSED", font:"Coolvetica-HeavyComp", label:"Coolvetica Heavy Compressed", size:235, tracking:0, color:[0.8,0,0]},
@@ -50,4 +50,4 @@ var BokaFontPairingData = (function () {
     function find(id) { for(var i=0;i<catalog.length;i++){if(catalog[i].id===id)return catalog[i];}return null; }
     return {catalog:catalog, find:find};
 }());
-if(typeof module!=="undefined" && module.exports)module.exports=BokaFontPairingData;
+if(typeof module!=="undefined" && module.exports)module.exports=EditSuiteFontPairingData;

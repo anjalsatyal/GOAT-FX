@@ -46,5 +46,5 @@
     if (!cues.length || cues.length > 300) { throw new Error('Import 1–300 SRT cues at a time.'); } return cues;
   }
   var api={romanize:romanize,scriptDraft:scriptDraft,parseSrt:parseSrt,exportSrt:exportSrt};
-  if (typeof module !== 'undefined' && module.exports) { module.exports=api; } root.BokaCaptionData=api;
+  if (typeof module !== 'undefined' && module.exports) { module.exports=api; } root.EditSuiteCaptionData=api;
 }(typeof window !== 'undefined' ? window : globalThis));

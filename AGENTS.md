@@ -2,19 +2,19 @@
 
 ## Approved architecture update
 
-The user approved migration to CEP on 2026-10-24 to support native trackpad scrolling. The primary UI now lives in `cep/` (HTML/CSS/browser JavaScript). Existing core animation engines stay ES3 in `src/core/`; `src/cep/main.jsx` exposes an encoded, allowlisted bridge. `npm run build` produces `dist/cep/BokaChoda/` as well as the legacy ScriptUI bundle. Use `bash install-cep.sh` without sudo for the new UI. The ScriptUI-specific rules below apply to the retained legacy UI, not to the approved browser frontend. Core safety, undo, labels and validation rules still apply.
+The user approved migration to CEP on 2026-10-24 to support native trackpad scrolling. The primary UI now lives in `cep/` (HTML/CSS/browser JavaScript). Existing core animation engines stay ES3 in `src/core/`; `src/cep/main.jsx` exposes an encoded, allowlisted bridge. `npm run build` produces `dist/cep/EditSuite/` as well as the legacy ScriptUI bundle. Use `bash install-cep.sh` without sudo for the new UI. The ScriptUI-specific rules below apply to the retained legacy UI, not to the approved browser frontend. Core safety, undo, labels and validation rules still apply.
 
 
 You are building a sellable After Effects automation panel (a dockable ScriptUI panel, NOT a C++ effect plugin). The project root is the current folder ("AE PLUGIN", which has a SPACE in its name, so always quote paths in shell commands). I am on macOS. You cannot run After Effects, so write careful code and tell me exactly how to test each step.
 
 ## Product
-Product name: "BokaChoda" (do NOT use "Mr. Horse" or any third-party names, logos or assets). A dockable panel that automates After Effects projects: comps, layers and keyframes.
+Product name: "EDIT SUITE" (do NOT use "Mr. Horse" or any third-party names, logos or assets). A dockable panel that automates After Effects projects: comps, layers and keyframes.
 
 ## Hard technical rules (ExtendScript = ES3)
 - No let/const, arrow functions, template strings, classes, forEach/map/filter, or native JSON. Use var, function, for-loops. Include a json2.js polyfill in src/lib/ when JSON is needed.
 - Layer, comp and keyframe indexes start at 1. Times are in seconds.
 - Use property match names ("ADBE Position", "ADBE Opacity", "ADBE Scale", "ADBE Transform Group") so it works in any AE language.
-- Every action runs through runAction(name, fn, options) in utils.jsx for shared try/catch and user-friendly errors. Project edits use balanced app.beginUndoGroup/endUndoGroup calls by default. File-save operations must pass {undo:false}: saving inside an undo group can invalidate AE undo state. Auto Save must defer while a BokaChoda edit is running. Never call beginUndoGroup/endUndoGroup directly elsewhere.
+- Every action runs through runAction(name, fn, options) in utils.jsx for shared try/catch and user-friendly errors. Project edits use balanced app.beginUndoGroup/endUndoGroup calls by default. File-save operations must pass {undo:false}: saving inside an undo group can invalidate AE undo state. Auto Save must defer while a EDIT SUITE edit is running. Never call beginUndoGroup/endUndoGroup directly elsewhere.
 - Always check app.project.activeItem instanceof CompItem before acting, and alert clearly if no comp is active.
 - Actions that need layers use comp.selectedLayers and alert if nothing is selected.
 - Skip or warn about locked layers. Don't crash on 3D layers or layers that already have keyframes.
@@ -28,7 +28,7 @@ AE PLUGIN/
 ├── README.md            (what it is, install, test, build instructions)
 ├── .gitignore           (node_modules, .DS_Store, dist/ is NOT ignored)
 ├── package.json         (name, scripts: "build": "node build.js")
-├── build.js             (inlines all src files into dist/BokaChoda.jsx)
+├── build.js             (inlines all src files into dist/EDIT SUITE.jsx)
 ├── install.sh           (macOS installer, see below)
 ├── src/
 │   ├── main.jsx         (entry point, builds the panel)
@@ -41,8 +41,8 @@ AE PLUGIN/
 │       └── keyframes.jsx
 └── dist/                (build output, one single .jsx file)
 ```
-- In src/main.jsx use `#include` for dev. build.js must read the files in the right order and concatenate them into ONE self-contained dist/BokaChoda.jsx wrapped in a single function scope with no `#include` left over.
-- install.sh: copies dist/BokaChoda.jsx into the ScriptUI Panels folder of the newest installed After Effects found under /Applications/Adobe After Effects*/Scripts/ScriptUI Panels/. Quote all paths, print what it did, and tell me to restart After Effects. If the copy needs permission, explain how to run it with sudo.
+- In src/main.jsx use `#include` for dev. build.js must read the files in the right order and concatenate them into ONE self-contained dist/EDIT SUITE.jsx wrapped in a single function scope with no `#include` left over.
+- install.sh: copies dist/EDIT SUITE.jsx into the ScriptUI Panels folder of the newest installed After Effects found under /Applications/Adobe After Effects*/Scripts/ScriptUI Panels/. Quote all paths, print what it did, and tell me to restart After Effects. If the copy needs permission, explain how to run it with sudo.
 
 ## Step 2: Panel shell
 Dockable panel with three tabs: Comps, Layers, Keyframes. Build the tabs and an empty-but-clean layout first, with consistent button sizes and tooltips (helpTip) on everything.

@@ -1,6 +1,6 @@
 // Project-panel organization is project-wide: it does not require an active comp.
 var bcOrgPlan = null, bcOrgUndo = null, bcOrgSerial = 0;
-var BC_ORG_TAG = "[BokaChoda Organizer v1] ";
+var BC_ORG_TAG = "[EDIT SUITE Organizer v1] ";
 function bcOrgItems() {
     if (!app.project) { throw new Error("Open a project first."); }
     var a = [], i; for (i = 1; i <= app.project.numItems; i++) { a.push(app.project.item(i)); } return a;
@@ -10,7 +10,7 @@ function bcOrgFind(items, id) {
     if (id === 0) { return app.project.rootFolder; }
     for (var i = 0; i < items.length; i++) { if (items[i].id === id) { return items[i]; } } return null;
 }
-function bcOrgOwned(item) { return item instanceof FolderItem && String(item.comment).indexOf(BC_ORG_TAG) === 0; }
+function bcOrgOwned(item) { return item instanceof FolderItem && currentPanelComment(item.comment).indexOf(BC_ORG_TAG) === 0; }
 function bcOrgPath(item) {
     var parts = [], p = item, guard = 0;
     while (p && p !== app.project.rootFolder && guard++ < 100) { parts.unshift(p.name); p = p.parentFolder; } return parts.join(" / ");
@@ -30,7 +30,7 @@ function bcOrgBucket(item, mains) {
 function bcOrgSignature(items) {
     var a = [], i, item;
     for (i = 0; i < items.length; i++) {
-        item = items[i]; a.push([item.id, bcOrgId(item.parentFolder), item.name, String(item.comment), item instanceof FolderItem ? "folder" : item instanceof CompItem ? "comp" : bcOrgBucket(item, [])]);
+        item = items[i]; a.push([item.id, bcOrgId(item.parentFolder), item.name, currentPanelComment(item.comment), item instanceof FolderItem ? "folder" : item instanceof CompItem ? "comp" : bcOrgBucket(item, [])]);
     } return JSON.stringify(a);
 }
 function bcOrgContext() {
@@ -53,10 +53,10 @@ function bcOrgDestination(bucket, items, cache) {
         path += (i ? "/" : "") + parts[i];
         if (!cache[path]) {
             found = null; name = parts[i]; suffix = 0;
-            for (j = 0; j < items.length; j++) { if (parent && items[j] instanceof FolderItem && items[j].parentFolder === parent && items[j].comment === BC_ORG_TAG + path) { found = items[j]; break; } }
+            for (j = 0; j < items.length; j++) { if (parent && items[j] instanceof FolderItem && items[j].parentFolder === parent && currentPanelComment(items[j].comment) === BC_ORG_TAG + path) { found = items[j]; break; } }
             if (found) { name = found.name; }
             else {
-                do { conflict = false; for (j = 0; j < items.length; j++) { if (parent && items[j].parentFolder === parent && items[j].name === name) { conflict = true; break; } } if (conflict) { suffix++; name = parts[i] + " (BokaChoda" + (suffix > 1 ? " " + suffix : "") + ")"; } } while (conflict);
+                do { conflict = false; for (j = 0; j < items.length; j++) { if (parent && items[j].parentFolder === parent && items[j].name === name) { conflict = true; break; } } if (conflict) { suffix++; name = parts[i] + " (EDIT SUITE" + (suffix > 1 ? " " + suffix : "") + ")"; } } while (conflict);
             }
             cache[path] = {folder:found, display:display + (i ? " / " : "") + name};
         }
@@ -73,7 +73,7 @@ function bcOrgPreview(options) {
         item = items[i]; if (item instanceof FolderItem) { continue; }
         if ((o.scope === "loose" && item.parentFolder !== app.project.rootFolder) || bcOrgProtected(item,o.protectedIds)) { untouched++; continue; }
         bucket = bcOrgBucket(item,o.mainIds);
-        if (bcOrgOwned(item.parentFolder) && item.parentFolder.comment === BC_ORG_TAG + bucket) { untouched++; continue; }
+        if (bcOrgOwned(item.parentFolder) && currentPanelComment(item.parentFolder.comment) === BC_ORG_TAG + bucket) { untouched++; continue; }
         moves.push({id:item.id, from:bcOrgId(item.parentFolder), bucket:bucket});
         counts[bucket] = (counts[bucket] || 0) + 1;
         destination = bcOrgDestination(bucket,items,targets);
@@ -88,10 +88,10 @@ function bcOrgFolder(path, created) {
     var parts = path.split("/"), parent = app.project.rootFolder, key = "", items, i, j, found, name, suffix, conflict, folder;
     for (i = 0; i < parts.length; i++) {
         key += (i ? "/" : "") + parts[i]; items = bcOrgItems(); found = null;
-        for (j = 0; j < items.length; j++) { if (items[j] instanceof FolderItem && items[j].parentFolder === parent && items[j].comment === BC_ORG_TAG + key) { found = items[j]; break; } }
+        for (j = 0; j < items.length; j++) { if (items[j] instanceof FolderItem && items[j].parentFolder === parent && currentPanelComment(items[j].comment) === BC_ORG_TAG + key) { found = items[j]; break; } }
         if (!found) {
             name = parts[i]; suffix = 0;
-            do { conflict = false; for (j = 0; j < items.length; j++) { if (items[j].parentFolder === parent && items[j].name === name) { conflict = true; break; } } if (conflict) { suffix++; name = parts[i] + " (BokaChoda" + (suffix > 1 ? " " + suffix : "") + ")"; } } while (conflict);
+            do { conflict = false; for (j = 0; j < items.length; j++) { if (items[j].parentFolder === parent && items[j].name === name) { conflict = true; break; } } if (conflict) { suffix++; name = parts[i] + " (EDIT SUITE" + (suffix > 1 ? " " + suffix : "") + ")"; } } while (conflict);
             folder = app.project.items.addFolder(name); created.push(folder); folder.comment = BC_ORG_TAG + key; folder.parentFolder = parent; found = folder;
         } parent = found;
     } return parent;

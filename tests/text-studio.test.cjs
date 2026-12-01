@@ -8,7 +8,7 @@ const modules=['utils','workspace','textCatalog','textStudio','textAnimation','t
 function environment(){const env=makeEnvironment();for(const name of modules)vm.runInContext(fs.readFileSync('src/core/'+name+'.jsx','utf8'),env.context);return env;}
 function options(env,id){const c=env.context;const p=c.tasFindPreset(id);const o=c.tasDefaults();for(const k in p.defaults)o[k]=p.defaults[k];o.preset=id;o.mode=p.modes[0];return o;}
 function expressions(env){for(const comp of env.items)for(const layer of comp._layers)for(const p of properties(layer.groups))if(p.expression){acorn.parse(p.expression,{ecmaVersion:3});new vm.Script(p.expression);}}
-test('bundle and all runtime modules are ES3',()=>{acorn.parse(fs.readFileSync('dist/BokaChoda.jsx','utf8'),{ecmaVersion:3});});
+test('bundle and all runtime modules are ES3',()=>{acorn.parse(fs.readFileSync('dist/EDIT SUITE.jsx','utf8'),{ecmaVersion:3});});
 test('catalog has 23 unique renderers, valid defaults and search/favorites',()=>{const e=environment(),c=e.context;const catalog=c.tasCatalog();assert.equal(catalog.length,23);assert.equal(new Set(catalog.map(p=>p.id)).size,23);for(const p of catalog){assert.equal(typeof c.tasRenderers()[p.id],'function');assert(c.tasValidate(options(e,p.id),e.project.activeItem));}assert(c.tasFilterPresets('glyph','All','All').length>0);c.tasFavoriteAction('bounce');assert.equal(c.tasFilterPresets('','All','Favorites')[0].id,'bounce');});
 for(const id of ['typewriter','decoder','tracking','mask','split','bounce','cascade','slot','wiggle','ransom','glitch','wave','neon','wipe','scatter','sphere','ink','aurora','evaporate','marquee'])test('build native preset: '+id,()=>{const e=environment(),c=e.context,o=options(e,id);const result=c.tasApply(o,'apply');assert(result,e.alerts.join('\n'));assert.equal(e.begins,e.ends);assert(e.project.activeItem.numLayers>=1);assert(properties(e.project.activeItem.layer(1).groups).some(p=>p.expression||p.numKeys));expressions(e);});
 test('frames convert at 24/30/60 fps and invalid timing creates nothing',()=>{for(const fps of [24,30,60]){const e=environment(),c=e.context,comp=e.project.activeItem;comp.frameRate=fps;comp.frameDuration=1/fps;const o=options(e,'bounce');o.units='Frames';o.duration=12;assert.equal(c.tasValidate(o,comp).seconds,12/fps);o.duration='bad';assert.equal(c.tasApply(o,'apply'),null);assert.equal(comp.numLayers,0);}});
@@ -33,7 +33,7 @@ test('Split Title Reveal In settles visibly, Out hides, and Both holds between e
     const o=Object.assign(options(e,'split'),{target:'Selected text',duplicate:false,mode,duration:1});
     assert(c.tasApply(o,'apply',edge),e.alerts.join('\n'));
     const animators=c.tasAnimators(layer);
-    const amount=name=>animators.property('BokaChoda Text / '+name).property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
+    const amount=name=>animators.property('EDIT SUITE Text / '+name).property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
     const visibility=amount('Visibility'),motion=amount('Opposing sections');
     for(const [time,visible] of [[0,edge==='out'],[1,true],[5,true],[9,true],[10,edge==='in']])for(let glyph=1;glyph<=10;glyph++) {
       // Opacity=0 animator: 100% selected means hidden, 0% selected means visible.
@@ -59,13 +59,13 @@ test('all generated expressions evaluate to finite values and decoder/slot resto
 });
 test('bounce actually overshoots then reaches its exact resting scale',()=>{
   const e=environment(),o=options(e,'bounce');assert(e.context.tasApply(o,'apply'));const layer=e.project.activeItem.layer(1);
-  const animator=e.context.tasAnimators(layer).property('BokaChoda Text / Elastic scale');
+  const animator=e.context.tasAnimators(layer).property('EDIT SUITE Text / Elastic scale');
   const amount=animator.property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
   let overshoots=false;for(let step=0;step<=100;step++){if(evaluate(layer,amount,1+o.duration*step/100,1,1)<0)overshoots=true;}
   assert(overshoots,'Spring never overshoots');assert.equal(evaluate(layer,amount,1+o.duration,1,1),0);
 });
 test('both-direction timing fits layer and overlapping in/out is rejected',()=>{
-  const e=environment(),c=e.context,o=options(e,'mask');o.phase='Entrance + Exit';o.endOffset=.5;assert(c.tasApply(o,'apply'));const keys=c.tasEffects(e.project.activeItem.layer(1)).property('BokaChoda Text / Progress').property(1).keys;assert.equal(keys.at(-1).time,9.5);
+  const e=environment(),c=e.context,o=options(e,'mask');o.phase='Entrance + Exit';o.endOffset=.5;assert(c.tasApply(o,'apply'));const keys=c.tasEffects(e.project.activeItem.layer(1)).property('EDIT SUITE Text / Progress').property(1).keys;assert.equal(keys.at(-1).time,9.5);
   const second=environment();o.duration=6;assert.equal(second.context.tasApply(o,'apply'),null);assert.equal(second.project.activeItem.numLayers,0);
 });
 test('grid, cursor, outline, stepped, continuous and highlight variants generate valid expressions',()=>{
@@ -122,7 +122,7 @@ test('all presets build across supported grouping, directions and in/out/loop ti
       const r=e.context.tasApply(o,'apply');assert(r,preset.id+' '+mode+' '+phase+' '+direction+': '+e.alerts.join('\n'));
       assert.equal(e.begins,e.ends);
       const layer=e.project.activeItem._layers.find(l=>l.comment.endsWith(' '+preset.id));assert(layer,preset.id);
-      const visibility=e.context.tasAnimators(layer).property('BokaChoda Text / Visibility');
+      const visibility=e.context.tasAnimators(layer).property('EDIT SUITE Text / Visibility');
       for(const prop of properties(layer.groups))if(prop.expression)for(const time of [1,1.4,1.8,9.6,10]) {
         const result=evaluate(layer,prop,time,1,mode==='Whole layer'?1:8);
         for(const value of Array.isArray(result)?result:[result])if(typeof value==='number')assert(Number.isFinite(value),preset.id+' '+prop.matchName);
@@ -156,14 +156,14 @@ test('decoder and slot resolve exact source at high intensity in both directions
 });
 test('glow intensity animates the brightness property while radius stays fixed',()=>{
   const e=environment(),o=options(e,'neon');o.glow=2.4;assert(e.context.tasApply(o,'apply'));
-  const layer=e.project.activeItem.layer(1),glow=e.context.tasEffects(layer).property('BokaChoda Text / Neon glow');
+  const layer=e.project.activeItem.layer(1),glow=e.context.tasEffects(layer).property('EDIT SUITE Text / Neon glow');
   assert.equal(glow.property('ADBE Glo2-0003').value,35);
   assert.equal(evaluate(layer,glow.property('ADBE Glo2-0004'),2),2.4);
 });
 test('transient RGB echoes vanish at rest and reveal/slot masks intersect existing masks',()=>{
   const e=environment(),o=options(e,'glitch');o.continuous=false;assert(e.context.tasApply(o,'apply'));
   for(const layer of e.project.activeItem._layers.filter(l=>l.name.includes('echo'))) {
-    const amount=e.context.tasAnimators(layer).property('BokaChoda Text / Echo visibility').property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
+    const amount=e.context.tasAnimators(layer).property('EDIT SUITE Text / Echo visibility').property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
     assert.equal(evaluate(layer,amount,2,1,1),100,'Echo remains visible at rest');
   }
   for(const id of ['mask','slot']) {
@@ -179,7 +179,7 @@ test('every preset converts frame durations at 24, 30 and 60 fps',()=>{
   const o=options(e,preset.id);o.units='Frames';o.duration=12;
   assert(e.context.tasApply(o,'apply'),preset.id+' '+fps+' fps');
   const layer=comp._layers.find(l=>l.comment.endsWith(' '+preset.id));
-  const keys=e.context.tasEffects(layer).property('BokaChoda Text / Progress').property(1);
+  const keys=e.context.tasEffects(layer).property('EDIT SUITE Text / Progress').property(1);
   if(o.phase!=='Loop')assert(Math.abs(keys.keyTime(2)-keys.keyTime(1)-12/fps)<1e-6,preset.id+' wrong frame duration');
  }
 });
@@ -190,13 +190,13 @@ test('In and Out visibility follow the requested phase even with reversed Progre
   const e=environment(),c=e.context,layer=e.project.activeItem.layers.addText('Hello world');
   const o=Object.assign(options(e,preset.id),{target:'Selected text',duplicate:false,duration:1});
   assert(c.tasApply(o,'apply',edge),preset.id);
-  const progress=c.tasEffects(layer).property('BokaChoda Text / Progress').property(1);
+  const progress=c.tasEffects(layer).property('EDIT SUITE Text / Progress').property(1);
   for(const key of progress.keys)key.value=100-key.value;
   const resolved=c.tasLayerEdgeOptions(layer,c.tasValidate(o,e.project.activeItem,false,edge),edge);
   const prop={expression:c.tasProgressExpression({o:resolved}),valueAtTime:()=>0};
   const samples=edge==='in'?[[0,0],[.5,.5],[1,1],[5,1]]:edge==='out'?[[0,1],[9,1],[9.5,.5],[10,0]]:[[0,0],[.5,.5],[1,1],[5,1],[9.5,.5],[10,0]];
   for(const [time,visible] of samples)assert(Math.abs(evaluate(layer,prop,time)-visible)<1e-6,preset.id+' '+edge+' at '+time);
-  const visibility=c.tasAnimators(layer).property('BokaChoda Text / Visibility');
+  const visibility=c.tasAnimators(layer).property('EDIT SUITE Text / Visibility');
   if(visibility) {
    const amount=visibility.property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
    assert.equal(evaluate(layer,amount,0,1,1),edge==='out'?0:100,preset.id+' initial opacity');
@@ -208,7 +208,7 @@ test('time-driven visibility supports adding either complementary edge',()=>{
  for(const first of ['in','out']) {
   const e=environment(),c=e.context,layer=e.project.activeItem.layers.addText('Both edges'),o=Object.assign(options(e,'split'),{target:'Selected text',duplicate:false,duration:1});
   assert(c.tasApply(o,'apply',first));assert(c.tasApply(o,'apply',first==='in'?'out':'in'));
-  const amount=c.tasAnimators(layer).property('BokaChoda Text / Visibility').property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
+  const amount=c.tasAnimators(layer).property('EDIT SUITE Text / Visibility').property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
   for(const [t,hidden] of [[0,100],[1,0],[5,0],[9,0],[10,100]])assert.equal(evaluate(layer,amount,t,1,1),hidden,first+' at '+t);
  }
 });
@@ -216,9 +216,9 @@ test('time-driven visibility supports adding either complementary edge',()=>{
 test('clicking an existing edge upgrades old reversed-value expressions without stacking',()=>{
  const e=environment(),c=e.context,layer=e.project.activeItem.layers.addText('Repair'),o=Object.assign(options(e,'split'),{target:'Selected text',duplicate:false,duration:1});
  assert(c.tasApply(o,'apply','in'));
- const visibility=c.tasAnimators(layer).property('BokaChoda Text / Visibility').property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
- visibility.expression='(1-Math.max(0,Math.min(1,thisLayer.effect("BokaChoda Text / Progress")(1).valueAtTime(time)/100)))*100;';
- const progress=c.tasEffects(layer).property('BokaChoda Text / Progress').property(1);
+ const visibility=c.tasAnimators(layer).property('EDIT SUITE Text / Visibility').property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
+ visibility.expression='(1-Math.max(0,Math.min(1,thisLayer.effect("EDIT SUITE Text / Progress")(1).valueAtTime(time)/100)))*100;';
+ const progress=c.tasEffects(layer).property('EDIT SUITE Text / Progress').property(1);
  for(const key of progress.keys)key.value=100-key.value;
  assert.equal(evaluate(layer,visibility,0,1,1),0);
  assert(c.tasApply(o,'apply','in'));
@@ -232,8 +232,8 @@ test('native diagnostics record property evidence without changing project or pl
  const snapshot=()=>JSON.stringify(properties(layer.groups).map(p=>[p.matchName,p.expression,p.numKeys]));const before=snapshot(),time=comp.time,count=comp.numLayers;
  let saved='',filename='';
  c.File=function(path){filename=path;this.open=()=>true;this.write=text=>{saved=text;};this.close=()=>{};};
- assert.equal(c.tasWriteDiagnostic(comp,[layer],{edge:'in'},'diagnostic-build','BokaChoda-text-test.json'),true);
- const report=JSON.parse(saved);assert.equal(report.build,'diagnostic-build');assert.equal(report.request.edge,'in');assert.equal(filename,'/tmp/BokaChoda-text-test.json');
+ assert.equal(c.tasWriteDiagnostic(comp,[layer],{edge:'in'},'diagnostic-build','EditSuite-text-test.json'),true);
+ const report=JSON.parse(saved);assert.equal(report.build,'diagnostic-build');assert.equal(report.request.edge,'in');assert.equal(filename,'/tmp/EditSuite-text-test.json');
  assert(report.layers[0].properties.some(p=>p.expression.includes('bcTextSelectorAmount')));
  assert(!saved.includes('Private source text'));assert.equal(comp.time,time);assert.equal(comp.numLayers,count);assert.equal(snapshot(),before);
 });
@@ -246,17 +246,17 @@ test('captured native In-as-Exit animations repair keys, masks and expressions o
   const expected=new Map();
   const entrance=c.tasProgressExpression({o:{phase:'Entrance'}}),exit=c.tasProgressExpression({o:{phase:'Exit'}});
   for(const l of comp._layers)for(const group of [c.tasEffects(l),c.tasAnimators(l),l.property('ADBE Mask Parade')])for(let i=1;i<=group.numProperties;i++){
-   const owned=group.property(i);if(!owned.name.startsWith('BokaChoda Text / '))continue;
+   const owned=group.property(i);if(!owned.name.startsWith('EDIT SUITE Text / '))continue;
    for(const prop of properties(owned)){
     if(prop.numKeys){expected.set(prop,JSON.stringify(prop.keys));const values=prop.keys.map(k=>k.value).reverse();prop.keys.forEach((k,j)=>k.value=values[j]);}
     if(prop.expression)prop.expression=prop.expression.split(entrance).join(exit);
    }
   }
-  assert.deepEqual(c.tasEffects(layer).property('BokaChoda Text / Progress').property(1).keys.map(k=>k.value),[100,0]);
+  assert.deepEqual(c.tasEffects(layer).property('EDIT SUITE Text / Progress').property(1).keys.map(k=>k.value),[100,0]);
   assert(c.tasApply(o,'apply',next),e.alerts.join('\n'));
   for(const [prop,original] of expected)assert.equal(JSON.stringify(prop.keys.slice(0,JSON.parse(original).length)),original,id+' '+next+' did not restore original In');
   for(const l of comp._layers){
-   const amount=c.tasAnimators(l).property('BokaChoda Text / Visibility').property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
+   const amount=c.tasAnimators(l).property('EDIT SUITE Text / Visibility').property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
    assert.equal(evaluate(l,amount,0,1,1),100,id+' must begin hidden');
    assert.equal(evaluate(l,amount,1,1,1),0,id+' must finish In visible');
    if(next==='out')assert.equal(evaluate(l,amount,10,1,1),100,id+' must finish Out hidden');
@@ -267,9 +267,9 @@ test('captured native In-as-Exit animations repair keys, masks and expressions o
 test('failed native direction repair restores the original keys and expressions',()=>{
  const e=environment(),c=e.context,layer=e.project.activeItem.layers.addText('Rollback'),o=Object.assign(options(e,'split'),{target:'Selected text',duplicate:false,duration:1});
  assert(c.tasApply(o,'apply','in'));
- const progress=c.tasEffects(layer).property('BokaChoda Text / Progress').property(1);
+ const progress=c.tasEffects(layer).property('EDIT SUITE Text / Progress').property(1);
  progress.keys[0].value=100;progress.keys[1].value=0;
- const amount=c.tasAnimators(layer).property('BokaChoda Text / Visibility').property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
+ const amount=c.tasAnimators(layer).property('EDIT SUITE Text / Visibility').property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
  amount.expression=amount.expression.split(c.tasProgressExpression({o:{phase:'Entrance'}})).join(c.tasProgressExpression({o:{phase:'Exit'}}));
  const original=amount.expression;amount.expressionError='Injected native expression failure';
  assert.equal(c.tasApply(o,'apply','in'),null);
@@ -282,9 +282,9 @@ test('Word Focus Reveal rises and sharpens words in reading order without changi
   const o=Object.assign(options(e,'wordFocus'),{text:'One two three',direction,highlight:true});
   assert(c.tasApply(o,'apply'),e.alerts.join('\n'));
   const layer=comp.layer(1),animators=c.tasAnimators(layer);
-  const amount=name=>animators.property('BokaChoda Text / '+name).property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
+  const amount=name=>animators.property('EDIT SUITE Text / '+name).property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
   const rise=amount('Word focus rise'),blur=amount('Word focus blur'),opacity=amount('Visibility'),accent=amount('Final word accent');
-  const begin=c.tasEffects(layer).property('BokaChoda Text / Progress').property(1).keyTime(1);
+  const begin=c.tasEffects(layer).property('EDIT SUITE Text / Progress').property(1).keyTime(1);
   assert.equal(evaluate(layer,opacity,begin,1,3),100);
   assert(evaluate(layer,opacity,begin+.2,1,3)<evaluate(layer,opacity,begin+.2,3,3),'words reversed their reading order');
   assert(evaluate(layer,blur,begin+.2,1,3)<evaluate(layer,blur,begin,1,3),'blur did not resolve');
@@ -293,7 +293,7 @@ test('Word Focus Reveal rises and sharpens words in reading order without changi
   assert.equal(evaluate(layer,accent,begin+o.duration,3,3),100);
   assert.equal(c.tasSource(layer).expression,'');
   assert.equal(c.tasSource(layer).value.text,o.text);
-  assert.equal(animators.property('BokaChoda Text / Word focus rise').property('ADBE Text Animator Properties').property('ADBE Text Position 3D').value[1],direction==='Bottom'?24:-24);
+  assert.equal(animators.property('EDIT SUITE Text / Word focus rise').property('ADBE Text Animator Properties').property('ADBE Text Position 3D').value[1],direction==='Bottom'?24:-24);
  }
 });
 
@@ -305,7 +305,7 @@ test('Word Focus keeps distinct word timing with zero or inherited stagger on ev
   assert(c.tasApply(o,'apply',edge),e.alerts.join('\n'));
   const animators=c.tasAnimators(layer);
   for(const name of ['Word focus rise','Word focus blur','Visibility']) {
-   const selector=animators.property('BokaChoda Text / '+name).property('ADBE Text Selectors').property(1);
+   const selector=animators.property('EDIT SUITE Text / '+name).property('ADBE Text Selectors').property(1);
    assert.equal(selector.property('ADBE Text Range Type2').value,3,'selector must be based on words');
    const amount=selector.property('ADBE Text Expressible Amount');
    const t=edge==='out'?9:1;
@@ -319,22 +319,22 @@ test('Word Focus keeps distinct word timing with zero or inherited stagger on ev
 
 test('Letter Focus animates letters within one word independently on In Out and Both',()=>{
  for(const stagger of [0,.045])for(const edge of ['in','out','both'])for(const direction of ['Bottom','Top']) {
-  const e=environment(),c=e.context,comp=e.project.activeItem,layer=comp.layers.addText('BOKA');
+  const e=environment(),c=e.context,comp=e.project.activeItem,layer=comp.layers.addText('EDIT');
   layer.inPoint=0;layer.outPoint=10;
   const o=Object.assign(options(e,'letterFocus'),{target:'Selected text',duplicate:false,duration:2,stagger,direction,highlight:true});
   assert(c.tasApply(o,'apply',edge),e.alerts.join('\n'));
   const animators=c.tasAnimators(layer);
   for(const name of ['Letter focus rise','Letter focus blur','Visibility']) {
-   const selector=animators.property('BokaChoda Text / '+name).property('ADBE Text Selectors').property(1);
+   const selector=animators.property('EDIT SUITE Text / '+name).property('ADBE Text Selectors').property(1);
    assert.equal(selector.property('ADBE Text Range Type2').value,1,'must use character grouping');
    const amount=selector.property('ADBE Text Expressible Amount'),t=edge==='out'?9:1;
    assert.equal(evaluate(layer,amount,t,1,4),0,'B has settled');
    assert.equal(evaluate(layer,amount,t,4,4),100,'A is still hidden/displaced/blurred');
    for(let letter=1;letter<=4;letter++)assert.equal(evaluate(layer,amount,edge==='out'?10:2,letter,4),edge==='out'?100:0);
   }
-  const accent=animators.property('BokaChoda Text / Final letter accent').property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
+  const accent=animators.property('EDIT SUITE Text / Final letter accent').property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
   assert.equal(evaluate(layer,accent,1,1,4),0);assert.equal(evaluate(layer,accent,1,4,4),100);
-  assert.equal(c.tasSource(layer).value.text,'BOKA');assert.equal(c.tasSource(layer).expression,'');
+  assert.equal(c.tasSource(layer).value.text,'EDIT');assert.equal(c.tasSource(layer).expression,'');
  }
 });
 
@@ -344,7 +344,7 @@ test('Word Current uses the requested native ramp settings and editable offset k
   layer.inPoint=0;layer.outPoint=10;
   const o=Object.assign(options(e,'wordCurrent'),{target:'Selected text',duplicate:false,duration:1});
   assert(c.tasApply(o,'apply',edge),e.alerts.join('\n'));
-  const animator=c.tasAnimators(layer).property('BokaChoda Text / Word Current');
+  const animator=c.tasAnimators(layer).property('EDIT SUITE Text / Word Current');
   const props=animator.property('ADBE Text Animator Properties');
   assert.equal(props.property('ADBE Text Opacity').value,0);
   assert.deepEqual(Array.from(props.property('ADBE Text Position 3D').value),[0,100,0]);
@@ -368,7 +368,7 @@ test('different In/Out styles remain on the same layer in either order',()=>{
   const e=environment(),c=e.context,comp=e.project.activeItem,layer=comp.layers.addText('Mix these styles');
   const initial=Object.assign(options(e,catalog[i].id),{target:'Selected text',duplicate:false,duration:1});
   assert(c.tasApply(initial,'apply',first),e.alerts.join('\n'));
-  const count=comp.numLayers,progress=c.tasEffects(layer).property('BokaChoda Text / Progress').property(1),before=JSON.stringify(progress.keys);
+  const count=comp.numLayers,progress=c.tasEffects(layer).property('EDIT SUITE Text / Progress').property(1),before=JSON.stringify(progress.keys);
   const originalSource=c.tasSource(layer).value.text;
   for(const l of comp._layers)l.selected=l===layer;
   const second=first==='in'?'out':'in',next=catalog[(i+1)%catalog.length];
@@ -378,7 +378,7 @@ test('different In/Out styles remain on the same layer in either order',()=>{
   assert.equal(layer.inPoint,0);assert.equal(layer.outPoint,10);
   assert.equal(JSON.stringify(progress.keys),before,'original timing changed');
   assert.equal(c.tasSource(layer).value.text,originalSource);
-  const prefix='BokaChoda Text / '+(second==='in'?'In':'Out')+' / ';
+  const prefix='EDIT SUITE Text / '+(second==='in'?'In':'Out')+' / ';
   const added=c.tasEffects(layer).property(prefix+'Progress').property(1);
   assert.equal(added.keyTime(1),second==='in'?0:9);assert.equal(added.keyTime(2),second==='in'?1:10);
   assert.equal(comp.selectedLayers.length,1);assert.equal(comp.selectedLayers[0],layer);
@@ -411,8 +411,8 @@ test('word entrance and letter exit animate independently on one editable layer'
   }
   assert.equal(e.project.activeItem.numLayers,1);
   const selector=(prefix,name)=>c.tasAnimators(layer).property(prefix+name).property('ADBE Text Selectors').property(1).property('ADBE Text Expressible Amount');
-  const incoming=selector('BokaChoda Text / '+(first==='out'?'In / ':''),'Visibility');
-  const outgoing=selector('BokaChoda Text / '+(first==='in'?'Out / ':''),'Visibility');
+  const incoming=selector('EDIT SUITE Text / '+(first==='out'?'In / ':''),'Visibility');
+  const outgoing=selector('EDIT SUITE Text / '+(first==='in'?'Out / ':''),'Visibility');
   assert.equal(evaluate(layer,incoming,0,1,2),100);assert.equal(evaluate(layer,outgoing,0,1,5),0);
   for(const p of [incoming,outgoing])assert.equal(evaluate(layer,p,5,1,5),0);
   assert.equal(evaluate(layer,incoming,10,1,2),0);assert.equal(evaluate(layer,outgoing,10,1,5),100);
@@ -452,13 +452,13 @@ test('range selectors and effect opacity are neutral outside their own edge',()=
   const e=environment(),c=e.context,layer=e.project.activeItem.layers.addText('ONE TWO');
   for(const [id,edge] of [[a,'in'],[b,'out']])assert(c.tasApply(Object.assign(options(e,id),{target:'Selected text',duplicate:false,duration:1}),'apply',edge),e.alerts.join('\n'));
   if(b==='wordCurrent') {
-   const amount=c.tasAnimators(layer).property('BokaChoda Text / Out / Word Current').property('ADBE Text Selectors').property(1).property('ADBE Text Range Advanced').property('ADBE Text Selector Max Amount');
+   const amount=c.tasAnimators(layer).property('EDIT SUITE Text / Out / Word Current').property('ADBE Text Selectors').property(1).property('ADBE Text Range Advanced').property('ADBE Text Selector Max Amount');
    assert.equal(evaluate(layer,amount,.5),0);assert.equal(evaluate(layer,amount,9.5),100);
   } else if(a==='wordCurrent') {
-   const amount=c.tasAnimators(layer).property('BokaChoda Text / Word Current').property('ADBE Text Selectors').property(1).property('ADBE Text Range Advanced').property('ADBE Text Selector Max Amount');
+   const amount=c.tasAnimators(layer).property('EDIT SUITE Text / Word Current').property('ADBE Text Selectors').property(1).property('ADBE Text Range Advanced').property('ADBE Text Selector Max Amount');
    assert.equal(evaluate(layer,amount,.5),100);assert.equal(evaluate(layer,amount,9.5),0);
   } else {
-   const effect=c.tasEffects(layer).property('BokaChoda Text / Aurora gradient').property('ADBE Effect Built In Params').property('ADBE Effect Mask Opacity');
+   const effect=c.tasEffects(layer).property('EDIT SUITE Text / Aurora gradient').property('ADBE Effect Built In Params').property('ADBE Effect Mask Opacity');
    assert.equal(evaluate(layer,effect,.5),100);assert.equal(evaluate(layer,effect,9.5),0);
   }
  }
@@ -467,11 +467,11 @@ test('range selectors and effect opacity are neutral outside their own edge',()=
 test('mask-based In and selector-based Out use one layer without clipping the Out',()=>{
  const e=environment(),c=e.context,layer=e.project.activeItem.layers.addText('ONE TWO');
  for(const [id,edge] of [['ink','in'],['wordFocus','out']])assert(c.tasApply(Object.assign(options(e,id),{target:'Selected text',duplicate:false,duration:1}),'apply',edge),e.alerts.join('\n'));
- const masks=layer.property('ADBE Mask Parade'),neutral=masks.property('BokaChoda Text / Edge neutral window');
+ const masks=layer.property('ADBE Mask Parade'),neutral=masks.property('EDIT SUITE Text / Edge neutral window');
  assert.equal(neutral.propertyIndex,1);
  assert.equal(evaluate(layer,neutral.property('ADBE Mask Opacity'),.5),0);
  assert.equal(evaluate(layer,neutral.property('ADBE Mask Opacity'),9.5),100);
- const ink=masks.property('BokaChoda Text / Organic ink edge');
+ const ink=masks.property('EDIT SUITE Text / Organic ink edge');
  assert.equal(evaluate(layer,ink.property('ADBE Mask Opacity'),9.5),0);
  assert.equal(e.project.activeItem.numLayers,1);
 });
@@ -492,7 +492,7 @@ test('failed mixed-mask application removes its inserted mask and restores origi
 test('mixed mask pairs retain each shape and neutralize inactive intersect masks',()=>{
  const e=environment(),c=e.context,layer=e.project.activeItem.layers.addText('One word');
  for(const [id,edge] of [['slot','in'],['ink','out']])assert(c.tasApply(Object.assign(options(e,id),{target:'Selected text',duplicate:false,duration:1}),'apply',edge),e.alerts.join('\n'));
- const slot=layer.property('ADBE Mask Parade').property('BokaChoda Text / Slot window');
+ const slot=layer.property('ADBE Mask Parade').property('EDIT SUITE Text / Slot window');
  const shape=evaluate(layer,slot.property('ADBE Mask Shape'),9.5);
  assert.equal(shape.vertices[0][0],-1000000);assert.equal(shape.vertices[2][0],1000000);
  assert.deepEqual(Array.from(evaluate(layer,slot.property('ADBE Mask Feather'),9.5)),[0,0]);

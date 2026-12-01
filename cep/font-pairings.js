@@ -1,11 +1,11 @@
 /* Static typography references; creation stays in the native engine. */
 (function(){
   'use strict';
-  var data=BokaFontPairingData,busy=false;
+  var data=EditSuiteFontPairingData,busy=false;
   function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;}
   function status(text,error){var node=document.getElementById('status');node.textContent=text;node.classList.toggle('error',!!error);}
   function build(parent, embedded){
-    if(window.BokaMotion)BokaMotion.beforeUpdate(parent);parent.textContent='';if(!embedded)parent.appendChild(el('h2','','Font Pairings'));
+    if(window.EditSuiteMotion)EditSuiteMotion.beforeUpdate(parent);parent.textContent='';if(!embedded)parent.appendChild(el('h2','','Font Pairings'));
     var grid=el('div','font-pairing-grid');parent.appendChild(grid);
     data.catalog.forEach(function(recipe){
       var card=el('article','font-pairing-card');card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label','Create '+recipe.name);card.title='Double-click to create; Enter also creates this pairing.';card.dataset.pairing=recipe.id;
@@ -25,10 +25,10 @@
           for(var i=0;i<line.text.length;i++){ctx.fillText(line.text[i],x,baselines[index]);var advance=ctx.measureText(line.text.slice(0,i+1)).width-ctx.measureText(line.text.slice(0,i)).width;x+=advance+spacing;}
         });
       }).catch(function(){unavailable('Exact preview needs '+recipe.lines.map(function(l){return l.label;}).join(' + '));});
-      async function create(){if(busy)return;busy=true;card.classList.add('creating');try{var r=await BokaBridge.call('fontPairingCreate',{id:recipe.id});if(!r.ok||!r.value)throw new Error(r.error||(r.notices||[]).join('\n')||'Could not create font pairing.');status(r.value.message);}catch(e){status(e.message,true);}finally{busy=false;card.classList.remove('creating');}}
+      async function create(){if(busy)return;busy=true;card.classList.add('creating');try{var r=await EditSuiteBridge.call('fontPairingCreate',{id:recipe.id});if(!r.ok||!r.value)throw new Error(r.error||(r.notices||[]).join('\n')||'Could not create font pairing.');status(r.value.message);}catch(e){status(e.message,true);}finally{busy=false;card.classList.remove('creating');}}
       card.addEventListener('dblclick',create);card.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();create();}});
-      BokaBridge.call('fontPairingContext').then(function(r){if(!r.ok)throw new Error(r.error);var state=r.value.filter(function(v){return v.id===recipe.id;})[0];note.textContent=state&&state.missing.length?'Missing: '+state.missing.join(', '):'';note.classList.toggle('missing',!!(state&&state.missing.length));}).catch(function(){note.textContent='Open in After Effects to create';});
+      EditSuiteBridge.call('fontPairingContext').then(function(r){if(!r.ok)throw new Error(r.error);var state=r.value.filter(function(v){return v.id===recipe.id;})[0];note.textContent=state&&state.missing.length?'Missing: '+state.missing.join(', '):'';note.classList.toggle('missing',!!(state&&state.missing.length));}).catch(function(){note.textContent='Open in After Effects to create';});
     });
   }
-  window.BokaFontPairings={build:build};
+  window.EditSuiteFontPairings={build:build};
 }());

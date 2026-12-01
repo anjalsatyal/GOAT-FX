@@ -20,7 +20,7 @@ function addSolid() {
         var layer = comp.layers.addSolid(colorToRGB(color), "Solid " + colorToHex(color), comp.width, comp.height, comp.pixelAspect, comp.duration);
         applyLabel(layer, "solid");
         if (!saveSetting("solidColor", color)) {
-            alert("The solid was created, but its color could not be saved to preferences.", "BokaChoda");
+            alert("The solid was created, but its color could not be saved to preferences.", "EDIT SUITE");
         }
         return color;
     });

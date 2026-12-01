@@ -1,6 +1,6 @@
 // Data-only catalog. All renderers live in textPresets.jsx.
-var TAS_PREFIX = "BokaChoda Text / ";
-var TAS_MARKER = "[BokaChoda Text Studio v1]";
+var TAS_PREFIX = "EDIT SUITE Text / ";
+var TAS_MARKER = "[EDIT SUITE Text Studio v1]";
 function tasPreset(id, name, category, description, modes, tags, defaults, controls, preview, compatibility) {
     // A style starts from its own defaults, never the previously selected style.
     var base = tasDefaults(), key;

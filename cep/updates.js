@@ -1,18 +1,18 @@
 /* Show the actual loaded build and offer a panel-only reload when files change. */
 (function () {
   'use strict';
-  var current = window.BokaBuild, checking = false;
+  var current = window.EditSuiteBuild, checking = false;
   var version = document.getElementById('build-version'), reload = document.getElementById('reload-panel');
   if (current && version) { version.textContent = 'v' + current.version; version.title = 'Loaded build ' + current.id; }
   function message(text, error) { var n=document.getElementById('status');if(n){n.textContent=text;n.className=error?'error':'success';} }
   reload.addEventListener('click',function () {
-    if ((window.BokaBridge && BokaBridge.isBusy()) || (window.BokaYoutube && BokaYoutube.isBusy())) { message('Wait for the current action to finish, then click Reload.'); return; }
+    if ((window.EditSuiteBridge && EditSuiteBridge.isBusy()) || (window.EditSuiteYoutube && EditSuiteYoutube.isBusy())) { message('Wait for the current action to finish, then click Reload.'); return; }
     window.location.reload();
   });
   function check() {
     if (!current || checking || document.hidden) return;
     checking = true; var script=document.createElement('script');script.src='build-info.js?check='+Date.now();
-    script.onload=function () { checking=false;script.remove();if(window.BokaBuild&&window.BokaBuild.id!==current.id){reload.classList.add('update-ready');reload.textContent='Update';reload.title='A newer build is installed. Reload the panel to load it. AE project changes are preserved; panel forms reset, and an engine update resets session restore state.';message('An update is installed. Click Update to load the new tools.');} };
+    script.onload=function () { checking=false;script.remove();if(window.EditSuiteBuild&&window.EditSuiteBuild.id!==current.id){reload.classList.add('update-ready');reload.textContent='Update';reload.title='A newer build is installed. Reload the panel to load it. AE project changes are preserved; panel forms reset, and an engine update resets session restore state.';message('An update is installed. Click Update to load the new tools.');} };
     script.onerror=function () { checking=false;script.remove(); };
     document.head.appendChild(script);
   }

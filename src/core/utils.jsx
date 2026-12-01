@@ -7,28 +7,28 @@ function applyLabel(layer, key) {
 }
 
 // Edits use undo groups; file I/O shares the error boundary without touching undo.
-var bokaActionState;
+var editSuiteActionState;
 try {
-    if (!$.global.BokaChodaActionState) { $.global.BokaChodaActionState = {undoDepth: 0}; }
-    bokaActionState = $.global.BokaChodaActionState;
-} catch (stateError) { bokaActionState = {undoDepth: 0}; }
-function isUndoActionRunning() { return bokaActionState.undoDepth > 0; }
+    if (!$.global.EditSuiteActionState) { $.global.EditSuiteActionState = {undoDepth: 0}; }
+    editSuiteActionState = $.global.EditSuiteActionState;
+} catch (stateError) { editSuiteActionState = {undoDepth: 0}; }
+function isUndoActionRunning() { return editSuiteActionState.undoDepth > 0; }
 function runAction(name, fn, options) {
     var started = false;
     var useUndo = !(options && options.undo === false);
     try {
         if (useUndo) {
-            app.beginUndoGroup("BokaChoda: " + name);
+            app.beginUndoGroup("EDIT SUITE: " + name);
             started = true;
-            bokaActionState.undoDepth++;
+            editSuiteActionState.undoDepth++;
         }
         return fn();
     } catch (error) {
-        alert(name + " could not finish.\n\n" + error.toString() + (useUndo ? "\n\nIf any layers were created, use Edit > Undo to remove them." : ""), "BokaChoda");
+        alert(name + " could not finish.\n\n" + error.toString() + (useUndo ? "\n\nIf any layers were created, use Edit > Undo to remove them." : ""), "EDIT SUITE");
     } finally {
         if (started) {
             try { app.endUndoGroup(); }
-            finally { bokaActionState.undoDepth--; }
+            finally { editSuiteActionState.undoDepth--; }
         }
     }
     return null;
@@ -50,39 +50,36 @@ function getSelectedLayers(comp) {
         else { result.push(selected[i]); }
     }
     if (!result.length) { throw new Error("All selected layers are locked. Unlock a layer and try again."); }
-    if (locked) { alert("Skipped " + locked + " locked layer(s).", "BokaChoda"); }
+    if (locked) { alert("Skipped " + locked + " locked layer(s).", "EDIT SUITE"); }
     return result;
 }
 function saveSetting(key, value) {
     try {
-        app.settings.saveSetting("BokaChoda", key, String(value));
+        app.settings.saveSetting("EDIT SUITE", key, String(value));
         return true;
     } catch (error) { return false; }
 }
-// Copy legacy defaults once, without replacing any BokaChoda preferences.
-var settingsMigrationChecked = false;
-function migrateSettings() {
-    if (settingsMigrationChecked) { return; }
-    try {
-        if (!app.settings.haveSetting("BokaChoda", "legacySettingsMigrated")) {
-            var legacySection = ["Anime", "Composer", "Pro"].join("");
-            var keys = ["solidColor", "keyframeDuration", "compDuration", "compName"];
-            var i;
-            for (i = 0; i < keys.length; i++) {
-                if (!app.settings.haveSetting("BokaChoda", keys[i]) && app.settings.haveSetting(legacySection, keys[i])) {
-                    app.settings.saveSetting("BokaChoda", keys[i], app.settings.getSetting(legacySection, keys[i]));
-                }
-            }
-            app.settings.saveSetting("BokaChoda", "legacySettingsMigrated", "1");
-        }
-        settingsMigrationChecked = true;
-    } catch (error) { /* Retry if preferences become writable; never interrupt an action. */ }
+// Read the previous panel's data without rewriting existing projects.
+var PREVIOUS_PANEL_NAME = ["Boka", "Choda"].join("");
+var previousPanelMarker = new RegExp("\\[" + PREVIOUS_PANEL_NAME + " (?=(?:Text |Organizer v1\\]|Transition v1\\]|Documentary v1\\]))", "g");
+function currentPanelComment(comment) {
+    return String(comment).replace(previousPanelMarker, "[EDIT SUITE ");
 }
 function loadSetting(key, fallback) {
-    migrateSettings();
     try {
-        if (app.settings.haveSetting("BokaChoda", key)) {
-            return app.settings.getSetting("BokaChoda", key);
+        if (app.settings.haveSetting("EDIT SUITE", key)) {
+            return app.settings.getSetting("EDIT SUITE", key);
+        }
+        var previousSection = PREVIOUS_PANEL_NAME;
+        if (!app.settings.haveSetting(previousSection, key) &&
+            /^(solidColor|keyframeDuration|compDuration|compName)$/.test(key) &&
+            !app.settings.haveSetting(previousSection, "legacySettingsMigrated")) {
+            previousSection = ["Anime", "Composer", "Pro"].join("");
+        }
+        if (app.settings.haveSetting(previousSection, key)) {
+            var value = app.settings.getSetting(previousSection, key);
+            saveSetting(key, value);
+            return value;
         }
     } catch (error) { /* Missing or unavailable preferences use the default. */ }
     return fallback;

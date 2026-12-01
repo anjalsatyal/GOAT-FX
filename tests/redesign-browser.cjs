@@ -4,14 +4,14 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {pathToFileURL}=require('node:url');
 const {makeEnvironment}=require('./ae-mock.cjs');
 (async()=>{
- const browser=await chromium.launch({executablePath:process.env.BOKACHODA_CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+ const browser=await chromium.launch({executablePath:process.env.EDIT_SUITE_CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
  try{
-  const e=makeEnvironment();e.project.file={fsName:'/project/test.aep',parent:{fsName:'/project'}};e.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/BokaChoda/host.jsx','utf8'),e.context);
+  const e=makeEnvironment();e.project.file={fsName:'/project/test.aep',parent:{fsName:'/project'}};e.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/EditSuite/host.jsx','utf8'),e.context);
   const page=await browser.newPage({viewport:{width:1100,height:850},deviceScaleFactor:1}),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.exposeFunction('__host',script=>vm.runInContext(script,e.context));
   await page.addInitScript(()=>{window.__adobe_cep__={getHostEnvironment:()=>JSON.stringify({appId:'AEFT'}),evalScript:(script,callback)=>window.__host(script).then(callback)};});
-  await page.goto(pathToFileURL(path.resolve('dist/cep/BokaChoda/index.html')).href);
+  await page.goto(pathToFileURL(path.resolve('dist/cep/EditSuite/index.html')).href);
   await page.getByRole('button',{name:'Organize Project',exact:true}).waitFor();
   await page.evaluate(()=>document.fonts.ready);
   assert.match(await page.locator('body').evaluate(el=>getComputedStyle(el).fontFamily),/apple-system|BlinkMacSystemFont/,'Use system typography');
@@ -28,10 +28,10 @@ const {makeEnvironment}=require('./ae-mock.cjs');
    }
    await page.locator('#scroll-area').evaluate(el=>el.scrollTop=0);
    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-   await page.screenshot({animations:'disabled',path:'/tmp/bokachoda-redesign-'+workspace.toLowerCase().replace(/ /g,'-')+'-wide.png'});
+   await page.screenshot({animations:'disabled',path:'/tmp/edit-suite-redesign-'+workspace.toLowerCase().replace(/ /g,'-')+'-wide.png'});
    await page.setViewportSize({width:420,height:850});await page.locator('#scroll-area').evaluate(el=>el.scrollTop=0);
    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-   await page.screenshot({animations:'disabled',path:'/tmp/bokachoda-redesign-'+workspace.toLowerCase().replace(/ /g,'-')+'-docked.png'});
+   await page.screenshot({animations:'disabled',path:'/tmp/edit-suite-redesign-'+workspace.toLowerCase().replace(/ /g,'-')+'-docked.png'});
   }
   await page.setViewportSize({width:420,height:700});
   const nav=page.locator('#navigation');

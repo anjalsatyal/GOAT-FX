@@ -15,14 +15,14 @@
   async function refresh(){
     if(refreshing||pending||document.hidden||!button||!button.isConnected)return;
     refreshing=true;paint();var problem='';
-    try{var reply=await BokaBridge.call('autoSaveStatus');if(!reply.ok)throw new Error(reply.error||'Cannot read save status.');state=reply.value;paint();}
+    try{var reply=await EditSuiteBridge.call('autoSaveStatus');if(!reply.ok)throw new Error(reply.error||'Cannot read save status.');state=reply.value;paint();}
     catch(error){problem='Auto Save status unavailable. '+error.message;}
     finally{refreshing=false;paint();if(problem&&notice){notice.textContent=problem;notice.classList.add('caption-error');}}
   }
   async function toggle(){
     if(pending)return;pending=true;paint();
     try{
-      var reply=await BokaBridge.call('autoSaveNow');
+      var reply=await EditSuiteBridge.call('autoSaveNow');
       if(!reply.ok)throw new Error(reply.error||(reply.notices||[]).join('\n')||'The project could not be saved.');
       state=reply.value;
     }catch(error){state={enabled:false,message:error.message,error:error.message};}
@@ -43,15 +43,15 @@
     intervalInput.addEventListener('change',async function(){
       if(pending)return;var seconds=Number(intervalInput.value);
       if(!Number.isInteger(seconds)||seconds<1||seconds>3600){notice.textContent='Choose a whole number from 1 to 3600 seconds.';notice.classList.add('caption-error');return;}
-      pending=true;paint();try{var r=await BokaBridge.call('autoSaveInterval',{seconds:seconds});if(!r.ok)throw new Error(r.error||'Cannot change the save interval.');state=r.value;intervalInput.value=state.interval;}
+      pending=true;paint();try{var r=await EditSuiteBridge.call('autoSaveInterval',{seconds:seconds});if(!r.ok)throw new Error(r.error||'Cannot change the save interval.');state=r.value;intervalInput.value=state.interval;}
       catch(error){notice.textContent=error.message;notice.classList.add('caption-error');if(state)intervalInput.value=state.interval;}
       finally{pending=false;paint();}
     });
     function action(text,fn){var b=document.createElement('button');b.type='button';b.textContent=text;b.addEventListener('click',fn);controls.appendChild(b);return b;}
-    pause=action('Pause Auto Save',async function(){if(pending)return;pending=true;paint();try{var r=await BokaBridge.call(state&&state.enabled?'autoSaveStop':'autoSaveStart');if(!r.ok)throw new Error(r.error||'Cannot change Auto Save.');state=r.value;}catch(error){notice.textContent=error.message;}finally{pending=false;paint();}});
-    action('Open untitled project folder',async function(){try{var r=await BokaBridge.call('autoSaveOpenFolder');if(!r.ok)throw new Error(r.error||'Cannot open Auto Save folder.');}catch(error){notice.textContent=error.message;notice.classList.add('caption-error');}});
+    pause=action('Pause Auto Save',async function(){if(pending)return;pending=true;paint();try{var r=await EditSuiteBridge.call(state&&state.enabled?'autoSaveStop':'autoSaveStart');if(!r.ok)throw new Error(r.error||'Cannot change Auto Save.');state=r.value;}catch(error){notice.textContent=error.message;}finally{pending=false;paint();}});
+    action('Open untitled project folder',async function(){try{var r=await EditSuiteBridge.call('autoSaveOpenFolder');if(!r.ok)throw new Error(r.error||'Cannot open Auto Save folder.');}catch(error){notice.textContent=error.message;notice.classList.add('caption-error');}});
     paint();refresh();
   }
   setInterval(refresh,3000);window.addEventListener('focus',refresh);
-  window.BokaAutoSave={attach:attach,refresh:refresh};
+  window.EditSuiteAutoSave={attach:attach,refresh:refresh};
 }());

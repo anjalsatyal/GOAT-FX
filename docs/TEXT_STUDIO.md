@@ -1,8 +1,8 @@
 > Navigation update: Studio controls are now under **Animate → Text Studio**, and the shared library is under **Presets**. See [WORKSPACE.md](WORKSPACE.md) for the embedded illustrative preview and the current host checklist. The engine and exact AE Preview described here are preserved.
 
-# BokaChoda Text Animation Studio
+# EDIT SUITE Text Animation Studio
 
-This adds a native ScriptUI **Text Studio** tab to BokaChoda. The existing Comps, Layers and Keyframes tabs keep their implementation. No browser, CEP/UXP bridge, external assets, paid effects or rendered-video substitution is used.
+This adds a native ScriptUI **Text Studio** tab to EDIT SUITE. The existing Comps, Layers and Keyframes tabs keep their implementation. No browser, CEP/UXP bridge, external assets, paid effects or rendered-video substitution is used.
 
 The implementation is ready for **manual After Effects acceptance testing**, not a claim that every renderer has been visually verified in AE. The test suite validates host-call structure, generated expressions, ES3 syntax, timing, resource cleanup, settings and UI wiring using mocks.
 
@@ -45,7 +45,7 @@ The panel uses AE's native dark styling and compact controls, with dark schemati
 
 ## Timing and editing
 
-- Native **Progress** slider keys drive the animation; **Intensity** remains an editable layer control. Other style values remain editable as native animator/effect values and documented expression constants. Generated resources use the `BokaChoda Text / ` prefix.
+- Native **Progress** slider keys drive the animation; **Intensity** remains an editable layer control. Other style values remain editable as native animator/effect values and documented expression constants. Generated resources use the `EDIT SUITE Text / ` prefix.
 - Duration is converted at the active comp frame rate and rounded to at least one frame. Start is playhead plus start offset, rounded to a frame. Stagger is always in seconds. It is compressed to at most 80% of total duration for segmented motion, keeping the final element within the requested duration.
 - Entrance: start → start + duration. Exit-only: start → start + duration. Combined: entrance as above, then exit ending at layer out-point minus end offset; overlapping windows are rejected. Loop treatments continue through the layer's visible span and disable irrelevant duration/easing controls.
 - Character, word and line modes use native selector grouping. Paragraphs use blank lines as boundaries. Native Lines grouping can follow AE's composed lines; paragraph grouping uses explicit line breaks, so use explicit paragraph breaks when combining paragraphs with automatic box wrapping.
@@ -62,7 +62,7 @@ The panel uses AE's native dark styling and compact controls, with dark schemati
 - Optional effects are checked with `canAddProperty`, and property setup is guarded. No reliance on effect display names or paid plugins. Missing base text-animator/expression support produces an error rather than a fake preset.
 - Native masks can clip effect extents such as glow or strokes outside source bounds. Existing masks are retained; review mask combination modes when applying mask presets to already-masked text.
 - Marquee is deliberately limited to reliable one-line tiling. Multi-line, parented, rotated, 3D or separated-Position source layers receive actionable errors. Seamless period is tile size divided by speed; non-wrapping mode uses the requested copy count and eventually leaves the frame.
-- A disposable preview is a real project item. Close Preview removes the current session's preview. If you save/reopen a project with a preview still present, you may delete its clearly named `BokaChoda Text Preview` comp manually. No working comp is deleted.
+- A disposable preview is a real project item. Close Preview removes the current session's preview. If you save/reopen a project with a preview still present, you may delete its clearly named `EDIT SUITE Text Preview` comp manually. No working comp is deleted.
 - User settings and favorites use `app.settings` through the existing helpers. JSON2 is bundled; there is no dependency on host-native JSON. Custom presets split settings payloads to stay below AE preference-string size limits. Entered text is not stored in preferences.
 
 ## Automated verification
@@ -80,7 +80,7 @@ Acorn is a development-only ES3 syntax checker; shipped code has no npm runtime 
 
 Use a scratch AE project. Record AE version, macOS version, expression engine and any error text.
 
-1. Install with `sudo bash install.sh`, restart AE, open Window > BokaChoda, then Text Studio. Test docked and floating `src/main.jsx`, narrow/wide layouts, all four internal pages and style dialogs. Every action row must remain reachable.
+1. Install with `sudo bash install.sh`, restart AE, open Window > EDIT SUITE, then Text Studio. Test docked and floating `src/main.jsx`, narrow/wide layouts, all four internal pages and style dialogs. Every action row must remain reachable.
 2. Confirm all 20 built-ins appear across five pages. Search by name and keyword; test every category/tag, an empty search result, favorites, saved-preset selection and persistence after restart. Change and reapply a saved preset; editor text must not be replaced.
 3. Paste `Hello, world!`, multiple lines, a blank-line-separated paragraph, spaces, punctuation, non-ASCII characters and a long passage. Verify text/counts, Create Text, paragraph wrapping and final spelling. Check clipping with a small box and increase its height.
 4. In a 1080p/30, 10-second comp, apply **every preset individually** to short text at 1 second. Scrub the beginning, middle and end. Confirm the distinctive behavior in the table and inspect native text/animator/mask/effect resources. No expression-error icons should appear.

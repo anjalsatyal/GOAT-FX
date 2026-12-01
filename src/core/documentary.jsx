@@ -1,14 +1,14 @@
 // Original documentary/explainer layouts. Native editable text, shapes and expressions.
-var BC_DOC_MARKER = "[BokaChoda Documentary v1]";
+var BC_DOC_MARKER = "[EDIT SUITE Documentary v1]";
 var bcDocLastCreate = null;
 function bcDocString(value) { return JSON.stringify(String(value)); }
 function bcDocColor(hex) { return colorToRGB(parseInt(hex, 16)); }
 function bcDocSelected() {
     var comp = getActiveComp(), selected = comp.selectedLayers;
-    if (selected.length !== 1 || selected[0].locked || !(selected[0].source instanceof CompItem) || selected[0].comment.indexOf(BC_DOC_MARKER + "\n") !== 0) { throw new Error("Select one unlocked Documentary layout layer in its parent composition."); }
+    if (selected.length !== 1 || selected[0].locked || !(selected[0].source instanceof CompItem) || currentPanelComment(selected[0].comment).indexOf(BC_DOC_MARKER + "\n") !== 0) { throw new Error("Select one unlocked Documentary layout layer in its parent composition."); }
     var layer = selected[0], meta;
-    try { meta = JSON.parse(layer.comment.substr(BC_DOC_MARKER.length + 1)); } catch (error) { throw new Error("The selected layout's saved setup is damaged. Create a new layout."); }
-    if (!meta.id || layer.source.comment !== BC_DOC_MARKER + " " + meta.id) { throw new Error("The selected layer no longer refers to its original generated layout."); }
+    try { meta = JSON.parse(layer.comment.substr(layer.comment.indexOf("\n") + 1)); } catch (error) { throw new Error("The selected layout's saved setup is damaged. Create a new layout."); }
+    if (!meta.id || currentPanelComment(layer.source.comment) !== BC_DOC_MARKER + " " + meta.id) { throw new Error("The selected layer no longer refers to its original generated layout."); }
     return {comp: comp, layer: layer, meta: meta};
 }
 function bcDocRead() { var selected = bcDocSelected(); return {options: selected.meta.options, message: "Stored setup loaded. Update replaces this generated precomp; manual source edits are not read back into the form."}; }
@@ -50,7 +50,7 @@ function bcDocFit(layer, maxWidth, maxHeight, wrapText) {
 }
 function bcDocWrap(layer, text, width) {
     var source = tasSource(layer), doc = source.value;
-    return BokaDocData.wrapLines(text, width, function (candidate) {
+    return EditSuiteDocData.wrapLines(text, width, function (candidate) {
         doc.text = candidate; source.setValue(doc);
         return layer.sourceRectAtTime(0, false).width;
     });
@@ -86,7 +86,7 @@ function bcDocText(ctx, name, text, size, y, delay, point) {
     return layer;
 }
 function bcDocEvidenceLines(ctx, size) {
-    var original = BokaDocData.highlightLines(ctx.o.text, ctx.o.phrase, ctx.o.occurrence), result = [], row, i, j;
+    var original = EditSuiteDocData.highlightLines(ctx.o.text, ctx.o.phrase, ctx.o.occurrence), result = [], row, i, j;
     var measure = bcDocText(ctx, "Evidence measurement", "|", size, "0", 0, true);
     try {
         for (row = 0; row < original.length; row++) {
@@ -182,7 +182,7 @@ function bcDocLeading(name) {
 }
 function bcDocEmphasis(ctx, layer, fullText, phrase) {
     if (!phrase) { return; }
-    var start = BokaDocData.matches(fullText, phrase)[0];
+    var start = EditSuiteDocData.matches(fullText, phrase)[0];
     if (start === undefined) { throw new Error("The emphasized phrase is missing from the quote."); }
     var before = fullText.substr(0, start).replace(/[\r\n]/g, "").length, length = phrase.replace(/[\r\n]/g, "").length;
     var animator = tasAnimators(layer).addProperty("ADBE Text Animator"); animator.name = "Emphasized phrase";
@@ -195,9 +195,9 @@ function bcDocEmphasis(ctx, layer, fullText, phrase) {
 function bcDocBuild(ctx) {
     var o = ctx.o, size = ctx.size, gap = size * 0.28, y = ctx.comp.height * (o.kind === "lowerThird" ? 0.65 : o.kind === "quote" ? 0.25 : 0.34), names = [], layer;
     if (o.kind === "statistic") {
-        var end = BokaDocData.format(o.end, o.decimals, o.grouping, o.prefix, o.suffix), first = BokaDocData.format(o.start, o.decimals, o.grouping, o.prefix, o.suffix);
+        var end = EditSuiteDocData.format(o.end, o.decimals, o.grouping, o.prefix, o.suffix), first = EditSuiteDocData.format(o.start, o.decimals, o.grouping, o.prefix, o.suffix);
         layer = bcDocText(ctx, "Number", first.length > end.length ? first : end, size * 1.4, String(y), 0, true); names.push("Number");
-        var expression = 'var format=' + BokaDocData.format.toString() + ';var u=Math.max(0,Math.min(1,(time-' + o.duration + ')/' + o.countDuration + '));u=u*u*(3-2*u);var n=u<=0?' + bcDocString(o.start) + ':u>=1?' + bcDocString(o.end) + ':(' + Number(o.start) + '+(' + (Number(o.end) - Number(o.start)) + ')*u).toFixed(' + (o.decimals + 3) + ');format(n,' + o.decimals + ',' + bcDocString(o.grouping) + ',' + bcDocString(o.prefix) + ',' + bcDocString(o.suffix) + ');';
+        var expression = 'var format=' + EditSuiteDocData.format.toString() + ';var u=Math.max(0,Math.min(1,(time-' + o.duration + ')/' + o.countDuration + '));u=u*u*(3-2*u);var n=u<=0?' + bcDocString(o.start) + ':u>=1?' + bcDocString(o.end) + ':(' + Number(o.start) + '+(' + (Number(o.end) - Number(o.start)) + ')*u).toFixed(' + (o.decimals + 3) + ');format(n,' + o.decimals + ',' + bcDocString(o.grouping) + ',' + bcDocString(o.prefix) + ',' + bcDocString(o.suffix) + ');';
         tasExpression(tasSource(layer), expression, ctx);
         var nextY = y + '+' + bcDocBounds("Number") + '.height+' + gap;
         if (o.label) { bcDocText(ctx, "Label", o.label, size * 0.55, nextY, 0, false); names.push("Label"); nextY += '+' + bcDocBounds("Label") + '.height+' + gap; }
@@ -301,11 +301,11 @@ function bcDocCreate(input, mode, startAt) {
             existing = bcDocSelected().layer;
             if (existing.timeRemapEnabled || Math.abs(existing.stretch - 100) > 0.000001 || Math.abs(existing.inPoint - existing.startTime) > 0.000001) { throw new Error("Update needs the generated layout at 100% speed with its in-point at its start time. Restore its trim or create a new layout."); }
         }
-        var requested = BokaDocData.validate(input), frame = comp.frameDuration;
+        var requested = EditSuiteDocData.validate(input), frame = comp.frameDuration;
         if (startAt && startAt !== "compStart") { throw new Error("Choose a valid layout start position."); }
         var start = existing ? existing.startTime : startAt === "compStart" ? 0 : Math.round(comp.time / frame) * frame;
         if (start < 0 || start >= comp.duration) { throw new Error("The playhead is outside the composition. Create at composition start or move the playhead earlier."); }
-        var o = BokaDocData.fitTiming(requested, comp.frameRate, comp.duration - start);
+        var o = EditSuiteDocData.fitTiming(requested, comp.frameRate, comp.duration - start);
         var adjusted = o.onScreen < requested.onScreen - frame * 0.51 || o.duration < requested.duration - frame * 0.51 || o.countDuration < requested.countDuration - frame * 0.51;
         var signature = JSON.stringify(o) + "|" + comp.id + "|" + start;
         if (mode === "new" && bcDocLastCreate && bcDocLastCreate.signature === signature) {
@@ -314,8 +314,8 @@ function bcDocCreate(input, mode, startAt) {
         }
         var source = null, master = null, id = String(new Date().getTime()) + "-" + Math.floor(Math.random() * 1000000), ctx;
         try {
-            source = app.project.items.addComp("BokaChoda Documentary / " + o.kind, comp.width, comp.height, comp.pixelAspect, o.onScreen, comp.frameRate); source.comment = BC_DOC_MARKER + " " + id;
-            ctx = {comp: source, o: o, width: comp.width * o.width / 100, size: o.fontSize || BokaDocData.autoSize(comp.width, comp.height, o.kind), fontFallback: false};
+            source = app.project.items.addComp("EDIT SUITE Documentary / " + o.kind, comp.width, comp.height, comp.pixelAspect, o.onScreen, comp.frameRate); source.comment = BC_DOC_MARKER + " " + id;
+            ctx = {comp: source, o: o, width: comp.width * o.width / 100, size: o.fontSize || EditSuiteDocData.autoSize(comp.width, comp.height, o.kind), fontFallback: false};
             bcDocBuild(ctx);
             if (existing) {
                 previous = {source: existing.source, comment: existing.comment, outPoint: existing.outPoint, name: existing.name}; master = existing;

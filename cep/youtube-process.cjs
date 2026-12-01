@@ -116,15 +116,16 @@ function create(root, notify) {
     canceled=false;url=validateUrl(url);
     trim=validateTrim(trim);
     var rangeArgs=sectionArgs(trim);
-    var home=path.join(projectFolder,'BokaChoda');
+    var home=path.join(projectFolder,'EDIT SUITE');
     await fsp.mkdir(path.join(home,'Video'),{recursive:true});await fsp.mkdir(path.join(home,'Audio'),{recursive:true});
     var destination=path.join(home,mode==='audio'?'Audio':'Video'), staging=await fsp.mkdtemp(path.join(destination,'.download-')), finalPath='';
     try {
       if(canceled)throw new Error('Canceled.');
-      var args=base().concat(['--ffmpeg-location',bins.ffmpeg,'--no-overwrites','--restrict-filenames','--newline','--progress','--no-simulate','--progress-template','download:BOKA_PROGRESS:%(progress._percent_str)s','--print','after_move:BOKA_FILE:%(filepath)j','-P',staging,'-o','%(title).150B [%(id)s].%(ext)s'],formatArgs(mode,quality),rangeArgs,['--',url]);
+      var progressPrefix='EDIT_SUITE_PROGRESS:', filePrefix='EDIT_SUITE_FILE:';
+      var args=base().concat(['--ffmpeg-location',bins.ffmpeg,'--no-overwrites','--restrict-filenames','--newline','--progress','--no-simulate','--progress-template','download:'+progressPrefix+'%(progress._percent_str)s','--print','after_move:'+filePrefix+'%(filepath)j','-P',staging,'-o','%(title).150B [%(id)s].%(ext)s'],formatArgs(mode,quality),rangeArgs,['--',url]);
       await run(bins['yt-dlp'],args,function (line) {
-        if(line.indexOf('BOKA_PROGRESS:')===0) { var n=parseFloat(line.slice(14));notify(isFinite(n)?n:0,'Downloading…'); }
-        if(line.indexOf('BOKA_FILE:')===0) { try { finalPath=JSON.parse(line.slice(10)); } catch(e) {} }
+        if(line.indexOf(progressPrefix)===0) { var n=parseFloat(line.slice(progressPrefix.length));notify(isFinite(n)?n:0,'Downloading…'); }
+        if(line.indexOf(filePrefix)===0) { try { finalPath=JSON.parse(line.slice(filePrefix.length)); } catch(e) {} }
         if(/\[Merger\]|\[ExtractAudio\]|\[VideoRemuxer\]/.test(line))notify(100,'Processing media…');
       });
       if(canceled)throw new Error('Canceled.');

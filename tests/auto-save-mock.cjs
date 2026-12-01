@@ -24,8 +24,8 @@ function autoSaveEnvironment(){
  e.nativeUndoDepth=0;const begin=e.context.app.beginUndoGroup,end=e.context.app.endUndoGroup;
  e.context.app.beginUndoGroup=()=>{e.nativeUndoDepth++;begin();};
  e.context.app.endUndoGroup=()=>{if(e.nativeUndoDepth<1)throw Error('Undo group mismatch');e.nativeUndoDepth--;end();};
- e.load=()=>vm.runInContext(fs.readFileSync('dist/cep/BokaChoda/host.jsx','utf8'),e.context);e.load();
- e.call=(command,args={})=>JSON.parse(e.context.$.global.BokaChodaCEP.dispatch(encodeURIComponent(JSON.stringify({command,args}))));
+ e.load=()=>vm.runInContext(fs.readFileSync('dist/cep/EditSuite/host.jsx','utf8'),e.context);e.load();
+ e.call=(command,args={})=>JSON.parse(e.context.$.global.EditSuiteCEP.dispatch(encodeURIComponent(JSON.stringify({command,args}))));
  e.fire=()=>{const [id,task]=e.tasks.entries().next().value;e.tasks.delete(id);vm.runInContext(task.script,e.context);};
  return e;
 }

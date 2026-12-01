@@ -1,4 +1,4 @@
-BokaChoda interface fonts
+EDIT SUITE interface fonts
 
 Inter Tight — The Inter Project Authors.
 Bodoni Moda — The Bodoni Moda Project Authors.

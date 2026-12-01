@@ -5,7 +5,7 @@
   var basic = null, scrub = null, pausedProgress = 1;
   var presetSection = 'text';
   var query = '', category = 'All', filter = 'All', presetPreviewSize = 100;
-  try { var savedPreviewSize = Number(localStorage.getItem('boka.presetPreviewSize')); if (isFinite(savedPreviewSize) && savedPreviewSize >= 70 && savedPreviewSize <= 150) { presetPreviewSize = Math.round(savedPreviewSize / 5) * 5; } } catch (error) { /* Keep the session default if browser storage is unavailable. */ }
+  try { var savedPreviewSize = Number(localStorage.getItem('edit-suite.presetPreviewSize')); if (isFinite(savedPreviewSize) && savedPreviewSize >= 70 && savedPreviewSize <= 150) { presetPreviewSize = Math.round(savedPreviewSize / 5) * 5; } } catch (error) { /* Keep the session default if browser storage is unavailable. */ }
   var config = {text: 'Hello world', compName: 'VIDEO', compDuration: 40, animateMode: 'layers', motion: 'Fade In', compFormat: 'vertical', compResolution: '1080', compFrameRate: '30', precompName: 'Pre-comp', duration: 0.5, startAt: 'inPoint', direction: 'left'};
   var zoomConfig = {zoomFrom:100, zoomTo:105, zoomInterval:5};
   var labels = {duration:'Duration', units:'Units', phase:'Animation', mode:'Segmentation', direction:'Direction', easing:'Easing', stagger:'Stagger (seconds)', startOffset:'Start offset (seconds)', endOffset:'End offset (seconds)', intensity:'Intensity (%)', seed:'Random seed', motionBlur:'Motion blur', target:'Target', duplicate:'Apply to a duplicate', replace:'Replace touched expressions', newComp:'Create comp if needed', font:'Font (PostScript name)', fontSize:'Font size', bold:'Faux bold', fill:'Fill', stroke:'Stroke', strokeWidth:'Stroke width', tracking:'Tracking', leading:'Leading (0 = auto)', alignment:'Alignment', anchor:'Anchor', box:'Wrap in text box', boxWidth:'Box width', boxHeight:'Box height', distance:'Distance / spread', angle:'Rotation (degrees)', frequency:'Frequency (Hz)', overshoot:'Overshoot (%)', damping:'Damping', depth:'Depth', axis:'Rotation axis', sections:'Section count', trackingFrom:'Tracking start', trackingTo:'Tracking end', softness:'Edge softness', contrast:'Mask contrast', beamWidth:'Highlight width', blur:'Blur amount', cursor:'Blinking cursor', softReveal:'Soft opacity reveal', alphabet:'Scramble alphabet', stepped:'Stepped motion', continuous:'Continuous treatment', rgb:'RGB text echoes', glow:'Glow intensity', outline:'Outline treatment', grid:'Grid reveal', density:'Grid / edge density', highlight:'Highlight pass', colorA:'Color 1', colorB:'Color 2', colorC:'Color 3', colorD:'Color 4', speed:'Speed (px/sec)', spacing:'Copy spacing', repetitions:'Minimum copies', seamless:'Seamless loop'};
@@ -50,7 +50,7 @@
   function surface(parent, title) { var section = el('section', 'surface'); section.appendChild(el('h3', '', title)); parent.appendChild(section); return section; }
   function details(parent, title) { var d = el('details'); d.appendChild(el('summary', '', title)); parent.appendChild(d); return d; }
   function fields(parent) { var f = el('div', 'fields'); parent.appendChild(f); return f; }
-  function feedback(text, error, notices) { document.querySelector('footer').dataset.idle = String(text === 'Ready'); $('status').textContent = text; $('status').className = error ? 'error' : 'success'; BokaMotion.setVisible($('notice-details'), !!(notices && notices.length)); $('notices').textContent = (notices || []).join('\n\n'); }
+  function feedback(text, error, notices) { document.querySelector('footer').dataset.idle = String(text === 'Ready'); $('status').textContent = text; $('status').className = error ? 'error' : 'success'; EditSuiteMotion.setVisible($('notice-details'), !!(notices && notices.length)); $('notices').textContent = (notices || []).join('\n\n'); }
   function activePreset() { return data.catalog.find(function (p) { return p.id === options.preset; }); }
   function libraryItem(id) { return data.library.find(function (p) { return p.id === id; }); }
   function choices(key) {
@@ -96,12 +96,12 @@
     $('workspace').querySelectorAll('[data-key]').forEach(function (input) { if (input.closest('[data-studio]')) { input.disabled = !!disabled[input.dataset.key]; } });
     document.querySelectorAll('[data-phase-action]').forEach(function (b) { b.disabled = p.id === 'marquee'; });
   }
-  function restartPreview() { scrub = null; pausedProgress = 1; if (BokaPreview.playing()) { BokaPreview.play(); } else { BokaPreview.refresh(); } }
+  function restartPreview() { scrub = null; pausedProgress = 1; if (EditSuitePreview.playing()) { EditSuitePreview.play(); } else { EditSuitePreview.refresh(); } }
   async function run(command, args, success) {
     if (busy) { feedback('An After Effects action is still running. Wait for it to finish.', true); return null; }
     busy = true; document.body.setAttribute('aria-busy', 'true'); feedback('Working in After Effects…');
     try {
-      var reply = await BokaBridge.call(command, args);
+      var reply = await EditSuiteBridge.call(command, args);
       if (!reply.ok) { feedback(reply.canceled ? 'Canceled; no change committed.' : reply.error || (reply.notices || [])[0] || 'Action could not finish.', !reply.canceled, reply.notices); return null; }
       feedback(command === 'action' && typeof reply.value === 'number' ? args.id + ': animated ' + reply.value + ' layer(s).' : success || (reply.value && reply.value.message) || 'Done.', false, reply.notices);
       if (reply.value && reply.value.solidColor) { data.solidColor = reply.value.solidColor; }
@@ -111,9 +111,9 @@
   }
   async function refreshStatus() {
     if (busy || !data) { return; }
-    try { var reply = await BokaBridge.call('status'); if (reply.ok) { data.fps = reply.value.fps; $('connection').textContent = reply.value.status; } } catch (error) { $('connection').textContent = error.message; }
+    try { var reply = await EditSuiteBridge.call('status'); if (reply.ok) { data.fps = reply.value.fps; $('connection').textContent = reply.value.status; } } catch (error) { $('connection').textContent = error.message; }
   }
-  async function refreshLibrary() { var reply = await BokaBridge.call('library'); if (reply.ok) { data.library = reply.value; if (workspace === 'Presets') { renderWorkspace(); } } }
+  async function refreshLibrary() { var reply = await EditSuiteBridge.call('library'); if (reply.ok) { data.library = reply.value; if (workspace === 'Presets') { renderWorkspace(); } } }
   function actionTab(id) { return /^(Fade|Slide|Pop)/.test(id) ? 'Animate' : /Composition|compose|Work Area/.test(id) ? 'Comps' : 'Quick Actions'; }
   function action(id) {
     var a = {id:id, text:config.text, name:id === 'Pre-compose Selected Layers' ? config.precompName : config.compName, duration:/^(Fade|Slide|Pop)/.test(id) ? config.duration : config.compDuration, compSettings:{format:config.compFormat,resolution:config.compResolution,frameRate:config.compFrameRate}, startAt:config.startAt, direction:config.direction};
@@ -139,7 +139,7 @@
     document.querySelectorAll('.preset-card').forEach(function (card) { card.classList.toggle('selected', card.dataset.id === selectedId); });
     if (workspace === 'Presets') { renderPresetSettings(); }
     if (workspace === 'Animate') { config.animateMode = 'text'; renderWorkspace(); }
-    scrub = null; if (autoplay) { BokaPreview.play(); } else { BokaPreview.refresh(); }
+    scrub = null; if (autoplay) { EditSuitePreview.play(); } else { EditSuitePreview.refresh(); }
   }
   function studioActions(parent) {
     var row = el('div', 'actions'); parent.appendChild(row);
@@ -219,7 +219,7 @@
     note(section, 'Select layers in the timeline, then click Apply.');
     var row = el('div', 'actions'); section.appendChild(row);
     button(row, 'Apply to selected layers', function () { action(config.motion); }, true);
-    button(row, 'Preview effect', function () { $('preview-name').textContent = config.motion; scrub = null; BokaPreview.play(); $('live').scrollIntoView({block:'nearest'}); });
+    button(row, 'Preview effect', function () { $('preview-name').textContent = config.motion; scrub = null; EditSuitePreview.play(); $('live').scrollIntoView({block:'nearest'}); });
     var more = details(section, 'More layer options');
     field(more, 'startAt', config, [{label:'Layer beginning',value:'inPoint'},{label:'Playhead (current time)',value:'current'}], 'Start animation at');
     note(more, 'Fade out at the layer beginning setting ends at the layer’s end. Applying replaces animation keys within the chosen duration. Undo once to restore.');
@@ -250,9 +250,9 @@
     button(zoomPanel, 'Apply Zoom Loop', function () {
       run('action', {id:'Zoom Loop', from:zoomConfig.zoomFrom, to:zoomConfig.zoomTo, interval:zoomConfig.zoomInterval});
     }, true).title = 'Add repeating zoom keyframes from the current playhead. Undo once to restore.';
-    BokaOrganizer.attach(parent, grid);
+    EditSuiteOrganizer.attach(parent, grid);
     grid.querySelectorAll('button').forEach(decorateShortcut);
-    BokaAutoSave.attach(parent, grid);
+    EditSuiteAutoSave.attach(parent, grid);
     if (!data.shortcuts.length) { note(grid, 'Add shortcuts below to personalize this page.'); }
     var edit = details(parent, 'Customize shortcuts');
     data.shortcuts.forEach(function (id,index) { var row = el('div', 'custom-row'); row.appendChild(el('span', '', id)); edit.appendChild(row);
@@ -278,9 +278,9 @@
     var sizeFooter = $('preset-size-footer');
     if (!sizeFooter) { sizeFooter = el('div'); sizeFooter.id = 'preset-size-footer'; document.querySelector('footer').prepend(sizeFooter); }
     sizeFooter.textContent = ''; sizeFooter.appendChild(sizeControl);
-    function resizePreviews() { presetPreviewSize = Number(sizeSlider.value); parent.style.setProperty('--preset-preview-scale', presetPreviewSize / 100); sizeValue.textContent = presetPreviewSize + '%'; sizeSlider.setAttribute('aria-valuetext', presetPreviewSize + ' percent'); BokaPreview.refresh(); if (presetSection === 'transitions') { BokaTransitions.refresh(); } }
+    function resizePreviews() { presetPreviewSize = Number(sizeSlider.value); parent.style.setProperty('--preset-preview-scale', presetPreviewSize / 100); sizeValue.textContent = presetPreviewSize + '%'; sizeSlider.setAttribute('aria-valuetext', presetPreviewSize + ' percent'); EditSuitePreview.refresh(); if (presetSection === 'transitions') { EditSuiteTransitions.refresh(); } }
     sizeSlider.addEventListener('input', resizePreviews);
-    sizeSlider.addEventListener('change', function () { try { localStorage.setItem('boka.presetPreviewSize', String(presetPreviewSize)); } catch (error) { /* The chosen size remains available for this session. */ } });
+    sizeSlider.addEventListener('change', function () { try { localStorage.setItem('edit-suite.presetPreviewSize', String(presetPreviewSize)); } catch (error) { /* The chosen size remains available for this session. */ } });
     resizePreviews();
   }
   function buildPresets(parent) {
@@ -291,10 +291,10 @@
     }[presetSection];
     heading(parent, intro[0], intro[1]); parent.lastElementChild.classList.add('preset-heading');
     var sections = el('div', 'preset-sections'); sections.setAttribute('role','group'); sections.setAttribute('aria-label','Preset collection'); parent.appendChild(sections);
-    [['text','Text animations'],['transitions','Transitions'],['fonts','Font Pairings']].forEach(function (v) { var b = button(sections, v[1], function () { presetSection = v[0]; BokaPreview.pause(); renderWorkspace(); }); b.setAttribute('aria-pressed', presetSection === v[0] ? 'true' : 'false'); });
+    [['text','Text animations'],['transitions','Transitions'],['fonts','Font Pairings']].forEach(function (v) { var b = button(sections, v[1], function () { presetSection = v[0]; EditSuitePreview.pause(); renderWorkspace(); }); b.setAttribute('aria-pressed', presetSection === v[0] ? 'true' : 'false'); });
     buildPresetSizing(parent);
-    if (presetSection === 'fonts') { var fontBody = el('div'); parent.appendChild(fontBody); BokaFontPairings.build(fontBody, true); return; }
-    if (presetSection === 'transitions') { var body = el('div'); parent.appendChild(body); BokaTransitions.build(body, true); return; }
+    if (presetSection === 'fonts') { var fontBody = el('div'); parent.appendChild(fontBody); EditSuiteFontPairings.build(fontBody, true); return; }
+    if (presetSection === 'transitions') { var body = el('div'); parent.appendChild(body); EditSuiteTransitions.build(body, true); return; }
     var previewStudio = details(parent, 'Preview studio'); previewStudio.className = 'gallery-preview';
     var categoryBar = el('div', 'categories preset-categories'); categoryBar.setAttribute('role','group'); categoryBar.setAttribute('aria-label','Preset categories'); parent.appendChild(categoryBar);
     var tools = el('div', 'library-tools'), search = el('input'); search.type = 'search'; search.placeholder = 'Search text presets…'; search.value = query; search.setAttribute('aria-label','Search presets'); tools.appendChild(search);
@@ -303,7 +303,7 @@
     var categories = ['All','Clean Typography','Bold Motion','Digital Effects','Cinematic','Creative Loops'];
     categories.forEach(function (name) { var b = button(categoryBar, name, function () { category = name; buildGrid(); Array.from(categoryBar.children).forEach(function (child) { child.classList.toggle('selected', child === b); child.setAttribute('aria-pressed', child === b ? 'true' : 'false'); }); }); b.classList.toggle('selected', category === name); b.setAttribute('aria-pressed', category === name ? 'true' : 'false'); });
     function buildGrid() {
-      BokaMotion.beforeUpdate(grid); grid.textContent = '';
+      EditSuiteMotion.beforeUpdate(grid); grid.textContent = '';
       var matches = data.library.filter(function (item) { return (category === 'All' || item.category === category) && (filter === 'All' || filter === 'Favorites' && item.favorite || filter !== 'Favorites' && item.tags.indexOf(filter) >= 0) && (item.name+' '+item.description+' '+item.tags).toLowerCase().indexOf(query.toLowerCase()) >= 0; });
       matches.forEach(function (item) {
         var card = el('article', 'preset-card'); card.dataset.id = item.id; card.classList.toggle('selected', selectedId === item.id);
@@ -322,13 +322,13 @@
         grid.appendChild(card);
       });
       if (!matches.length) { grid.appendChild(el('p', 'empty', 'No presets match these filters.')); }
-      BokaPreview.refresh();
+      EditSuitePreview.refresh();
     }
     search.addEventListener('input', function () { query = search.value; buildGrid(); }); tag.addEventListener('change', function () { filter = tag.value; buildGrid(); }); buildGrid();
     var settings = el('section'); settings.id = 'preset-settings'; parent.appendChild(settings); renderPresetSettings();
   }
   function renderPresetSettings() {
-    var parent = $('preset-settings'); if (!parent) { return; } BokaMotion.beforeUpdate(parent); parent.textContent = ''; parent.dataset.studio = 'true';
+    var parent = $('preset-settings'); if (!parent) { return; } EditSuiteMotion.beforeUpdate(parent); parent.textContent = ''; parent.dataset.studio = 'true';
     var item = libraryItem(selectedId) || activePreset(), section = surface(parent, item.name);
     note(section, item.description); var compatibility = details(section, 'Compatibility & settings'); note(compatibility, item.compatibility); addOptions(compatibility, activePreset().controls);
     button(section, 'Edit text, timing & typography →', function () { config.animateMode = 'text'; navigate('Animate'); }); studioActions(section);
@@ -342,38 +342,38 @@
     document.querySelector('footer').classList.toggle('has-preview-size', showSize);
     if (workspace === 'Presets' && presetSection === 'text') { parent.querySelector('.gallery-preview').appendChild(live); }
     else { $('scroll-area').appendChild(live); }
-    BokaMotion.setVisible(live, !((workspace !== 'Animate' || config.animateMode === 'universal') && (workspace !== 'Presets' || presetSection !== 'text')));
+    EditSuiteMotion.setVisible(live, !((workspace !== 'Animate' || config.animateMode === 'universal') && (workspace !== 'Presets' || presetSection !== 'text')));
   }
   function renderWorkspace() {
     if (!data) { return; }
-    if (window.BokaSelects) { BokaSelects.close(); }
+    if (window.EditSuiteSelects) { EditSuiteSelects.close(); }
     // Each workspace owns its controls, so async jobs never rebuild another workspace.
     var parent = currentView, live = $('live');
     if (!parent) { return; }
-    BokaMotion.beforeUpdate(parent); $('scroll-area').appendChild(live); parent.textContent = '';
-    BokaTransitions.pause();
-    ({'Quick Actions':buildQuick, Comps:buildComps, Animate:buildAnimate, Presets:buildPresets, Captions:BokaCaptions.build, Documentary:BokaDocumentary.build, 'Video Downloader':BokaYoutube.build})[workspace](parent);
-    placePreview(); updateCapabilities(); BokaPreview.refresh();
+    EditSuiteMotion.beforeUpdate(parent); $('scroll-area').appendChild(live); parent.textContent = '';
+    EditSuiteTransitions.pause();
+    ({'Quick Actions':buildQuick, Comps:buildComps, Animate:buildAnimate, Presets:buildPresets, Captions:EditSuiteCaptions.build, Documentary:EditSuiteDocumentary.build, 'Video Downloader':EditSuiteYoutube.build})[workspace](parent);
+    placePreview(); updateCapabilities(); EditSuitePreview.refresh();
   }
   function positionSelection(snap) {
     var nav = $('navigation'), active = nav.querySelector('[aria-current=page]'), highlight = nav.querySelector('.nav-selection');
     if (!active || !highlight) { return; }
-    BokaMotion.selection(highlight, {x:active.offsetLeft,y:active.offsetTop,w:active.offsetWidth,h:active.offsetHeight}, snap === true || !!(snap && snap.type === 'resize'));
+    EditSuiteMotion.selection(highlight, {x:active.offsetLeft,y:active.offsetTop,w:active.offsetWidth,h:active.offsetHeight}, snap === true || !!(snap && snap.type === 'resize'));
   }
   function navigate(name) {
     if (!data || (workspace === name && currentView)) { return; }
-    if (window.BokaSelects) { BokaSelects.close(); }
-    BokaMotion.hideTooltip(); BokaMotion.depart($('scroll-area')); BokaMotion.prepare($('scroll-area'));
+    if (window.EditSuiteSelects) { EditSuiteSelects.close(); }
+    EditSuiteMotion.hideTooltip(); EditSuiteMotion.depart($('scroll-area')); EditSuiteMotion.prepare($('scroll-area'));
     if (navigationAnimation) { navigationAnimation.cancel(); navigationAnimation = null; }
     $('scroll-area').appendChild($('live'));
     if (currentView) {
       workspaceScroll[workspace] = $('scroll-area').scrollTop;
       currentView.hidden = true; currentView.setAttribute('aria-hidden','true'); currentView.remove();
     }
-    BokaDocumentary.pause(); BokaTransitions.pause();
+    EditSuiteDocumentary.pause(); EditSuiteTransitions.pause();
     workspace = name; document.body.dataset.workspace = name;
     basic = name === 'Animate' && config.animateMode === 'layers' ? motionPreviewId() : null;
-    if (name !== 'Animate' && name !== 'Presets') { BokaPreview.pause(); }
+    if (name !== 'Animate' && name !== 'Presets') { EditSuitePreview.pause(); }
     document.querySelectorAll('#navigation button').forEach(function (b) {
       var selected = b.textContent === name; b.setAttribute('aria-pressed',String(selected));
       if (selected) { b.setAttribute('aria-current','page'); b.scrollIntoView({block:'nearest',inline:'nearest'}); } else { b.removeAttribute('aria-current'); }
@@ -384,11 +384,11 @@
     currentView.hidden = false; currentView.removeAttribute('aria-hidden'); $('workspace').appendChild(currentView);
     // Modules with their own asynchronous state refresh it on re-entry.
     if (fresh || /^(Captions|Documentary)$/.test(name)) { renderWorkspace(); }
-    else { placePreview(); updateCapabilities(); BokaPreview.refresh(); }
+    else { placePreview(); updateCapabilities(); EditSuitePreview.refresh(); }
     $('scroll-area').scrollTop = workspaceScroll[name] || 0; positionSelection();
     // Shared entrances own each visual branch; the viewport backdrop stays anchored.
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && currentView.animate) {
-      navigationAnimation = BokaMotion.enter($('scroll-area'));
+      navigationAnimation = EditSuiteMotion.enter($('scroll-area'));
     }
   }
   var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -402,43 +402,43 @@
     buttons[index].focus(); buttons[index].click();
   });
   function searchAll() {
-    var q = $('global-search').value.toLowerCase().trim(), results = $('search-results'); if (!q) { BokaMotion.setVisible(results,false); } results.textContent = ''; BokaMotion.setVisible(results,!!q); if (!q || !data) { return; }
-    function result(label, fn) { button(results, label, function () { BokaMotion.setVisible(results,false); $('global-search').value = ''; fn(); }); }
+    var q = $('global-search').value.toLowerCase().trim(), results = $('search-results'); if (!q) { EditSuiteMotion.setVisible(results,false); } results.textContent = ''; EditSuiteMotion.setVisible(results,!!q); if (!q || !data) { return; }
+    function result(label, fn) { button(results, label, function () { EditSuiteMotion.setVisible(results,false); $('global-search').value = ''; fn(); }); }
     data.actions.filter(function (id) { return id.toLowerCase().indexOf(q) >= 0; }).forEach(function (id) { result('Action · ' + id, function () { if (/^(Fade|Slide|Pop)/.test(id)) { config.animateMode = 'layers'; config.motion = id; } navigate(actionTab(id)); }); });
     ['Typography','Timing','Advanced','Style'].filter(function (s) { return s.toLowerCase().indexOf(q) >= 0; }).forEach(function (s) { result('Tool · ' + s, function () { config.animateMode = 'text'; navigate('Animate'); var d = $(s.toLowerCase()); $('text-options').open = true; d.open = true; d.scrollIntoView({block:'start'}); }); });
-    [['statistic','Number counter / statistic'],['highlight','Phrase highlight / evidence'],['quote','Quote / attribution'],['lowerThird','Name / role lower third'],['date','Date / event']].forEach(function (tool) { if (tool[1].toLowerCase().indexOf(q) >= 0) { result('Documentary · ' + tool[1], function () { navigate('Documentary'); BokaDocumentary.select(tool[0]); }); } });
-    BokaTransitionData.catalog.filter(function (p) { return (p[1]+' transition '+p[2]).toLowerCase().indexOf(q) >= 0; }).forEach(function (p) { result('Transition · ' + p[1], function () { presetSection = 'transitions'; navigate('Presets'); BokaTransitions.select(p[0]); }); });
+    [['statistic','Number counter / statistic'],['highlight','Phrase highlight / evidence'],['quote','Quote / attribution'],['lowerThird','Name / role lower third'],['date','Date / event']].forEach(function (tool) { if (tool[1].toLowerCase().indexOf(q) >= 0) { result('Documentary · ' + tool[1], function () { navigate('Documentary'); EditSuiteDocumentary.select(tool[0]); }); } });
+    EditSuiteTransitionData.catalog.filter(function (p) { return (p[1]+' transition '+p[2]).toLowerCase().indexOf(q) >= 0; }).forEach(function (p) { result('Transition · ' + p[1], function () { presetSection = 'transitions'; navigate('Presets'); EditSuiteTransitions.select(p[0]); }); });
     data.library.filter(function (p) { return (p.name+' '+p.tags).toLowerCase().indexOf(q) >= 0; }).slice(0,20).forEach(function (p) { result('Preset · ' + p.name, function () { query = ''; category = 'All'; filter = 'All'; presetSection = 'text'; navigate('Presets'); selectPreset(p,true); }); });
     if (!results.children.length) { note(results, 'No matches'); }
   }
   async function initialize() {
     try {
-      var reply = await BokaBridge.call('init'); if (!reply.ok) { throw new Error(reply.error || 'Could not initialize host'); }
+      var reply = await EditSuiteBridge.call('init'); if (!reply.ok) { throw new Error(reply.error || 'Could not initialize host'); }
       data = reply.value; options = data.options; selectedId = options.preset;
       // Start each panel session with the chosen composition defaults.
       config.duration = data.keyframeDuration;
       $('connection').textContent = data.status;
       var navIcons = {'Quick Actions':'spark',Comps:'comps',Animate:'animate',Presets:'presets',Documentary:'documentary',Captions:'captions','Video Downloader':'comps'};
       ['Quick Actions','Comps','Animate','Presets','Documentary','Captions','Video Downloader'].forEach(function (name) { var b = button($('navigation'), '', function () { navigate(name); }); b.setAttribute('aria-label',name); b.title = name; b.appendChild(icon(navIcons[name])); b.appendChild(el('span','',name)); });
-      var selection = el('span','nav-selection'); selection.setAttribute('aria-hidden','true'); $('navigation').appendChild(selection); BokaMotion.scene($('navigation'),true);
-      BokaPreview.bind(function () { return {options:previewOptions(),fps:data.fps,main:$('live-canvas'),sample:$('sample').value,timeline:$('progress'),scrub:scrub,progress:pausedProgress,cardOptions:cardOptions}; });
-      BokaYoutube.start();
+      var selection = el('span','nav-selection'); selection.setAttribute('aria-hidden','true'); $('navigation').appendChild(selection); EditSuiteMotion.scene($('navigation'),true);
+      EditSuitePreview.bind(function () { return {options:previewOptions(),fps:data.fps,main:$('live-canvas'),sample:$('sample').value,timeline:$('progress'),scrub:scrub,progress:pausedProgress,cardOptions:cardOptions}; });
+      EditSuiteYoutube.start();
       navigate('Quick Actions'); feedback('Ready');
     } catch (error) { $('connection').textContent = 'After Effects connection unavailable'; feedback(error.message, true); button($('workspace'), 'Retry connection', initialize); }
   }
   $('global-search').addEventListener('input', searchAll);
-  $('global-search').addEventListener('keydown', function (e) { if (e.key === 'Escape') { BokaMotion.setVisible($('search-results'),false); } });
+  $('global-search').addEventListener('keydown', function (e) { if (e.key === 'Escape') { EditSuiteMotion.setVisible($('search-results'),false); } });
   document.addEventListener('keydown', function (e) {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('global-search').focus(); $('global-search').select(); }
   });
   $('refresh').addEventListener('click', refreshStatus);
-  $('play').addEventListener('click', function () { scrub = null; BokaPreview.play(); });
-  $('replay').addEventListener('click', function () { scrub = null; BokaPreview.play(); });
-  $('pause').addEventListener('click', function () { pausedProgress = Number($('progress').value) / 100; BokaPreview.pause(); });
-  $('progress').addEventListener('input', function () { BokaPreview.pause(); scrub = Number($('progress').value) / 100; BokaPreview.refresh(); });
-  $('sample').addEventListener('input', function () { BokaPreview.refresh(); });
-  $('reset-preview').addEventListener('click', function () { BokaPreview.pause(); $('sample').value = 'BokaChoda'; scrub = null; pausedProgress = 1; BokaPreview.refresh(); });
+  $('play').addEventListener('click', function () { scrub = null; EditSuitePreview.play(); });
+  $('replay').addEventListener('click', function () { scrub = null; EditSuitePreview.play(); });
+  $('pause').addEventListener('click', function () { pausedProgress = Number($('progress').value) / 100; EditSuitePreview.pause(); });
+  $('progress').addEventListener('input', function () { EditSuitePreview.pause(); scrub = Number($('progress').value) / 100; EditSuitePreview.refresh(); });
+  $('sample').addEventListener('input', function () { EditSuitePreview.refresh(); });
+  $('reset-preview').addEventListener('click', function () { EditSuitePreview.pause(); $('sample').value = 'EDIT SUITE'; scrub = null; pausedProgress = 1; EditSuitePreview.refresh(); });
   window.addEventListener('focus', refreshStatus);
-  if (document.fonts) { document.fonts.ready.then(function () { BokaPreview.refresh(); }); }
+  if (document.fonts) { document.fonts.ready.then(function () { EditSuitePreview.refresh(); }); }
   initialize();
 }());

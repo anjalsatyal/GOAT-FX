@@ -31,6 +31,6 @@ test('a hot host reload shares edit-depth state with the existing save controlle
  assert(e.call('action',{id:'Add Text Layer',text:'Edited'}).ok);e.fire();assert.equal(e.saves,1);assert.equal(e.nativeUndoDepth,0);
 });
 test('upgrading the unsafe timer pauses it until AE restarts',()=>{
- const e=autoSaveEnvironment();let stopped=false;e.context.$.global.BokaChodaAutoSave={version:5,stop(){stopped=true;}};e.call('init');assert(stopped);let state=e.call('autoSaveStatus').value;assert.equal(state.enabled,false);assert.equal(state.restartRequired,true);assert.equal(e.tasks.size,0);e.call('autoSaveNow');assert.equal(e.saves,0);assert.equal(e.call('autoSaveStatus').value.enabled,false);
+ const e=autoSaveEnvironment();let stopped=false;e.context.$.global.EditSuiteAutoSave={version:5,stop(){stopped=true;}};e.call('init');assert(stopped);let state=e.call('autoSaveStatus').value;assert.equal(state.enabled,false);assert.equal(state.restartRequired,true);assert.equal(e.tasks.size,0);e.call('autoSaveNow');assert.equal(e.saves,0);assert.equal(e.call('autoSaveStatus').value.enabled,false);
  e.context.$.global={};e.load();e.call('init');state=e.call('autoSaveStatus').value;assert.equal(state.restartRequired,false);assert.equal(state.enabled,true);
 });

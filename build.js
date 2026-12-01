@@ -16,23 +16,23 @@ function inline(file, stack) {
 }
 const output = inline(path.join(root, "src", "main.jsx"), []);
 if (/^\s*#include\b/m.test(output)) throw new Error("Unresolved include");
-new (require("node:vm").Script)(output, { filename: "BokaChoda.jsx" });
+new (require("node:vm").Script)(output, { filename: "EDIT SUITE.jsx" });
 fs.mkdirSync(path.join(root, "dist"), { recursive: true });
-fs.writeFileSync(path.join(root, "dist", "BokaChoda.jsx"), output);
+fs.writeFileSync(path.join(root, "dist", "EDIT SUITE.jsx"), output);
 // Remove the retired bundle after the new build succeeds.
 const legacyFilename = ["Anime", "Composer", "Pro.jsx"].join("");
 fs.rmSync(path.join(root, "dist", legacyFilename), { force: true });
-console.log("Built dist/BokaChoda.jsx (single self-contained file)");
+console.log("Built dist/EDIT SUITE.jsx (single self-contained file)");
 
 // Ship a separate CEP package; keep the ScriptUI bundle as a fallback.
-const cepDir = path.join(root, "dist", "cep", "BokaChoda");
+const cepDir = path.join(root, "dist", "cep", "EditSuite");
 fs.mkdirSync(cepDir, { recursive: true });
 fs.cpSync(path.join(root, "cep"), cepDir, { recursive: true });
 // Static CSS data keeps exit snapshots styled inside an isolated shadow tree.
-fs.writeFileSync(path.join(cepDir,"motion-style-data.js"),"window.BokaMotionStyles = " + JSON.stringify(fs.readFileSync(path.join(root,"cep","styles.css"),"utf8")) + ";\n");
+fs.writeFileSync(path.join(cepDir,"motion-style-data.js"),"window.EditSuiteMotionStyles = " + JSON.stringify(fs.readFileSync(path.join(root,"cep","styles.css"),"utf8")) + ";\n");
 // Inline the existing logo for origin-clean Canvas luminance/pixel operations.
-const transitionLogo = "data:image/png;base64," + fs.readFileSync(path.join(root, "cep", "assets", "bokachoda-goat-logo-v1.png")).toString("base64");
-const transitionUI = fs.readFileSync(path.join(root, "cep", "transitions.js"), "utf8").replace("__BOKACHODA_TRANSITION_LOGO__", transitionLogo);
+const transitionLogo = "data:image/png;base64," + fs.readFileSync(path.join(root, "cep", "assets", "edit-suite-goat-logo-v1.png")).toString("base64");
+const transitionUI = fs.readFileSync(path.join(root, "cep", "transitions.js"), "utf8").replace("__EDIT_SUITE_TRANSITION_LOGO__", transitionLogo);
 fs.writeFileSync(path.join(cepDir, "transitions.js"), transitionUI);
 const hostTemplate = inline(path.join(root, "src", "cep", "main.jsx"), []);
 const fingerprint = crypto.createHash("sha256");
@@ -47,17 +47,17 @@ function hashTree(directory) {
 hashTree(path.join(root, "cep"));
 fingerprint.update(hostTemplate);
 for (const relative of ["src/ui/preview.jsx", "src/lib/documentary-data.js", "src/lib/transition-data.js"]) fingerprint.update(fs.readFileSync(path.join(root, relative)));
-const runtimeProbe = process.env.BOKACHODA_RUNTIME_PROBE === "1";
+const runtimeProbe = process.env.EDIT_SUITE_RUNTIME_PROBE === "1";
 fingerprint.update("runtime-probe:" + runtimeProbe);
-const frameExperiment = process.env.BOKACHODA_FRAME_TEST === "1";
+const frameExperiment = process.env.EDIT_SUITE_FRAME_TEST === "1";
 fingerprint.update("frame-experiment:" + frameExperiment);
 const buildId = fingerprint.digest("hex").slice(0, 16);
 const hostId = crypto.createHash("sha256").update(hostTemplate).digest("hex").slice(0, 16);
 const manifest = fs.readFileSync(path.join(root, "cep", "CSXS", "manifest.xml"), "utf8");
 if (frameExperiment) fs.writeFileSync(path.join(cepDir,"CSXS","manifest.xml"), manifest.replace("</CEFCommandLine>","<Parameter>--disable-frame-rate-limit</Parameter></CEFCommandLine>"));
 const version = /ExtensionBundleVersion="([^"]+)"/.exec(manifest)[1];
-const host = hostTemplate.replace('"__BOKACHODA_BUILD_ID__"', JSON.stringify(hostId));
-fs.writeFileSync(path.join(cepDir, "build-info.js"), "window.BokaBuild = " + JSON.stringify({id: buildId, hostId: hostId, version: version, runtimeProbe: runtimeProbe, frameExperiment: frameExperiment}) + ";\n");
+const host = hostTemplate.replace('"__EDIT_SUITE_BUILD_ID__"', JSON.stringify(hostId));
+fs.writeFileSync(path.join(cepDir, "build-info.js"), "window.EditSuiteBuild = " + JSON.stringify({id: buildId, hostId: hostId, version: version, runtimeProbe: runtimeProbe, frameExperiment: frameExperiment}) + ";\n");
 const html = fs.readFileSync(path.join(cepDir, "index.html"), "utf8").replace(/(src|href)="([^"?]+\.(?:js|css))(?:\?[^"]*)?"/g, (_, attribute, file) => attribute + '="' + file + '?v=' + buildId + '"');
 fs.writeFileSync(path.join(cepDir, "index.html"), html);
 require("acorn").parse(host, { ecmaVersion: 3 });
@@ -70,4 +70,9 @@ const previewSource = fs.readFileSync(path.join(root, "src", "ui", "preview.jsx"
 const advance = previewSource.slice(0, previewSource.indexOf("// Illustrative ScriptUI"));
 const paint = previewSource.slice(previewSource.indexOf("// Shared drawing path"));
 fs.writeFileSync(path.join(cepDir, "preview-engine.js"), advance + "\n" + paint);
-console.log("Built dist/cep/BokaChoda (HTML panel + ES3 host engine)");
+console.log("Built dist/cep/EditSuite (HTML panel + ES3 host engine)");
+
+// Clean obsolete distribution paths when rebuilding a checkout from before the rename.
+const retiredName = ["Boka", "Choda"].join("");
+fs.rmSync(path.join(root, "dist", retiredName + ".jsx"), { force: true });
+fs.rmSync(path.join(root, "dist", "cep", retiredName), { recursive: true, force: true });

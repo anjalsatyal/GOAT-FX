@@ -8,8 +8,8 @@ function adapter(preset='wordFocus',phase='Entrance'){
  const scope={window,document,performance:{now:()=>now},requestAnimationFrame:()=>1,cancelAnimationFrame(){},bcPaintPreview:(canvas,o,p)=>calls.push({o,p,pen:canvas.graphics.newPen(0,[1,1,1,1])})};
  vm.runInNewContext(fs.readFileSync('cep/preview.js','utf8'),scope);
  const options={preset,phase,duration:.8};
- window.BokaPreview.bind(()=>({options,main:canvas,sample:'Hello world',scrub:null,progress:1,cardOptions:()=>({...options})}));
- return {api:window.BokaPreview,calls,options,time:t=>{now=t;}};
+ window.EditSuitePreview.bind(()=>({options,main:canvas,sample:'Hello world',scrub:null,progress:1,cardOptions:()=>({...options})}));
+ return {api:window.EditSuitePreview,calls,options,time:t=>{now=t;}};
 }
 test('preview timeline enters, holds, exits and crosses the loop boundary while hidden',()=>{
  const {api}=adapter();

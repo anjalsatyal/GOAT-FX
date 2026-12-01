@@ -59,7 +59,7 @@ class Layer {
   get index(){return this.containingComp._layers.indexOf(this)+1;}
   property(name){return this.groups.property(name);}
   sourceRectAtTime(){const d=this.property('ADBE Text Properties').property('ADBE Text Document').value;
-    if(this.containingComp.name.startsWith('BokaChoda Documentary / ')){
+    if(this.containingComp.name.startsWith('EDIT SUITE Documentary / ')){
       const charWidth=d.fontSize*.55,lines=d.text.replace(/\r\n?/g,'\n').split('\n'),limit=this.boxSize?this.boxSize[0]:Infinity;
       const width=Math.max(1,Math.min(limit,Math.max(...lines.map(line=>line.length*charWidth))));
       const rows=lines.reduce((n,line)=>n+Math.max(1,Math.ceil(line.length*charWidth/limit)),0);

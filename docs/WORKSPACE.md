@@ -1,12 +1,12 @@
 > This guide documents the legacy ScriptUI UI. The approved CEP migration is now primary; see [CEP.md](CEP.md) for native browser scrolling and installation.
 
-# BokaChoda workspace
+# EDIT SUITE workspace
 
 ## Implemented navigation
 
 | Workspace | Tools |
 |---|---|
-| Quick Actions (home) | Eleven existing actions, using the current inputs in their tool tabs. Customize opens add/remove/up/down controls, with Cancel, Save and Restore Defaults. Order and membership persist under `BokaChoda / workspace.shortcuts`. |
+| Quick Actions (home) | Eleven existing actions, using the current inputs in their tool tabs. Customize opens add/remove/up/down controls, with Cancel, Save and Restore Defaults. Order and membership persist under `EDIT SUITE / workspace.shortcuts`. |
 | Layers | Text input, centered text, solid picker and remembered swatch, null, adjustment. Existing names and label colors remain unchanged. |
 | Comps | Name, all four presets, saved duration, pre-compose name, pre-compose selection, work area from selection. |
 | Animate → Layer Motion | Saved duration, in-point/current-time start, Fade In/Out, directional Slide In, Pop Scale. A separate preview selector inspects these without applying them. |
@@ -19,7 +19,7 @@ The charcoal treatment uses native ScriptUI controls, native hover/focus behavio
 
 ## Two preview modes
 
-**Live study** is the black canvas shown with Animate and Presets. It defaults to `BokaChoda`, supports multiline sample text, Play/Pause/Replay, a scrubbable timeline and Reset Preview. Sample text is separate from the creation editor and never replaces selected AE text. Selecting a preset automatically restarts looping playback. Changes made during playback restart it with the new settings. Each cycle holds its last frame for 450 ms. Pause and scrubbing stop playback; Play/Replay resume it. The layer-motion selector initially shows a midpoint.
+**Live study** is the black canvas shown with Animate and Presets. It defaults to `EDIT SUITE`, supports multiline sample text, Play/Pause/Replay, a scrubbable timeline and Reset Preview. Sample text is separate from the creation editor and never replaces selected AE text. Selecting a preset automatically restarts looping playback. Changes made during playback restart it with the new settings. Each cycle holds its last frame for 450 ms. Pause and scrubbing stop playback; Play/Replay resume it. The layer-motion selector initially shows a midpoint.
 
 The canvas uses supported ScriptUI drawing methods and cancelable, one-shot `app.scheduleTask` callbacks at a requested 50 ms interval. Actual repaint rate depends on AE workload. No sleep loop, project items, rendered files, keyframes or undo entries are created by this study. Playback loops until Pause, navigation away, panel deactivation, replacement of the panel instance, or floating-window close. Docked close/deactivation behavior still needs host verification. Each callback checks visibility and uses a single cancelable scheduled task.
 
@@ -59,14 +59,14 @@ Tests use mocks. They cannot prove actual ScriptUI clipping/repainting, host fon
 
 ## After Effects acceptance checklist
 
-1. Run `bash install.sh` (or `sudo bash install.sh` if the application folder needs it), restart AE, open **Window → BokaChoda**. Quick Actions should open with all eleven shortcuts. No `thumb.notify` error should appear.
+1. Run `bash install.sh` (or `sudo bash install.sh` if the application folder needs it), restart AE, open **Window → EDIT SUITE**. Quick Actions should open with all eleven shortcuts. No `thumb.notify` error should appear.
 2. Dock and resize to approximately 340, 420 and 640 px wide, at 560/700/900 px high. Inspect every tab and the Text/Motion/Type pages. Use Back/More to reach every control, open Advanced, and verify buttons remain reachable. Check native tab labels, preview clipping, and keyboard focus.
 3. Customize: move a shortcut, remove one, add it again, Save, restart the panel and verify order. Test Cancel and Restore Defaults followed by Save. Remove all shortcuts and verify the empty state is recoverable.
 4. Search `Fade`, `Typography`, `Advanced timing`, `bounce`, and an unmatched string. Results should navigate; selecting an action must not modify the project. Search a saved-preset name too.
 5. Create text, solid, null and adjustment via dashboard and Layers. Verify names, colors, center position, solid picker cancellation, and a single Undo per creation. Repeat without an active comp to check clear errors.
 6. Test every comp preset, invalid name/duration, pre-compose with unlocked/locked selections, and work area clamping. Check precomp labels and Undo.
 7. In Animate → Layer Motion, choose each preview option and Play/Pause/Replay/scrub. Change duration and all Slide directions. Apply to ordinary, locked, 3D, parented and already-animated layers; compare with existing skip/overwrite behavior. Fade Out in in-point mode must end at the out-point.
-8. Open Text Studio and verify the canvas displays BokaChoda. Browse each of the 20 presets, Play/Replay, then change sample text to two lines. Change size/fill/alignment/tracking/leading and duration. Confirm Reset Preview restores the sample without changing the creation editor.
+8. Open Text Studio and verify the canvas displays EDIT SUITE. Browse each of the 20 presets, Play/Replay, then change sample text to two lines. Change size/fill/alignment/tracking/leading and duration. Confirm Reset Preview restores the sample without changing the creation editor.
 9. Browse Presets while the canvas is visible. Test categories, filters, favorites, page navigation, saved presets, compatibility notes and style controls. Switch back to Animate: the selected preset/settings must match. Apply from both workspaces.
 10. Paste multiline creation text, inspect counts, create styled text, apply Entrance/Exit, and test selected-text duplicate mode. Ensure originals/labels/formatting remain intact and expression replacement still requires opt-in. Test invalid input and rollback.
 11. Use exact **Preview**, focus its AE viewer and press Space. Compare against the illustrative canvas with its documented limitations. Re-preview, Close Preview, and verify no orphan session preview remains and the original comp is unchanged.
@@ -78,7 +78,7 @@ Report AE version, dock width/height, preset and exact alert text for any discre
 
 The native theme now draws all button labels; custom primary-button painting was removed after AE displayed only accent lines. Solid color remains a separate swatch. Preview and thumbnail paths are reset before each shape, and preview glyph spacing accepts native `Dimension.width` measurements as well as array-style mocks. Compatibility explanations are available through **Preset details**, leaving the browser less crowded. The preview sample field is hidden below 560 px height and returns when expanded.
 
-Host checks for this revision: resize through 320×480, 420×640 and 800×900; visit every Back/More page; verify fields retain values across resizing; click several presets and confirm automatic repeated playback; Pause, switch to Layers, and close/reopen the panel to check task cleanup. Check that Play and Apply Animation labels are visible and BokaChoda's letters are spaced normally. The embedded study remains approximate; use Studio's Preview for the actual AE renderer.
+Host checks for this revision: resize through 320×480, 420×640 and 800×900; visit every Back/More page; verify fields retain values across resizing; click several presets and confirm automatic repeated playback; Pause, switch to Layers, and close/reopen the panel to check task cleanup. Check that Play and Apply Animation labels are visible and EDIT SUITE's letters are spaced normally. The embedded study remains approximate; use Studio's Preview for the actual AE renderer.
 
 ## Dock scrolling correction
 
@@ -90,7 +90,7 @@ Manual check: dock into a short area, open Presets, drag the scrollbar to the bo
 
 Presets now uses a responsive grid of six black text-preview cards per page: one column below 460 px, two below 740 px, and three above. Search, category/tag filters, favorites, saved presets, compatibility details and shared Studio controls remain available. The outer scrollbar reaches the full browser rather than splitting it into Back/More control pages.
 
-Click a card's preview or name once to select it and start looping illustrative playback. Visible thumbnails share the main preview's drawing engine and playback progress, with BokaChoda sample text scaled to the card. They are motion sketches, not rendered AE compositions. The reference image's third-party names and assets are not used.
+Click a card's preview or name once to select it and start looping illustrative playback. Visible thumbnails share the main preview's drawing engine and playback progress, with EDIT SUITE sample text scaled to the card. They are motion sketches, not rendered AE compositions. The reference image's third-party names and assets are not used.
 
 Select text in the AE timeline, then double-click the preview or preset name (two clicks within 450 ms) to apply directly to the selected text layer(s). This gesture forces Selected text with duplication off and never creates new text as a fallback. It preserves the ordinary Apply button's target/duplicate settings, existing text content and typography, expression replacement policy, validation, rollback and undo wrapper. Locked/non-text selections, protected expressions and already-animated Studio layers are rejected by the existing engine. Favorites do not apply a preset.
 

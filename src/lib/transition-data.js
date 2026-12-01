@@ -1,5 +1,5 @@
 /* Original transition catalog and shared normalized motion/mask geometry. ES3 host compatible. */
-var BokaTransitionData = (function () {
+var EditSuiteTransitionData = (function () {
     var catalog = [
         ['punch','Punch Zoom','Motion','Push into the next shot with a short blur.'],
         ['pullback','Pullback Zoom','Motion','Pull back into the incoming frame.'],
@@ -101,4 +101,4 @@ var BokaTransitionData = (function () {
     }
     return {catalog:catalog,find:find,validate:validate,motion:motion,isLightFlash:isLightFlash,lightProfile:lightProfile,lightGeometry:lightGeometry,geometry:geometry,progressAt:progressAt,clipTime:clipTime};
 }());
-if (typeof module !== 'undefined' && module.exports) { module.exports=BokaTransitionData; }
+if (typeof module !== 'undefined' && module.exports) { module.exports=EditSuiteTransitionData; }

@@ -1,4 +1,4 @@
-# BokaChoda CEP migration
+# EDIT SUITE CEP migration
 
 ## Install the new panel
 
@@ -14,20 +14,20 @@ bash install.sh
 **Do not use sudo.** `install.sh` delegates to `install-cep.sh`, which copies the extension into:
 
 ```text
-~/Library/Application Support/Adobe/CEP/extensions/com.bokachoda.panel/
+~/Library/Application Support/Adobe/CEP/extensions/com.editsuite.panel/
 ```
 
-Restart After Effects, close the old ScriptUI panel, and open **Window → Extensions → BokaChoda** (some host versions label the submenu **Extensions (Legacy)**). Dock this new panel. The old **Window → BokaChoda** entry still points to ScriptUI; it is deliberately left available as a fallback.
+Restart After Effects, close the old ScriptUI panel, and open **Window → Extensions → EDIT SUITE** (some host versions label the submenu **Extensions (Legacy)**). Dock this new panel. The old **Window → EDIT SUITE** entry still points to ScriptUI; it is deliberately left available as a fallback.
 
 The installed AE 2026 bundle was inspected read-only and contains CEP **12.0.1.2**. The new manifest requires CEP 12 and allows AE 25 and later; AE 2026 is the intended host-test target. Older hosts without CEP 12 are not supported by this package.
 
 ### Unsigned local development build
 
-The installer enables `com.adobe.CSXS.12 / PlayerDebugMode=1` for the current user, as required for an unsigned development extension. It prints that change and preserves the previous value in `.previous-debug-mode` inside the installed extension. Existing installs are moved to a hidden `.bokachoda-backup.*` directory under the CEP extensions folder before replacement.
+The installer enables `com.adobe.CSXS.12 / PlayerDebugMode=1` for the current user, as required for an unsigned development extension. It prints that change and preserves the previous value in `.previous-debug-mode` inside the installed extension. Existing installs are moved to a hidden `.edit-suite-backup.*` directory under the CEP extensions folder before replacement.
 
 This is a local development package, **not a signed commercial ZXP**. Commercial distribution still requires signing and real-host acceptance testing. The installer does not modify the AE application folder or delete the legacy ScriptUI panel.
 
-To remove the new UI, close AE and remove only `com.bokachoda.panel` from your user CEP extensions directory. Restore your previous PlayerDebugMode value from `.previous-debug-mode` before deleting that file, if you no longer need unsigned extensions. A blank saved value means the preference was absent and can be removed with `defaults delete com.adobe.CSXS.12 PlayerDebugMode`. If another extension needs development mode, leave it enabled.
+To remove the new UI, close AE and remove only `com.editsuite.panel` from your user CEP extensions directory. Restore your previous PlayerDebugMode value from `.previous-debug-mode` before deleting that file, if you no longer need unsigned extensions. A blank saved value means the preference was absent and can be removed with `defaults delete com.adobe.CSXS.12 PlayerDebugMode`. If another extension needs development mode, leave it enabled.
 
 The old installer is retained as `install-scriptui.sh`. It still targets the application's ScriptUI Panels folder and may require sudo; it does **not** install the new CEP interface.
 
@@ -58,7 +58,7 @@ Search results navigate without executing actions. The top refresh button update
 
 ## Preview fidelity
 
-Canvas playback remains an **illustrative motion sketch**, not an embedded AE composition renderer. Font mapping/shaping, masks, per-character 3D, glow/blur, selected-layer formatting, complex effects, random sequences and easing can differ. The sample field is separate from the creation editor. Cards use `BokaChoda` sample text. Invalid intermediate numeric edits use safe defaults for the sketch, while actual Apply retains strict host validation.
+Canvas playback remains an **illustrative motion sketch**, not an embedded AE composition renderer. Font mapping/shaping, masks, per-character 3D, glow/blur, selected-layer formatting, complex effects, random sequences and easing can differ. The sample field is separate from the creation editor. Cards use `EDIT SUITE` sample text. Invalid intermediate numeric edits use safe defaults for the sketch, while actual Apply retains strict host validation.
 
 For exact output, expand **Exact AE preview & reset** and use **AE Preview**. It runs the actual generators in a disposable composition; focus that viewer and press Space. **Close Preview** removes it and returns to the source comp. Generated output remains editable native AE text and properties.
 
@@ -75,10 +75,10 @@ cep/
   vendor/                Official Adobe CSInterface.js and license
 src/cep/main.jsx          ES3 host entry + explicit command dispatcher
 src/core/                Existing native engines (unchanged)
-dist/cep/BokaChoda/       Installable extension folder
+dist/cep/EditSuite/       Installable extension folder
 ```
 
-`npm run build` still creates `dist/BokaChoda.jsx` for the legacy UI and also builds the complete CEP package. The host bundle contains no ScriptUI startup code or includes. The preview sketch is copied from the shared existing renderer at build time. No Node runtime access, remote service, account or CDN is needed by the installed panel.
+`npm run build` still creates `dist/EDIT SUITE.jsx` for the legacy UI and also builds the complete CEP package. The host bundle contains no ScriptUI startup code or includes. The preview sketch is copied from the shared existing renderer at build time. No Node runtime access, remote service, account or CDN is needed by the installed panel.
 
 ## Verification
 
@@ -92,7 +92,7 @@ npm run test:ui
 - **66 Node/mock tests pass**, including 8 CEP bridge tests for serialization, data safety, selection protection, settings, direct apply, undo and preview cleanup.
 - ES3 parsing passes for both host bundles; browser modules parse separately.
 - **Real headless Chrome tests pass** at three sizes, exercising native wheel scrolling, 20 cards, preview transport, double-click through a mocked AE bridge, typography application, preset/global search and dashboard ordering.
-- The UI test uses the installed macOS Chrome by default. Set `BOKACHODA_CHROME` to another Chromium executable if needed. Playwright Core is a development-only dependency; it does not ship in the CEP package.
+- The UI test uses the installed macOS Chrome by default. Set `EDIT_SUITE_CHROME` to another Chromium executable if needed. Playwright Core is a development-only dependency; it does not ship in the CEP package.
 - The manifest is well-formed XML and installer shell syntax is checked.
 - No actual AE session or physical trackpad was driven during verification. Chrome tests do not establish that CEP loaded or that every host API works in AE.
 
@@ -221,9 +221,9 @@ median/p95 rAF interval and no >50ms gaps or long tasks across idle Comps, text
 gallery, open gallery menu and rapid navigation. These numbers describe Chrome
 callbacks and JS work, not native CEP presentation.
 
-For an actual-host capture, build with `BOKACHODA_RUNTIME_PROBE=1 npm run build`.
+For an actual-host capture, build with `EDIT_SUITE_RUNTIME_PROBE=1 npm run build`.
 The optional `runtime-probe.js` records 30 seconds of callback cadence, long-task
-counts and text-canvas drawing cost into `bokachoda-cep-frame-probe.json` in the
+counts and text-canvas drawing cost into `edit-suite-cep-frame-probe.json` in the
 user's OS temporary directory. It never dispatches host commands, reads projects,
 records text/layer names or sends anything remotely. Its wrapper restores the
 original renderer when the capture ends. Normal builds disable the capture.
@@ -253,7 +253,7 @@ Browser regressions assert stable nodes, no repeated validation and no forced
 geometry reads during steady playback, alongside the existing five-tool checks.
 
 Reproduce the current user-approved trial:
-`BOKACHODA_FRAME_TEST=1 BOKACHODA_RUNTIME_PROBE=1 npm run build && bash install-cep.sh`.
+`EDIT_SUITE_FRAME_TEST=1 EDIT_SUITE_RUNTIME_PROBE=1 npm run build && bash install-cep.sh`.
 The build adds the previously approved `--disable-frame-rate-limit` flag only in
 this mode. Normal builds retain Adobe's default runtime flags. v1.3.6 uses the same
 runtime flag as v1.3.5, so a panel reload suffices when v1.3.5's process is already

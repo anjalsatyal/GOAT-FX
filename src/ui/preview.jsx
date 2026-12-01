@@ -15,23 +15,23 @@ function buildLivePreview(parent) {
     var canvas = box.add("panel"); canvas.preferredSize = [260, 125]; canvas.minimumSize = [180, 90];
     canvas.helpTip = "Animated approximation. Font shaping, masks, glow, blur, 3D and selected-layer formatting require the exact AE Preview.";
 
-    var caption = box.add("statictext", undefined, "BokaChoda", {truncate: "end"});
+    var caption = box.add("statictext", undefined, "EDIT SUITE", {truncate: "end"});
     var transport = box.add("group"); transport.spacing = 4;
     var play = button("Play", function () { start(false); });
     button("Pause", stop); button("Replay", function () { start(true); });
     var timeline = box.add("slider", undefined, 100, 0, 100); timeline.helpTip = "Scrub the illustrative animation; pauses playback.";
     timeline.onChanging = function () { stop(); progress = timeline.value / 100; repaint(); };
-    var sample = box.add("edittext", undefined, "BokaChoda", {multiline: true, wantReturn: true});
+    var sample = box.add("edittext", undefined, "EDIT SUITE", {multiline: true, wantReturn: true});
     sample.preferredSize.height = 38; sample.helpTip = "Preview sample only; does not replace the Studio text or selected layers. Up to 240 characters shown.";
     sample.onChanging = function () { repaint(); };
-    var reset = transport.add("button", undefined, "Reset Preview"); reset.helpTip = "Restore BokaChoda and show the resting frame.";
+    var reset = transport.add("button", undefined, "Reset Preview"); reset.helpTip = "Restore EDIT SUITE and show the resting frame.";
     reset.preferredSize = [90, 24]; reset.maximumSize = [90, 24];
-    reset.onClick = function () { stop(); sample.text = "BokaChoda"; progress = 1; repaint(); };
+    reset.onClick = function () { stop(); sample.text = "EDIT SUITE"; progress = 1; repaint(); };
     var frameListener = null;
     var source = null, basic = null, progress = 1, task = null, playing = false, started = 0, looping = true;
-    var global = $.global || $, registry = global.BokaChodaPreview;
+    var global = $.global || $, registry = global.EditSuitePreview;
     if (registry && registry.dispose) { registry.dispose(); }
-    registry = {tick: tick, dispose: stop}; global.BokaChodaPreview = registry;
+    registry = {tick: tick, dispose: stop}; global.EditSuitePreview = registry;
     function button(label, fn) { var b = transport.add("button", undefined, label); b.preferredSize = [54, 24]; b.maximumSize = [54, 24]; b.helpTip = label + " illustrative playback (no project changes)."; b.onClick = fn; return b; }
     function config() {
         var o = source ? source() : tasDefaults();
@@ -54,7 +54,7 @@ function buildLivePreview(parent) {
             var elapsed = new Date().getTime() - started, duration = seconds(config()) * 1000;
             if (looping && elapsed >= duration + 450) { started = new Date().getTime(); elapsed = 0; }
             progress = Math.min(1, elapsed / duration); repaint();
-            if (looping || progress < 1) { task = app.scheduleTask("$.global.BokaChodaPreview.tick()", 50, false); } else { stop(); }
+            if (looping || progress < 1) { task = app.scheduleTask("$.global.EditSuitePreview.tick()", 50, false); } else { stop(); }
         } catch (e) { stop(); caption.text = "Playback stopped. Use AE Preview for this host."; }
     }
     function repaint() { timeline.value = progress * 100; canvas.visible = false; canvas.visible = true; if (frameListener) { frameListener(progress); } }
@@ -109,9 +109,6 @@ function bcPaintPreview(canvas, o, progress, sampleText, duration) {
     var top = (h - lines.length * leading) / 2, fill = rgb(o.fill), index = 0, word = -1, inWord = false, paragraph = 0, previousBlank = false;
     var total = Math.max(1, text.replace(/\n/g, "").length), words = text.match(/\S+/g), paragraphs = text.split(/\n\s*\n/).length;
     var count = o.mode === "Whole layer" ? 1 : o.mode === "Words" ? Math.max(1, words ? words.length : 0) : o.mode === "Lines" ? lines.length : o.mode === "Paragraphs" ? paragraphs : total;
-    // A visual word boundary demonstrates word motion without adding a space.
-    var joinedWords = o.previewWordBreak === 4 && text === "BokaChoda" && o.mode === "Words";
-    if (joinedWords) { count = 2; }
     var direction = String(o.direction).toLowerCase(), reverse = id !== "wordFocus" && id !== "letterFocus" && /^(reverse|right|bottom)$/.test(direction);
     var distance = Number(o.distance) * 0.42 * fit, intensity = Number(o.intensity) / 100, frequency = Number(o.frequency);
     var clip = {x: 10, y: top - 2, width: w - 20, height: lines.length * leading + 4};
@@ -123,7 +120,6 @@ function bcPaintPreview(canvas, o, progress, sampleText, duration) {
         for (j = 0; j < line.length; j++, index++) {
             var ch = line.charAt(j), space = /\s/.test(ch); if (!space && !inWord) { word++; } inWord = !space;
             var group = o.mode === "Whole layer" ? 0 : o.mode === "Words" ? Math.max(0, word) : o.mode === "Lines" ? row : o.mode === "Paragraphs" ? paragraph : index;
-            if (joinedWords) { group = index < 4 ? 0 : 1; }
             var order = reverse ? count - group - 1 : group;
             var spread = Math.min(0.8, Number(o.stagger) / duration * Math.max(0, count - 1));
             if (id === "wordFocus" || id === "letterFocus") { spread = Math.max(spread, (count - 1) / (count + 0.6)); }

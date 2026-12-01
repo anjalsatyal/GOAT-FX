@@ -3,10 +3,10 @@ const source=fs.readFileSync('cep/frame-clock.js','utf8');
 function environment(experimental,vsynced,timestampOffset){
  let time=0,id=1;const events=new Map();
  function add(fn,delay){const key=id++;events.set(key,{fn,at:time+delay});return key;}
- const window={BokaBuild:{frameExperiment:experimental},requestAnimationFrame:fn=>add(()=>fn(time+(timestampOffset||0)),vsynced?((Math.floor(time/16.667)+1)*16.667-time):.1),cancelAnimationFrame:key=>events.delete(key)};
- vm.runInNewContext(source,{window,BokaBuild:window.BokaBuild,performance:{now:()=>time},setTimeout:(fn,delay)=>add(fn,delay),clearTimeout:key=>events.delete(key)});
+ const window={EditSuiteBuild:{frameExperiment:experimental},requestAnimationFrame:fn=>add(()=>fn(time+(timestampOffset||0)),vsynced?((Math.floor(time/16.667)+1)*16.667-time):.1),cancelAnimationFrame:key=>events.delete(key)};
+ vm.runInNewContext(source,{window,EditSuiteBuild:window.EditSuiteBuild,performance:{now:()=>time},setTimeout:(fn,delay)=>add(fn,delay),clearTimeout:key=>events.delete(key)});
  function advance(ms){const end=time+ms;let limit=20000;while(events.size){const [key,event]=Array.from(events).sort((a,b)=>a[1].at-b[1].at)[0];if(event.at>end)break;if(!--limit)throw Error('Unbounded frame loop');time=Math.max(time,event.at);events.delete(key);event.fn();}time=end;}
- return {api:window.BokaFrames,advance,skip:ms=>time+=ms,events};
+ return {api:window.EditSuiteFrames,advance,skip:ms=>time+=ms,events};
 }
 test('normal builds keep the native frame scheduler',()=>{const e=environment(false);let called=0;e.api.request(()=>called++);e.advance(1);assert.equal(called,1);assert.equal(e.api.mode,'native');});
 test('uncapped CEP callbacks are paced with no burst or catch-up loop',()=>{

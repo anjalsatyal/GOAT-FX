@@ -1,6 +1,6 @@
 // ScriptUI layout and event wiring only.
 function buildPanel(thisObj) {
-    var panel = thisObj instanceof Panel ? thisObj : new Window("palette", "BokaChoda", undefined, {resizeable: true});
+    var panel = thisObj instanceof Panel ? thisObj : new Window("palette", "EDIT SUITE", undefined, {resizeable: true});
     var root = panel;
     root.minimumSize = [240, 200]; root.preferredSize = [420, 640];
     var scrollHost = bcScrollHost(root); panel = scrollHost.content;

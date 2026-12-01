@@ -1,4 +1,4 @@
-# BokaChoda — CEP panel
+# EDIT SUITE — CEP panel
 
 The primary interface is now **CEP (HTML/CSS)**, with native browser scrolling and the existing ExtendScript animation engine. The older ScriptUI interface is retained as a fallback.
 
@@ -10,14 +10,14 @@ The **Documentary** workspace adds editable statistic counters, phrase highlight
 
 **Quick Actions → Color Corrector** creates a full-duration adjustment layer at the top of the active comp with Lumetri Color. Basic Correction uses **Saturation 104, Contrast 5, Shadows -5**; all other effect settings remain at their defaults. No layer selection is needed. To test in AE, click the button, inspect these three values in Effect Controls, and undo once to remove the layer. The shortcut is added to existing saved dashboards once and can be reordered or removed under Customize shortcuts.
 
-**Presets → Transitions** includes 27 transitions with BokaChoda logo previews, including seven new Light Flashes, full-composition Apply at any valid playhead position, a draggable CUT peak marker, editable clip length and one-step undo. [Usage and AE verification](docs/TRANSITIONS.md).
+**Presets → Transitions** includes 27 transitions with EDIT SUITE logo previews, including seven new Light Flashes, full-composition Apply at any valid playhead position, a draggable CUT peak marker, editable clip length and one-step undo. [Usage and AE verification](docs/TRANSITIONS.md).
 
 ```sh
 npm run build
 bash install.sh
 ```
 
-**Run without sudo.** Restart AE, then open **Window → Extensions → BokaChoda** (or Extensions (Legacy)). Close the old **Window → BokaChoda** ScriptUI panel. Installing the new JSX alone will not enable trackpad scrolling.
+**Run without sudo.** Restart AE, then open **Window → Extensions → EDIT SUITE** (or Extensions (Legacy)). Close the old **Window → EDIT SUITE** ScriptUI panel. Installing the new JSX alone will not enable trackpad scrolling.
 
 The installer copies into your user Library and enables CEP 12 unsigned development extensions. This is a local development build, not a signed commercial release. [Read the migration guide, verification results and AE test checklist](docs/CEP.md).
 
@@ -27,7 +27,7 @@ The earlier ScriptUI documentation below is retained for reference. Use `install
 
 ---
 
-# BokaChoda
+# EDIT SUITE
 
 A dockable ScriptUI automation panel for Adobe After Effects on macOS. This is an ExtendScript panel, with no third-party visual assets.
 
@@ -40,7 +40,7 @@ cd "/Users/anjalsatyal/CODE/AE PLUGIN"
 npm run build
 ```
 
-Run `npm ci` to install the development tooling before building a fresh checkout. The legacy build expands `src/main.jsx` includes in dependency order into `dist/BokaChoda.jsx`, inside one function scope. Commit the generated distribution alongside source changes. Node build tooling uses modern JavaScript; the ExtendScript host code uses ES3; the CEP frontend uses browser JavaScript. The public-domain JSON2 polyfill is vendored from https://github.com/douglascrockford/JSON-js/blob/master/json2.js with its original notice; Studio settings and user presets use the bundled JSON2 polyfill.
+Run `npm ci` to install the development tooling before building a fresh checkout. The legacy build expands `src/main.jsx` includes in dependency order into `dist/EDIT SUITE.jsx`, inside one function scope. Commit the generated distribution alongside source changes. Node build tooling uses modern JavaScript; the ExtendScript host code uses ES3; the CEP frontend uses browser JavaScript. The public-domain JSON2 polyfill is vendored from https://github.com/douglascrockford/JSON-js/blob/master/json2.js with its original notice; Studio settings and user presets use the bundled JSON2 polyfill.
 
 ## Install
 
@@ -48,13 +48,13 @@ Run `npm ci` to install the development tooling before building a fresh checkout
 bash install-scriptui.sh
 ```
 
-The installer selects the highest application version with a ScriptUI Panels folder under `/Applications/Adobe After Effects*/`. It installs `BokaChoda.jsx` and removes the retired panel file from the same folder to prevent a duplicate Window menu entry. If copying fails with a permissions error, run `sudo bash install-scriptui.sh`. Restart After Effects and open **Window > BokaChoda** (some versions display the `.jsx` extension). Drag the panel into a dock.
+The installer selects the highest application version with a ScriptUI Panels folder under `/Applications/Adobe After Effects*/`. It installs `EDIT SUITE.jsx` and removes the retired panel file from the same folder to prevent a duplicate Window menu entry. If copying fails with a permissions error, run `sudo bash install-scriptui.sh`. Restart After Effects and open **Window > EDIT SUITE** (some versions display the `.jsx` extension). Drag the panel into a dock.
 
 For development, use **File > Scripts > Run Script File** and select `src/main.jsx`; this opens a floating palette. Keep the source tree together for includes to resolve.
 
 ## Scope and verification
 
-BokaChoda includes layer creation and labels, composition presets/pre-compose/work-area tools, keyframe actions, and Text Animation Studio. After Effects cannot be run in the development environment, so build success is not proof of host compatibility. See the manual checklists below.
+EDIT SUITE includes layer creation and labels, composition presets/pre-compose/work-area tools, keyframe actions, and Text Animation Studio. After Effects cannot be run in the development environment, so build success is not proof of host compatibility. See the manual checklists below.
 
 In the CEP **Comps** workspace, choose **Format** (Reel / TikTok 9:16 or YouTube 16:9), **Resolution** (1080p or 4K), and **Frame rate** (24, 30, or 60 fps). Vertical dimensions are 1080×1920 or 2160×3840; horizontal dimensions are 1920×1080 or 3840×2160. Enter a name and duration, then click **New Composition**. Quick Actions uses these same choices.
 
@@ -77,7 +77,7 @@ Report AE version and any alert text or layout issues. These are manual host che
 
 ## Saved settings after renaming
 
-On first launch, BokaChoda copies the previous panel's solid color, animation duration, composition duration, and composition name into its own settings section. Existing BokaChoda values take priority. A persistent migration marker prevents subsequent reads of the old section after migration succeeds. The legacy section is left intact. Legacy identifiers are assembled from fragments solely for settings migration and old-file cleanup; all product branding uses BokaChoda.
+EDIT SUITE copies After Effects preferences from the previous panel as each preference is used. This includes saved defaults, shortcuts, text presets, and the Auto Save interval. Settings saved in EDIT SUITE take priority. Previously saved projects and media stay in their original folders.
 
 ## Text Animation Studio
 
@@ -116,7 +116,7 @@ Select **Letter Focus Reveal** for the same blur, fade and gentle rise on indivi
 
 ### Word Current
 
-Select **Word Current** for a native word-based Ramp Up reveal: Opacity 0, Position [0, +100], Ease High -50 and Ease Low 100. Offset has editable linear keys from -100 to +100; Distance adjusts the vertical rise. Based On is Words, while Units stays Percentage for the requested offset values. Apply In, Out or Both, then inspect Text → BokaChoda Text / Word Current → Range Selector → Advanced. Scrub to check the words rise and become visible in reading order; Cmd+Z removes the operation. The gallery is an approximate sketch of the native ease curve.
+Select **Word Current** for a native word-based Ramp Up reveal: Opacity 0, Position [0, +100], Ease High -50 and Ease Low 100. Offset has editable linear keys from -100 to +100; Distance adjusts the vertical rise. Based On is Words, while Units stays Percentage for the requested offset values. Apply In, Out or Both, then inspect Text → EDIT SUITE Text / Word Current → Range Selector → Advanced. Scrub to check the words rise and become visible in reading order; Cmd+Z removes the operation. The gallery is an approximate sketch of the native ease curve.
 
 Gallery previews and Studio playback show a complete entrance → 0.65-second hold → exit, followed by a short empty pause before repeating. Each edge uses the selected duration. Continuous presets such as Marquee fade at the cycle edges so their restart stays hidden. Preview cycling does not change the In/Out/Both settings applied to AE layers.
 
@@ -156,9 +156,9 @@ Seven expressive pairings expand the gallery: Bubble Trouble (Modak + Kalam), Di
 
 Auto Save starts when the panel opens and saves the current project in place, like Cmd+S. Expand **Auto Save → Settings** and set **Save every (seconds)** to any whole number from 1 to 3600, including 3 seconds. The default is 10 seconds; your selected interval is remembered across panel reloads and AE sessions. Interval changes replace the running timer rather than adding another one.
 
-Each project uses one `.aep` file. The feature does not create snapshot versions or recovery-copy history. Untitled projects automatically receive a single file in BokaChoda’s persistent AutoSave folder, and subsequent saves update it. Use Save As to choose a location yourself; **Open untitled project folder** reveals automatically named files in Finder.
+Each project uses one `.aep` file. The feature does not create snapshot versions or recovery-copy history. Untitled projects automatically receive a single file in EDIT SUITE’s persistent AutoSave folder, and subsequent saves update it. Use Save As to choose a location yourself; **Open untitled project folder** reveals automatically named files in Finder.
 
-File saves run outside undo groups and wait for BokaChoda edits to finish. Layer, composition and keyframe edits retain their normal undo groups. When upgrading from the earlier Auto Save engine, the timer pauses until AE restarts, because reloading the panel cannot repair an already mismatched native undo stack.
+File saves run outside undo groups and wait for EDIT SUITE edits to finish. Layer, composition and keyframe edits retain their normal undo groups. When upgrading from the earlier Auto Save engine, the timer pauses until AE restarts, because reloading the panel cannot repair an already mismatched native undo stack.
 
 Automatic checks skip an unchanged project, avoiding unnecessary writes and save flashes. While saving, supported AE versions have their scripting progress dialog suppressed just for that operation; the previous setting is restored afterward. The panel updates saved-status text quietly. AE can still show its own file-save progress on some versions.
 

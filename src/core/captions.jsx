@@ -61,7 +61,7 @@ function bcCreateCaptions(cues, anchor, style) {
                 tasSetValue(transform.property("ADBE Anchor Point"), [b.left + b.width / 2, b.top + b.height / 2, 0]);
                 tasSetValue(transform.property("ADBE Position"), [comp.width / 2, comp.height * 0.84, 0]);
                 layer.inPoint = ready[i].start; layer.outPoint = ready[i].end;
-                layer.comment = "[BokaChoda Captions v1] Reviewed wording and timing; " + (anchor.path ? anchor.name : "imported captions");
+                layer.comment = "[EDIT SUITE Captions v1] Reviewed wording and timing; " + (anchor.path ? anchor.name : "imported captions");
                 applyLabel(layer, "text");
             }
         } catch (error) {

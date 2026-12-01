@@ -146,14 +146,14 @@ function tasGetSelection(comp, edgeTiming) {
     if (selected.length > 20) { throw new Error("Animate at most 20 selected text layers per operation."); }
     for (i = 0; i < selected.length; i++) {
         if (selected[i].locked || !tasSource(selected[i])) { throw new Error("Selection contains locked or non-text layers. Select only unlocked text layers; no layers were changed."); }
-        var managedEdge = edgeTiming && selected[i].comment.indexOf(TAS_MARKER) >= 0;
-        if (!managedEdge && selected[i].comment.indexOf(TAS_MARKER) >= 0) { throw new Error("This selection already has a Studio animation. Use In or Out to add its missing edge, or Undo before replacing the preset."); }
+        var managedEdge = edgeTiming && currentPanelComment(selected[i].comment).indexOf(TAS_MARKER) >= 0;
+        if (!managedEdge && currentPanelComment(selected[i].comment).indexOf(TAS_MARKER) >= 0) { throw new Error("This selection already has a Studio animation. Use In or Out to add its missing edge, or Undo before replacing the preset."); }
         var groups = [tasEffects(selected[i]), tasAnimators(selected[i]), selected[i].property("ADBE Mask Parade")];
         var groupIndex;
         var propertyIndex;
         for (groupIndex = 0; groupIndex < groups.length; groupIndex++) {
             for (propertyIndex = 1; propertyIndex <= groups[groupIndex].numProperties; propertyIndex++) {
-                if (!managedEdge && groups[groupIndex].property(propertyIndex).name.indexOf(TAS_PREFIX) === 0) { throw new Error("A selected layer already contains Studio controls. Select the original or undo the prior animation to avoid overwriting named resources."); }
+                if (!managedEdge && tasHasStudioPrefix(groups[groupIndex].property(propertyIndex).name)) { throw new Error("A selected layer already contains Studio controls. Select the original or undo the prior animation to avoid overwriting named resources."); }
             }
         }
         var text = tasSource(selected[i]).value.text;
@@ -188,19 +188,19 @@ function tasLayerEdgeOptions(layer, options, edge) {
 }
 // Extend the existing system instead of adding conflicting controls/animators.
 function tasRememberEdges(layer, edges) {
-    layer.comment = "[BokaChoda Text Edges " + edges + "]\n" + layer.comment.replace(/\[BokaChoda Text Edges (in|out|both)\]\r?\n?/g, "");
+    layer.comment = "[EDIT SUITE Text Edges " + edges + "]\n" + currentPanelComment(layer.comment).replace(/\[EDIT SUITE Text Edges (in|out|both)\]\r?\n?/g, "");
 }
 function tasComplementEdge(layer, o, edge) {
-    if (layer.comment.indexOf(TAS_MARKER) < 0) { return null; }
-    if (layer.comment.indexOf(TAS_MARKER + " auxiliary") >= 0) { throw new Error("Select the original animated text, not its generated helper layer."); }
-    if (layer.comment.indexOf("[BokaChoda Text Mixed Edges]") >= 0) { throw new Error("Undo the previous split-layer mixed edge, then reapply it to use one text layer."); }
-    if (layer.comment.indexOf("[BokaChoda Text Native Edges]") >= 0) { return {completed: true}; }
-    var lines = layer.comment.split(/\r?\n/);
+    if (currentPanelComment(layer.comment).indexOf(TAS_MARKER) < 0) { return null; }
+    if (currentPanelComment(layer.comment).indexOf(TAS_MARKER + " auxiliary") >= 0) { throw new Error("Select the original animated text, not its generated helper layer."); }
+    if (currentPanelComment(layer.comment).indexOf("[EDIT SUITE Text Mixed Edges]") >= 0) { throw new Error("Undo the previous split-layer mixed edge, then reapply it to use one text layer."); }
+    if (currentPanelComment(layer.comment).indexOf("[EDIT SUITE Text Native Edges]") >= 0) { return {completed: true}; }
+    var lines = currentPanelComment(layer.comment).split(/\r?\n/);
     var mixed = !tasContains(lines, TAS_MARKER + " " + o.preset);
-    var effect = tasEffects(layer).property(TAS_PREFIX + "Progress");
+    var effect = tasEffects(layer).property(tasControlPrefix(layer) + "Progress");
     var progress = effect ? effect.property(1) : null;
     if (!progress || progress.expression) { throw new Error("The preset's Progress control is missing or has a custom expression. Restore it before adding an edge."); }
-    var remembered = /\[BokaChoda Text Edges (in|out|both)\]/.exec(layer.comment);
+    var remembered = /\[EDIT SUITE Text Edges (in|out|both)\]/.exec(currentPanelComment(layer.comment));
     var tolerance = Math.max(0.000001, layer.containingComp.frameDuration / 2);
     if (progress.numKeys === 4 && ((remembered && remembered[1] === "both") ||
         (Math.abs(progress.keyTime(1) - layer.inPoint) < tolerance && Math.abs(progress.keyTime(4) - layer.outPoint) < tolerance))) { return []; }
@@ -224,11 +224,11 @@ function tasComplementEdge(layer, o, edge) {
     var start = incoming ? layer.outPoint - o.seconds : layer.inPoint;
     var end = start + o.seconds;
     if ((incoming && start <= oldEnd) || (outgoing && end >= oldStart)) { throw new Error("The entrance and exit need a gap. Shorten the new duration or lengthen the layer."); }
-    var layers = [layer], link = /\[BokaChoda Text Link [^\]]+\]/.exec(layer.comment), i;
+    var layers = [layer], link = /\[EDIT SUITE Text Link [^\]]+\]/.exec(currentPanelComment(layer.comment)), i;
     if (link) {
         for (i = 1; i <= layer.containingComp.numLayers; i++) {
             var candidate = layer.containingComp.layer(i);
-            if (candidate !== layer && candidate.comment.indexOf(link[0]) >= 0 && candidate.comment.indexOf(TAS_MARKER + " auxiliary") >= 0) {
+            if (candidate !== layer && currentPanelComment(candidate.comment).indexOf(link[0]) >= 0 && currentPanelComment(candidate.comment).indexOf(TAS_MARKER + " auxiliary") >= 0) {
                 if (candidate.locked) { throw new Error("Unlock the preset's helper layers before adding the other edge."); }
                 layers.push(candidate);
             }
@@ -238,7 +238,7 @@ function tasComplementEdge(layer, o, edge) {
         // Never guess and retime another animation's helper layers.
         for (i = 1; i <= layer.containingComp.numLayers; i++) {
             var legacy = layer.containingComp.layer(i);
-            if (legacy.comment.indexOf(TAS_MARKER + " auxiliary") >= 0 && !/\[BokaChoda Text Link [^\]]+\]/.test(legacy.comment)) {
+            if (currentPanelComment(legacy.comment).indexOf(TAS_MARKER + " auxiliary") >= 0 && !/\[EDIT SUITE Text Link [^\]]+\]/.test(currentPanelComment(legacy.comment))) {
                 throw new Error("This older preset has unlinked helper layers. Undo and reapply it once with this update; then In and Out can be added separately.");
             }
         }
@@ -271,7 +271,7 @@ function tasComplementEdge(layer, o, edge) {
         for (g = 0; g < groups.length; g++) {
             for (j = 1; j <= groups[g].numProperties; j++) {
                 var property = groups[g].property(j);
-                if (property.name.indexOf(TAS_PREFIX) === 0) { collect(property); }
+                if (tasHasStudioPrefix(property.name)) { collect(property); }
             }
         }
     }
@@ -356,7 +356,7 @@ function tasEdgeGate(layer, resources, condition, tx) {
 }
 function tasApplyMixedEdge(layer, o, plan, tx) {
     tasSnapshot(tx, layer);
-    var base = TAS_PREFIX, old = tasEdgeResources(layer, base), i;
+    var base = TAS_PREFIX, oldPrefix = tasControlPrefix(layer), old = tasEdgeResources(layer, oldPrefix), i;
     var source = tasSource(layer), position = layer.property('ADBE Transform Group').property('ADBE Position');
     var oldSource = source.expression, oldPosition = position.expression;
     var edgeName = plan.incoming ? 'Out' : 'In';
@@ -380,12 +380,12 @@ function tasApplyMixedEdge(layer, o, plan, tx) {
     }
     if (newPosition !== oldPosition) {
         tasExpression(position, tasEdgeBranch(newCondition, newPosition, oldPosition || 'value;'), {});
-    } else if (oldPosition && layer.comment.indexOf(TAS_MARKER + ' marquee') >= 0) {
+    } else if (oldPosition && currentPanelComment(layer.comment).indexOf(TAS_MARKER + ' marquee') >= 0) {
         tasExpression(position, tasEdgeBranch(oldCondition, oldPosition, 'value;'), {});
     }
     // Source Text belongs to both phases. Gate an existing source-expression style
     // even when the new style does not need to replace Source Text itself.
-    if (newSource === oldSource && oldSource.indexOf(base) >= 0) {
+    if (newSource === oldSource && oldSource.indexOf(oldPrefix) >= 0) {
         tasExpression(source, tasEdgeBranch(oldCondition, oldSource, 'value;'), {});
     }
     if (old.masks.length || fresh.masks.length) {
@@ -408,7 +408,7 @@ function tasApplyMixedEdge(layer, o, plan, tx) {
         var opacity = plan.layers[i].property('ADBE Transform Group').property('ADBE Opacity');
         tasEdgeWrite(plan.layers[i], ['ADBE Transform Group', 'ADBE Opacity'], tasEdgeBranch(oldCondition, opacity.expression, '0;'), tx);
     }
-    layer.comment += '\n' + TAS_MARKER + ' ' + o.preset + '\n[BokaChoda Text Native Edges]';
+    layer.comment += '\n' + TAS_MARKER + ' ' + o.preset + '\n[EDIT SUITE Text Native Edges]';
     tasRememberEdges(layer, 'both');
 }
 function tasSameSelection(previous, current) {
@@ -427,7 +427,7 @@ function tasApply(options, kind, edgeTiming) {
             if (!comp) {
                 if (!options.newComp || options.target !== "New text") { throw new Error("No active composition. Open one, or enable Create comp if needed with New text mode."); }
                 if (!app.project) { throw new Error("Open an After Effects project first."); }
-                comp = app.project.items.addComp("BokaChoda Text Studio", 1920, 1080, 1, 10, 30); tx.items.push(comp);
+                comp = app.project.items.addComp("EDIT SUITE Text Studio", 1920, 1080, 1, 10, 30); tx.items.push(comp);
             }
             var o = tasValidate(options, comp, kind === "create", edgeTiming);
             var selected = o.target === "Selected text" ? tasGetSelection(comp, edgeTiming) : [];
@@ -439,9 +439,9 @@ function tasApply(options, kind, edgeTiming) {
                 complements.push(edgeTiming ? tasComplementEdge(selected[i], layerOptions[i], edgeTiming) : null);
             }
             if (kind === "preview") {
-                var preview = originalComp ? app.project.items.addComp("BokaChoda Text Preview", comp.width, comp.height, comp.pixelAspect, comp.duration, comp.frameRate) : comp;
+                var preview = originalComp ? app.project.items.addComp("EDIT SUITE Text Preview", comp.width, comp.height, comp.pixelAspect, comp.duration, comp.frameRate) : comp;
                 if (originalComp) { tx.items.push(preview); }
-                preview.name = "BokaChoda Text Preview"; preview.comment = TAS_MARKER + " preview"; preview.time = comp.time;
+                preview.name = "EDIT SUITE Text Preview"; preview.comment = TAS_MARKER + " preview"; preview.time = comp.time;
                 var copied = [];
                 for (i = 0; i < selected.length; i++) { selected[i].copyToComp(preview); copied.push(preview.layer(1)); }
                 selected = copied; comp = preview;
@@ -467,11 +467,11 @@ function tasApply(options, kind, edgeTiming) {
                         if (complements[i].completed) { continue; }
                         if (complements[i].mixed) { tasApplyMixedEdge(targets[i], layerOptions[i], complements[i], tx); continue; }
                         tasUpgradeProgress(targets[i], tx);
-                        var owner = /\[BokaChoda Text Link [^\]]+\]/.exec(targets[i].comment), member;
+                        var owner = /\[EDIT SUITE Text Link [^\]]+\]/.exec(currentPanelComment(targets[i].comment)), member;
                         if (owner) {
                             for (member = 1; member <= comp.numLayers; member++) {
                                 var linked = comp.layer(member);
-                                if (linked !== targets[i] && linked.comment.indexOf(owner[0]) >= 0) { tasUpgradeProgress(linked, tx); }
+                                if (linked !== targets[i] && currentPanelComment(linked.comment).indexOf(owner[0]) >= 0) { tasUpgradeProgress(linked, tx); }
                             }
                         }
                         tasApplyComplement(complements[i], tx); continue;
@@ -482,7 +482,7 @@ function tasApply(options, kind, edgeTiming) {
                     var ctx = {layer: targets[i], comp: comp, o: targetOptions, tx: tx};
                     var firstHelper = tx.layers.length;
                     tasBuildAnimation(ctx);
-                    var link = "[BokaChoda Text Link " + new Date().getTime() + "-" + (++tasLinkSerial) + "]";
+                    var link = "[EDIT SUITE Text Link " + new Date().getTime() + "-" + (++tasLinkSerial) + "]";
                     targets[i].comment += (targets[i].comment ? "\n" : "") + link + "\n" + TAS_MARKER + " " + o.preset;
                     if (edgeTiming) { tasRememberEdges(targets[i], edgeTiming); }
                     var helper;
@@ -509,7 +509,7 @@ function tasApply(options, kind, edgeTiming) {
             if (kind !== "preview") { tasLastApply = {signature: signature, layer: targets[0], selection: selected.slice(0)}; }
             tasSaveOptions(options);
             if (o.motionBlur && !comp.motionBlur) { tasNotice(tx, "Layer motion blur is enabled. Enable the composition's Motion Blur switch to render it; the comp switch was left unchanged."); }
-            if (tx.notices.length) { alert(tx.notices.join("\n\n"), "BokaChoda Text Studio"); }
+            if (tx.notices.length) { alert(tx.notices.join("\n\n"), "EDIT SUITE Text Studio"); }
             return {count: targets.length, preview: kind === "preview", message: kind === "preview" ? "Preview comp ready. Press Space in its viewer; Close Preview removes it." : "Created editable text animation. Undo once to remove this operation."};
         } catch (error) { tasRollback(tx); throw error; }
     });

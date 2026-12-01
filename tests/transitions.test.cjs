@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),acorn=require('acorn');
 const {transitionEnvironment}=require('./transition-mock.cjs');const {properties}=require('./ae-mock.cjs');const data=require('../src/lib/transition-data.js');
 const defaults={id:'punch',duration:.4,strength:35,direction:'left',color:'FFF3E0',handles:'hold',sourceMode:'shots'};
-function host(){const e=transitionEnvironment();e.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/BokaChoda/host.jsx','utf8'),e.context);e.call=(command,options=defaults)=>JSON.parse(e.context.$.global.BokaChodaCEP.dispatch(encodeURIComponent(JSON.stringify({command,args:{options}}))));return e;}
+function host(){const e=transitionEnvironment();e.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/EditSuite/host.jsx','utf8'),e.context);e.call=(command,options=defaults)=>JSON.parse(e.context.$.global.EditSuiteCEP.dispatch(encodeURIComponent(JSON.stringify({command,args:{options}}))));return e;}
 function expr(p,time){
  let parent=p.parent;while(parent&&parent.matchName!=='Layer')parent=parent.parent;
  const layer=parent&&parent.owner,comp=layer&&layer.containingComp;
@@ -80,10 +80,10 @@ test('preview context reads comp dimensions and FPS without changing the project
 });
 
 test('built logo pixels are embedded so luminance previews remain origin-clean',()=>{
- const source=fs.readFileSync('dist/cep/BokaChoda/transitions.js','utf8');
- assert(!source.includes('__BOKACHODA_TRANSITION_LOGO__'));
+ const source=fs.readFileSync('dist/cep/EditSuite/transitions.js','utf8');
+ assert(!source.includes('__EDIT_SUITE_TRANSITION_LOGO__'));
  const embedded=/logoData='data:image\/png;base64,([^']+)'/.exec(source);assert(embedded,'logo must be embedded');
- assert(Buffer.from(embedded[1],'base64').equals(fs.readFileSync('cep/assets/bokachoda-goat-logo-v1.png')));
+ assert(Buffer.from(embedded[1],'base64').equals(fs.readFileSync('cep/assets/edit-suite-goat-logo-v1.png')));
 });
 
 test('Apply auto-detects the edit with no selection, one shot or a title selected',()=>{
@@ -230,4 +230,15 @@ test('transition intensity is doubled at the same strength while opacity stays v
  const e=host(),{c}=e.shots();assert(e.call('transitionApply',{...defaults,id:'defocus'}).ok);
  const layer=c.layer(1).source.layer('A / outgoing'),blur=layer.property('ADBE Effect Parade').property(1).property(1);
  assert(Math.abs(expr(blur,c.time)-44*defaults.strength/100*2)<1e-8,'Native blur receives the same doubled intensity');
+});
+
+test('transitions tagged before the rename still protect their timeline range and can be removed',()=>{
+ const e=host(),{c}=e.shots();
+ assert(e.call('transitionApply').ok);
+ const root=c.layer(1),previous=['Boka','Choda'].join('');
+ root.comment=root.comment.replace('EDIT SUITE',previous);
+ for(const item of e.items)if(item.comment)item.comment=item.comment.replace('EDIT SUITE',previous);
+ assert.equal(e.call('transitionInspect').ok,false);
+ assert(e.call('transitionRemove').ok);
+ assert.equal(c.numLayers,2);
 });

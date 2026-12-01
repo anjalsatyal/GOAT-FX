@@ -50,7 +50,7 @@ function animateSelectedLayers(name, type, duration, startAt, direction) {
         }
         if (locked || warnings.length) {
             alert(name + ": animated " + completed + " layer(s). Skipped " + locked + " locked layer(s)." +
-                (warnings.length ? "\n\n" + warnings.join("\n") + "\n\nIf an unexpected error partially changed a layer, use Edit > Undo." : ""), "BokaChoda");
+                (warnings.length ? "\n\n" + warnings.join("\n") + "\n\nIf an unexpected error partially changed a layer, use Edit > Undo." : ""), "EDIT SUITE");
         }
         return completed;
     });
@@ -220,7 +220,7 @@ function zoomLoop(from, to, interval) {
         }
         if (warnings.length) {
             alert("Zoom Loop: animated " + completed + " layer(s).\n\n" + warnings.join("\n") +
-                "\n\nIf a layer was partially changed, use Edit > Undo.", "BokaChoda");
+                "\n\nIf a layer was partially changed, use Edit > Undo.", "EDIT SUITE");
         }
         return completed;
     });

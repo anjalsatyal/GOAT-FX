@@ -1,0 +1,6 @@
+Generated with the built-in image generation tool.
+Reference: the goat silhouette attached by the user.
+Output: edit-suite-goat-logo-v1.png (1254 x 1254, RGBA, transparent background).
+
+Final prompt:
+Use case: logo-brand. Create a single original, professionally designed goat-head symbol for the After Effects automation plugin EDIT SUITE, using the attached black goat silhouette ONLY as a visual reference for subject and simplicity. New design, not a pixel-for-pixel copy. A confident goat head in side profile facing right, one substantial curved backward-sweeping horn with elegant circular negative space, a smoothly rounded muzzle, a short pointed beard, a compact angular neck. Strong visual balance and a recognizable silhouette at a 24-pixel app icon size. Flat, solid pure black mark on a genuinely transparent background. Clean vector-like curves, precise smooth edges, restrained minimal details, no cartoon expression, no eyes unless absolutely necessary, no outlines or thin hairlines. Center one large symbol in a square composition with approximately 12 percent clear margin on every side; keep the horn fully inside the canvas. No text, no wordmark, no letters, no border, no badge, no gradients, no shadows, no texture, no mockup, no watermark. Deliver one polished standalone logo asset.

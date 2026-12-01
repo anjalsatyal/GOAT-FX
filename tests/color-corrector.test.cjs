@@ -28,8 +28,8 @@ function setup(mode) {
     };
     return layer;
   };
-  vm.runInContext(fs.readFileSync('dist/cep/BokaChoda/host.jsx','utf8'),e.context);
-  e.call = (command,args = {}) => JSON.parse(e.context.$.global.BokaChodaCEP.dispatch(encodeURIComponent(JSON.stringify({command,args}))));
+  vm.runInContext(fs.readFileSync('dist/cep/EditSuite/host.jsx','utf8'),e.context);
+  e.call = (command,args = {}) => JSON.parse(e.context.$.global.EditSuiteCEP.dispatch(encodeURIComponent(JSON.stringify({command,args}))));
   return e;
 }
 
@@ -72,7 +72,7 @@ test('unavailable or incompatible Lumetri and failed writes remove only the new 
 });
 
 test('saved dashboards receive Color Corrector once and can then remove or reorder it', () => {
-  const e = setup(); e.settings['BokaChoda.workspace.shortcuts'] = '["Fade In","Add Null"]';
+  const e = setup(); e.settings['EDIT SUITE.workspace.shortcuts'] = '["Fade In","Add Null"]';
   assert.deepEqual(e.call('init').value.shortcuts,['Fade In','Add Null','Color Corrector']);
   assert.deepEqual(e.call('init').value.shortcuts,['Fade In','Add Null','Color Corrector']);
   assert(e.call('shortcuts',{ids:['Color Corrector','Add Null']}).ok);

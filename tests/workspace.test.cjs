@@ -18,6 +18,17 @@ test('dashboard order roundtrips, invalid IDs are discarded and corrupt settings
   c.saveSetting('workspace.shortcuts','null');assert.equal(c.bcLoadShortcuts().length,12);
   c.saveSetting('workspace.shortcuts','[]');assert.equal(c.bcLoadShortcuts().length,0);
 });
+test('renamed panel reads and copies saved shortcuts and presets on demand',()=>{
+  const e=setup(),c=e.context,previous=['Boka','Choda'].join('');
+  e.settings[previous+'.workspace.shortcuts']='["Fade Out"]';
+  e.settings[previous+'.workspace.colorCorrectorAdded']='1';
+  e.settings[previous+'.tas.favorites']='["wordCurrent"]';
+  assert.deepEqual(Array.from(c.bcLoadShortcuts()),['Fade Out']);
+  assert.equal(c.loadSetting('tas.favorites','[]'),'["wordCurrent"]');
+  assert.equal(e.settings['EDIT SUITE.tas.favorites'],'["wordCurrent"]');
+  c.saveSetting('tas.favorites','[]');
+  assert.equal(c.loadSetting('tas.favorites','fallback'),'[]');
+});
 test('five top tabs default to dashboard; search navigates without executing actions',()=>{
   const e=setup(),panel=e.context.buildPanel(new Panel()),all=descendants(panel);
   const tabs=descendants(panel).find(x=>x.type==='tabbedpanel');
@@ -53,7 +64,7 @@ test('preview timer is cancelable, one-shot and disposed on replacement; sample 
   all.find(x=>x.text==='Pause').onClick();assert.equal(tasks.size,0);
   all.find(x=>x.text==='Replay').onClick();assert.equal(tasks.size,1);
   e.context.buildLivePreview(new Panel());assert.equal(tasks.size,0);assert(canceled.length>=2);
-  const sample=all.find(x=>x.type==='edittext');sample.text='Two\nlines';all.find(x=>x.text==='Reset Preview').onClick();assert.equal(sample.text,'BokaChoda');preview.dispose();
+  const sample=all.find(x=>x.type==='edittext');sample.text='Two\nlines';all.find(x=>x.text==='Reset Preview').onClick();assert.equal(sample.text,'EDIT SUITE');preview.dispose();
 });
 test('customization dialog saves reordered shortcuts and restore defaults',()=>{
   const e=setup();let restore=false;
@@ -100,7 +111,7 @@ test('preview loops after its duration, and preset click starts playback without
   const panel=e.context.buildPanel(new Panel()),all=descendants(panel),tabs=descendants(panel).find(x=>x.type==='tabbedpanel');
   tabs.selection=tabs.children.find(x=>x.text==='Presets');tabs.onChange();
   const card=all.find(x=>x.type==='button'&&/Typewriter Reveal/.test(x.text));card.onClick();assert.equal(tasks.size,1);
-  now=1600;tasks.clear();e.context.$.global.BokaChodaPreview.tick();assert.equal(tasks.size,1,'Must schedule next cycle');
+  now=1600;tasks.clear();e.context.$.global.EditSuitePreview.tick();assert.equal(tasks.size,1,'Must schedule next cycle');
   const slider=all.find(x=>x.type==='slider');assert.equal(slider.value,0);
   all.find(x=>x.text==='Pause').onClick();assert.equal(tasks.size,0);assert.equal(e.project.activeItem.numLayers,0);
 });
@@ -108,13 +119,14 @@ test('preview supports native width measurements and advances glyph positions',(
   const e=setup(),root=new Panel();e.context.buildLivePreview(root);
   const canvas=descendants(root).find(x=>x.type==='panel'&&x.onDraw),xs=[];
   canvas.graphics.measureString=()=>({width:40,height:32});canvas.graphics.drawString=(t,p,x)=>xs.push(x);
-  canvas.onDraw();assert.equal(xs.length,9);for(let i=1;i<xs.length;i++)assert.equal(Math.round(xs[i]-xs[i-1]),40);
+  canvas.onDraw();assert.equal(xs.length,10);for(let i=1;i<xs.length;i++)assert.equal(Math.round(xs[i]-xs[i-1]),40);
 });
 
 test('preview rejects implausibly small positive glyph measurements from AE',()=>{
   const e=setup(),root=new Panel();e.context.buildLivePreview(root);
   const canvas=descendants(root).find(x=>x.type==='panel'&&x.onDraw),xs=[];
   canvas.size={width:260,height:125};
+  descendants(root).find(x=>x.type==='edittext').text='MMMMMMMMM';
   canvas.graphics.measureString=()=>({width:2,height:32});
   canvas.graphics.drawString=(t,p,x)=>xs.push(x);canvas.onDraw();
   assert.equal(xs.length,9);
@@ -157,7 +169,7 @@ test('preset cards draw actual sample text and reflow to one and three columns',
     panel.size={width,height:700};panel.bcReflow();
     const thumbs=descendants(panel).filter(x=>x.type==='panel'&&x.helpTip&&x.helpTip.startsWith('Click to loop'));
     assert.equal(thumbs.length,6);assert.equal(thumbs[0].parent.parent.children.length,columns);
-    let chars='';thumbs[0].graphics.drawString=(s)=>{chars+=s;};thumbs[0].onDraw();assert.equal(chars,'BokaChoda');
+    let chars='';thumbs[0].graphics.drawString=(s)=>{chars+=s;};thumbs[0].onDraw();assert.equal(chars,'EDIT SUITE');
   }
 });
 

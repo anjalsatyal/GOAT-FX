@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const context=vm.createContext({JSON,ScriptUI:{newFont:(name,style,size)=>({name,style,size})},colorToRGB:n=>[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]});
 vm.runInContext(fs.readFileSync('src/core/textCatalog.jsx','utf8')+fs.readFileSync('src/ui/preview.jsx','utf8'),context);
 function options(p){return Object.assign(context.tasDefaults(),p.defaults,{preset:p.id});}
-function render(o,p,text='BOKACHODA'){
+function render(o,p,text='EDIT SUITE'){
  const calls=[],g={font:{size:24},BrushType:{SOLID_COLOR:0},PenType:{SOLID_COLOR:0},newPath(){},rectPath(){},fillPath(){},newBrush:(_,c)=>c,newPen:(_,c)=>c,measureString:(t,f)=>({width:t.length*f.size*.7}),drawString(){},drawGlyph:(ch,color,x,y,font,style)=>calls.push({ch,color,x,y,font,style})};
  context.bcPaintPreview({graphics:g,size:{width:260,height:120}},o,p,text,.8);return calls;
 }
@@ -47,21 +47,19 @@ test('word focus sketch keeps individual word timing even with zero stagger',()=
 
 test('letter focus sketch resolves letters inside the same word separately',()=>{
  const o=Object.assign(options(context.tasFindPreset('letterFocus')),{duration:2,stagger:0});
- const frame=render(o,.5,'BOKA');
+ const frame=render(o,.5,'EDIT');
  assert(frame[0].color.slice(0,3).some(v=>v>0));assert.equal(frame[0].style.blur,0);
  assert(frame[3].color.slice(0,3).every(v=>v===0));assert(frame[3].style.blur>0);
 });
 
-test('joined BokaChoda word previews animate two groups without changing spacing at rest',()=>{
+test('EDIT SUITE word previews animate the two words separately',()=>{
  for(const id of ['wordCurrent','wordFocus']) {
-  const base=Object.assign(options(context.tasFindPreset(id)),{duration:2,stagger:0});
-  const joined=Object.assign({},base,{previewWordBreak:4});
-  const frame=render(joined,.5,'BokaChoda');
-  assert.equal(frame.map(g=>g.ch).join(''),'BokaChoda');
+  const optionsForPreset=Object.assign(options(context.tasFindPreset(id)),{duration:2,stagger:0});
+  const glyphs=render(optionsForPreset,.5,'EDIT SUITE');
+  const frame=glyphs.filter(g=>g.ch!==' ');
+  assert.equal(frame.map(g=>g.ch).join(''),'EDITSUITE');
   assert.deepEqual(frame.slice(0,4).map(g=>g.color),Array(4).fill(frame[0].color));
   assert.deepEqual(frame.slice(4).map(g=>g.color),Array(5).fill(frame[4].color));
-  assert.notDeepEqual(frame[0].color,frame[4].color,id+' must stagger Boka and Choda');
-  const resting=g=>[g.ch,g.x,g.y,g.font.size,g.color];
-  assert.deepEqual(render(joined,1,'BokaChoda').map(resting),render(base,1,'BokaChoda').map(resting),id+' introduced a visible gap');
+  assert.notDeepEqual(frame[0].color,frame[4].color,id+' must stagger EDIT and SUITE');
  }
 });

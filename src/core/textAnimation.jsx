@@ -13,6 +13,11 @@ function tasSetValue(property, value) {
     property.setValue(value);
 }
 function tasEffects(layer) { return layer.property("ADBE Effect Parade"); }
+var TAS_LEGACY_PREFIX = PREVIOUS_PANEL_NAME + " Text / ";
+function tasControlPrefix(layer) {
+    return tasEffects(layer).property(TAS_LEGACY_PREFIX + "Progress") ? TAS_LEGACY_PREFIX : TAS_PREFIX;
+}
+function tasHasStudioPrefix(name) { return name.indexOf(TAS_PREFIX) === 0 || name.indexOf(TAS_LEGACY_PREFIX) === 0; }
 function tasAnimators(layer) { return layer.property("ADBE Text Properties").property("ADBE Text Animators"); }
 // Temporary native-host evidence for the reported reversed text animation.
 // Reading properties does not move the playhead or change the project.
@@ -31,7 +36,7 @@ function tasWriteDiagnostic(comp, layers, request, build, filename) {
         var layer = layers[i];
         var record = {index: layer.index, inPoint: layer.inPoint, outPoint: layer.outPoint,
             startTime: layer.startTime, stretch: layer.stretch, comment: layer.comment, properties: []};
-        var progressEffect = tasEffects(layer).property(TAS_PREFIX + "Progress");
+        var progressEffect = tasEffects(layer).property(tasControlPrefix(layer) + "Progress");
         var progress = progressEffect ? progressEffect.property(1) : null;
         var times = [comp.time, layer.inPoint];
         if (progress && progress.numKeys) {
@@ -120,32 +125,33 @@ function tasKeys(property, pairs, easing) {
         } catch (error) { /* Created keys remain valid if optional easing is unsupported. */ }
     }
 }
-function tasProgressExpression(ctx) {
+function tasProgressExpression(ctx, prefix) {
     // Key times remain editable. Direction is the requested phase, never the
     // polarity of the slider values. A later complementary edge adds four keys.
     var phase = ctx.o.phase;
-    return '(function(){var bcTiming=thisLayer.effect(' + JSON.stringify(TAS_PREFIX + "Progress") + ')(1);' +
+    return '(function(){var bcTiming=thisLayer.effect(' + JSON.stringify((prefix || TAS_PREFIX) + "Progress") + ')(1);' +
         'function bcRamp(a,b){return Math.max(0,Math.min(1,(time-a)/Math.max(0.000001,b-a)));}' +
         'if(bcTiming.numKeys>=4){return Math.min(bcRamp(bcTiming.key(1).time,bcTiming.key(2).time),1-bcRamp(bcTiming.key(bcTiming.numKeys-1).time,bcTiming.key(bcTiming.numKeys).time));}' +
         (phase === "Loop" ? 'return 1;' : 'if(bcTiming.numKeys<2){return 1;}return ' + (phase === "Exit" ? '1-' : '') + 'bcRamp(bcTiming.key(1).time,bcTiming.key(2).time);') + '})()';
 }
 function tasUpgradeProgress(layer, tx) {
-    var control = tasEffects(layer).property(TAS_PREFIX + "Progress");
+    var prefix = tasControlPrefix(layer);
+    var control = tasEffects(layer).property(prefix + "Progress");
     if (!control) { return; }
     var progress = control.property(1);
     if (progress.numKeys < 2) { return; }
-    var state = /\[BokaChoda Text Edges (in|out|both)\]/.exec(layer.comment);
+    var state = /\[EDIT SUITE Text Edges (in|out|both)\]/.exec(currentPanelComment(layer.comment));
     var phase = state ? (state[1] === "out" ? "Exit" : "Entrance") :
         (Math.abs(progress.keyTime(1) - layer.inPoint) < layer.containingComp.frameDuration / 2 ? "Entrance" : "Exit");
-    var replacement = tasProgressExpression({o: {phase: phase}});
+    var replacement = tasProgressExpression({o: {phase: phase}}, prefix);
     var repairDirection = phase === "Entrance" && progress.numKeys === 2 && Number(progress.keyValue(1)) > Number(progress.keyValue(2));
     var firstTime = progress.keyTime(1), lastTime = progress.keyTime(progress.numKeys);
-    var name = JSON.stringify(TAS_PREFIX + "Progress");
+    var name = JSON.stringify(prefix + "Progress");
     var old = ['Math.max(0,Math.min(1,thisLayer.effect(' + name + ')(1).valueAtTime(time)/100))',
         'Math.max(0,Math.min(1,effect(' + name + ')(1)/100))'];
     // Earlier builds already generated a time-driven expression, but the native
     // ternary bug selected Exit while recording the user's requested In.
-    old.push(tasProgressExpression({o: {phase: phase === "Entrance" ? "Exit" : "Entrance"}}));
+    old.push(tasProgressExpression({o: {phase: phase === "Entrance" ? "Exit" : "Entrance"}}, prefix));
     function upgrade(property) {
         var i;
         if (property.numProperties) { for (i = 1; i <= property.numProperties; i++) { upgrade(property.property(i)); } }
@@ -177,7 +183,7 @@ function tasUpgradeProgress(layer, tx) {
     var groups = [tasEffects(layer), tasAnimators(layer), layer.property("ADBE Mask Parade")], g, j;
     for (g = 0; g < groups.length; g++) {
         for (j = 1; j <= groups[g].numProperties; j++) {
-            if (groups[g].property(j).name.indexOf(TAS_PREFIX) === 0) { upgrade(groups[g].property(j)); }
+            if (groups[g].property(j).name.indexOf(prefix) === 0) { upgrade(groups[g].property(j)); }
         }
     }
     upgrade(tasSource(layer));
@@ -243,7 +249,7 @@ function tasVector(o, amount) {
 }
 function tasTextExpression(ctx, body) {
     var source = tasSource(ctx.layer);
-    if ((source.numKeys > 0 || (source.expression && !(ctx.o.sameLayerEdges && source.expression.indexOf("BokaChoda Text / ") >= 0))) && !ctx.o.replace) {
+    if ((source.numKeys > 0 || (source.expression && !(ctx.o.sameLayerEdges && (source.expression.indexOf("EDIT SUITE Text / ") >= 0 || source.expression.indexOf(TAS_LEGACY_PREFIX) >= 0)))) && !ctx.o.replace) {
         throw new Error("This preset needs Source Text expression access. Enable Replace touched expressions, or use a fresh text layer. Existing Source Text keys are retained underneath the expression.");
     }
     var easing = ctx.o.easing === "Smooth" ? 'p=p*p*(3-2*p);' : (ctx.o.easing === "Snappy" ? 'p=1-Math.pow(1-p,3);' : '');

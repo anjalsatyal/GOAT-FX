@@ -27,7 +27,7 @@
         var catalog = tasCatalog(), i;
         for (i = 0; i < catalog.length; i++) { catalog[i].directions = tasDirections(catalog[i].id); }
         var comp = tasActiveComp();
-        if (comp) { try { tasWriteDiagnostic(comp, comp.selectedLayers, {operation: "inspect"}, String($.global.BokaChodaCEP.version), "BokaChoda-text-inspect.json"); } catch (diagnosticError) { /* Read-only diagnostics are best effort. */ } }
+        if (comp) { try { tasWriteDiagnostic(comp, comp.selectedLayers, {operation: "inspect"}, String($.global.EditSuiteCEP.version), "EditSuite-text-inspect.json"); } catch (diagnosticError) { /* Read-only diagnostics are best effort. */ } }
         return {catalog: catalog, library: tasFilterPresets("", "All", "All"), defaults: tasDefaults(), options: tasLoadOptions(),
             shortcuts: bcLoadShortcuts(), actions: bcDefaultShortcuts(), compPresets: getCompPresets(),
             compName: loadSetting("compName", "New Comp"), compDuration: getCompDuration(), keyframeDuration: getKeyframeDuration(),
@@ -83,7 +83,7 @@
             var diagnosticComp = tasActiveComp();
             if (diagnosticComp) { try { tasWriteDiagnostic(diagnosticComp, diagnosticComp.selectedLayers,
                 {operation: a.kind, edge: a.edgeTiming || "", preset: o.preset, phase: o.phase},
-                String($.global.BokaChodaCEP.version), "BokaChoda-text-apply.json"); } catch (diagnosticError) { /* Never interrupt the user's animation. */ } }
+                String($.global.EditSuiteCEP.version), "EditSuite-text-apply.json"); } catch (diagnosticError) { /* Never interrupt the user's animation. */ } }
             return result;
         }
         if (command === "closePreview") { tasClosePreview(); return true; }
@@ -109,8 +109,8 @@
         }
         throw new Error("Unknown panel command.");
     }
-    $.global.BokaChodaCEP = {
-        version: "__BOKACHODA_BUILD_ID__",
+    $.global.EditSuiteCEP = {
+        version: "__EDIT_SUITE_BUILD_ID__",
         dispatch: function (encoded) {
             notices = [];
             try {

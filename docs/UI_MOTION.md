@@ -1,6 +1,6 @@
 # CEP interface motion inventory and coverage
 
-BokaChoda's primary interface is vanilla browser JavaScript/HTML/CSS in CEP 12
+EDIT SUITE's primary interface is vanilla browser JavaScript/HTML/CSS in CEP 12
 (Chromium 99). All project changes still use the encoded allowlisted bridge in
 `cep/bridge.js` and `src/cep/main.jsx`, with the existing ES3 core undo/validation.
 This change does not touch those host engines, commands, timing or project data.

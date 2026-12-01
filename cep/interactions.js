@@ -4,7 +4,7 @@
   var tokens={duration:560,distance:16,ease:'cubic-bezier(.22,1,.36,1)',stagger:60,maxDelay:180,popup:220,exit:180,feedback:240};
   var reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   var records=new WeakMap(),running=new Set(),pending=new Map(),prepared=new WeakSet(),signatures=new WeakMap(),feedbackTimes=new WeakMap(),updates=new WeakSet();
-  var ghosts=new Set(),disclosures=new WeakMap(),disclosureStates=new Set(),segments={},typingUntil=0,css=window.BokaMotionStyles||'';
+  var ghosts=new Set(),disclosures=new WeakMap(),disclosureStates=new Set(),segments={},typingUntil=0,css=window.EditSuiteMotionStyles||'';
   var groups='.shortcut-grid,.preset-grid,.ms-grid,.font-pairing-grid,.collection-links,.doc-tools,.organizer-groups';
   var preview='.doc-sketch,.doc-preview-viewport,.preset-preview canvas,.ms-card-preview canvas,canvas';
   var tooltip=null,tooltipTimer=null,lazy=null,stopped=false,snapshotSheet=null,keyboardMode=true,pressed=new Set();
@@ -163,7 +163,7 @@
     document.querySelectorAll('.preset-sections,.ms-tabs').forEach(function(group){
       var selected=group.querySelector('button[aria-pressed=true]');if(!selected||!visible(group))return;
       var next={x:selected.offsetLeft,y:selected.offsetTop,w:selected.offsetWidth,h:selected.offsetHeight},signature=selected.textContent+':'+next.x+':'+next.y+':'+next.w+':'+next.h;
-      if(group._bokaSegment===signature)return;group._bokaSegment=signature;
+      if(group._editSuiteSegment===signature)return;group._editSuiteSegment=signature;
       var key=segmentKey(group),highlight=group.querySelector('.segment-selection');if(!highlight){highlight=document.createElement('span');highlight.className='segment-selection';highlight.setAttribute('aria-hidden','true');group.appendChild(highlight);}
       selection(highlight,next,snap,segments[key]);segments[key]=next;
     });
@@ -194,7 +194,7 @@
   }
   function showTooltip(owner){
     if(!owner||!owner.isConnected||!owner.title||document.querySelector('.dropdown-menu'))return;
-    hideTooltip();var text=owner.title,id='boka-motion-tooltip',node=document.createElement('div');node.id=id;node.className='motion-tooltip';node.setAttribute('role','tooltip');node.textContent=text;node.style.maxWidth=Math.max(80,Math.min(320,innerWidth-24))+'px';
+    hideTooltip();var text=owner.title,id='edit-suite-motion-tooltip',node=document.createElement('div');node.id=id;node.className='motion-tooltip';node.setAttribute('role','tooltip');node.textContent=text;node.style.maxWidth=Math.max(80,Math.min(320,innerWidth-24))+'px';
     tooltip={owner:owner,title:text,id:id,node:node};owner.removeAttribute('title');var ids=owner.getAttribute('aria-describedby');owner.setAttribute('aria-describedby',(ids?ids+' ':'')+id);document.body.appendChild(node);
     var rect=owner.getBoundingClientRect(),size=node.getBoundingClientRect(),top=rect.bottom+8;if(top+size.height>innerHeight-8)top=rect.top-size.height-8;
     node.style.left=Math.max(8,Math.min(rect.left,innerWidth-size.width-8))+'px';node.style.top=Math.max(8,Math.min(top,innerHeight-size.height-8))+'px';reveal(node,{popup:true,duration:tokens.popup});
@@ -266,7 +266,7 @@
   document.addEventListener('visibilitychange',function(){if(document.hidden)stop();});
   window.addEventListener('resize',function(){hideTooltip();syncSegments(true);});
   window.addEventListener('beforeunload',function(){stopped=true;stop();observer.disconnect();if(lazy)lazy.disconnect();});
-  window.BokaMotion={tokens:tokens,enter:enter,scene:scene,depart:depart,beforeUpdate:beforeUpdate,setVisible:setVisible,prepare:prepare,release:releaseRegion,selection:selection,hideTooltip:hideTooltip,busy:function(){return false;},stats:function(){return {running:running.size,exits:ghosts.size,pending:pending.size,system:'fade-slide-up'};}};
-  if(window.BokaMotionBoot)clearTimeout(BokaMotionBoot);document.documentElement.classList.remove('motion-boot');
+  window.EditSuiteMotion={tokens:tokens,enter:enter,scene:scene,depart:depart,beforeUpdate:beforeUpdate,setVisible:setVisible,prepare:prepare,release:releaseRegion,selection:selection,hideTooltip:hideTooltip,busy:function(){return false;},stats:function(){return {running:running.size,exits:ghosts.size,pending:pending.size,system:'fade-slide-up'};}};
+  if(window.EditSuiteMotionBoot)clearTimeout(EditSuiteMotionBoot);document.documentElement.classList.remove('motion-boot');
   if(!reduced.matches){reveal(document.querySelector('.sidebar'));reveal(document.querySelector('footer'),{delay:120});}
 }());
