@@ -57,7 +57,18 @@ function bcAutoSaveController() {
         task=app.scheduleTask('if ($.global.GoatFXAutoSave) { $.global.GoatFXAutoSave.tick('+generation+'); }',delay||interval*1000,false);
         if(typeof task!=='number')throw new Error('AE could not start the Auto Save timer.');
     }
-    function status(){var current=project===app.project&&boundPath===pathOf(app.project);return {enabled:enabled,restartRequired:restartRequired,interval:interval,path:current?boundPath:'',lastSaved:current?lastSaved:0,message:enabled&&!current&&!failure&&!isUndoActionRunning()?'Auto Save is on. Waiting for this project’s first save.':message,error:failure};}
+    function status(){
+        var current=false,unavailable=false;
+        try {
+            var activeProject=app.project;
+            current=!!activeProject&&project===activeProject&&boundPath===pathOf(activeProject);
+        } catch (projectError) { unavailable=true; }
+        var detail=message;
+        if(enabled&&!current&&!failure&&!isUndoActionRunning()){
+            detail=unavailable?'Auto Save is on. Waiting for After Effects to finish switching projects.':'Auto Save is on. Waiting for this project’s first save.';
+        }
+        return {enabled:enabled,restartRequired:restartRequired,interval:interval,path:current?boundPath:'',lastSaved:current?lastSaved:0,message:detail,error:failure};
+    }
     function tick(token){
         if(!enabled||token!==generation||saving)return;task=null;saving=true;
         try{write(false);}catch(e){failure=errorText(e);message='Auto Save failed. '+failure+' Retrying in '+interval+' seconds.';}

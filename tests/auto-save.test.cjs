@@ -1,6 +1,25 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm');
 const {autoSaveEnvironment}=require('./auto-save-mock.cjs');
 test('Auto Save starts automatically with ten seconds as its default interval',()=>{const e=autoSaveEnvironment();e.call('init');assert(e.call('autoSaveStatus').value.enabled);assert.equal([...e.tasks.values()][0].delay,250);e.fire();assert.equal(e.saves,1);assert.equal([...e.tasks.values()][0].delay,10000);assert.equal([...e.tasks.values()][0].repeat,false);});
+test('a stale project file handle keeps the panel and Auto Save timer available', () => {
+ const e = autoSaveEnvironment();
+ const saved = e.call('autoSaveNow').value;
+ const file = e.project.file;
+ let switching = true;
+ Object.defineProperty(e.project, 'file', {get() {
+  if (switching) throw new ReferenceError('Object is invalid');
+  return file;
+ }});
+ assert(e.call('init').ok);
+ const state = e.call('autoSaveStatus').value;
+ assert.equal(state.enabled, true);
+ assert.equal(state.path, '');
+ assert.equal(state.lastSaved, 0);
+ assert.match(state.message, /switching projects/);
+ assert.equal(e.tasks.size, 1);
+ switching = false;
+ assert.equal(e.call('autoSaveStatus').value.path, saved.path);
+});
 test('the same named project file is overwritten without backup copies',()=>{const e=autoSaveEnvironment();e.call('autoSaveNow');for(let i=0;i<25;i++){e.content='edit '+i;e.fire();}assert.equal(e.saves,26);assert.equal(e.copies,0);assert.equal(e.disk.size,1);assert.equal(e.disk.get('/project/edit.aep').data,'edit 24');assert.equal(e.begins,e.ends);});
 test('untitled projects get one file without a dialog, reused on every save',()=>{const e=autoSaveEnvironment();e.project.file=null;e.project.activeItem=null;e.call('init');e.fire();const path=e.project.file.fsName;assert.match(path,/\/AutoSave\/Untitled-.*\.aep$/);for(let i=0;i<5;i++){e.content='untitled edit '+i;e.fire();assert.equal(e.project.file.fsName,path);}assert.equal(e.dialogs,0);assert.equal(e.copies,0);assert.equal([...e.disk.keys()].filter(p=>p.includes('/AutoSave/')).length,1);assert.equal(e.disk.get(path).data,e.content);});
 test('choosing three seconds replaces the old timer immediately',()=>{const e=autoSaveEnvironment();e.call('init');e.fire();const old=[...e.tasks.values()][0];const r=e.call('autoSaveInterval',{seconds:3});assert(r.ok);assert.equal(r.value.interval,3);assert.equal(e.tasks.size,1);assert.equal([...e.tasks.values()][0].delay,3000);const before=e.saves;vm.runInContext(old.script,e.context);assert.equal(e.saves,before);e.fire();assert.equal(e.saves,before+1);assert.equal([...e.tasks.values()][0].delay,3000);});

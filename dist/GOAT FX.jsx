@@ -1339,13 +1339,15 @@ function tasActiveComp() {
     }
     return null;
 }
-function tasStatus() {
+function tasCompositionStatus() {
     try {
         var comp = tasActiveComp();
-        if (!comp) { return "No active comp • enable Create comp if needed"; }
-        return comp.name + " • " + comp.frameRate + " fps • " + comp.selectedLayers.length + " selected";
-    } catch (error) { return "Select a composition and refresh."; }
+        if (!comp) { return {status: "No active comp • enable Create comp if needed", fps: 30}; }
+        var fps = comp.frameRate;
+        return {status: comp.name + " • " + fps + " fps • " + comp.selectedLayers.length + " selected", fps: fps};
+    } catch (error) { return {status: "Composition unavailable • select a composition and refresh", fps: 30}; }
 }
+function tasStatus() { return tasCompositionStatus().status; }
 function tasNewTransaction() { return {layers: [], items: [], snapshots: [], notices: [], expressions: [], insertedMasks: [], addedKeys: [], repairedKeys: []}; }
 function tasSnapshot(tx, layer) {
     var source = tasSource(layer);

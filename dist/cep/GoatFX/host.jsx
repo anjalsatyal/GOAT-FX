@@ -703,7 +703,18 @@ function bcAutoSaveController() {
         task=app.scheduleTask('if ($.global.GoatFXAutoSave) { $.global.GoatFXAutoSave.tick('+generation+'); }',delay||interval*1000,false);
         if(typeof task!=='number')throw new Error('AE could not start the Auto Save timer.');
     }
-    function status(){var current=project===app.project&&boundPath===pathOf(app.project);return {enabled:enabled,restartRequired:restartRequired,interval:interval,path:current?boundPath:'',lastSaved:current?lastSaved:0,message:enabled&&!current&&!failure&&!isUndoActionRunning()?'Auto Save is on. Waiting for this project’s first save.':message,error:failure};}
+    function status(){
+        var current=false,unavailable=false;
+        try {
+            var activeProject=app.project;
+            current=!!activeProject&&project===activeProject&&boundPath===pathOf(activeProject);
+        } catch (projectError) { unavailable=true; }
+        var detail=message;
+        if(enabled&&!current&&!failure&&!isUndoActionRunning()){
+            detail=unavailable?'Auto Save is on. Waiting for After Effects to finish switching projects.':'Auto Save is on. Waiting for this project’s first save.';
+        }
+        return {enabled:enabled,restartRequired:restartRequired,interval:interval,path:current?boundPath:'',lastSaved:current?lastSaved:0,message:detail,error:failure};
+    }
     function tick(token){
         if(!enabled||token!==generation||saving)return;task=null;saving=true;
         try{write(false);}catch(e){failure=errorText(e);message='Auto Save failed. '+failure+' Retrying in '+interval+' seconds.';}
@@ -1433,13 +1444,15 @@ function tasActiveComp() {
     }
     return null;
 }
-function tasStatus() {
+function tasCompositionStatus() {
     try {
         var comp = tasActiveComp();
-        if (!comp) { return "No active comp • enable Create comp if needed"; }
-        return comp.name + " • " + comp.frameRate + " fps • " + comp.selectedLayers.length + " selected";
-    } catch (error) { return "Select a composition and refresh."; }
+        if (!comp) { return {status: "No active comp • enable Create comp if needed", fps: 30}; }
+        var fps = comp.frameRate;
+        return {status: comp.name + " • " + fps + " fps • " + comp.selectedLayers.length + " selected", fps: fps};
+    } catch (error) { return {status: "Composition unavailable • select a composition and refresh", fps: 30}; }
 }
+function tasStatus() { return tasCompositionStatus().status; }
 function tasNewTransaction() { return {layers: [], items: [], snapshots: [], notices: [], expressions: [], insertedMasks: [], addedKeys: [], repairedKeys: []}; }
 function tasSnapshot(tx, layer) {
     var source = tasSource(layer);
@@ -3812,12 +3825,15 @@ function bcYoutubeImport(args) {
     function state() {
         var catalog = tasCatalog(), i;
         for (i = 0; i < catalog.length; i++) { catalog[i].directions = tasDirections(catalog[i].id); }
-        var comp = tasActiveComp();
-        if (comp) { try { tasWriteDiagnostic(comp, comp.selectedLayers, {operation: "inspect"}, String($.global.GoatFXCEP.version), "GoatFX-text-inspect.json"); } catch (diagnosticError) { /* Read-only diagnostics are best effort. */ } }
+        var composition = tasCompositionStatus();
+        try {
+            var comp = tasActiveComp();
+            if (comp) { tasWriteDiagnostic(comp, comp.selectedLayers, {operation: "inspect"}, String($.global.GoatFXCEP.version), "GoatFX-text-inspect.json"); }
+        } catch (diagnosticError) { /* Read-only diagnostics are best effort. */ }
         return {catalog: catalog, library: tasFilterPresets("", "All", "All"), defaults: tasDefaults(), options: tasLoadOptions(),
             shortcuts: bcLoadShortcuts(), actions: bcDefaultShortcuts(), compPresets: getCompPresets(),
             compName: loadSetting("compName", "New Comp"), compDuration: getCompDuration(), keyframeDuration: getKeyframeDuration(),
-            solidColor: colorToHex(getLastSolidColor()), status: tasStatus(), fps: comp ? comp.frameRate : 30};
+            solidColor: colorToHex(getLastSolidColor()), status: composition.status, fps: composition.fps};
     }
     function invoke(command, a) {
         var result, o, i;
@@ -3839,7 +3855,10 @@ function bcYoutubeImport(args) {
         if (command === "organizerPreview") { return bcOrgPreview(a.options); }
         if (command === "organizerApply") { return bcOrgApply(a.token); }
         if (command === "organizerRestore") { return bcOrgRestore(); }
-        if (command === "init") { bcAutoSaveController().ensure(); return state(); }
+        if (command === "init") {
+            runAction("Start Auto Save", function () { bcAutoSaveController().ensure(); }, {undo: false});
+            return state();
+        }
         if (command === "captionContext") { return bcCaptionContext(); }
         if (command === "captionSource") { return bcCaptionSource(); }
         if (command === "createCaptions") { return bcCreateCaptions(a.cues, a.anchor, a.style); }
@@ -3847,7 +3866,7 @@ function bcYoutubeImport(args) {
         if (command === "documentaryRead") { return bcDocRead(); }
         if (command === "documentaryContext") { return bcDocContext(); }
         if (command === "documentaryOpen") { return bcDocOpen(); }
-        if (command === "status") { var comp = tasActiveComp(); return {status: tasStatus(), fps: comp ? comp.frameRate : 30}; }
+        if (command === "status") { return tasCompositionStatus(); }
         if (command === "library") { return tasFilterPresets("", "All", "All"); }
         if (command === "favorite") { return tasFavoriteAction(a.id); }
         if (command === "savePreset") { return tasSaveUserPreset(a.name, a.options); }
@@ -3866,10 +3885,12 @@ function bcYoutubeImport(args) {
             if (!tasContains(["apply", "create", "preview"], a.kind)) { throw new Error("Unknown Studio operation."); }
             // The browser's Create animated text action must run the renderer too.
             result = tasApply(o, a.kind === "create" ? "apply" : a.kind, a.edgeTiming);
-            var diagnosticComp = tasActiveComp();
-            if (diagnosticComp) { try { tasWriteDiagnostic(diagnosticComp, diagnosticComp.selectedLayers,
-                {operation: a.kind, edge: a.edgeTiming || "", preset: o.preset, phase: o.phase},
-                String($.global.GoatFXCEP.version), "GoatFX-text-apply.json"); } catch (diagnosticError) { /* Never interrupt the user's animation. */ } }
+            try {
+                var diagnosticComp = tasActiveComp();
+                if (diagnosticComp) { tasWriteDiagnostic(diagnosticComp, diagnosticComp.selectedLayers,
+                    {operation: a.kind, edge: a.edgeTiming || "", preset: o.preset, phase: o.phase},
+                    String($.global.GoatFXCEP.version), "GoatFX-text-apply.json"); }
+            } catch (diagnosticError) { /* Never interrupt the user's animation. */ }
             return result;
         }
         if (command === "closePreview") { tasClosePreview(); return true; }
@@ -3896,7 +3917,7 @@ function bcYoutubeImport(args) {
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "0a16d849e86d87ff",
+        version: "399db0dbcdf18806",
         dispatch: function (encoded) {
             notices = [];
             try {

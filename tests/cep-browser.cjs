@@ -12,10 +12,26 @@ const {makeEnvironment}=require('./ae-mock.cjs');
  try {
   const env=makeEnvironment();env.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/GoatFX/host.jsx','utf8'),env.context);
   const page=await browser.newPage({viewport:{width:420,height:520},deviceScaleFactor:1});const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.exposeFunction('__testEvalScript',script=>vm.runInContext(script,env.context));
+  const comp = env.project.activeItem;
+  let connected = false, switching = true;
+  Object.defineProperty(env.project, 'activeItem', {configurable: true, get() {
+    if (switching) throw new ReferenceError('Object is invalid');
+    return comp;
+  }});
+  await page.exposeFunction('__testEvalScript',script=>connected ? vm.runInContext(script,env.context) : 'EvalScript error.');
   await page.addInitScript(()=>{window.__adobe_cep__={getHostEnvironment:()=>JSON.stringify({appId:'AEFT'}),evalScript:(script,callback)=>window.__testEvalScript(script).then(callback)};});
   await page.goto(pathToFileURL(path.resolve('dist/cep/GoatFX/index.html')).href);
+  const retry = page.getByRole('button', {name: 'Retry connection'});
+  await retry.waitFor();
+  connected = true;
+  await page.evaluate(() => { window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('focus')); });
   await page.getByRole('button',{name:'Quick Actions',exact:true}).waitFor();
+  assert.equal(await retry.count(), 0);
+  assert.match(await page.locator('#connection').textContent(), /Composition unavailable/);
+  switching = false;
+  Object.defineProperty(env.project, 'activeItem', {configurable: true, writable: true, value: comp});
+  await page.getByRole('button', {name: 'Refresh selection'}).click();
+  await page.waitForFunction(() => document.getElementById('connection').textContent.includes('Working'));
   assert(await page.getByRole('button',{name:'Color Corrector',exact:true}).isVisible());
   assert.match(await page.getByRole('button',{name:'Color Corrector',exact:true}).getAttribute('title'),/Saturation 104, Contrast 5, Shadows -5/);
   for(const workspace of ['Quick Actions','Comps','Animate','Presets','Captions'])assert(await page.locator('#navigation').getByRole('button',{name:workspace,exact:true}).isVisible());

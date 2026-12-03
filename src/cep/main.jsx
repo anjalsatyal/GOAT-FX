@@ -26,12 +26,15 @@
     function state() {
         var catalog = tasCatalog(), i;
         for (i = 0; i < catalog.length; i++) { catalog[i].directions = tasDirections(catalog[i].id); }
-        var comp = tasActiveComp();
-        if (comp) { try { tasWriteDiagnostic(comp, comp.selectedLayers, {operation: "inspect"}, String($.global.GoatFXCEP.version), "GoatFX-text-inspect.json"); } catch (diagnosticError) { /* Read-only diagnostics are best effort. */ } }
+        var composition = tasCompositionStatus();
+        try {
+            var comp = tasActiveComp();
+            if (comp) { tasWriteDiagnostic(comp, comp.selectedLayers, {operation: "inspect"}, String($.global.GoatFXCEP.version), "GoatFX-text-inspect.json"); }
+        } catch (diagnosticError) { /* Read-only diagnostics are best effort. */ }
         return {catalog: catalog, library: tasFilterPresets("", "All", "All"), defaults: tasDefaults(), options: tasLoadOptions(),
             shortcuts: bcLoadShortcuts(), actions: bcDefaultShortcuts(), compPresets: getCompPresets(),
             compName: loadSetting("compName", "New Comp"), compDuration: getCompDuration(), keyframeDuration: getKeyframeDuration(),
-            solidColor: colorToHex(getLastSolidColor()), status: tasStatus(), fps: comp ? comp.frameRate : 30};
+            solidColor: colorToHex(getLastSolidColor()), status: composition.status, fps: composition.fps};
     }
     function invoke(command, a) {
         var result, o, i;
@@ -53,7 +56,10 @@
         if (command === "organizerPreview") { return bcOrgPreview(a.options); }
         if (command === "organizerApply") { return bcOrgApply(a.token); }
         if (command === "organizerRestore") { return bcOrgRestore(); }
-        if (command === "init") { bcAutoSaveController().ensure(); return state(); }
+        if (command === "init") {
+            runAction("Start Auto Save", function () { bcAutoSaveController().ensure(); }, {undo: false});
+            return state();
+        }
         if (command === "captionContext") { return bcCaptionContext(); }
         if (command === "captionSource") { return bcCaptionSource(); }
         if (command === "createCaptions") { return bcCreateCaptions(a.cues, a.anchor, a.style); }
@@ -61,7 +67,7 @@
         if (command === "documentaryRead") { return bcDocRead(); }
         if (command === "documentaryContext") { return bcDocContext(); }
         if (command === "documentaryOpen") { return bcDocOpen(); }
-        if (command === "status") { var comp = tasActiveComp(); return {status: tasStatus(), fps: comp ? comp.frameRate : 30}; }
+        if (command === "status") { return tasCompositionStatus(); }
         if (command === "library") { return tasFilterPresets("", "All", "All"); }
         if (command === "favorite") { return tasFavoriteAction(a.id); }
         if (command === "savePreset") { return tasSaveUserPreset(a.name, a.options); }
@@ -80,10 +86,12 @@
             if (!tasContains(["apply", "create", "preview"], a.kind)) { throw new Error("Unknown Studio operation."); }
             // The browser's Create animated text action must run the renderer too.
             result = tasApply(o, a.kind === "create" ? "apply" : a.kind, a.edgeTiming);
-            var diagnosticComp = tasActiveComp();
-            if (diagnosticComp) { try { tasWriteDiagnostic(diagnosticComp, diagnosticComp.selectedLayers,
-                {operation: a.kind, edge: a.edgeTiming || "", preset: o.preset, phase: o.phase},
-                String($.global.GoatFXCEP.version), "GoatFX-text-apply.json"); } catch (diagnosticError) { /* Never interrupt the user's animation. */ } }
+            try {
+                var diagnosticComp = tasActiveComp();
+                if (diagnosticComp) { tasWriteDiagnostic(diagnosticComp, diagnosticComp.selectedLayers,
+                    {operation: a.kind, edge: a.edgeTiming || "", preset: o.preset, phase: o.phase},
+                    String($.global.GoatFXCEP.version), "GoatFX-text-apply.json"); }
+            } catch (diagnosticError) { /* Never interrupt the user's animation. */ }
             return result;
         }
         if (command === "closePreview") { tasClosePreview(); return true; }

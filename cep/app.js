@@ -1,6 +1,7 @@
 (function () {
   'use strict';
   var data, options, selectedId, workspace = 'Quick Actions', busy = false;
+  var initializing = false, retryConnection = null;
   var workspaceViews = {}, workspaceScroll = {}, currentView = null, navigationAnimation = null;
   var basic = null, scrub = null, pausedProgress = 1;
   var presetSection = 'text';
@@ -110,8 +111,13 @@
     finally { busy = false; document.body.removeAttribute('aria-busy'); refreshStatus(); }
   }
   async function refreshStatus() {
-    if (busy || !data) { return; }
-    try { var reply = await GoatFXBridge.call('status'); if (reply.ok) { data.fps = reply.value.fps; $('connection').textContent = reply.value.status; } } catch (error) { $('connection').textContent = error.message; }
+    if (!data) { if (GoatFXBridge.connected) { initialize(); } return; }
+    if (busy) { return; }
+    try {
+      var reply = await GoatFXBridge.call('status');
+      if (!reply.ok) { throw new Error(reply.error || 'Composition status unavailable. Refresh to try again.'); }
+      data.fps = reply.value.fps; $('connection').textContent = reply.value.status;
+    } catch (error) { $('connection').textContent = error.message; }
   }
   async function refreshLibrary() { var reply = await GoatFXBridge.call('library'); if (reply.ok) { data.library = reply.value; if (workspace === 'Presets') { renderWorkspace(); } } }
   function actionTab(id) { return /^(Fade|Slide|Pop)/.test(id) ? 'Animate' : /Composition|compose|Work Area/.test(id) ? 'Comps' : 'Quick Actions'; }
@@ -423,11 +429,23 @@
       var selection = el('span','nav-selection'); selection.setAttribute('aria-hidden','true'); $('navigation').appendChild(selection); GoatFXMotion.scene($('navigation'),true);
       GoatFXPreview.bind(function () { return {options:previewOptions(),fps:data.fps,main:$('live-canvas'),sample:$('sample').value,timeline:$('progress'),scrub:scrub,progress:pausedProgress,cardOptions:cardOptions}; });
       GoatFXYoutube.start();
-      navigate('Quick Actions'); feedback('Ready');
-    } catch (error) { $('connection').textContent = 'After Effects connection unavailable'; feedback(error.message, true); button($('workspace'), 'Retry connection', initialize); }
+      navigate('Quick Actions'); feedback('Ready', false, reply.notices);
+    } catch (error) {
+      $('scroll-area').appendChild($('live'));
+      $('navigation').textContent = ''; $('workspace').textContent = '';
+      data = null; currentView = null; workspaceViews = {};
+      $('connection').textContent = 'After Effects connection unavailable';
+      feedback(error.message, true);
+      retryConnection = button($('workspace'), 'Retry connection', initialize);
+    } finally { initializing = false; }
   }
   $('global-search').addEventListener('input', searchAll);
   $('global-search').addEventListener('keydown', function (e) { if (e.key === 'Escape') { GoatFXMotion.setVisible($('search-results'),false); } });
+    if (initializing) { return; }
+    initializing = true;
+    if (retryConnection) { retryConnection.remove(); retryConnection = null; }
+    $('connection').textContent = 'Connecting to After Effects…';
+    feedback('Connecting to After Effects…');
   document.addEventListener('keydown', function (e) {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('global-search').focus(); $('global-search').select(); }
   });

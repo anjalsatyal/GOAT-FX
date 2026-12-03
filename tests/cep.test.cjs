@@ -20,6 +20,29 @@ test('CEP rejects invalid comp choices and durations without creating a comp',()
  }
 });
 test('CEP initializes all presets and shared settings without creating a ScriptUI window',()=>{const e=host(),r=e.call('init');assert(r.ok);assert.equal(r.value.catalog.length,23);assert.equal(r.value.shortcuts.length,12);assert.equal(r.value.options.duplicate,true);assert.equal(e.begins,0);});
+test('CEP starts and later refreshes when After Effects invalidates project or composition handles', () => {
+  for (const [objectName, property] of [['app', 'project'], ['project', 'activeItem'], ['comp', 'frameRate'], ['comp', 'selectedLayers']]) {
+    const e = host(), comp = e.project.activeItem;
+    const object = {app: e.context.app, project: e.project, comp}[objectName];
+    const original = Object.getOwnPropertyDescriptor(object, property) ||
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(object), property);
+    let unavailable = true;
+    Object.defineProperty(object, property, {configurable: true, get() {
+      if (unavailable) throw new ReferenceError('Object is invalid');
+      return original.get ? original.get.call(this) : original.value;
+    }});
+    const startup = e.call('init');
+    assert.equal(startup.ok, true, JSON.stringify(startup));
+    assert.equal(startup.value.shortcuts.length, 12);
+    assert.deepEqual(e.call('status').value, {status: startup.value.status, fps: 30});
+    assert.match(startup.value.status, /Composition unavailable/);
+    unavailable = false;
+    const recovered = e.call('status').value;
+    assert.match(recovered.status, / selected$/);
+    assert.equal(recovered.fps, comp.frameRate);
+    assert.equal(e.begins, 0);
+  }
+});
 test('CEP direct application modifies selected text, preserves wording, and uses one undo group',()=>{const e=host(),layer=e.project.activeItem.layers.addText('Original');const o=e.call('init').value.options;o.preset='bounce';const r=e.call('studio',{options:o,kind:'apply',direct:true});assert(r.ok,JSON.stringify(r));assert.equal(e.project.activeItem.numLayers,1);assert.equal(layer.property('ADBE Text Properties').property('ADBE Text Document').value.text,'Original');assert.equal(e.begins,1);assert.equal(e.ends,1);assert.equal(r.value.count,1);});
 test('CEP direct application rejects no selection, locked selection and protected expressions',()=>{for(const mode of ['empty','locked','expression']){const e=host(),o=e.call('init').value.options;if(mode!=='empty'){const l=e.project.activeItem.layers.addText('Protect');l.locked=mode==='locked';if(mode==='expression')l.property('ADBE Text Properties').property('ADBE Text Document').expression='value';}o.preset='decoder';const r=e.call('studio',{options:o,kind:'apply',direct:true});assert.equal(r.ok,false);assert(r.notices.length);assert.equal(e.project.activeItem.numLayers,mode==='empty'?0:1);assert.equal(e.begins,e.ends);}});
 test('CEP host errors and warnings cross as data, not native alerts or host objects',()=>{const e=host();const r=e.call('action',{id:'New Composition',name:'',duration:10,presetIndex:0});assert.equal(r.ok,false);assert(r.notices[0].includes('composition name'));assert.equal(e.alerts.length,0);const success=e.call('action',{id:'New Composition',name:'Test',duration:10,presetIndex:0});assert(success.ok);assert.deepEqual(success.value,{name:'Test'});});
@@ -27,6 +50,33 @@ test('CEP strings are data and malformed commands do not execute code',()=>{cons
 test('CEP favorites, saved presets, and dashboard persistence reuse existing settings',()=>{const e=host(),o=e.call('init').value.options;assert(e.call('favorite',{id:'bounce'}).ok);assert(e.call('savePreset',{name:'Saved',options:o}).ok);assert(e.call('shortcuts',{ids:['Fade In','missing','Fade In']}).ok);const r=e.call('init').value;assert.equal(r.library.length,24);assert.equal(r.library.find(p=>p.id==='bounce').favorite,true);assert.deepEqual(r.shortcuts,['Fade In']);});
 test('CEP exact preview is replaceable and close removes only its temporary comp',()=>{const e=host(),o=e.call('init').value.options;assert(e.call('studio',{options:o,kind:'preview'}).ok);assert.equal(e.items.length,2);assert(e.call('studio',{options:o,kind:'preview'}).ok);assert.equal(e.items.length,2);assert(e.call('closePreview').ok);assert.equal(e.items.length,1);});
 test('browser bridge queues host calls and quotes encoded payloads safely',async()=>{const calls=[],window={__adobe_cep__:{},GoatFXBuild:{id:'queue-test',hostId:'queue-test'}};function CSInterface(){}CSInterface.prototype.evalScript=(script,callback)=>{if(script.indexOf(' ? "ready" : "reload"')>=0)callback('ready');else calls.push({script,callback});};const context=vm.createContext({window,CSInterface,Promise,JSON,encodeURIComponent});vm.runInContext(fs.readFileSync('cep/bridge.js','utf8'),context);const first=window.GoatFXBridge.call('studio',{text:'";evil();\n🐈'}),second=window.GoatFXBridge.call('status');await new Promise(r=>setImmediate(r));assert.equal(calls.length,1);assert(!calls[0].script.includes('evil();'));new vm.Script(calls[0].script);calls[0].callback('{"ok":true,"value":1}');assert.equal((await first).value,1);await new Promise(r=>setImmediate(r));assert.equal(calls.length,2);calls[1].callback('EvalScript error.');await assert.rejects(second,/bridge did not respond/);});
+
+test('browser bridge reloads a lost host and never repeats an edit with an ambiguous response', async () => {
+  const e = host(), global = e.context.$.global, engine = global.GoatFXCEP;
+  const window = {__adobe_cep__: {}, GoatFXBuild: {hostId: engine.version}};
+  let loads = 0, loseReply = false;
+  e.context.$.evalFile = () => { loads++; global.GoatFXCEP = engine; };
+  e.context.File = function () {};
+  function CSInterface() {}
+  CSInterface.prototype.getSystemPath = () => '/path with spaces';
+  CSInterface.prototype.evalScript = (script, callback) => {
+    const reply = vm.runInContext(script, e.context);
+    callback(loseReply ? 'EvalScript error.' : reply);
+  };
+  vm.runInNewContext(fs.readFileSync('cep/bridge.js', 'utf8'), {window, CSInterface, SystemPath: {EXTENSION: 'extension'}});
+  assert((await window.GoatFXBridge.call('status')).ok);
+  const edit = {id: 'New Composition', name: 'Recovery test', duration: 10, presetIndex: 0};
+  delete global.GoatFXCEP;
+  assert((await window.GoatFXBridge.call('action', edit)).ok);
+  assert.equal(loads, 1);
+  assert.equal(e.items.length, 2);
+  loseReply = true;
+  await assert.rejects(window.GoatFXBridge.call('action', edit), /bridge did not respond/);
+  assert.equal(e.items.length, 3);
+  loseReply = false;
+  assert((await window.GoatFXBridge.call('status')).ok);
+  assert.equal(loads, 1);
+});
 
 test('CEP Create animated text runs the actual renderer for every preset',()=>{
   for(const p of host().call('init').value.catalog) {
