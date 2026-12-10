@@ -76,7 +76,7 @@
     } else if (!session.hasFrame()) {
       show(session.hasProducer()
         ? 'Waiting for After Effects. Open a composition and scrub.'
-        : 'Waiting for Mercury Transmit. Enable GOAT FX iPhone Preview in After Effects Video settings.');
+        : 'Waiting for Mercury Transmit. Enable the GOAT FX preview device in After Effects Video settings.');
     } else {
       show('Connected');
     }

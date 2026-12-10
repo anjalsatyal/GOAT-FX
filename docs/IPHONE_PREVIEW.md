@@ -1,6 +1,6 @@
-# Preview on iPhone
+# Preview on Phone
 
-GOAT FX streams the Mercury Transmit video preview from After Effects 26.5 on Apple silicon to Safari on the same Wi-Fi network. The live preview runs locally without an iOS app, an internet connection, or a separately installed Node runtime. The Mac hosts a token-protected HTTP session. Use it on a trusted Wi-Fi network.
+GOAT FX streams the Mercury Transmit video preview from After Effects 26.5 on Apple silicon to a phone browser on the same Wi-Fi network. The live preview runs locally without a phone app, an internet connection, or a separately installed Node runtime. The Mac hosts a token-protected HTTP session. Use it on a trusted Wi-Fi network.
 
 ## Build and install for development
 
@@ -21,7 +21,7 @@ sudo /usr/bin/ditto \
   "/Library/Application Support/Adobe/Common/Plug-ins/7.0/MediaCore/GOAT FX Frame Probe.bundle"
 ```
 
-Open After Effects and enable **Mercury Transmit** and **GOAT FX iPhone Preview** under **After Effects → Settings → Video**. In **Window → Extensions → GOAT FX**, open **Quick Actions → Preview on iPhone** and click **Start preview**. Scan the QR code using the iPhone Camera or open the URL in Safari. Scrub to send the first frame. Use **Stop preview** to close the session.
+Open After Effects and enable **Mercury Transmit** and **GOAT FX iPhone Preview** under **After Effects → Settings → Video**. In **Window → Extensions → GOAT FX**, open **Quick Actions → Preview on Phone** and click **Start preview**. Scan the QR code with your phone camera or open the URL in your phone browser. Scrub to send the first frame. Use **Stop preview** to close the session.
 
 ## Package for distribution
 

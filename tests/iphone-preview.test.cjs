@@ -48,7 +48,7 @@ test('the phone page and JPEG require the same session token and reject cross-or
 
     const page = await request(session.url);
     assert.equal(page.status, 200);
-    assert.match(page.body.toString(), /GOAT FX iPhone Preview/);
+    assert.match(page.body.toString(), /GOAT FX Phone Preview/);
     assert.equal(page.headers['cache-control'], 'no-store');
     const waiting = await request(session.url + 'frame.jpg');
     assert.equal(waiting.status, 204);

@@ -101,12 +101,15 @@ async function main() {
     await quick.getByText('Customize shortcuts',{exact:true}).click();
     await capture('Customize shortcuts', quick.getByText('Customize shortcuts',{exact:true}).locator('..'), '06-customize.png');
 
-    await phone.locator('summary').click();
+    await phone.getByText('Preview on Phone',{exact:true}).click();
     await phone.getByRole('button',{name:'Start preview'}).click();
     const qr = phone.locator('#iphone-preview-qr');
     await qr.waitFor();
+    assert.equal(await qr.getAttribute('alt'), 'Phone preview pairing QR code');
+    assert(await phone.getByText('Scan with your phone camera',{exact:true}).isVisible());
+    assert(await phone.getByLabel('Phone preview URL',{exact:true}).isVisible());
     await page.waitForFunction(() => document.querySelector('#iphone-preview-qr').naturalWidth > 0);
-    const pairing = await capture('iPhone pairing at 1040 px', phone.locator('#iphone-preview-pairing'), '07-qr-wide.png');
+    const pairing = await capture('Phone pairing at 1040 px', phone.locator('#iphone-preview-pairing'), '07-qr-wide.png');
     const qrCorners = pairing.find(item => item.element === '#iphone-preview-qr');
     assert.deepEqual(qrCorners.radii.map(pair => Math.round(pair[0] * 100) / 100), [12,12,6.35,6.35]);
     assert.equal(await qr.evaluate(node => getComputedStyle(node).borderTopRightRadius), '12px');
@@ -114,11 +117,11 @@ async function main() {
     await phone.locator('#iphone-preview-edge').hover();
     const tooltip = page.getByRole('tooltip');
     await tooltip.waitFor();
-    await capture('iPhone resolution tooltip', tooltip, '08-tooltip.png');
+    await capture('Phone resolution tooltip', tooltip, '08-tooltip.png');
     await page.mouse.move(0,0);
     for (const width of [480, 320, 240]) {
       await page.setViewportSize({width,height:1000});
-      const narrow = await capture('iPhone pairing at ' + width + ' px', phone.locator('#iphone-preview-pairing'), '09-qr-' + width + '.png');
+      const narrow = await capture('Phone pairing at ' + width + ' px', phone.locator('#iphone-preview-pairing'), '09-qr-' + width + '.png');
       const qrEntry = narrow.find(item => item.element === '#iphone-preview-qr');
       assert(qrEntry.radii.every(pair => pair[0] >= 0 && pair[0] <= (qrEntry.own[0][0] + 1)));
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
