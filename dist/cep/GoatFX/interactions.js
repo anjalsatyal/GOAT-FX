@@ -268,7 +268,7 @@
     var rect=owner.getBoundingClientRect(),size=node.getBoundingClientRect(),top=rect.bottom+8;if(top+size.height>innerHeight-8)top=rect.top-size.height-8;
     node.style.left=Math.max(8,Math.min(rect.left,innerWidth-size.width-8))+'px';node.style.top=Math.max(8,Math.min(top,innerHeight-size.height-8))+'px';reveal(node,{popup:true,duration:tokens.popup});
   }
-  function planTooltip(owner){if(tooltip&&tooltip.owner===owner)return;hideTooltip();if(owner&&owner.title)tooltipTimer=setTimeout(function(){tooltipTimer=null;showTooltip(owner);},450);}
+  function planTooltip(owner){if(tooltip&&tooltip.owner===owner)return;hideTooltip();if(owner&&owner.title&&!owner.closest('[data-tile-editing]'))tooltipTimer=setTimeout(function(){tooltipTimer=null;showTooltip(owner);},450);}
   document.addEventListener('mouseover',function(event){if(tooltip&&tooltip.owner.contains(event.target))return;var owner=event.target.closest('[title]');if(owner&&(!event.relatedTarget||!owner.contains(event.relatedTarget)))planTooltip(owner);});
   document.addEventListener('mouseout',function(event){if(tooltip&&tooltip.owner.contains(event.target)&&(!event.relatedTarget||!tooltip.owner.contains(event.relatedTarget)))hideTooltip();else if(tooltipTimer!==null&&event.target.closest('[title]')&&(!event.relatedTarget||!event.target.closest('[title]').contains(event.relatedTarget)))hideTooltip();});
   function settleForFocus(target){

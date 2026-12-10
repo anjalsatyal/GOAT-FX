@@ -591,3 +591,27 @@ body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview { dis
 @media(max-width:290px) {
   #iphone-preview .iphone-preview-capsule { gap:7px; padding-inline:7px 9px; font-size:14px; }
 }
+
+.tile-sort { position:relative; }
+.tile-sort-bar {
+  position:fixed; right:16px; bottom:44px; z-index:95; display:flex; align-items:center; gap:12px;
+  max-width:calc(100vw - 32px); padding:5px 6px 5px 14px; border:1px solid var(--glass-edge);
+  border-radius:var(--radius-group); background:var(--surface); box-shadow:0 6px 20px #0005;
+}
+.tile-sort-bar button { border-radius:var(--radius-control); }
+.tile-sort[data-tile-editing] { user-select:none; touch-action:none; }
+.tile-sort[data-tile-editing] > [data-tile-id] {
+  cursor:grab; transform-origin:center; transition:none;
+  animation:tile-adjust 420ms ease-in-out infinite alternate;
+}
+.tile-sort[data-tile-editing] > [data-tile-id]:nth-child(2n) { animation-delay:-240ms; }
+.tile-sort[data-tile-editing] > [data-tile-id]:nth-child(3n) { animation-duration:480ms; }
+.tile-sort[data-tile-editing] > [data-tile-id][data-tile-dragging] {
+  position:relative; z-index:4; cursor:grabbing; animation:none;
+  box-shadow:0 10px 25px #0005,0 0 0 1px var(--accent);
+}
+.tile-sort[data-tile-editing] .nav-selection { visibility:hidden; }
+@keyframes tile-adjust {
+  from { transform:rotate(-.6deg); }
+  to { transform:rotate(.6deg); }
+}

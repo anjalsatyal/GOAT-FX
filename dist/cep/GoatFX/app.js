@@ -258,19 +258,45 @@
       run('action', {id:'Zoom Loop', from:zoomConfig.zoomFrom, to:zoomConfig.zoomTo, interval:zoomConfig.zoomInterval});
     }, true).title = 'Add repeating zoom keyframes from the current playhead. Undo once to restore.';
     GoatFXOrganizer.attach(parent, grid);
-    grid.querySelectorAll('button').forEach(decorateShortcut);
+    grid.querySelectorAll('button').forEach(function (tile) {
+      tile.dataset.tileId = tile.textContent;
+      decorateShortcut(tile);
+    });
     GoatFXAutoSave.attach(parent, grid);
+    grid.querySelector('.auto-save-card').dataset.tileId = 'Auto Save';
     if (!data.shortcuts.length) { note(grid, 'Add shortcuts below to personalize this page.'); }
+    function syncCustomizeOrder(ids) {
+      var shortcuts = data.shortcuts;
+      data.shortcuts = ids.filter(function (id) { return shortcuts.includes(id); });
+    }
+    syncCustomizeOrder(GoatFXReorder.attach(grid, 'shortcuts', function (ids, committed) {
+      if (!committed) return;
+      syncCustomizeOrder(ids);
+      // Reorder the existing editor rows without discarding an open settings panel.
+      data.shortcuts.forEach(function (id) {
+        var row = Array.from(edit.querySelectorAll('.custom-row')).find(function (node) { return node.dataset.shortcutId === id; });
+        if (row) edit.insertBefore(row, edit.querySelector('select,button[data-shortcut-add],button[data-shortcut-reset]'));
+      });
+      updateShortcutRows();
+    }));
     var edit = details(parent, 'Customize shortcuts');
-    data.shortcuts.forEach(function (id,index) { var row = el('div', 'custom-row'); row.appendChild(el('span', '', id)); edit.appendChild(row);
-      [['↑',-1],['↓',1]].forEach(function (v) { var b = button(row, v[0], function () { var ids = data.shortcuts.slice(), target = index + v[1]; var other = ids[target]; ids[target] = id; ids[index] = other; saveShortcuts(ids); }); b.disabled = index + v[1] < 0 || index + v[1] >= data.shortcuts.length; b.title = v[1] < 0 ? 'Move up' : 'Move down'; b.setAttribute('aria-label', b.title); });
+    function updateShortcutRows() {
+      edit.querySelectorAll('.custom-row').forEach(function (row) {
+        var index = data.shortcuts.indexOf(row.dataset.shortcutId);
+        row.querySelector('[aria-label="Move up"]').disabled = index === 0;
+        row.querySelector('[aria-label="Move down"]').disabled = index === data.shortcuts.length - 1;
+      });
+    }
+    data.shortcuts.forEach(function (id) { var row = el('div', 'custom-row'); row.dataset.shortcutId = id; row.appendChild(el('span', '', id)); edit.appendChild(row);
+      [['↑',-1],['↓',1]].forEach(function (v) { var b = button(row, v[0], function () { var ids = data.shortcuts.slice(), index = ids.indexOf(id), target = index + v[1]; var other = ids[target]; ids[target] = id; ids[index] = other; saveShortcuts(ids); }); b.title = v[1] < 0 ? 'Move up' : 'Move down'; b.setAttribute('aria-label', b.title); });
       button(row, '×', function () { saveShortcuts(data.shortcuts.filter(function (s) { return s !== id; })); }).title = 'Remove shortcut';
     });
+    updateShortcutRows();
     var missing = data.actions.filter(function (id) { return data.shortcuts.indexOf(id) < 0; });
-    if (missing.length) { var select = el('select'); missing.forEach(function (id) { select.appendChild(el('option', '', id)); }); edit.appendChild(select); button(edit, 'Add shortcut', function () { saveShortcuts(data.shortcuts.concat(select.value)); }); }
-    button(edit, 'Restore defaults', function () { saveShortcuts(data.actions.slice()); });
+    if (missing.length) { var select = el('select'); missing.forEach(function (id) { select.appendChild(el('option', '', id)); }); edit.appendChild(select); button(edit, 'Add shortcut', function () { saveShortcuts(data.shortcuts.concat(select.value)); }).dataset.shortcutAdd = ''; }
+    button(edit, 'Restore defaults', function () { saveShortcuts(data.actions.slice(), true); }).dataset.shortcutReset = '';
   }
-  async function saveShortcuts(ids) { var saved = await run('shortcuts', {ids:ids}, 'Quick Actions saved.'); if (saved) { data.shortcuts = saved; renderWorkspace(); $('workspace').querySelector('details').open = true; } }
+  async function saveShortcuts(ids, reset) { var saved = await run('shortcuts', {ids:ids}, 'Quick Actions saved.'); if (saved) { GoatFXReorder.syncShortcuts(saved, reset); data.shortcuts = saved; renderWorkspace(); $('workspace').querySelector('details').open = true; } }
   function cardOptions(id) {
     var item = libraryItem(id), o = copy(data.defaults); if (!item) { return o; }
     if (item.id === selectedId) { return normalize(copy(options)); }
@@ -353,6 +379,7 @@
   }
   function renderWorkspace() {
     if (!data) { return; }
+    GoatFXReorder.finish();
     if (window.GoatFXSelects) { GoatFXSelects.close(); }
     // Each workspace owns its controls, so async jobs never rebuild another workspace.
     var parent = currentView, live = $('live');
@@ -369,6 +396,7 @@
   }
   function navigate(name) {
     if (!data || (workspace === name && currentView)) { return; }
+    GoatFXReorder.finish();
     if (window.GoatFXSelects) { GoatFXSelects.close(); }
     GoatFXMotion.hideTooltip(); GoatFXMotion.depart($('scroll-area')); GoatFXMotion.prepare($('scroll-area'));
     if (navigationAnimation) { navigationAnimation.cancel(); navigationAnimation = null; }
@@ -426,8 +454,9 @@
       config.duration = data.keyframeDuration;
       $('connection').textContent = data.status;
       var navIcons = {'Quick Actions':'spark',Comps:'comps',Animate:'animate',Presets:'presets',Documentary:'documentary',Captions:'captions','Video Downloader':'comps'};
-      ['Quick Actions','Comps','Animate','Presets','Documentary','Captions','Video Downloader'].forEach(function (name) { var b = button($('navigation'), '', function () { navigate(name); }); b.setAttribute('aria-label',name); b.title = name; b.appendChild(icon(navIcons[name])); b.appendChild(el('span','',name)); });
+      ['Quick Actions','Comps','Animate','Presets','Documentary','Captions','Video Downloader'].forEach(function (name) { var b = button($('navigation'), '', function () { navigate(name); }); b.dataset.tileId = name; b.setAttribute('aria-label',name); b.title = name; b.appendChild(icon(navIcons[name])); b.appendChild(el('span','',name)); });
       var selection = el('span','nav-selection'); selection.setAttribute('aria-hidden','true'); $('navigation').appendChild(selection); GoatFXMotion.scene($('navigation'),true);
+      GoatFXReorder.attach($('navigation'), 'navigation', function () { positionSelection(true); });
       GoatFXPreview.bind(function () { return {options:previewOptions(),fps:data.fps,main:$('live-canvas'),sample:$('sample').value,timeline:$('progress'),scrub:scrub,progress:pausedProgress,cardOptions:cardOptions}; });
       GoatFXYoutube.start();
       navigate('Quick Actions'); feedback('Ready', false, reply.notices);
