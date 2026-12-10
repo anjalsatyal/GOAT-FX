@@ -24,37 +24,8 @@
     <details><summary>Preview text &amp; accuracy</summary><textarea id="sample" rows="2" aria-label="Preview sample text" readonly title="All preset previews use GOAT FX in Skia Black.">GOAT FX</textarea><button id="reset-preview">Reset Preview</button><p class="muted">Motion sketch, not an AE render. Use AE Preview below for exact masks, effects and selected-layer formatting.</p></details>
   </section>
   <section id="workspace" aria-label="Workspace controls"></section>
-</main>
-<section id="iphone-preview" class="surface iphone-preview" aria-labelledby="iphone-preview-title" data-state="stopped" hidden>
-  <div class="iphone-preview-header">
-    <div class="iphone-preview-identity">
-      <span class="iphone-preview-icon" aria-hidden="true"></span>
-      <div class="iphone-preview-heading">
-        <h2 id="iphone-preview-title">Preview on iPhone</h2>
-        <p>Watch After Effects live in Safari over Wi-Fi.</p>
-      </div>
-    </div>
-    <button type="button" id="iphone-preview-toggle" class="primary">Start preview</button>
-  </div>
-  <div class="iphone-preview-feedback" role="status" aria-atomic="true">
-    <span id="iphone-preview-status" class="iphone-preview-status">Stopped</span>
-    <p id="iphone-preview-message" hidden></p>
-  </div>
-  <div id="iphone-preview-pairing" class="iphone-preview-pairing" hidden>
-    <img id="iphone-preview-qr" alt="Preview pairing QR code" width="180" height="180">
-    <div class="iphone-preview-link">
-      <h3>Open on your iPhone</h3>
-      <p id="iphone-preview-pairing-help">Connect to the same Wi-Fi as this Mac and scan with the iPhone Camera.</p>
-      <label class="field" for="iphone-preview-url">Preview URL</label>
-      <div class="iphone-preview-copy-row">
-        <input id="iphone-preview-url" type="text" readonly spellcheck="false">
-        <button type="button" id="iphone-preview-copy">Copy URL</button>
-      </div>
-      <p id="iphone-preview-copy-feedback" role="status" hidden></p>
-    </div>
-  </div>
-  <details class="iphone-preview-settings">
-    <summary><span class="iphone-preview-settings-heading">Preview settings<span id="iphone-preview-encoding">1280 px · 70% JPEG</span></span></summary>
+  <details id="iphone-preview" class="surface">
+    <summary>Preview on iPhone</summary>
     <div class="fields">
       <label class="field"><span>Resolution · long edge</span>
         <select id="iphone-preview-edge" title="Maximum long edge. Applies to the next frame After Effects sends.">
@@ -64,16 +35,26 @@
       </label>
       <label class="field"><span>JPEG quality</span>
         <select id="iphone-preview-quality" title="Higher quality uses more Wi-Fi bandwidth.">
-          <option value="40">40%</option><option value="55">55%</option><option value="70" selected>70%</option>
-          <option value="85">85%</option><option value="95">95%</option>
+          <option value="40">40</option><option value="55">55</option><option value="70" selected>70</option>
+          <option value="85">85</option><option value="95">95</option>
         </select>
       </label>
     </div>
+    <div class="actions"><button type="button" id="iphone-preview-toggle">Start preview</button></div>
+    <p id="iphone-preview-status" class="muted" role="status">Stopped</p>
+    <div id="iphone-preview-pairing" hidden>
+      <img id="iphone-preview-qr" alt="Scan this QR code with the iPhone Camera to open the preview">
+      <div class="iphone-preview-link">
+        <input id="iphone-preview-url" type="text" readonly aria-label="iPhone preview URL" spellcheck="false">
+        <button type="button" id="iphone-preview-copy">Copy URL</button>
+      </div>
+    </div>
   </details>
-</section>
+</main>
 <footer><span class="footer-dot" aria-hidden="true"></span><div class="footer-content"><div id="status" role="status" aria-live="polite">Ready when you are.</div><details id="notice-details" hidden><summary>Details</summary><pre id="notices"></pre></details></div><span class="footer-label" aria-hidden="true">AFTER EFFECTS TOOLKIT</span></footer>
 </div>
 </div>
-<script src="build-info.js"></script><script src="frame-clock.js"></script><script src="motion-style-data.js"></script><script src="interactions.js"></script><script src="updates.js"></script><script src="vendor/CSInterface.js"></script><script src="bridge.js"></script><script src="preview-engine.js"></script><script src="preview.js"></script><script src="captions-data.js"></script><script src="captions.js"></script><script src="documentary-data.js"></script><script src="documentary.js"></script><script src="transition-data.js"></script><script src="transitions.js"></script><script src="organizer.js"></script><script src="selects.js"></script><script src="font-pairing-data.js"></script><script src="font-pairings.js"></script><script src="youtube-downloader.js"></script><script src="auto-save.js"></script>
-<script src="iphone-preview/qrcode.js"></script><script src="iphone-preview/panel.js"></script><script src="app.js"></script><script src="runtime-probe.js"></script>
+<script src="build-info.js"></script><script src="frame-clock.js"></script><script src="motion-style-data.js"></script><script src="interactions.js"></script><script src="updates.js"></script><script src="vendor/CSInterface.js"></script><script src="bridge.js"></script><script src="preview-engine.js"></script><script src="preview.js"></script><script src="captions-data.js"></script><script src="captions.js"></script><script src="documentary-data.js"></script><script src="documentary.js"></script><script src="transition-data.js"></script><script src="transitions.js"></script><script src="organizer.js"></script><script src="selects.js"></script><script src="font-pairing-data.js"></script><script src="font-pairings.js"></script><script src="youtube-downloader.js"></script><script src="auto-save.js"></script><script src="app.js"></script>
+<script src="runtime-probe.js"></script>
+<script src="iphone-preview/qrcode.js"></script><script src="iphone-preview/panel.js"></script>
 </body></html>

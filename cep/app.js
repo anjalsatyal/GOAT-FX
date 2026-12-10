@@ -232,7 +232,6 @@
   }
   function motionPreviewId() { return {'Fade In':'fadeIn','Fade Out':'fadeOut','Slide In':'slide','Pop Scale':'pop'}[config.motion]; }
   function buildQuick(parent) {
-    GoatFXIPhonePreview.attach(parent);
     var sectionTitle = el('div','quick-section-title'); sectionTitle.appendChild(el('h2','','Your shortcuts')); parent.appendChild(sectionTitle);
     var grid = el('div', 'shortcut-grid'); parent.appendChild(grid);
     data.shortcuts.forEach(function (id) {

@@ -1,20 +1,14 @@
 (function () {
   'use strict';
-  var card = document.getElementById('iphone-preview');
   var toggle = document.getElementById('iphone-preview-toggle');
   var copy = document.getElementById('iphone-preview-copy');
-  var copyFeedback = document.getElementById('iphone-preview-copy-feedback');
   var url = document.getElementById('iphone-preview-url');
   var qr = document.getElementById('iphone-preview-qr');
   var pairing = document.getElementById('iphone-preview-pairing');
-  var pairingHelp = document.getElementById('iphone-preview-pairing-help');
   var edge = document.getElementById('iphone-preview-edge');
   var quality = document.getElementById('iphone-preview-quality');
-  var encodingLabel = document.getElementById('iphone-preview-encoding');
   var status = document.getElementById('iphone-preview-status');
-  var message = document.getElementById('iphone-preview-message');
-  var session, network, monitor, copyTimer;
-  var busy = false, leaving = false, renewed = false;
+  var session, network, monitor, copyTimer, leaving = false;
   var storageKey = 'goat-fx.iphone-preview.encoding';
 
   function settings() { return {edge:Number(edge.value), quality:Number(quality.value)}; }
@@ -27,195 +21,113 @@
     }
   } catch (error) { /* The defaults work without local storage. */ }
 
-  function updateEncodingLabel() {
-    encodingLabel.textContent = edge.value + ' px · ' + quality.value + '% JPEG';
-  }
-
   function saveSettings() {
     var encoding = settings();
-    updateEncodingLabel();
     if (session) session.setEncoding(encoding);
     try { localStorage.setItem(storageKey, JSON.stringify(encoding)); }
     catch (error) { /* Settings still apply for this panel session. */ }
   }
   edge.addEventListener('change', saveSettings);
   quality.addEventListener('change', saveSettings);
-  updateEncodingLabel();
 
-  function show(state, label, detail) {
-    card.dataset.state = state;
-    if (status.textContent !== label) status.textContent = label;
-    if (message.textContent !== (detail || '')) message.textContent = detail || '';
-    message.hidden = !detail;
+  function show(message) {
+    if (status.textContent !== message) status.textContent = message;
   }
 
   function explain(error) {
-    if (error.code === 'EADDRINUSE') return 'The preview port is already in use. Start again to try a new port.';
-    if (error.code === 'EACCES' || error.code === 'EPERM') return 'macOS blocked the connection. Check Local Network and Firewall settings.';
-    if (error.code === 'EADDRNOTAVAIL') return 'The Wi-Fi address changed. Connect to Wi-Fi and start again.';
+    if (error.code === 'EADDRINUSE') return 'The preview port is already in use. Try starting again.';
+    if (error.code === 'EACCES' || error.code === 'EPERM') return 'macOS blocked preview access. Check Local Network and Firewall settings.';
+    if (error.code === 'EADDRNOTAVAIL') return 'The Wi-Fi address changed. Try starting again.';
     return error.message;
   }
 
-  function setRunning(running) {
-    toggle.textContent = running ? 'Stop preview' : 'Start preview';
-    toggle.classList.toggle('primary', !running);
-  }
-
-  function clearCopyFeedback() {
-    clearTimeout(copyTimer);
-    copy.textContent = 'Copy URL';
-    copyFeedback.hidden = true;
-    copyFeedback.textContent = '';
-    copyFeedback.removeAttribute('data-copied');
-  }
-
-  async function closeSession() {
+  async function stop(message) {
     clearInterval(monitor);
-    clearCopyFeedback();
+    clearTimeout(copyTimer);
     var previous = session;
     session = null;
     pairing.hidden = true;
     qr.removeAttribute('src');
     url.value = '';
-    if (previous) await previous.stop();
-  }
-
-  async function perform(task) {
-    if (busy || leaving) return;
-    busy = true;
-    toggle.setAttribute('aria-disabled', 'true');
+    copy.textContent = 'Copy URL';
+    toggle.textContent = 'Start preview';
+    toggle.disabled = true;
     try {
-      await task();
+      if (previous) await previous.stop();
+      show(message);
     } catch (error) {
-      try { await closeSession(); }
-      catch (closeError) { error = closeError; }
-      show('error', 'Preview unavailable', explain(error));
+      show('Error: ' + explain(error));
     } finally {
-      setRunning(Boolean(session));
-      busy = false;
-      toggle.removeAttribute('aria-disabled');
+      toggle.disabled = false;
     }
   }
 
-  function showPairing() {
-    url.value = session.url;
+  async function checkSession() {
+    if (!session) return;
+    if (session.error()) {
+      await stop('Error: ' + explain(session.error()));
+    } else if (!network.isAvailable()) {
+      await stop('Wi-Fi changed. Refreshing the pairing URL…');
+      if (!leaving) await start('Wi-Fi changed. Finding the new address…');
+    } else if (!session.connected()) {
+      show('Waiting for phone');
+    } else if (!session.hasFrame()) {
+      show(session.hasProducer()
+        ? 'Waiting for After Effects. Open a composition and scrub.'
+        : 'Waiting for Mercury Transmit. Enable GOAT FX iPhone Preview in After Effects Video settings.');
+    } else {
+      show('Connected');
+    }
+  }
+
+  async function start(message) {
+    toggle.disabled = true;
+    show(message);
     try {
+      if (!window.cep_node || !window.cep_node.require) throw new Error('CEP Node is unavailable.');
+      var root = new CSInterface().getSystemPath(SystemPath.EXTENSION);
+      var requireNode = window.cep_node.require;
+      var modulePath = root + '/iphone-preview/server.cjs';
+      if (requireNode.resolve && requireNode.cache) delete requireNode.cache[requireNode.resolve(modulePath)];
+      var api = requireNode(modulePath);
+      network = await api.wifiAddress();
+      if (leaving) return;
+      session = await api.start(network.host, 0, undefined, settings());
+      if (leaving) {
+        await session.stop();
+        return;
+      }
       var code = qrcode(0, 'M');
       code.addData(session.url, 'Byte');
       code.make();
-      qr.src = code.createDataURL(4, 16);
-      qr.hidden = false;
-      pairingHelp.textContent = 'Connect to the same Wi-Fi as this Mac and scan with the iPhone Camera.';
+      qr.src = code.createDataURL(5, 20);
+      url.value = session.url;
+      pairing.hidden = false;
+      toggle.textContent = 'Stop preview';
+      monitor = setInterval(checkSession, 1000);
+      await checkSession();
     } catch (error) {
-      qr.hidden = true;
-      pairingHelp.textContent = 'Copy the URL and open it in Safari on your iPhone.';
+      await stop('Error: ' + explain(error));
+    } finally {
+      toggle.disabled = false;
     }
-    pairing.hidden = false;
-  }
-
-  function updateConnection() {
-    if (!session.connected()) {
-      show('waiting', 'Waiting for phone', renewed ? 'Wi-Fi changed. Scan the new QR code or copy the new URL.' : '');
-      return;
-    }
-    renewed = false;
-    if (session.hasFrame()) {
-      show('connected', 'Connected');
-    } else if (session.hasProducer()) {
-      show('waiting', 'Waiting for After Effects', 'Open a composition and scrub the playhead to send a frame.');
-    } else {
-      show('waiting', 'Waiting for Mercury Transmit', 'In After Effects → Settings → Video, enable GOAT FX iPhone Preview.');
-    }
-  }
-
-  function checkSession() {
-    if (!session || busy || leaving) return;
-    var error = session.error();
-    if (error) {
-      perform(function () { throw error; });
-    } else if (!network.isAvailable()) {
-      perform(async function () {
-        show('busy', 'Updating Wi-Fi address…');
-        await closeSession();
-        if (!leaving) await start(true);
-      });
-    } else {
-      updateConnection();
-    }
-  }
-
-  async function start(reconnect) {
-    if (!reconnect) show('busy', 'Starting preview…');
-    if (!window.cep_node || !window.cep_node.require) throw new Error('Reload the GOAT FX panel to restore CEP Node access.');
-    var root = new CSInterface().getSystemPath(SystemPath.EXTENSION);
-    var requireNode = window.cep_node.require;
-    var modulePath = root + '/iphone-preview/server.cjs';
-    if (requireNode.resolve && requireNode.cache) delete requireNode.cache[requireNode.resolve(modulePath)];
-    var api = requireNode(modulePath);
-    network = await api.wifiAddress();
-    if (leaving) return;
-    var initial = settings();
-    var opened = await api.start(network.host, 0, undefined, initial);
-    if (leaving) {
-      await opened.stop();
-      return;
-    }
-    session = opened;
-    var current = settings();
-    if (current.edge !== initial.edge || current.quality !== initial.quality) session.setEncoding(current);
-    renewed = reconnect;
-    showPairing();
-    updateConnection();
-    monitor = setInterval(checkSession, 1000);
   }
 
   toggle.addEventListener('click', function () {
-    perform(async function () {
-      if (session) {
-        show('busy', 'Stopping preview…');
-        await closeSession();
-        show('stopped', 'Stopped');
-      } else {
-        await start(false);
-      }
-    });
+    if (session) stop('Stopped');
+    else start('Starting…');
   });
-
-  copy.addEventListener('click', async function () {
-    var active = session;
-    if (!active) return;
-    clearCopyFeedback();
+  copy.addEventListener('click', function () {
     url.focus();
     url.select();
-    var copied = false;
-    try {
-      copied = document.execCommand('copy');
-      if (!copied && navigator.clipboard) {
-        await navigator.clipboard.writeText(active.url);
-        copied = true;
-      }
-    } catch (error) { /* Leave the URL selected for manual copying. */ }
-    if (session !== active) return;
-    copyFeedback.hidden = false;
-    if (!copied) {
-      copyFeedback.textContent = 'Press ⌘C to copy the selected URL.';
-      return;
+    if (document.execCommand('copy')) {
+      copy.textContent = 'Copied';
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(function () { copy.textContent = 'Copy URL'; }, 1500);
     }
-    if (document.activeElement === url) copy.focus();
-    copy.textContent = 'Copied';
-    copyFeedback.dataset.copied = 'true';
-    copyFeedback.textContent = 'URL copied to the clipboard.';
-    copyTimer = setTimeout(clearCopyFeedback, 2000);
   });
-
   window.addEventListener('beforeunload', function () {
     leaving = true;
-    closeSession().catch(function () { /* The listener is already closing. */ });
+    stop('Stopped');
   });
-  window.GoatFXIPhonePreview = {
-    attach: function (parent) {
-      parent.appendChild(card);
-      card.hidden = false;
-    }
-  };
 }());
