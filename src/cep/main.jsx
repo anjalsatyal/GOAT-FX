@@ -15,8 +15,6 @@
     #include "../core/textPresets.jsx"
     #include "../core/workspace.jsx"
     #include "../core/captions.jsx"
-    #include "../lib/documentary-data.js"
-    #include "../core/documentary.jsx"
     #include "../core/organizer.jsx"
     #include "../lib/transition-data.js"
     #include "../core/transitions.jsx"
@@ -63,10 +61,6 @@
         if (command === "captionContext") { return bcCaptionContext(); }
         if (command === "captionSource") { return bcCaptionSource(); }
         if (command === "createCaptions") { return bcCreateCaptions(a.cues, a.anchor, a.style); }
-        if (command === "documentary") { return bcDocCreate(a.options, a.mode, a.startAt); }
-        if (command === "documentaryRead") { return bcDocRead(); }
-        if (command === "documentaryContext") { return bcDocContext(); }
-        if (command === "documentaryOpen") { return bcDocOpen(); }
         if (command === "status") { return tasCompositionStatus(); }
         if (command === "library") { return tasFilterPresets("", "All", "All"); }
         if (command === "favorite") { return tasFavoriteAction(a.id); }

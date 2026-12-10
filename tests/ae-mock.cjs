@@ -59,12 +59,6 @@ class Layer {
   get index(){return this.containingComp._layers.indexOf(this)+1;}
   property(name){return this.groups.property(name);}
   sourceRectAtTime(){const d=this.property('ADBE Text Properties').property('ADBE Text Document').value;
-    if(this.containingComp.name.startsWith('GOAT FX Documentary / ')){
-      const charWidth=d.fontSize*.55,lines=d.text.replace(/\r\n?/g,'\n').split('\n'),limit=this.boxSize?this.boxSize[0]:Infinity;
-      const width=Math.max(1,Math.min(limit,Math.max(...lines.map(line=>line.length*charWidth))));
-      const rows=lines.reduce((n,line)=>n+Math.max(1,Math.ceil(line.length*charWidth/limit)),0);
-      return {left:0,top:-d.fontSize*.8,width,height:rows*(d.leading||d.fontSize*1.22)};
-    }
     return {left:0,top:-60,width:Math.max(1,d.text.length*35),height:90};}
   duplicate(){const result=new Layer(this.containingComp,'');copyTree(this.groups,result.groups);for(const k of ['name','comment','locked','motionBlur','threeDPerChar','threeDLayer','parent','inPoint','outPoint','label'])result[k]=this[k];this.containingComp._layers.unshift(result);return result;}
   copyToComp(comp){const copy=new Layer(comp,'');copyTree(this.groups,copy.groups);comp._layers.unshift(copy);}

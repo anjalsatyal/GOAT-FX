@@ -8,8 +8,8 @@
   var collapses=new Map(), outgoing=new WeakMap();
   var focusable='button,input,select,textarea,a[href],[tabindex],summary';
   var popups='.dropdown-menu,#search-results,.motion-tooltip,[role=dialog],dialog';
-  var groups='.shortcut-grid,.preset-grid,.ms-grid,.font-pairing-grid,.collection-links,.doc-tools,.organizer-groups';
-  var preview='.doc-sketch,.doc-preview-viewport,.preset-preview canvas,.ms-card-preview canvas,canvas';
+  var groups='.shortcut-grid,.preset-grid,.ms-grid,.font-pairing-grid,.collection-links,.organizer-groups';
+  var preview='.preset-preview canvas,.ms-card-preview canvas,canvas';
   var tooltip=null,tooltipTimer=null,lazy=null,stopped=false,snapshotSheet=null,keyboardMode=true,pressed=new Set(),collectionAnimation=null;
   try{if(window.CSSStyleSheet&&CSSStyleSheet.prototype.replaceSync){snapshotSheet=new CSSStyleSheet();snapshotSheet.replaceSync(css);}}catch(e){snapshotSheet=null;}
   function visible(node){return !!(node&&node.isConnected&&!node.hidden&&node.getClientRects().length);}
@@ -151,11 +151,11 @@
   }
   function focusDescriptor(root){
     var node=document.activeElement;if(!node||!root.contains(node))return null;
-    var row=node.closest('.custom-row');return {node:node,tag:node.tagName,id:node.id,key:node.dataset.key||node.dataset.docKey||node.dataset.msKey||node.dataset.transitionKey,label:node.getAttribute('aria-label')||node.title||node.textContent,row:row&&row.querySelector('span')?row.querySelector('span').textContent:null,start:node.selectionStart,end:node.selectionEnd};
+    var row=node.closest('.custom-row');return {node:node,tag:node.tagName,id:node.id,key:node.dataset.key||node.dataset.msKey||node.dataset.transitionKey,label:node.getAttribute('aria-label')||node.title||node.textContent,row:row&&row.querySelector('span')?row.querySelector('span').textContent:null,start:node.selectionStart,end:node.selectionEnd};
   }
   function restoreFocus(root,focus){
     if(!focus||!root.isConnected||document.activeElement!==document.body)return;
-    var choices=root.querySelectorAll('input,select,textarea,button,summary,[tabindex]'),match=Array.from(choices).find(function(n){var row=n.closest('.custom-row');return n.tagName===focus.tag&&(!focus.id||n.id===focus.id)&&(!focus.key||(n.dataset.key||n.dataset.docKey||n.dataset.msKey||n.dataset.transitionKey)===focus.key)&&(!focus.label||(n.getAttribute('aria-label')||n.title||n.textContent)===focus.label)&&(!focus.row||(row&&row.querySelector('span')&&row.querySelector('span').textContent===focus.row));});
+    var choices=root.querySelectorAll('input,select,textarea,button,summary,[tabindex]'),match=Array.from(choices).find(function(n){var row=n.closest('.custom-row');return n.tagName===focus.tag&&(!focus.id||n.id===focus.id)&&(!focus.key||(n.dataset.key||n.dataset.msKey||n.dataset.transitionKey)===focus.key)&&(!focus.label||(n.getAttribute('aria-label')||n.title||n.textContent)===focus.label)&&(!focus.row||(row&&row.querySelector('span')&&row.querySelector('span').textContent===focus.row));});
     if(match&&!match.disabled){settleForFocus(match);match.focus({preventScroll:true});if(focus.start!==null&&typeof match.setSelectionRange==='function'){try{match.setSelectionRange(focus.start,focus.end);}catch(e){}}}
   }
   function beforeUpdate(root,options){
@@ -310,7 +310,7 @@
       if(mutation.attributeName==='aria-pressed'){if(target.closest('.preset-sections,.ms-tabs'))segmentDirty=true;return;}
       if(target.closest(preview))return;
       if(mutation.type==='attributes'){if(!target.hidden)candidates.add(target);return;}
-      var isFeedback=target.matches('[role=status],#status,#connection,.ms-status,.caption-error,.font-pairing-state,#doc-validation,#doc-timing');
+      var isFeedback=target.matches('[role=status],#status,#connection,.ms-status,.caption-error,.font-pairing-state');
       if(isFeedback){if(target.hasAttribute('data-quiet-feedback')&&!target.classList.contains('caption-error'))return;var oldText=Array.from(mutation.removedNodes).map(function(n){return n.textContent;}).join('');if(oldText!==target.textContent)feedback.set(target,oldText);return;}
       var added=Array.from(mutation.addedNodes).filter(function(n){return n.nodeType===1;});if(!added.length)return;
       added.forEach(function(node){

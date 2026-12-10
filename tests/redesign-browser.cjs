@@ -19,7 +19,7 @@ const {makeEnvironment}=require('./ae-mock.cjs');
   assert.deepEqual(palette,['#18191D','#202126','#2B2D34','#3D414C','#A5ACBA','#F0F2F6'],'Use the graphite palette');
   assert(await page.locator('.shortcut-grid button').first().evaluate(el=>parseFloat(getComputedStyle(el).borderTopLeftRadius)>=16),'Shortcut corners should be soft');
   assert(await page.locator('#navigation button').first().evaluate(el=>parseFloat(getComputedStyle(el).borderTopLeftRadius)>=10),'Navigation should use rounded segments');
-  for(const workspace of ['Quick Actions','Comps','Animate','Presets','Documentary','Captions']){
+  for(const workspace of ['Quick Actions','Comps','Animate','Presets','Captions']){
    await page.locator('#navigation').getByRole('button',{name:workspace,exact:true}).click();
    for(const size of [{width:240,height:300},{width:320,height:600},{width:420,height:850},{width:800,height:800},{width:1100,height:320},{width:1100,height:850}]){
     await page.setViewportSize(size);

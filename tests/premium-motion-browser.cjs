@@ -10,11 +10,11 @@ const {pathToFileURL}=require('node:url'),{host}=require('./motion-mock.cjs');
   Element.prototype.animate=function(frames,options){window.__motion.push({id:this.id,cls:this.className,parent:this.parentElement&&this.parentElement.className,tag:this.tagName,frames,options,at:performance.now()});return animate.call(this,frames,options);};
   window.__adobe_cep__={getHostEnvironment:()=>JSON.stringify({appId:'AEFT'}),evalScript:(s,cb)=>window.__host(s).then(cb)};
  });
- await page.goto(pathToFileURL(path.resolve('dist/cep/GoatFX/index.html')).href);await page.waitForFunction(()=>document.querySelectorAll('#navigation button').length===9);
+ await page.goto(pathToFileURL(path.resolve('dist/cep/GoatFX/index.html')).href);await page.getByRole('button',{name:'Quick Actions',exact:true}).waitFor();
  assert.equal(await page.locator('html').evaluate(n=>n.classList.contains('motion-boot')),false);
  const initial=await page.evaluate(()=>__motion.filter(e=>e.cls==='sidebar'||e.tag==='FOOTER'));
  assert.equal(initial.length,2);assert(initial.every(e=>e.frames[0].opacity==='0'&&e.frames[0].transform.includes('16px')&&e.options.duration===560));
- const nav=page.locator('#navigation'),routes=['Comps','Animate','Presets','Documentary','Captions','Video Downloader','Universal Motion','Transition Studio','Quick Actions'];
+ const nav=page.locator('#navigation'),routes=['Comps','Animate','Presets','Captions','Video Downloader','Universal Motion','Transition Studio','Quick Actions'];
  for(const name of routes){
   await page.evaluate(()=>__motion=[]);await nav.getByRole('button',{name,exact:true}).click();
   await page.waitForFunction(()=>__motion.some(e=>e.options.kind===undefined&&e.options.duration===560&&e.frames[0].opacity!==undefined));
@@ -53,8 +53,6 @@ const {pathToFileURL}=require('node:url'),{host}=require('./motion-mock.cjs');
  assert(quickClose.closing>0&&quickClose.closing<quickClose.expanded);
  assert(Math.abs(quickClose.reversed-quickClose.closing)<1&&quickClose.disclosureClosed);
  await nav.getByRole('button',{name:'Comps',exact:true}).click();await page.locator('[data-key=compName]').fill('Preserved across every scene');
- await nav.getByRole('button',{name:'Documentary',exact:true}).click();await page.getByRole('button',{name:'Show a quote',exact:true}).click();await page.getByText('Advanced options',{exact:true}).click();
- await page.waitForTimeout(750);assert(await page.locator('[data-doc-key=motion]').isVisible());
  await nav.getByRole('button',{name:'Comps',exact:true}).click();assert.equal(await page.locator('[data-key=compName]').inputValue(),'Preserved across every scene');await page.waitForTimeout(750);
  const continuity=await page.evaluate(()=>{
   const highlight=document.querySelector('.nav-selection'),group=highlight.parentElement;GoatFXMotion.selection(highlight,{x:60,y:70,w:150,h:40});const animation=highlight.getAnimations()[0];animation.pause();animation.currentTime=100;const before=highlight.getBoundingClientRect();GoatFXMotion.selection(highlight,{x:6,y:10,w:180,h:40});const after=highlight.getBoundingClientRect();const properties=highlight.getAnimations().flatMap(a=>a.effect.getKeyframes()).flatMap(Object.keys);const selected=group.querySelector('[aria-current=page]');GoatFXMotion.selection(highlight,{x:selected.offsetLeft,y:selected.offsetTop,w:selected.offsetWidth,h:selected.offsetHeight},true);return {delta:Math.max(Math.abs(before.x-after.x),Math.abs(before.y-after.y),Math.abs(before.width-after.width)),properties};
@@ -77,10 +75,10 @@ const {pathToFileURL}=require('node:url'),{host}=require('./motion-mock.cjs');
  const state=await page.evaluate(async()=>{const button=document.createElement('button');button.textContent='State fixture';button.disabled=true;document.body.appendChild(button);GoatFXMotion.enter(button);await new Promise(r=>setTimeout(r,90));const before=+getComputedStyle(button).opacity;button.disabled=false;await new Promise(r=>setTimeout(r,0));const after=+getComputedStyle(button).opacity;await new Promise(r=>setTimeout(r,300));const end=+getComputedStyle(button).opacity;button.remove();return {before,after,end};});assert(Math.abs(state.after-state.before)<.12);assert.equal(state.end,1);
  await nav.getByRole('button',{name:'Comps',exact:true}).click();await page.waitForTimeout(100);await page.screenshot({path:'/tmp/goat-fx-premium-motion-entrance.png'});await page.waitForTimeout(700);await format.click();await page.waitForTimeout(100);await page.screenshot({path:'/tmp/goat-fx-premium-motion-menu.png'});await format.press('Escape');
  // Mid-exit navigation and Reduce Motion must immediately settle every lifecycle.
- await page.evaluate(()=>{const names=['Presets','Animate','Documentary','Comps'];for(let i=0;i<20;i++)Array.from(document.querySelectorAll('#navigation button')).find(b=>b.textContent===names[i%names.length]).click();});
+ await page.evaluate(()=>{const names=['Presets','Animate','Comps'];for(let i=0;i<20;i++)Array.from(document.querySelectorAll('#navigation button')).find(b=>b.textContent===names[i%names.length]).click();});
  await page.emulateMedia({reducedMotion:'reduce'});await page.waitForTimeout(30);assert.deepEqual(await page.evaluate(()=>({running:GoatFXMotion.stats().running,exits:GoatFXMotion.stats().exits,pending:GoatFXMotion.stats().pending})),{running:0,exits:0,pending:0});
  await format.click();assert.equal(await page.getByRole('listbox').evaluate(n=>n.getAnimations().length),0);await format.press('Escape');
  for(const width of [240,480,1000]){await page.setViewportSize({width,height:700});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:'/tmp/goat-fx-premium-motion-'+width+'.png',animations:'disabled'});}
  assert.equal(env.begins,0,'Motion/navigation must not mutate the AE project');assert.deepEqual(errors,[]);
- console.log('PASS: all nine routes, nested galleries/forms/cues, 560ms fade+16px entrances, bounded stagger, inert exits, tooltips, menus, live previews, search, state preservation, rapid switches, Reduce Motion and three layouts. AE mocked.');
+ console.log('PASS: workspace navigation, nested galleries/forms/cues, 560ms fade+16px entrances, bounded stagger, inert exits, tooltips, menus, live previews, search, state preservation, rapid switches, Reduce Motion and three layouts. AE mocked.');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -61,7 +61,7 @@ function saveSetting(key, value) {
 }
 // Read earlier panel data without rewriting existing projects.
 var PREVIOUS_PANEL_NAMES = [["EDIT", "SUITE"].join(" "), ["Boka", "Choda"].join("")];
-var previousPanelMarker = new RegExp("\\[(?:" + PREVIOUS_PANEL_NAMES.join("|") + ") (?=(?:Text |Organizer v1\\]|Transition v1\\]|Documentary v1\\]))", "g");
+var previousPanelMarker = new RegExp("\\[(?:" + PREVIOUS_PANEL_NAMES.join("|") + ") (?=(?:Text |Organizer v1\\]|Transition v1\\]))", "g");
 function currentPanelComment(comment) {
     return String(comment).replace(previousPanelMarker, "[GOAT FX ");
 }

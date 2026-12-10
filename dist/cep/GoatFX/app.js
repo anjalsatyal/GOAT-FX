@@ -21,7 +21,6 @@
       animate:'m9 5 11 7-11 7V5ZM4 6v12',
       presets:'m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5',
       captions:'M3 5h18v14H3zM6 10h5m2 0h5M6 14h8m2 0h2',
-      documentary:'M5 3h10l4 4v14H5zM14 3v5h5M8 12h8m-8 4h5',
       text:'M4 5h16M12 5v15m-4 0h8M4 5v3m16-3v3',
       solid:'M5 5h14v14H5zM9 9h6v6H9z',
       null:'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M12 8v8m-4-4h8',
@@ -429,7 +428,7 @@
     if (!parent) { return; }
     GoatFXMotion.beforeUpdate(parent); $('scroll-area').appendChild(live); parent.textContent = '';
     GoatFXTransitions.pause();
-    ({'Quick Actions':buildQuick, Comps:buildComps, Animate:buildAnimate, Presets:buildPresets, Captions:GoatFXCaptions.build, Documentary:GoatFXDocumentary.build, 'Video Downloader':GoatFXYoutube.build})[workspace](parent);
+    ({'Quick Actions':buildQuick, Comps:buildComps, Animate:buildAnimate, Presets:buildPresets, Captions:GoatFXCaptions.build, 'Video Downloader':GoatFXYoutube.build})[workspace](parent);
     placePreview(); updateCapabilities(); GoatFXPreview.refresh();
   }
   function positionSelection(snap) {
@@ -448,7 +447,7 @@
       workspaceScroll[workspace] = $('scroll-area').scrollTop;
       currentView.hidden = true; currentView.setAttribute('aria-hidden','true'); currentView.remove();
     }
-    GoatFXDocumentary.pause(); GoatFXTransitions.pause();
+    GoatFXTransitions.pause();
     workspace = name; document.body.dataset.workspace = name;
     basic = name === 'Animate' && config.animateMode === 'layers' ? motionPreviewId() : null;
     if (name !== 'Animate' && name !== 'Presets') { GoatFXPreview.pause(); }
@@ -461,7 +460,7 @@
     currentView.id = 'view-' + name.toLowerCase().replace(/ /g,'-'); currentView.setAttribute('role','region'); currentView.setAttribute('aria-label',name);
     currentView.hidden = false; currentView.removeAttribute('aria-hidden'); $('workspace').appendChild(currentView);
     // Modules with their own asynchronous state refresh it on re-entry.
-    if (fresh || /^(Captions|Documentary)$/.test(name)) { renderWorkspace(); }
+    if (fresh || /^(Captions)$/.test(name)) { renderWorkspace(); }
     else {
       if (name === 'Presets' && currentView.querySelector('.preset-collection').dataset.collection !== presetSection) { buildPresetCollection(currentView, false); }
       placePreview(); updateCapabilities(); GoatFXPreview.refresh();
@@ -487,7 +486,6 @@
     function result(label, fn) { button(results, label, function () { GoatFXMotion.setVisible(results,false); $('global-search').value = ''; fn(); }); }
     data.actions.filter(function (id) { return id.toLowerCase().indexOf(q) >= 0; }).forEach(function (id) { result('Action · ' + id, function () { if (/^(Fade|Slide|Pop)/.test(id)) { config.animateMode = 'layers'; config.motion = id; } navigate(actionTab(id)); }); });
     ['Typography','Timing','Advanced','Style'].filter(function (s) { return s.toLowerCase().indexOf(q) >= 0; }).forEach(function (s) { result('Tool · ' + s, function () { config.animateMode = 'text'; navigate('Animate'); var d = $(s.toLowerCase()); $('text-options').open = true; d.open = true; d.scrollIntoView({block:'start'}); }); });
-    [['statistic','Number counter / statistic'],['highlight','Phrase highlight / evidence'],['quote','Quote / attribution'],['lowerThird','Name / role lower third'],['date','Date / event']].forEach(function (tool) { if (tool[1].toLowerCase().indexOf(q) >= 0) { result('Documentary · ' + tool[1], function () { navigate('Documentary'); GoatFXDocumentary.select(tool[0]); }); } });
     GoatFXTransitionData.catalog.filter(function (p) { return (p[1]+' transition '+p[2]).toLowerCase().indexOf(q) >= 0; }).forEach(function (p) { result('Transition · ' + p[1], function () { openPresetSection('transitions'); GoatFXTransitions.select(p[0]); }); });
     data.library.filter(function (p) { return (p.name+' '+p.tags).toLowerCase().indexOf(q) >= 0; }).slice(0,20).forEach(function (p) { result('Preset · ' + p.name, function () { query = ''; category = 'All'; filter = 'All'; openPresetSection('text', true); selectPreset(p,true); }); });
     if (!results.children.length) { note(results, 'No matches'); }
@@ -499,8 +497,8 @@
       // Start each panel session with the chosen composition defaults.
       config.duration = data.keyframeDuration;
       $('connection').textContent = data.status;
-      var navIcons = {'Quick Actions':'spark',Comps:'comps',Animate:'animate',Presets:'presets',Documentary:'documentary',Captions:'captions','Video Downloader':'comps'};
-      ['Quick Actions','Comps','Animate','Presets','Documentary','Captions','Video Downloader'].forEach(function (name) { var b = button($('navigation'), '', function () { navigate(name); }); b.dataset.tileId = name; b.setAttribute('aria-label',name); b.title = name; b.appendChild(icon(navIcons[name])); b.appendChild(el('span','',name)); });
+      var navIcons = {'Quick Actions':'spark',Comps:'comps',Animate:'animate',Presets:'presets',Captions:'captions','Video Downloader':'comps'};
+      ['Quick Actions','Comps','Animate','Presets','Captions','Video Downloader'].forEach(function (name) { var b = button($('navigation'), '', function () { navigate(name); }); b.dataset.tileId = name; b.setAttribute('aria-label',name); b.title = name; b.appendChild(icon(navIcons[name])); b.appendChild(el('span','',name)); });
       var selection = el('span','nav-selection'); selection.setAttribute('aria-hidden','true'); $('navigation').appendChild(selection); GoatFXMotion.scene($('navigation'),true);
       GoatFXReorder.attach($('navigation'), 'navigation', function () { positionSelection(true); });
       GoatFXPreview.bind(function () { return {options:previewOptions(),fps:data.fps,main:$('live-canvas'),sample:$('sample').value,timeline:$('progress'),scrub:scrub,progress:pausedProgress,cardOptions:cardOptions}; });

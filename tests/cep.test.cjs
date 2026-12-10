@@ -4,6 +4,18 @@ const vm=require('node:vm');
 const fs=require('node:fs');
 const {makeEnvironment}=require('./ae-mock.cjs');
 function host(){const e=makeEnvironment();e.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/GoatFX/host.jsx','utf8'),e.context);e.call=(command,args={})=>JSON.parse(e.context.$.global.GoatFXCEP.dispatch(encodeURIComponent(JSON.stringify({command,args}))));return e;}
+test('CEP excludes the retired Documentary commands and bundle files',()=>{
+ const e=host();
+ for(const command of ['documentary','documentaryRead','documentaryContext','documentaryOpen']){
+  const reply=e.call(command);
+  assert.equal(reply.ok,false);
+  assert.match(JSON.stringify(reply),/Unknown panel command/);
+ }
+ assert.equal(e.begins,0);
+ for(const file of ['documentary.js','documentary-data.js']){
+  assert.equal(fs.existsSync('dist/cep/GoatFX/'+file),false);
+ }
+});
 test('CEP creates all 12 format, resolution and frame-rate combinations',()=>{
  for(const format of ['vertical','youtube']) for(const resolution of ['1080','4k']) for(const frameRate of [24,30,60]) {
   const e=host(),r=e.call('action',{id:'New Composition',name:'Social video',duration:10,compSettings:{format,resolution,frameRate}});

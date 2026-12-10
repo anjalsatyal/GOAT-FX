@@ -23,7 +23,7 @@ This change does not touch those host engines, commands, timing or project data.
   composed from sidebar, content-section and footer entrances, rather than a
   second opacity animation around all of them.
 - Preview clocks run independently of UI entrances. No UI-animation busy flag
-  pauses a canvas or Documentary sketch, or delays an AE command.
+  pauses a canvas, or delays an AE command.
 
 ## Complete existing-component inventory
 
@@ -40,7 +40,6 @@ This change does not touch those host engines, commands, timing or project data.
 | Presets / font pairings | Cards, async exact-font loading/missing/success, creation busy/result state | Viewport entry; state opacity retargeting; feedback |
 | Universal Motion | Mode/category/collection/search, pagination, cards/favorites, conditional parameter controls, preview/scrub and apply | Shared scene/group/replacement lifecycle; input micro feedback |
 | Transition Studio | Selection-driven modes, paired presets, mask/path/warp controls, optional rows and apply state | Same shared lifecycle; no independent animation implementation |
-| Documentary | All five tasks; content forms, advanced/number formatting, date transition, sketch/transport, validation, conditional action, create/update/load/open feedback | Scene, disclosures and conditional reveal; preview DOM/time remain independent |
 | Captions | Source/playhead, SRT input and script, dynamic cue rows/original wording, timing/checks/deletion, style, create/export and reset | Surface entry, replacement and state feedback; cue groups remain bounded |
 | Downloader | Fetch results/thumbnail, mode/quality, trim switch/fields, import checkbox, progress/cancel/download, maintenance/dependencies | Reveal/replacement, progress feedback and exit; existing job DOM/state retained |
 | Shared dropdowns | All browser selects, options/checkmarks, pointer/keyboard/type-ahead/Home/End/Enter/Escape/Tab and dismissal | Popup entrance; immediate semantic close with inert visual exit |
@@ -91,13 +90,13 @@ host actions execute immediately; no artificial animation delay is inserted.
 ## Verification
 
 - `npm test`, `npm run lint`, and the complete `npm run test:ui` suite.
-- `tests/premium-motion-browser.cjs`: all nine routes; nested galleries, forms and
+- `tests/premium-motion-browser.cjs`: workspace navigation; nested galleries, forms and
   dynamic captions; exact entrance tokens; bounded stagger; one fade owner per
   branch; isolated exits; tooltips and menu keyboard behavior; retained form/job
   values; preview playback during UI motion; rapid switches; reduced motion;
   240/480/1000px screenshots and mock-project safety.
 - Existing workflows additionally cover all preset/transition/font-pairing
-  content, Organizer, Documentary output, captions, downloader and bridge/undo.
+  content, Organizer, captions, downloader and bridge/undo.
 - `tests/motion-performance-browser.cjs`: diagnostic Chrome frame timing at Retina
   resolution and CPU throttling. These numbers do not establish native AE FPS.
 - The opt-in native capture identifies the loaded version, tokens and active

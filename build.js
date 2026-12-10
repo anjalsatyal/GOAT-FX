@@ -28,6 +28,8 @@ console.log("Built dist/GOAT FX.jsx (single self-contained file)");
 const cepDir = path.join(root, "dist", "cep", "GoatFX");
 fs.mkdirSync(cepDir, { recursive: true });
 fs.cpSync(path.join(root, "cep"), cepDir, { recursive: true });
+// Clear the retired workspace assets from incremental builds.
+for (const name of ["documentary.js", "documentary-data.js"]) fs.rmSync(path.join(cepDir, name), {force: true});
 // Static CSS data keeps exit snapshots styled inside an isolated shadow tree.
 fs.writeFileSync(path.join(cepDir,"motion-style-data.js"),"window.GoatFXMotionStyles = " + JSON.stringify(fs.readFileSync(path.join(root,"cep","styles.css"),"utf8")) + ";\n");
 // Inline the existing logo for origin-clean Canvas luminance/pixel operations.
@@ -46,7 +48,7 @@ function hashTree(directory) {
 }
 hashTree(path.join(root, "cep"));
 fingerprint.update(hostTemplate);
-for (const relative of ["src/ui/preview.jsx", "src/lib/documentary-data.js", "src/lib/transition-data.js"]) fingerprint.update(fs.readFileSync(path.join(root, relative)));
+for (const relative of ["src/ui/preview.jsx", "src/lib/transition-data.js"]) fingerprint.update(fs.readFileSync(path.join(root, relative)));
 const runtimeProbe = process.env.GOAT_FX_RUNTIME_PROBE === "1";
 fingerprint.update("runtime-probe:" + runtimeProbe);
 const frameExperiment = process.env.GOAT_FX_FRAME_TEST === "1";
@@ -62,7 +64,6 @@ const html = fs.readFileSync(path.join(cepDir, "index.html"), "utf8").replace(/(
 fs.writeFileSync(path.join(cepDir, "index.html"), html);
 require("acorn").parse(host, { ecmaVersion: 3 });
 fs.writeFileSync(path.join(cepDir, "host.jsx"), host);
-fs.copyFileSync(path.join(root, "src", "lib", "documentary-data.js"), path.join(cepDir, "documentary-data.js"));
 fs.copyFileSync(path.join(root, "src", "lib", "transition-data.js"), path.join(cepDir, "transition-data.js"));
 fs.copyFileSync(path.join(root, "src", "lib", "font-pairing-data.js"), path.join(cepDir, "font-pairing-data.js"));
 // Reuse the existing illustrative renderer through a browser Canvas adapter.

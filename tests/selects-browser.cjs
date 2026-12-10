@@ -42,7 +42,7 @@ const {makeEnvironment}=require('./ae-mock.cjs');
   await page.getByRole('button',{name:'Animate',exact:true}).click();await page.locator('[data-key="animateMode"]').selectOption('text');await page.locator('[data-key="preset"]').click();
   const box=await popup.boundingBox();assert(box.y>=0&&box.y+box.height<=520,'Long menu must fit viewport');assert(await popup.evaluate(el=>el.scrollHeight>el.clientHeight));
   await page.setViewportSize({width:240,height:300});await popup.waitFor({state:'detached'});
-  await page.getByRole('button',{name:'Documentary',exact:true}).click();await page.locator('[data-doc-key=style]').click();assert.equal(await popup.count(),1);
+  await page.getByRole('button',{name:'Comps',exact:true}).click();await format.click();assert.equal(await popup.count(),1);
   await page.getByRole('button',{name:'Captions',exact:true}).click();assert.equal(await popup.count(),0);
   assert.deepEqual(errors,[]);console.log('PASS: shared dropdown click, keyboard, typeahead, dismiss, real select events, host choices, menu scrolling and workspace changes. AE is mocked.');
  }finally{await browser.close();}

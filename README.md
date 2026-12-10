@@ -4,8 +4,6 @@ The primary interface is now **CEP (HTML/CSS)**, with native browser scrolling a
 
 **v1.3.1 Studio refinement:** an adaptive sidebar/top navigation, illustrated Quick Actions, the supplied six-color deep-green palette, subtle gradients, softer rounded controls, and locally bundled **Inter Tight + Bodoni Moda Italic** typography. All six workspaces share the new controls and visual hierarchy. Press **⌘K** (or Ctrl+K) to search. Text preset cards expose **In / Out / Both** directly; expand **Preview studio** for the larger canvas and playback controls. Interface fonts work offline and do not change typography in your AE layers. Font licenses are included in `cep/fonts/`.
 
-The **Documentary** workspace adds editable statistic counters, phrase highlights, quotes, lower thirds and date callouts. [Usage and AE verification checklist](docs/DOCUMENTARY.md).
-
 **Quick Actions → Organize Project** reviews and sorts project items while preserving protected plugin folders. **Undo Organization** restores the latest organization in the current session. [Workflow and AE test checklist](docs/ORGANIZER.md).
 
 **Quick Actions → Color Corrector** creates a full-duration adjustment layer at the top of the active comp with Lumetri Color. Basic Correction uses **Saturation 104, Contrast 5, Shadows -5**; all other effect settings remain at their defaults. No layer selection is needed. To test in AE, click the button, inspect these three values in Effect Controls, and undo once to remove the layer. The shortcut is added to existing saved dashboards once and can be reordered or removed under Customize shortcuts.
