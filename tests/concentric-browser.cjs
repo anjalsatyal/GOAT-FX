@@ -108,7 +108,8 @@ async function main() {
     await page.waitForFunction(() => document.querySelector('#iphone-preview-qr').naturalWidth > 0);
     const pairing = await capture('iPhone pairing at 1040 px', phone.locator('#iphone-preview-pairing'), '07-qr-wide.png');
     const qrCorners = pairing.find(item => item.element === '#iphone-preview-qr');
-    assert.deepEqual(qrCorners.radii.map(pair => Math.round(pair[0] * 100) / 100), [12,24,24,6.35]);
+    assert.deepEqual(qrCorners.radii.map(pair => Math.round(pair[0] * 100) / 100), [12,12,6.35,6.35]);
+    assert.equal(await qr.evaluate(node => getComputedStyle(node).borderTopRightRadius), '12px');
     assert.equal((await qr.boundingBox()).width, 144);
     await phone.locator('#iphone-preview-edge').hover();
     const tooltip = page.getByRole('tooltip');

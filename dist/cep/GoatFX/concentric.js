@@ -125,10 +125,10 @@
           };
           byNode.set(node, entry);
           entries.push(entry);
+          if (options.details) options.details(entry, entries, writes);
           if (!preserved && shorthand(result.radii) !== shorthand(defaults.rendered)) {
             writes.push([node, 'border-radius', shorthand(result.radii)]);
           }
-          if (options.details) options.details(entry, entries, writes);
         });
       });
       observed.forEach(function (node) { if (!visible.has(node)) resize.unobserve(node); });
@@ -242,7 +242,11 @@
   }
   function quickDetails(entry, entries, writes) {
     var node = entry.node, rect = entry.rect;
-    if (node.matches('.iphone-preview-capsule')) {
+    if (node.matches('#iphone-preview-qr')) {
+      // Keep the QR tile symmetric when it sits on the left of the pairing row.
+      if (!entry.paired[1]) entry.radii[1] = entry.radii[0];
+      if (!entry.paired[2]) entry.radii[2] = entry.radii[3];
+    } else if (node.matches('.iphone-preview-capsule')) {
       var lip = getComputedStyle(node, '::before');
       if (lip.content === 'none') return;
       var outset = -pixels(lip.top), outer = expand(entry.radii, outset);
