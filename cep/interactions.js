@@ -116,7 +116,7 @@
     var clone=cloneTree(node,true);
     pairs.forEach(function(pair){var source=pair[0],copy=pair[1];
 
-      if(source===node||records.has(source)||source.matches(':hover,:focus,:focus-visible')){var presentation=getComputedStyle(source);['opacity','transform','color','backgroundColor','backgroundImage','borderColor','borderRadius','boxShadow','outline','outlineOffset'].forEach(function(key){copy.style[key]=presentation[key];});}
+      if(source===node||records.has(source)||source.matches(':hover,:focus')){var presentation=getComputedStyle(source);['opacity','transform','color','backgroundColor','backgroundImage','borderRadius','boxShadow'].forEach(function(key){copy.style[key]=presentation[key];});if(!source.matches(':focus'))copy.style.borderColor=presentation.borderColor;}
       if(source.tagName==='CANVAS'){var box=source.getBoundingClientRect();if(box.bottom>top&&box.top<bottom){try{copy.getContext('2d').drawImage(source,0,0);}catch(e){}}}
       if(source.tagName==='INPUT'){if(source.type!=='file')copy.value=source.value;copy.checked=source.checked;}
       else if(source.tagName==='TEXTAREA'||source.tagName==='SELECT')copy.value=source.value;
@@ -336,7 +336,7 @@
   document.addEventListener('visibilitychange',function(){if(document.hidden)stop();});
   window.addEventListener('resize',function(){hideTooltip();syncSegments(true);});
   window.addEventListener('beforeunload',function(){stopped=true;stop();observer.disconnect();if(lazy)lazy.disconnect();});
-  window.GoatFXMotion={tokens:tokens,enter:enter,scene:scene,depart:depart,beforeUpdate:beforeUpdate,setVisible:setVisible,prepare:prepare,release:releaseRegion,selection:selection,hideTooltip:hideTooltip,busy:function(){return false;},stats:function(){return {running:running.size,exits:ghosts.size,pending:pending.size,system:'fade-slide-up'};}};
+  window.GoatFXMotion={tokens:tokens,enter:enter,scene:scene,depart:depart,beforeUpdate:beforeUpdate,setVisible:setVisible,prepare:prepare,release:releaseRegion,selection:selection,hideTooltip:hideTooltip,settleForFocus:settleForFocus,busy:function(){return false;},stats:function(){return {running:running.size,exits:ghosts.size,pending:pending.size,system:'fade-slide-up'};}};
   if(window.GoatFXMotionBoot)clearTimeout(GoatFXMotionBoot);document.documentElement.classList.remove('motion-boot');
   if(!reduced.matches){reveal(document.querySelector('.sidebar'));reveal(document.querySelector('footer'),{delay:120});}
 }());

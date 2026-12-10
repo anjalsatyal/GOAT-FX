@@ -17,7 +17,16 @@ const {makeEnvironment}=require('./ae-mock.cjs');
   await page.goto(pathToFileURL(path.resolve('dist/cep/GoatFX/index.html')).href);
   await page.getByRole('button',{name:'Quick Actions',exact:true}).waitFor();
   await page.getByRole('button',{name:'Comps',exact:true}).click();
-  const format=page.locator('[data-key="compFormat"]');await format.click();
+  const format=page.locator('[data-key="compFormat"]');
+  const stillEntering=await format.evaluate(node=>{
+   const panel=node.closest('.surface');
+   GoatFXMotion.enter(panel);
+   const entrance=panel.getAnimations().find(animation=>animation.effect.getKeyframes().some(frame=>frame.opacity!==undefined));
+   entrance.pause();entrance.currentTime=35;
+   node.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
+   return panel.hasAttribute('data-motion-enter');
+  });
+  assert.equal(stillEntering,false,'Dropdown opens after its control settles');
   const popup=page.getByRole('listbox');await popup.waitFor();assert.equal(await popup.getByRole('option').count(),2);
   await popup.getByRole('option',{name:'Reel / TikTok (9:16)',exact:true}).click();assert.equal(await format.inputValue(),'vertical');assert.equal(await popup.count(),0);
   await format.press('Space');await format.press('ArrowDown');await format.press('Enter');assert.equal(await format.inputValue(),'youtube');

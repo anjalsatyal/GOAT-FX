@@ -82,6 +82,15 @@ async function main() {
     const focus = zoom.find(item => item.element === 'Focus ring');
     assert(focus);
     assert.deepEqual(focus.radii, focus.parentRadii.map(pair => pair.map(value => value + 5)));
+    const outline = await zoomInput.evaluate(node => {
+      const style = getComputedStyle(node);
+      return {width:style.outlineWidth, offset:style.outlineOffset, color:style.outlineColor, shadow:style.boxShadow};
+    });
+    assert.equal(outline.width, '2px');
+    assert.equal(outline.offset, '3px');
+    assert.notEqual(outline.color, 'rgba(0, 0, 0, 0)');
+    assert.equal(outline.shadow, 'none');
+    assert.equal(await page.locator('.concentric-focus-ring').count(), 0);
     await quick.getByRole('button',{name:'Zoom Loop',exact:true}).click();
 
     await quick.getByRole('button',{name:'Organize Project',exact:true}).click();

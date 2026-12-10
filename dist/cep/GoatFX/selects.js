@@ -32,6 +32,7 @@
   function open(select) {
     if (owner === select) { close(); return; }
     close(); owner = select; select.setAttribute('role','combobox'); select.setAttribute('aria-haspopup','listbox'); select.focus({preventScroll:true});
+    if (window.GoatFXMotion) GoatFXMotion.settleForFocus(select);
     menu = document.createElement('div'); menu.id = 'goat-fx-dropdown'; menu.className = 'dropdown-menu'; menu.setAttribute('role','listbox');
     menu.setAttribute('aria-label',select.getAttribute('aria-label') || select.title || 'Options');
     Array.prototype.forEach.call(select.options, function (option, index) {

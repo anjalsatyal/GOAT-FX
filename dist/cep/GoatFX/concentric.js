@@ -80,7 +80,7 @@
 
   function observe(options) {
     var overrides = new Map(), observed = new Set(), entries = [], regions = [];
-    var pending = 0, focusFrame = 0, ring = null, outlined = null, focusEntry = null;
+    var pending = 0;
     var resize = new ResizeObserver(schedule);
 
     function set(node, name, value) {
@@ -135,68 +135,17 @@
       visible.forEach(function (node) { if (!observed.has(node)) resize.observe(node); });
       observed = visible;
       writes.forEach(function (args) { set.apply(null, args); });
-      updateFocus();
     }
-    function clearFocus() {
-      if (outlined) outlined.removeAttribute('data-concentric-focus');
-      outlined = null;
-      focusEntry = null;
-      if (ring) ring.hidden = true;
-    }
-    function updateFocus() {
-      var node = document.activeElement, entry = entries.find(function (item) { return item.node === node; });
-      if (!entry || !regions.some(function (root) { return root.contains(node); }) || !node.getClientRects().length) {
-        clearFocus();
-        return;
-      }
-      if (outlined !== node) clearFocus();
-      if (outlined) node.removeAttribute('data-concentric-focus');
+    function focusMeasurement() {
+      var node = document.activeElement;
+      var entry = entries.find(function (item) { return item.node === node; });
+      if (!entry || !node.getClientRects().length) return null;
       var style = getComputedStyle(node), width = pixels(style.outlineWidth);
-      var gap = pixels(style.outlineOffset), outset = width + gap, color = style.outlineColor;
-      if (!width || style.outlineStyle !== 'solid') {
-        clearFocus();
-        return;
-      }
-      var b = node.getBoundingClientRect(), radii = readCorners(style, b).rendered;
-      var outer = box(b.left - outset, b.top - outset, b.width + 2 * outset, b.height + 2 * outset);
-      var clip = {top:0, left:0, right:innerWidth, bottom:innerHeight}, moving = false;
-      for (var ancestor = node; ancestor; ancestor = ancestor.parentElement) {
-        if (ancestor.getAnimations && ancestor.getAnimations().some(function (animation) { return animation.playState === 'running'; })) moving = true;
-        if (ancestor === node) continue;
-        var bounds = ancestor.getBoundingClientRect(), overflow = getComputedStyle(ancestor);
-        if (overflow.overflowX !== 'visible') {
-          clip.left = Math.max(clip.left, bounds.left + ancestor.clientLeft);
-          clip.right = Math.min(clip.right, bounds.left + ancestor.clientLeft + ancestor.clientWidth);
-        }
-        if (overflow.overflowY !== 'visible') {
-          clip.top = Math.max(clip.top, bounds.top + ancestor.clientTop);
-          clip.bottom = Math.min(clip.bottom, bounds.top + ancestor.clientTop + ancestor.clientHeight);
-        }
-      }
-      if (!ring) {
-        ring = document.createElement('div');
-        ring.className = 'concentric-focus-ring';
-        ring.setAttribute('aria-hidden', 'true');
-        document.body.appendChild(ring);
-      }
-      var clipInsets = [clip.top - outer.top, outer.right - clip.right, outer.bottom - clip.bottom, clip.left - outer.left];
-      ring.style.left = px(outer.left);
-      ring.style.top = px(outer.top);
-      ring.style.width = px(outer.width);
-      ring.style.height = px(outer.height);
-      ring.style.border = px(width) + ' solid ' + color;
-      var ringRadii = expand(radii, outset);
-      ring.style.borderRadius = shorthand(ringRadii);
-      ring.style.clipPath = 'inset(' + clipInsets.map(function (n) { return px(Math.max(0, n)); }).join(' ') + ')';
-      ring.hidden = false;
-      outlined = node;
-      node.setAttribute('data-concentric-focus', '');
-      focusEntry = {element:'Focus ring', parent:entry.element, parentRadii:radii, radii:ringRadii,
+      if (!width || style.outlineStyle !== 'solid') return null;
+      var outset = width + pixels(style.outlineOffset);
+      var radii = readCorners(style, node.getBoundingClientRect()).rendered;
+      return {element:'Focus ring', parent:entry.element, parentRadii:radii, radii:expand(radii, outset),
         offsets:corners.map(function () { return [-outset, -outset]; }), preserved:'outside outline'};
-      if (moving) scheduleFocus();
-    }
-    function scheduleFocus() {
-      if (!focusFrame) focusFrame = requestAnimationFrame(function () { focusFrame = 0; updateFocus(); });
     }
     function schedule() {
       if (!pending) pending = requestAnimationFrame(update);
@@ -212,18 +161,16 @@
     });
     mutations.observe(document.body, {subtree:true, childList:true, attributes:true,
       attributeFilter:['data-workspace', 'hidden', 'open', 'aria-controls', 'aria-describedby', 'data-motion-enter']});
-    document.addEventListener('focusin', scheduleFocus);
-    document.addEventListener('focusout', scheduleFocus);
-    document.addEventListener('pointerdown', scheduleFocus);
-    document.addEventListener('keydown', scheduleFocus);
     document.addEventListener('scroll', function (event) {
       if (regions.includes(event.target)) schedule();
-      else if (outlined) scheduleFocus();
     }, true);
     window.addEventListener('resize', schedule);
     document.fonts.ready.then(schedule);
     schedule();
-    return {inventory:function () { return focusEntry ? entries.concat(focusEntry) : entries.slice(); }};
+    return {inventory:function () {
+      var outline = focusMeasurement();
+      return outline ? entries.concat(outline) : entries.slice();
+    }};
   }
 
   var roots = '#view-quick-actions,#iphone-preview';
