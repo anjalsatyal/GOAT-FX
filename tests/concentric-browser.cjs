@@ -129,6 +129,18 @@ async function main() {
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     }
 
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    const pairingClose = await phone.locator('#iphone-preview-pairing').evaluate(async node => {
+      const toggle = document.getElementById('iphone-preview-toggle');
+      toggle.click();
+      const animation = node.getAnimations().find(item => item.effect.getKeyframes().some(frame => frame.height));
+      const hasImageDuringClose = !!node.querySelector('img').getAttribute('src');
+      animation.finish();
+      await Promise.resolve();
+      return {hasImageDuringClose, hidden:node.hidden, hasImageAfterClose:node.querySelector('img').hasAttribute('src')};
+    });
+    assert.deepEqual(pairingClose, {hasImageDuringClose:true, hidden:true, hasImageAfterClose:false});
+    await page.emulateMedia({reducedMotion:'reduce'});
     await nav.getByRole('button',{name:'Comps',exact:true}).click();
     await page.locator('[data-key=compFormat]').click();
     await menu.waitFor();

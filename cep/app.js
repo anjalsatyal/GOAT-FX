@@ -241,9 +241,10 @@
     var zoomPanel = surface(parent, 'Zoom Loop');
     zoomPanel.hidden = true;
     var zoomButton = button(grid, 'Zoom Loop', function () {
-      zoomPanel.hidden = !zoomPanel.hidden;
-      zoomButton.setAttribute('aria-expanded', String(!zoomPanel.hidden));
-      if (!zoomPanel.hidden) { zoomPanel.querySelector('input').focus(); }
+      var open = zoomButton.getAttribute('aria-expanded') !== 'true';
+      GoatFXMotion.setVisible(zoomPanel, open, {collapse:true, trigger:zoomButton});
+      zoomButton.setAttribute('aria-expanded', String(open));
+      if (open) { zoomPanel.querySelector('input').focus({preventScroll:true}); }
     });
     zoomButton.title = 'Repeat Scale keyframes on selected layers from the playhead to the composition end';
     zoomButton.setAttribute('aria-expanded', 'false');

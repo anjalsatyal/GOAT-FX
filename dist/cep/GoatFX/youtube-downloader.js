@@ -21,7 +21,7 @@
   }
   function updateTrim() {
     trimToggle.setAttribute('aria-checked',String(trimEnabled));
-    trimToggle.textContent=trimEnabled?'On':'Off';GoatFXMotion.setVisible(trimFields,trimEnabled);
+    trimToggle.textContent=trimEnabled?'On':'Off';GoatFXMotion.setVisible(trimFields,trimEnabled,{collapse:true,trigger:trimToggle});
     if(!trimEnabled){trimSummary.textContent=canTrim()?'Entire video · '+metadata.duration+' seconds':'Entire video';trimSummary.className='muted';return;}
     try{var range=trimRange();trimSummary.textContent='Selected clip · '+Number((range.end-range.start).toFixed(3))+' seconds';trimSummary.className='muted';}
     catch(e){trimSummary.textContent=e.message;trimSummary.className='caption-error';}

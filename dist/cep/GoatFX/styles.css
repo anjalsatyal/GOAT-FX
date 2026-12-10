@@ -330,7 +330,7 @@ button:active:not(:disabled){transform:scale(.99)}
 button{transition:background-color 200ms var(--ease-ui),border-color 200ms var(--ease-ui),color 200ms var(--ease-ui),transform 220ms var(--ease-ui)}
 .preset-card,.font-pairing-card,.ms-card{transition:border-color 200ms var(--ease-ui)}
 /* Blur is static material styling; only the menu's composite layer travels. */
-#workspace details[data-closing]>:not(summary),#live details[data-closing]>:not(summary){pointer-events:none}
+details[data-closing]>:not(summary),[data-closing][aria-hidden=true]{pointer-events:none}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 /* Shared motion only: existing colors, typography, dimensions and layout stay intact. */
@@ -542,7 +542,7 @@ body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview { dis
   border-width:0 1.5px 1.5px 0; transform:translateY(-2px) rotate(45deg);
   transition:transform 160ms var(--ease-ui);
 }
-#iphone-preview[open] .iphone-preview-chevron { transform:translateY(2px) rotate(225deg); }
+#iphone-preview[open] summary:not([aria-expanded=false]) .iphone-preview-chevron { transform:translateY(2px) rotate(225deg); }
 .iphone-preview-controls {
   margin-top:8px; padding:14px; border:1px solid var(--iphone-preview-edge);
   border-radius:var(--iphone-preview-radius);

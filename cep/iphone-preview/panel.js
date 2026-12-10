@@ -48,10 +48,11 @@
     clearTimeout(copyTimer);
     var previous = session;
     session = null;
-    pairing.hidden = true;
-    qr.removeAttribute('src');
-    url.value = '';
-    copy.textContent = 'Copy URL';
+    GoatFXMotion.setVisible(pairing,false,{collapse:!leaving,trigger:toggle,done:function(){
+      qr.removeAttribute('src');
+      url.value = '';
+      copy.textContent = 'Copy URL';
+    }});
     toggle.textContent = 'Start preview';
     toggle.disabled = true;
     try {
@@ -104,7 +105,8 @@
       code.make();
       qr.src = code.createDataURL(5, 20);
       url.value = session.url;
-      pairing.hidden = false;
+      copy.textContent = 'Copy URL';
+      GoatFXMotion.setVisible(pairing,true,{collapse:true});
       toggle.textContent = 'Stop preview';
       monitor = setInterval(checkSession, 1000);
       await checkSession();
