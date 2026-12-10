@@ -23,10 +23,10 @@ function qualities(info, mode) {
   });
   return result.sort(function (a,b) { return b.rank-a.rank; });
 }
-function formatArgs(mode, quality) {
+function formatArgs(mode, quality, trim) {
   var n = quality === 'best' ? null : Number(quality);
   if (n !== null && (!isFinite(n) || n < 1 || Math.floor(n) !== n)) throw new Error('Invalid quality.');
-  if (mode === 'audio') return ['-f','ba/b','-x','--audio-format','mp3','--audio-quality',n ? n+'K' : '0'];
+  if (mode === 'audio') return trim ? ['-f','ba/b'] : ['-f','ba/b','-x','--audio-format','mp3','--audio-quality',n ? n+'K' : '0'];
   if (mode !== 'video' && mode !== 'merged') throw new Error('Invalid download mode.');
   var format = mode === 'video' ? (n ? 'bv[height<='+n+']/b[height<='+n+']' : 'bv/b') : (n ? 'bv*[height<='+n+']+ba/b[height<='+n+']' : 'bv*+ba/b');
   return ['-f',format,'--merge-output-format','mp4','--remux-video','mp4'];
@@ -45,24 +45,31 @@ function parseTime(value) {
 function validateTrim(trim) {
   if(trim===undefined||trim===null)return null;
   var start=trim.start,end=trim.end,duration=trim.duration;
-  if(typeof duration!=='number'||!isFinite(duration)||duration<=0)throw new Error('Fetch a video with a known duration before trimming.');
+  if(duration!==null&&(typeof duration!=='number'||!isFinite(duration)||duration<=0))throw new Error('Invalid source duration.');
   if(typeof start!=='number'||typeof end!=='number'||!isFinite(start)||!isFinite(end)||start<0||end<=start)throw new Error('Trim start must be zero or later, and end must be after start.');
-  if(end>duration)throw new Error('Trim end cannot exceed the video length ('+duration+' seconds).');
+  if(duration!==null&&end>duration)throw new Error('Trim end cannot exceed the video length ('+duration+' seconds).');
   return {start:start,end:end,duration:duration};
 }
-function sectionArgs(trim) {
-  trim=validateTrim(trim);
-  // Let yt-dlp request the range through FFmpeg and re-encode cut boundaries.
-  return trim ? ['--download-sections','*'+trim.start+'-'+trim.end,'--force-keyframes-at-cuts'] : [];
+function conversionInput(input, trim) {
+  var args = ['-hide_banner','-nostdin','-n'];
+  if (trim) args.push('-abort_on','empty_output','-ss',trim.start.toFixed(6));
+  args.push('-i',input);
+  if (trim) args.push('-t',(trim.end-trim.start).toFixed(6));
+  return args;
 }
 // Remuxing alone can leave AV1/VP9 or unsupported audio inside an MP4.
-function compatibleVideoArgs(input, output, mode) {
-  var args = ['-hide_banner','-nostdin','-n','-i',input,'-map','0:v:0'];
+function compatibleVideoArgs(input, output, mode, trim) {
+  var args = conversionInput(input, trim).concat(['-map','0:v:0']);
   if (mode === 'video') args.push('-an');
   else args.push('-map','0:a:0?','-c:a','aac','-b:a','192k');
   return args.concat(['-c:v','libx264','-preset','fast','-crf','18','-pix_fmt','yuv420p',
     '-vf','pad=ceil(iw/2)*2:ceil(ih/2)*2','-tag:v','avc1','-movflags','+faststart',
     '-progress','pipe:1','-nostats',output]);
+}
+function trimmedAudioArgs(input, output, quality, trim) {
+  var qualityArgs = quality === 'best' ? ['-q:a','0'] : ['-b:a',Number(quality)+'k'];
+  return conversionInput(input, trim).concat(['-map','0:a:0','-c:a','libmp3lame'],qualityArgs,
+    ['-progress','pipe:1','-nostats',output]);
 }
 function friendlyError(raw) {
   if (/private|sign in|log.?in|cookies|age.restrict|members.only|not available/i.test(raw)) return 'This video is private, requires login, or is unavailable. Try a public video; account login is not supported.\n'+raw;
@@ -115,14 +122,13 @@ function create(root, notify) {
   async function download(url,mode,quality,projectFolder,trim) {
     canceled=false;url=validateUrl(url);
     trim=validateTrim(trim);
-    var rangeArgs=sectionArgs(trim);
     var home=path.join(projectFolder,'GOAT FX');
     await fsp.mkdir(path.join(home,'Video'),{recursive:true});await fsp.mkdir(path.join(home,'Audio'),{recursive:true});
     var destination=path.join(home,mode==='audio'?'Audio':'Video'), staging=await fsp.mkdtemp(path.join(destination,'.download-')), finalPath='';
     try {
       if(canceled)throw new Error('Canceled.');
       var progressPrefix='GOAT_FX_PROGRESS:', filePrefix='GOAT_FX_FILE:';
-      var args=base().concat(['--ffmpeg-location',bins.ffmpeg,'--no-overwrites','--restrict-filenames','--newline','--progress','--no-simulate','--progress-template','download:'+progressPrefix+'%(progress._percent_str)s','--print','after_move:'+filePrefix+'%(filepath)j','-P',staging,'-o','%(title).150B [%(id)s].%(ext)s'],formatArgs(mode,quality),rangeArgs,['--',url]);
+      var args=base().concat(['--ffmpeg-location',bins.ffmpeg,'--no-overwrites','--restrict-filenames','--newline','--progress','--no-simulate','--progress-template','download:'+progressPrefix+'%(progress._percent_str)s','--print','after_move:'+filePrefix+'%(filepath)j','-P',staging,'-o','%(title).150B [%(id)s].%(ext)s'],formatArgs(mode,quality,trim),['--',url]);
       await run(bins['yt-dlp'],args,function (line) {
         if(line.indexOf(progressPrefix)===0) { var n=parseFloat(line.slice(progressPrefix.length));notify(isFinite(n)?n:0,'Downloading…'); }
         if(line.indexOf(filePrefix)===0) { try { finalPath=JSON.parse(line.slice(filePrefix.length)); } catch(e) {} }
@@ -133,16 +139,23 @@ function create(root, notify) {
       var stat=await fsp.stat(finalPath);if(!stat.isFile()||!stat.size)throw new Error('The downloaded file is empty.');
       var parsed=path.parse(finalPath), target, suffix=0;
       if(trim)parsed.name+=' [clip '+trim.start+'-'+trim.end+'s]';
-      if(mode !== 'audio') {
-        var compatible=path.join(staging,'ae-compatible.mp4');
-        notify(100,'Converting video for After Effects…');
-        await run(bins.ffmpeg,compatibleVideoArgs(finalPath,compatible,mode),function(line) {
-          if(line.indexOf('out_time=')===0)notify(100,'Converting for After Effects · '+line.slice(9));
+      if(mode !== 'audio' || trim) {
+        // Seek in the staged file so cuts do not depend on the remote stream.
+        var extension=mode==='audio'?'.mp3':'.mp4';
+        var compatible=path.join(staging,'ae-compatible'+extension);
+        var conversion=mode==='audio'?trimmedAudioArgs(finalPath,compatible,quality,trim):compatibleVideoArgs(finalPath,compatible,mode,trim);
+        var operation=trim?'Trimming clip':'Converting video for After Effects';
+        notify(100,operation+'…');
+        await run(bins.ffmpeg,conversion,function(line) {
+          if(line.indexOf('out_time=')===0)notify(100,operation+' · '+line.slice(9));
+        }).catch(function(error) {
+          if(trim&&!canceled&&/output file is empty|empty output|no packets were passed/i.test(error.message))throw new Error('No media in the selected range. Check the start and end times.');
+          throw error;
         });
         if(canceled)throw new Error('Canceled.');
         var converted=await fsp.stat(compatible);
-        if(!converted.isFile()||!converted.size)throw new Error('Video conversion produced an empty file.');
-        finalPath=compatible;parsed.ext='.mp4';
+        if(!converted.isFile()||!converted.size)throw new Error('Media conversion produced an empty file.');
+        finalPath=compatible;parsed.ext=extension;
       }
       // Exclusive copy prevents overwrite even when another panel saves concurrently.
       while(true) { target=path.join(destination,parsed.name+(suffix?' ('+suffix+')':'')+parsed.ext);try{await fsp.copyFile(finalPath,target,fs.constants.COPYFILE_EXCL);break;}catch(e){if(e.code!=='EEXIST')throw e;suffix++;} }
@@ -155,4 +168,4 @@ function create(root, notify) {
   }
   return {detect:detect,info:info,download:download,cancel:cancel,update:async function(){canceled=false;return run(bins['yt-dlp'],['--ignore-config','-U'],null,120000);}};
 }
-module.exports={create:create,validateUrl:validateUrl,qualities:qualities,formatArgs:formatArgs,compatibleVideoArgs:compatibleVideoArgs,parseTime:parseTime,validateTrim:validateTrim,sectionArgs:sectionArgs};
+module.exports={create:create,validateUrl:validateUrl,qualities:qualities,formatArgs:formatArgs,compatibleVideoArgs:compatibleVideoArgs,parseTime:parseTime,validateTrim:validateTrim};

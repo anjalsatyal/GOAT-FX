@@ -13,20 +13,26 @@
     quality.textContent='';var best=el('option','',mode.value==='audio'?'Best':'Best available');best.value='best';quality.appendChild(best);
     if(metadata)api.qualities(metadata,mode.value).forEach(function(q){var o=el('option','',q.label);o.value=q.value;quality.appendChild(o);});
   }
-  function canTrim() { return !!(metadata&&!metadata.is_live&&typeof metadata.duration==='number'&&isFinite(metadata.duration)&&metadata.duration>0); }
+  function canTrim() { return !!(metadata&&!metadata.is_live&&metadata.live_status!=='is_live'&&metadata.live_status!=='is_upcoming'); }
+  function trimDuration() {
+    var duration=metadata&&Number(metadata.duration);
+    return isFinite(duration)&&duration>0?duration:null;
+  }
   function trimRange() {
     if(!trimEnabled)return null;
-    if(!canTrim())throw new Error('Fetch a video with a known duration before trimming.');
-    return api.validateTrim({start:api.parseTime(trimStart.value),end:api.parseTime(trimEnd.value),duration:metadata.duration});
+    if(!canTrim())throw new Error('Fetch a recorded video before trimming.');
+    return api.validateTrim({start:api.parseTime(trimStart.value),end:api.parseTime(trimEnd.value),duration:trimDuration()});
   }
   function updateTrim() {
     trimToggle.setAttribute('aria-checked',String(trimEnabled));
-    trimToggle.textContent=trimEnabled?'On':'Off';GoatFXMotion.setVisible(trimFields,trimEnabled,{collapse:true,trigger:trimToggle});
-    if(!trimEnabled){trimSummary.textContent=canTrim()?'Entire video · '+metadata.duration+' seconds':'Entire video';trimSummary.className='muted';return;}
+    trimToggle.textContent=trimEnabled?'On':'Off';
+    GoatFXMotion.setVisible(trimFields,trimEnabled,{collapse:true,trigger:trimToggle});
+    if(!trimEnabled){trimSummary.textContent='';return;}
+    if(!trimEnd.value.trim()&&trimDuration()===null){trimSummary.textContent='Source duration is unavailable. Enter an end time to trim.';trimSummary.className='muted';return;}
     try{var range=trimRange();trimSummary.textContent='Selected clip · '+Number((range.end-range.start).toFixed(3))+' seconds';trimSummary.className='muted';}
     catch(e){trimSummary.textContent=e.message;trimSummary.className='caption-error';}
   }
-  function resetTrim() { trimEnabled=false;trimStart.value='0';trimEnd.value=canTrim()?String(metadata.duration):'';updateTrim(); }
+  function resetTrim() { trimEnabled=false;trimStart.value='0';var duration=trimDuration();trimEnd.value=duration===null?'':String(duration);updateTrim(); }
   function thumbnailAllowed(value) {
     try {
       var image = new URL(value);
@@ -51,7 +57,7 @@
     trimSummary=el('p','muted');trimSummary.setAttribute('aria-live','polite');trim.appendChild(trimSummary);resetTrim();
     var check=el('label','check');importCheck=el('input');importCheck.type='checkbox';importCheck.checked=true;importCheck.title='Import to timeline after download';check.appendChild(importCheck);check.appendChild(el('span','','Import to timeline after download'));section.appendChild(check);controls.push(importCheck);
     row=el('div','actions');section.appendChild(row);
-    downloadButton=button(row,'Download',function(){task(async function(){var value=api.validateUrl(url.value);if(value!==fetchedUrl)throw new Error('The URL changed. Click Fetch Info again.');var range=trimRange();var context=await call('youtubeContext');if(cancelRequested)throw new Error('Canceled.');GoatFXMotion.setVisible(progress,true);progress.value=0;status(range?'Downloading selected clip…':'Starting download…');var file=await service.download(value,mode.value,quality.value,context.folder,range);progress.value=100;cancelButton.disabled=true;status('Saved: '+file);if(importCheck.checked){var r=await call('youtubeImport',{path:file,projectPath:context.projectPath});status(r.message+' Saved: '+file);}});},true);
+    downloadButton=button(row,'Download',function(){task(async function(){var value=api.validateUrl(url.value);if(value!==fetchedUrl)throw new Error('The URL changed. Click Fetch Info again.');var range=trimRange();var context=await call('youtubeContext');if(cancelRequested)throw new Error('Canceled.');GoatFXMotion.setVisible(progress,true);progress.value=0;status(range?'Downloading source for trim…':'Starting download…');var file=await service.download(value,mode.value,quality.value,context.folder,range);progress.value=100;cancelButton.disabled=true;status('Saved: '+file);if(importCheck.checked){var r=await call('youtubeImport',{path:file,projectPath:context.projectPath});status(r.message+' Saved: '+file);}});},true);
     cancelButton=button(row,'Cancel',function(){if(service){cancelRequested=true;service.cancel();status('Canceling…');cancelButton.disabled=true;}});controls.pop();
     progress=el('progress','youtube-progress');progress.max=100;progress.value=0;progress.hidden=true;progress.setAttribute('aria-label','Download progress');section.appendChild(progress);
     message=el('p','muted','Checking yt-dlp and ffmpeg…');message.setAttribute('role','status');section.appendChild(message);

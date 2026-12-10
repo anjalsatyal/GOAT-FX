@@ -25,7 +25,7 @@ test('real spawned fixture verifies args, split progress, suffix collision and c
 const fs=require('fs'),path=require('path'),a=process.argv.slice(2);
 fs.appendFileSync(path.join(__dirname,'..','calls.jsonl'),JSON.stringify(a)+'\\n');
 if(a.includes('--version')||a.includes('-version')){console.log('test');process.exit(0);}
-if(a.includes('-c:v')){if(a[a.indexOf('-c:v')+1]!=='libx264'||!a.includes('yuv420p'))process.exit(3);fs.copyFileSync(a[a.indexOf('-i')+1],a.at(-1));console.log('out_time=00:00:01.00');process.exit(0);}
+if(a.includes('-progress')&&!a.includes('--no-simulate')){if(a.includes('-c:v')&&(a[a.indexOf('-c:v')+1]!=='libx264'||!a.includes('yuv420p')))process.exit(3);fs.copyFileSync(a[a.indexOf('-i')+1],a.at(-1));console.log('out_time=00:00:01.00');process.exit(0);}
 if(a.includes('-J')){console.log(JSON.stringify({title:'Fixture',formats:[]}));process.exit(0);}
 if(a.at(-1).includes('cancel')){setInterval(()=>{},1000);return;}
 if(!a.includes('--no-playlist')||!a.includes('--no-overwrites'))process.exit(2);
@@ -36,9 +36,13 @@ process.stderr.write('GOAT_FX_PRO');setTimeout(()=>{console.error('GRESS: 42.0%'
  const progress=[],service=api.create(root,n=>progress.push(n));
  try{await service.detect();assert.equal((await service.info('https://www.instagram.com/p/DfpD3plhZcw/')).title,'Fixture');const first=await service.download('https://youtu.be/id','merged','1080',root);const second=await service.download('https://youtu.be/id','video','720',root);assert.notEqual(first,second);assert.match(second,/\(1\)/);assert.equal(fs.readFileSync(first,'utf8'),'media');assert(progress.includes(42));
 const clipped=await service.download('https://www.instagram.com/p/DfpD3plhZcw/','merged','1080',root,{start:2.5,end:8,duration:20});assert.match(clipped,/clip 2.5-8s/);
-await service.download('https://youtu.be/id','audio','best',root,{start:0,end:5,duration:20});
+const audio=await service.download('https://youtu.be/id','audio','128',root,{start:0,end:5,duration:null});assert.match(audio,/clip 0-5s\]\.mp3$/);
 const calls=fs.readFileSync(path.join(root,'calls.jsonl'),'utf8').trim().split('\n').map(JSON.parse),downloads=calls.filter(a=>a.includes('--no-simulate'));
-assert.equal(downloads[0].includes('--download-sections'),false);assert.equal(downloads[2][downloads[2].indexOf('--download-sections')+1],'*2.5-8');assert(downloads[2].includes('--force-keyframes-at-cuts'));assert.equal(downloads[3][downloads[3].indexOf('--download-sections')+1],'*0-5');
+assert(downloads.every(a=>!a.includes('--download-sections')));assert(!downloads[3].includes('-x'));
+const conversions=calls.filter(a=>a.includes('-progress')&&!a.includes('--no-simulate'));
+assert(!conversions[0].includes('-ss'));assert(!conversions[1].includes('-ss'));
+assert.deepEqual(conversions[2].slice(conversions[2].indexOf('-ss'),conversions[2].indexOf('-ss')+2),['-ss','2.500000']);assert.equal(conversions[2][conversions[2].indexOf('-t')+1],'5.500000');
+assert.equal(conversions[3][conversions[3].indexOf('-t')+1],'5.000000');assert.equal(conversions[3][conversions[3].indexOf('-b:a')+1],'128k');
 const before=calls.length;await assert.rejects(service.download('https://youtu.be/id','merged','best',root,{start:10,end:5,duration:20}),/end must be after/);assert.equal(fs.readFileSync(path.join(root,'calls.jsonl'),'utf8').trim().split('\n').length,before);
 const pending=service.download('https://youtu.be/cancel','merged','best',root);setTimeout(()=>service.cancel(),150);await assert.rejects(pending,/Canceled/);}finally{fs.rmSync(root,{recursive:true,force:true});}
 });
@@ -73,7 +77,6 @@ test('combined social-video formats expose audio bitrate and support video-only 
 test('trim times accept seconds and timestamps, and reject invalid or out-of-range selections',()=>{
  for(const [value,expected] of [['0',0],['12.5',12.5],['1:02.25',62.25],['01:02:03.5',3723.5]])assert.equal(api.parseTime(value),expected);
  for(const value of ['', '-1', '1:60', '1:60:00', '1:2:3:4', 'NaN', 'Infinity', '1;echo', '1.2:03'])assert.throws(()=>api.parseTime(value));
- assert.deepEqual(api.sectionArgs(null),[]);
- assert.deepEqual(api.sectionArgs({start:10.25,end:25,duration:30}),['--download-sections','*10.25-25','--force-keyframes-at-cuts']);
+ assert.deepEqual(api.validateTrim({start:10.25,end:25,duration:null}),{start:10.25,end:25,duration:null});
  for(const trim of [{start:0,end:1},{start:-1,end:2,duration:20},{start:2,end:2,duration:20},{start:5,end:3,duration:20},{start:0,end:21,duration:20},{start:0,end:Infinity,duration:20},{start:'0',end:2,duration:20}])assert.throws(()=>api.validateTrim(trim));
 });
