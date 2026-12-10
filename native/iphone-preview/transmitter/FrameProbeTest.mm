@@ -3,6 +3,7 @@
 #include <array>
 #include <cassert>
 #include <cstdio>
+#include <vector>
 
 namespace {
 
@@ -50,7 +51,7 @@ PrSDKPPixSuite mockSuite()
 
 Pixel sampleRGB(CGImageRef image, int y)
 {
-    CGImageRef crop = CGImageCreateWithImageInRect(image, CGRectMake(width / 2, y, 1, 1));
+    CGImageRef crop = CGImageCreateWithImageInRect(image, CGRectMake(CGImageGetWidth(image) / 2, y, 1, 1));
     assert(crop);
     Pixel rgba = {};
     CGColorSpaceRef color = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
@@ -64,7 +65,23 @@ Pixel sampleRGB(CGImageRef image, int y)
     return rgba;
 }
 
-void checkOrientation(int stride, NSURL* file)
+void checkJPEG(const Frame& frame, size_t edge)
+{
+    NSData* jpeg = encodeJPEG(frame, edge);
+    assert(jpeg);
+    CGImageSourceRef source = CGImageSourceCreateWithData((__bridge CFDataRef)jpeg, nullptr);
+    assert(source);
+    CGImageRef image = CGImageSourceCreateImageAtIndex(source, 0, nullptr);
+    assert(image && CGImageGetWidth(image) == edge && CGImageGetHeight(image) == edge);
+    const Pixel top = sampleRGB(image, int(edge / 4));
+    const Pixel bottom = sampleRGB(image, int(edge * 3 / 4));
+    assert(top[0] > 180 && top[2] < 70);
+    assert(bottom[2] > 180 && bottom[0] < 70);
+    CGImageRelease(image);
+    CFRelease(source);
+}
+
+void checkOrientation(int stride)
 {
     std::vector<char> storage(size_t(std::abs(stride)) * height, char(0x5a));
     MockPPix ppix = {storage.data(), stride};
@@ -82,26 +99,16 @@ void checkOrientation(int stride, NSURL* file)
     const PPixHand handle = reinterpret_cast<PPixHand>(&ppix);
     auto frame = copyFrame(suite, handle);
     assert(frame && frame->width == width && frame->height == height);
-    assert(frame->bgra.size() == rowBytes * height);
     for (int row = 0; row < height; ++row) {
         const Pixel& color = row < height / 2 ? red : blue;
         for (int x = 0; x < width; ++x) {
-            assert(std::memcmp(frame->bgra.data() + row * rowBytes + x * 4,
+            assert(std::memcmp(frame->bgra.get() + row * rowBytes + x * 4,
                                color.data(), color.size()) == 0);
         }
     }
 
-    assert(writeJPEG(*frame, file));
-    CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)file, nullptr);
-    assert(source);
-    CGImageRef image = CGImageSourceCreateImageAtIndex(source, 0, nullptr);
-    assert(image && CGImageGetWidth(image) == width && CGImageGetHeight(image) == height);
-    const Pixel top = sampleRGB(image, height / 4);
-    const Pixel bottom = sampleRGB(image, height * 3 / 4);
-    assert(top[0] > 180 && top[2] < 70);
-    assert(bottom[2] > 180 && bottom[0] < 70);
-    CGImageRelease(image);
-    CFRelease(source);
+    checkJPEG(*frame, width);
+    checkJPEG(*frame, width / 2);
 
     ppix.stride = rowBytes - 1;
     assert(!copyFrame(suite, handle));
@@ -111,12 +118,26 @@ void checkOrientation(int stride, NSURL* file)
 
 int main(int argc, char** argv)
 {
-    assert(argc == 2);
+    if (argc == 2) {
+        FrameSender sender(std::string(argv[1]) + "/");
+        const auto deadline = Clock::now() + 2s;
+        while (!sender.connected() && Clock::now() < deadline) std::this_thread::sleep_for(5ms);
+        assert(sender.connected());
+        auto frame = std::make_unique<Frame>();
+        frame->width = width;
+        frame->height = height;
+        frame->bgra.reset(new uint8_t[rowBytes * height]);
+        std::memset(frame->bgra.get(), 160, rowBytes * height);
+        sender.submit(std::move(frame));
+        std::this_thread::sleep_for(250ms);
+        sender.clear();
+        std::this_thread::sleep_for(100ms);
+        return 0;
+    }
     @autoreleasepool {
-        NSURL* file = [NSURL fileURLWithPath:[NSString stringWithUTF8String:argv[1]]];
-        checkOrientation(rowBytes, file);
-        checkOrientation(paddedStride, file);
-        checkOrientation(-paddedStride, file);
+        checkOrientation(rowBytes);
+        checkOrientation(paddedStride);
+        checkOrientation(-paddedStride);
     }
     std::puts("JPEG row order passed for packed, padded, and negative padded strides.");
 }

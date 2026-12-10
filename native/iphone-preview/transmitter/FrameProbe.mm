@@ -3,11 +3,24 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include <os/log.h>
 
+#include <algorithm>
+#include <atomic>
+#include <cerrno>
+#include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <fstream>
 #include <memory>
-#include <vector>
+#include <mutex>
+#include <optional>
+#include <thread>
+#include <fcntl.h>
+#include <poll.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
 
 #include "PrSDKPPixSuite.h"
 #include "PrSDKTransmit.h"
@@ -15,7 +28,7 @@
 
 namespace {
 
-constexpr char deviceName[] = "GOAT FX Frame Probe";
+constexpr char deviceName[] = "GOAT FX iPhone Preview";
 constexpr char deviceID[] = "a66cef19-9f6f-434b-ac60-d6bc3d7a69a4";
 constexpr size_t maxFrameBytes = 128 * 1024 * 1024;
 
@@ -28,15 +41,7 @@ os_log_t probeLog()
 struct Frame {
     size_t width;
     size_t height;
-    std::vector<uint8_t> bgra;
-};
-
-struct Probe {
-    SPBasicSuite* basic;
-    const PrSDKPPixSuite* pixels;
-    dispatch_queue_t writer;
-    bool captureQueued = false;
-    bool reportedInvalidFrame = false;
+    std::unique_ptr<uint8_t[]> bgra;
 };
 
 std::unique_ptr<Frame> copyFrame(const PrSDKPPixSuite& pixels, PPixHand handle)
@@ -66,28 +71,44 @@ std::unique_ptr<Frame> copyFrame(const PrSDKPPixSuite& pixels, PPixHand handle)
     auto frame = std::make_unique<Frame>();
     frame->width = size_t(width);
     frame->height = size_t(height);
-    frame->bgra.resize(size_t(rowBytes * height));
+    frame->bgra.reset(new uint8_t[rowBytes * height]);
     // Adobe's 8-bit BGRA PPix has a bottom-left origin. The signed stride
     // steps between its rows, and Image I/O expects rows from the top.
     for (std::ptrdiff_t y = 0; y < height; ++y) {
         const auto sourceRow = height - 1 - y;
-        std::memcpy(frame->bgra.data() + y * rowBytes, source + sourceRow * stride, size_t(rowBytes));
+        std::memcpy(frame->bgra.get() + y * rowBytes, source + sourceRow * stride, size_t(rowBytes));
     }
     return frame;
 }
 
-bool writeJPEG(const Frame& frame, NSURL* file)
+NSData* encodeJPEG(const Frame& frame, size_t longEdge)
 {
     CGColorSpaceRef color = CGColorSpaceCreateWithName(kCGColorSpaceITUR_709);
     CGDataProviderRef data = CGDataProviderCreateWithData(
-        nullptr, frame.bgra.data(), frame.bgra.size(), nullptr);
+        nullptr, frame.bgra.get(), frame.width * frame.height * 4, nullptr);
     CGImageRef image = color && data ? CGImageCreate(
         frame.width, frame.height, 8, 32, frame.width * 4, color,
         kCGBitmapByteOrder32Little | kCGImageAlphaNoneSkipFirst,
         data, nullptr, false, kCGRenderingIntentDefault) : nullptr;
+    if (image && std::max(frame.width, frame.height) > longEdge) {
+        const double ratio = double(longEdge) / std::max(frame.width, frame.height);
+        const size_t width = std::max<size_t>(1, std::lround(frame.width * ratio));
+        const size_t height = std::max<size_t>(1, std::lround(frame.height * ratio));
+        CGContextRef context = CGBitmapContextCreate(nullptr, width, height, 8, 0, color,
+            kCGBitmapByteOrder32Little | kCGImageAlphaNoneSkipFirst);
+        CGImageRef scaled = nullptr;
+        if (context) {
+            CGContextSetInterpolationQuality(context, kCGInterpolationMedium);
+            CGContextDrawImage(context, CGRectMake(0, 0, width, height), image);
+            scaled = CGBitmapContextCreateImage(context);
+            CGContextRelease(context);
+        }
+        CGImageRelease(image);
+        image = scaled;
+    }
     if (data) CGDataProviderRelease(data);
     if (color) CGColorSpaceRelease(color);
-    if (!image) return false;
+    if (!image) return nil;
 
     NSMutableData* jpeg = [NSMutableData data];
     CGImageDestinationRef destination = CGImageDestinationCreateWithData(
@@ -100,30 +121,167 @@ bool writeJPEG(const Frame& frame, NSURL* file)
         CFRelease(destination);
     }
     CGImageRelease(image);
-    if (!encoded) return false;
+    return encoded ? jpeg : nil;
+}
 
-    NSError* error = nil;
-    if (![jpeg writeToURL:file options:NSDataWritingAtomic error:&error]) {
-        os_log_error(probeLog(), "JPEG write failed: %{public}@", error.localizedDescription);
-        return false;
+using Clock = std::chrono::steady_clock;
+using namespace std::chrono_literals;
+
+std::string frameSocketDirectory()
+{
+    char temporary[PATH_MAX];
+    const auto size = confstr(_CS_DARWIN_USER_TEMP_DIR, temporary, sizeof(temporary));
+    if (!size || size > sizeof(temporary)) return {};
+    std::string directory(temporary);
+    if (directory.back() != '/') directory += '/';
+    return directory;
+}
+
+int connectFrameSocket(const std::string& directory)
+{
+    if (directory.empty()) return -1;
+    std::ifstream endpoint(directory + "goatfx-iphone-preview.endpoint");
+    sockaddr_un address = {};
+    endpoint.read(address.sun_path, sizeof(address.sun_path) - 1);
+    if (!endpoint.gcount()) return -1;
+    const std::string socketPath(address.sun_path, endpoint.gcount());
+    if (endpoint.peek() != EOF || socketPath.find('\0') != std::string::npos ||
+        socketPath.compare(0, directory.size() + 7, directory + "goatfx-") != 0) return -1;
+
+    const int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0) return -1;
+    address.sun_family = AF_UNIX;
+    address.sun_len = SUN_LEN(&address);
+    const int yes = 1;
+    uid_t owner;
+    gid_t group;
+    if (fcntl(fd, F_SETFL, O_NONBLOCK) == -1 ||
+        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &yes, sizeof(yes)) == -1 ||
+        connect(fd, reinterpret_cast<sockaddr*>(&address), address.sun_len) == -1 ||
+        getpeereid(fd, &owner, &group) == -1 || owner != geteuid()) {
+        close(fd);
+        return -1;
+    }
+    return fd;
+}
+
+bool sendBytes(int fd, const void* buffer, size_t length, Clock::time_point deadline)
+{
+    const auto* bytes = static_cast<const uint8_t*>(buffer);
+    while (length) {
+        const auto sent = send(fd, bytes, length, 0);
+        if (sent > 0) {
+            bytes += sent;
+            length -= size_t(sent);
+            continue;
+        }
+        if (sent == 0 || (errno != EAGAIN && errno != EINTR)) return false;
+        const auto remaining = std::chrono::ceil<std::chrono::milliseconds>(deadline - Clock::now());
+        if (remaining <= 0ms) return false;
+        pollfd writable = {fd, POLLOUT, 0};
+        if (poll(&writable, 1, int(remaining.count())) <= 0 || !(writable.revents & POLLOUT)) return false;
     }
     return true;
 }
 
-void writeFrame(void* context)
+bool sendJPEG(int fd, NSData* jpeg)
 {
-    @autoreleasepool {
-        std::unique_ptr<Frame> frame(static_cast<Frame*>(context));
-        NSURL* cache = [[NSFileManager defaultManager] URLsForDirectory:NSCachesDirectory
-                                                               inDomains:NSUserDomainMask].firstObject;
-        NSURL* file = [cache URLByAppendingPathComponent:@"GOAT FX Frame Probe.jpg"];
-        if (file && writeJPEG(*frame, file)) {
-            os_log(probeLog(), "Captured %zu × %zu to %{public}@", frame->width, frame->height, file.path);
-        } else {
-            os_log_error(probeLog(), "Could not save the captured frame.");
-        }
-    }
+    if (jpeg.length > 4 * 1024 * 1024) return false;
+    const uint32_t size = htonl(uint32_t(jpeg.length));
+    const auto deadline = Clock::now() + 25ms;
+    return sendBytes(fd, &size, sizeof(size), deadline) &&
+           sendBytes(fd, jpeg.bytes, jpeg.length, deadline);
 }
+
+class FrameSender {
+public:
+    explicit FrameSender(std::string folder = frameSocketDirectory())
+        : directory(std::move(folder)), worker(&FrameSender::run, this) {}
+    ~FrameSender()
+    {
+        stopping = true;
+        worker.join();
+    }
+
+    bool connected() const { return attached.load(); }
+
+    void submit(std::unique_ptr<Frame> frame)
+    {
+        std::unique_lock<std::mutex> lock(mutex, std::try_to_lock);
+        if (!lock || !attached) return;
+        pending = std::move(frame);
+        pendingGeneration = generation;
+    }
+
+    void clear() { ++generation; }
+
+private:
+    void detach(int& fd)
+    {
+        attached = false;
+        if (fd >= 0) close(fd);
+        fd = -1;
+        std::lock_guard<std::mutex> lock(mutex);
+        pending.reset();
+    }
+
+    void run()
+    {
+        int fd = -1;
+        uint64_t sentGeneration = 0;
+        while (!stopping) {
+            const auto tick = Clock::now();
+            if (fd < 0) {
+                fd = connectFrameSocket(directory);
+                attached = fd >= 0;
+            }
+            if (fd >= 0) {
+                char unused;
+                if (recv(fd, &unused, 1, MSG_DONTWAIT) >= 0 || errno != EAGAIN) {
+                    detach(fd);
+                } else {
+                    @autoreleasepool {
+                        std::unique_ptr<Frame> frame;
+                        uint64_t frameGeneration;
+                        {
+                            std::lock_guard<std::mutex> lock(mutex);
+                            frame = std::move(pending);
+                            frameGeneration = pendingGeneration;
+                        }
+                        const uint64_t currentGeneration = generation;
+                        if (sentGeneration != currentGeneration) {
+                            if (!sendJPEG(fd, nil)) detach(fd);
+                            sentGeneration = currentGeneration;
+                        }
+                        if (fd >= 0 && frame && frameGeneration == currentGeneration) {
+                            NSData* jpeg = encodeJPEG(*frame, 1280);
+                            if (jpeg && generation == currentGeneration && !sendJPEG(fd, jpeg)) detach(fd);
+                        }
+                    }
+                }
+            }
+            std::this_thread::sleep_until(tick + (fd >= 0 ? 33334us : 200ms));
+        }
+        detach(fd);
+    }
+
+    std::mutex mutex;
+    std::unique_ptr<Frame> pending;
+    uint64_t pendingGeneration = 0;
+    std::atomic<uint64_t> generation{0};
+    std::atomic<bool> attached{false};
+    std::atomic<bool> stopping{false};
+    const std::string directory;
+    std::thread worker;
+};
+
+struct Probe {
+    SPBasicSuite* basic;
+    const PrSDKPPixSuite* pixels;
+    FrameSender sender;
+    std::optional<csSDK_int32> latestInstance;
+    bool reportedInvalidFrame = false;
+};
 
 tmResult startup(tmStdParms* params, tmPluginInfo* info)
 {
@@ -134,11 +292,10 @@ tmResult startup(tmStdParms* params, tmPluginInfo* info)
         os_log_error(probeLog(), "After Effects did not provide the PPix suite.");
         return tmResult_ErrorUnsupported;
     }
-    auto* probe = new (std::nothrow) Probe{
-        basic, static_cast<const PrSDKPPixSuite*>(suite),
-        dispatch_queue_create("com.goatfx.frame-probe.writer", DISPATCH_QUEUE_SERIAL)
-    };
-    if (!probe) {
+    Probe* probe;
+    try {
+        probe = new Probe{basic, static_cast<const PrSDKPPixSuite*>(suite), FrameSender(), {}};
+    } catch (const std::exception&) {
         basic->ReleaseSuite(kPrSDKPPixSuite, kPrSDKPPixSuiteVersion);
         return tmResult_ErrorMemory;
     }
@@ -151,7 +308,7 @@ tmResult startup(tmStdParms* params, tmPluginInfo* info)
     info->outVideoAvailable = kPrTrue;
     info->outInterfaceVersion = tmInterfaceVersion4;
     params->ioPrivatePluginData = probe;
-    os_log(probeLog(), "GOAT FX Frame Probe registered.");
+    os_log(probeLog(), "GOAT FX iPhone Preview registered.");
     return tmResult_Success;
 }
 
@@ -159,8 +316,6 @@ tmResult shutdown(tmStdParms* params)
 {
     std::unique_ptr<Probe> probe(static_cast<Probe*>(params->ioPrivatePluginData));
     if (probe) {
-        // Drain the one outstanding write before the host can unload the bundle.
-        dispatch_sync(probe->writer, ^{});
         probe->basic->ReleaseSuite(kPrSDKPPixSuite, kPrSDKPPixSuiteVersion);
         params->ioPrivatePluginData = nullptr;
     }
@@ -176,7 +331,17 @@ tmResult queryVideoMode(const tmStdParms*, const tmInstance*, csSDK_int32 index,
     return tmResult_Success;
 }
 
-tmResult pushVideo(const tmStdParms* params, const tmInstance*, const tmPushVideo* video)
+tmResult clearVideo(const tmStdParms* params, const tmInstance* instance)
+{
+    auto& probe = *static_cast<Probe*>(params->ioPrivatePluginData);
+    if (probe.latestInstance == instance->inInstanceID) {
+        probe.latestInstance.reset();
+        probe.sender.clear();
+    }
+    return tmResult_Success;
+}
+
+tmResult pushVideo(const tmStdParms* params, const tmInstance* instance, const tmPushVideo* video)
 {
     auto& probe = *static_cast<Probe*>(params->ioPrivatePluginData);
     tmResult result = tmResult_Success;
@@ -184,12 +349,12 @@ tmResult pushVideo(const tmStdParms* params, const tmInstance*, const tmPushVide
         const PPixHand handle = video->inFrames[i].inFrame;
         if (!handle) continue;
 
-        if (!probe.captureQueued && result == tmResult_Success) {
+        if (probe.sender.connected() && result == tmResult_Success) {
             try {
                 auto frame = copyFrame(*probe.pixels, handle);
                 if (frame) {
-                    probe.captureQueued = true;
-                    dispatch_async_f(probe.writer, frame.release(), writeFrame);
+                    probe.latestInstance = instance->inInstanceID;
+                    probe.sender.submit(std::move(frame));
                 } else if (!probe.reportedInvalidFrame) {
                     probe.reportedInvalidFrame = true;
                     os_log_error(probeLog(), "PushVideo received a frame without readable 8-bit BGRA pixels in the supported size range.");
@@ -220,9 +385,12 @@ tmResult xTransmitEntry(csSDK_int32 version, prBool load, piSuitesPtr, tmModule*
     module->Startup = startup;
     module->Shutdown = shutdown;
     module->CreateInstance = [](const tmStdParms*, tmInstance*) { return tmResult_Success; };
-    module->DisposeInstance = [](const tmStdParms*, tmInstance*) { return tmResult_Success; };
-    module->ActivateDeactivate = [](const tmStdParms*, const tmInstance*, PrActivationEvent, prBool, prBool) {
-        return tmResult_Success;
+    module->DisposeInstance = [](const tmStdParms* params, tmInstance* instance) {
+        return clearVideo(params, instance);
+    };
+    module->ActivateDeactivate = [](const tmStdParms* params, const tmInstance* instance, PrActivationEvent,
+                                  prBool, prBool videoActive) {
+        return videoActive ? tmResult_Success : clearVideo(params, instance);
     };
     module->QueryVideoMode = queryVideoMode;
     module->PushVideo = pushVideo;

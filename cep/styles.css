@@ -496,3 +496,4 @@ footer.has-preview-size[data-idle=true]>.footer-content{display:none}
 @media(max-width:340px){.auto-save-shortcut .shortcut-icon{width:28px;height:29px}.auto-save-shortcut .shortcut-icon svg{width:16px;height:16px}}
 
 .auto-save-shortcut .shortcut-name>small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview-test { display: none; }
