@@ -46,9 +46,21 @@ const {pathToFileURL}=require('node:url'),{makeEnvironment}=require('./ae-mock.c
     document.getElementById('scroll-area').scrollTop=0;
     const group=document.querySelector('.preset-sections'),header=document.querySelector('.preset-heading'),slider=document.querySelector('#preset-size-footer input');
     const highlight=group.querySelector('.segment-selection'),fonts=group.querySelector('[data-section=fonts]');
+    highlight.getAnimations().forEach(animation=>animation.finish());
+    const origin=highlight.getBoundingClientRect().left,destination=fonts.getBoundingClientRect().left;
     const top=group.getBoundingClientRect().top;
     fonts.focus({preventScroll:true});fonts.click();await Promise.resolve();
-    const first=highlight.getAnimations()[0];first.pause();first.currentTime=100;
+    const first=highlight.getAnimations()[0];first.pause();
+    const duration=first.effect.getTiming().duration;
+    first.currentTime=0;
+    const start=highlight.getBoundingClientRect().left;
+    const travel=[.25,.50,.75].map(fraction=>{
+     first.currentTime=duration*fraction;
+     return (highlight.getBoundingClientRect().left-origin)/(destination-origin);
+    });
+    first.currentTime=duration;
+    const end=highlight.getBoundingClientRect().left;
+    first.currentTime=duration/2;
     const x=highlight.getBoundingClientRect().left;
     group.querySelector('[data-section=transitions]').click();await Promise.resolve();
     const shift=Math.abs(highlight.getBoundingClientRect().left-x);
@@ -57,13 +69,18 @@ const {pathToFileURL}=require('node:url'),{makeEnvironment}=require('./ae-mock.c
      sameShell:group===document.querySelector('.preset-sections')&&header===document.querySelector('.preset-heading')&&slider===document.querySelector('#preset-size-footer input'),
      shift,topShift:Math.abs(group.getBoundingClientRect().top-top),focused:document.activeElement===fonts,
      snapshots:document.querySelectorAll('.motion-departure').length, nested:body.querySelectorAll('[data-motion-enter]').length,
-     duration:animation.effect.getTiming().duration,offset:frames[0].transform
+     duration:animation.effect.getTiming().duration,offset:frames[0].transform,
+     travel,startsAtSource:Math.abs(start-origin)<1,endsAtTarget:Math.abs(end-destination)<1
     };
     group.querySelector('[data-section=text]').click();await Promise.resolve();
     return state;
    });
    assert(motion.sameShell&&motion.focused,'Tab switches retain the header, selector, footer, and focus');
    assert(motion.shift<1&&motion.topShift<1,'The indicator retargets from its current position and the strip stays anchored at '+width+'px: '+JSON.stringify(motion));
+   assert(motion.startsAtSource&&motion.endsAtTarget,'The same indicator travels all the way across the strip');
+   assert(motion.travel[0]>.05&&motion.travel[0]<.30);
+   assert(motion.travel[1]>.40&&motion.travel[1]<.60);
+   assert(motion.travel[2]>.70&&motion.travel[2]<.95);
    assert.equal(motion.snapshots,0);assert.equal(motion.nested,0);
    assert.equal(motion.duration,260);assert.match(motion.offset,/5px/);
   }

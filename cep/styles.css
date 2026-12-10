@@ -321,7 +321,10 @@ summary{transition:color 160ms var(--ease-ui)}summary::marker{color:var(--muted)
 .preset-sections,.motion-studio .ms-tabs{overflow:hidden}
 .preset-sections button,.motion-studio .ms-tabs button{flex:1 1 0;min-width:0;white-space:normal;padding-left:6px;padding-right:6px}
 .preset-sections button{transition:color 160ms var(--ease-ui)}
+.preset-sections button:hover:not([aria-pressed=true]){background:transparent;color:var(--text)}
+.preset-sections button:hover:not(:focus-visible){border-color:transparent}
 .preset-sections button:not(:disabled):active{transform:none}
+.preset-sections .segment-selection{background:linear-gradient(135deg,#ffffff22,#ffffff12);border-color:#ffffff32}
 @media(max-width:340px){.preset-sections button{font-size:9px}}
 
 /* Quiet, compositor-led motion. Selection sizes change once, never every frame. */
