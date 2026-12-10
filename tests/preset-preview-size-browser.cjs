@@ -39,7 +39,39 @@ const {pathToFileURL}=require('node:url'),{makeEnvironment}=require('./ae-mock.c
    }
   }
   await page.getByRole('button',{name:'Text animations',exact:true}).click();assert(await slider.isVisible());assert.equal(await slider.count(),1);
+  await page.waitForFunction(()=>GoatFXMotion.stats().running===0&&GoatFXMotion.stats().exits===0);
+  for(const width of [240,420,1100]){
+   await page.setViewportSize({width,height:850});
+   const motion=await page.evaluate(async()=>{
+    document.getElementById('scroll-area').scrollTop=0;
+    const group=document.querySelector('.preset-sections'),header=document.querySelector('.preset-heading'),slider=document.querySelector('#preset-size-footer input');
+    const highlight=group.querySelector('.segment-selection'),fonts=group.querySelector('[data-section=fonts]');
+    const top=group.getBoundingClientRect().top;
+    fonts.focus({preventScroll:true});fonts.click();await Promise.resolve();
+    const first=highlight.getAnimations()[0];first.pause();first.currentTime=100;
+    const x=highlight.getBoundingClientRect().left;
+    group.querySelector('[data-section=transitions]').click();await Promise.resolve();
+    const shift=Math.abs(highlight.getBoundingClientRect().left-x);
+    const body=document.querySelector('.preset-collection'),animation=body.getAnimations()[0],frames=animation.effect.getKeyframes();
+    const state={
+     sameShell:group===document.querySelector('.preset-sections')&&header===document.querySelector('.preset-heading')&&slider===document.querySelector('#preset-size-footer input'),
+     shift,topShift:Math.abs(group.getBoundingClientRect().top-top),focused:document.activeElement===fonts,
+     snapshots:document.querySelectorAll('.motion-departure').length, nested:body.querySelectorAll('[data-motion-enter]').length,
+     duration:animation.effect.getTiming().duration,offset:frames[0].transform
+    };
+    group.querySelector('[data-section=text]').click();await Promise.resolve();
+    return state;
+   });
+   assert(motion.sameShell&&motion.focused,'Tab switches retain the header, selector, footer, and focus');
+   assert(motion.shift<1&&motion.topShift<1,'The indicator retargets from its current position and the strip stays anchored at '+width+'px: '+JSON.stringify(motion));
+   assert.equal(motion.snapshots,0);assert.equal(motion.nested,0);
+   assert.equal(motion.duration,260);assert.match(motion.offset,/5px/);
+  }
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.getByRole('button',{name:'Font Pairings',exact:true}).click();
+  assert.equal(await page.locator('.preset-collection').evaluate(n=>n.getAnimations().length),0);
+  assert.equal(await page.locator('.segment-selection').evaluate(n=>n.getAnimations().length),0);
   assert.equal(env.begins,0,'Changing display size must not mutate AE');assert.deepEqual(errors,[]);
-  console.log('PASS: all three preset collections resize at 240/420/1100px, stable cards, saved size, filtering, reload and AE safety.');
+  console.log('PASS: all three preset collections resize and switch smoothly at 240/420/1100px, with continuous selection, stable controls, and Reduce Motion.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

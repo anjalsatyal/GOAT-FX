@@ -119,7 +119,7 @@
       data.fps = reply.value.fps; $('connection').textContent = reply.value.status;
     } catch (error) { $('connection').textContent = error.message; }
   }
-  async function refreshLibrary() { var reply = await GoatFXBridge.call('library'); if (reply.ok) { data.library = reply.value; if (workspace === 'Presets') { renderWorkspace(); } } }
+  async function refreshLibrary() { var reply = await GoatFXBridge.call('library'); if (reply.ok) { data.library = reply.value; if (workspace === 'Presets' && presetSection === 'text') { renderWorkspace(); } } }
   function actionTab(id) { return /^(Fade|Slide|Pop)/.test(id) ? 'Animate' : /Composition|compose|Work Area/.test(id) ? 'Comps' : 'Quick Actions'; }
   function action(id) {
     var a = {id:id, text:config.text, name:id === 'Pre-compose Selected Layers' ? config.precompName : config.compName, duration:/^(Fade|Slide|Pop)/.test(id) ? config.duration : config.compDuration, compSettings:{format:config.compFormat,resolution:config.compResolution,frameRate:config.compFrameRate}, startAt:config.startAt, direction:config.direction};
@@ -317,17 +317,59 @@
     resizePreviews();
   }
   function buildPresets(parent) {
+    var header = el('div', 'workspace-heading preset-heading');
+    header.appendChild(el('h1')); note(header, ''); parent.appendChild(header);
+    var sections = el('div', 'preset-sections');
+    sections.setAttribute('role','group'); sections.setAttribute('aria-label','Preset collection'); parent.appendChild(sections);
+    [['text','Text animations'],['transitions','Transitions'],['fonts','Font Pairings']].forEach(function (v) {
+      var tab = button(sections, v[1], function () { openPresetSection(v[0]); });
+      tab.dataset.section = v[0];
+    });
+    buildPresetSizing(parent);
+    buildPresetCollection(parent, false);
+  }
+  function openPresetSection(section, refresh) {
+    presetSection = section;
+    if (workspace !== 'Presets') { navigate('Presets'); return; }
+    if (!refresh && currentView.querySelector('.preset-collection').dataset.collection === section) { return; }
+    if (window.GoatFXSelects) { GoatFXSelects.close(); }
+    buildPresetCollection(currentView, true);
+    placePreview(true); updateCapabilities(); GoatFXPreview.refresh();
+    if (section === 'transitions') { GoatFXTransitions.refresh(); }
+  }
+  function buildPresetCollection(parent, animate) {
     var intro = {
       text:['Text presets','Browse text animations, preview a style, then apply it to your selected layers.'],
       transitions:['Transitions','Preview a transition, then apply it at the playhead across your full scene.'],
       fonts:['Font Pairings','Browse font pairings. Double-click a card or press Enter to create editable text layers.']
     }[presetSection];
-    heading(parent, intro[0], intro[1]); parent.lastElementChild.classList.add('preset-heading');
-    var sections = el('div', 'preset-sections'); sections.setAttribute('role','group'); sections.setAttribute('aria-label','Preset collection'); parent.appendChild(sections);
-    [['text','Text animations'],['transitions','Transitions'],['fonts','Font Pairings']].forEach(function (v) { var b = button(sections, v[1], function () { presetSection = v[0]; GoatFXPreview.pause(); renderWorkspace(); }); b.setAttribute('aria-pressed', presetSection === v[0] ? 'true' : 'false'); });
-    buildPresetSizing(parent);
-    if (presetSection === 'fonts') { var fontBody = el('div'); parent.appendChild(fontBody); GoatFXFontPairings.build(fontBody, true); return; }
-    if (presetSection === 'transitions') { var body = el('div'); parent.appendChild(body); GoatFXTransitions.build(body, true); return; }
+    var old = parent.querySelector('.preset-collection'), body = el('div', 'preset-collection');
+    var header = parent.querySelector('.preset-heading'), sections = parent.querySelector('.preset-sections');
+    var scrollArea = $('scroll-area'), scrollTop = scrollArea.scrollTop;
+    body.dataset.collection = presetSection;
+    if (old) {
+      GoatFXPreview.pause(); GoatFXTransitions.pause();
+      if (old.contains($('live'))) { scrollArea.appendChild($('live')); }
+      GoatFXMotion.release(old);
+    }
+    if (presetSection === 'fonts') { GoatFXFontPairings.build(body, true); }
+    else if (presetSection === 'transitions') { GoatFXTransitions.build(body, true); }
+    else { buildTextPresets(body); }
+    header.querySelector('h1').textContent = intro[0];
+    header.querySelector('.muted').textContent = intro[1];
+    sections.querySelectorAll('button').forEach(function (tab) {
+      tab.setAttribute('aria-pressed', String(tab.dataset.section === presetSection));
+    });
+    if (old) { old.replaceWith(body); } else { parent.appendChild(body); }
+    scrollArea.scrollTop = scrollTop;
+    if (animate) {
+      // The collection owns this entrance; the surrounding workspace stays in place.
+      GoatFXMotion.prepare(parent);
+      GoatFXMotion.settleForFocus(header); GoatFXMotion.settleForFocus(sections);
+      GoatFXMotion.enterCollection(body);
+    }
+  }
+  function buildTextPresets(parent) {
     var previewStudio = details(parent, 'Preview studio'); previewStudio.className = 'gallery-preview';
     var categoryBar = el('div', 'categories preset-categories'); categoryBar.setAttribute('role','group'); categoryBar.setAttribute('aria-label','Preset categories'); parent.appendChild(categoryBar);
     var tools = el('div', 'library-tools'), search = el('input'); search.type = 'search'; search.placeholder = 'Search text presets…'; search.value = query; search.setAttribute('aria-label','Search presets'); tools.appendChild(search);
@@ -355,13 +397,13 @@
         grid.appendChild(card);
       });
       if (!matches.length) { grid.appendChild(el('p', 'empty', 'No presets match these filters.')); }
-      GoatFXPreview.refresh();
+      if (grid.isConnected) { GoatFXPreview.refresh(); }
     }
     search.addEventListener('input', function () { query = search.value; buildGrid(); }); tag.addEventListener('change', function () { filter = tag.value; buildGrid(); }); buildGrid();
-    var settings = el('section'); settings.id = 'preset-settings'; parent.appendChild(settings); renderPresetSettings();
+    var settings = el('section'); settings.id = 'preset-settings'; parent.appendChild(settings); renderPresetSettings(settings);
   }
-  function renderPresetSettings() {
-    var parent = $('preset-settings'); if (!parent) { return; } GoatFXMotion.beforeUpdate(parent); parent.textContent = ''; parent.dataset.studio = 'true';
+  function renderPresetSettings(parent) {
+    parent = parent || $('preset-settings'); if (!parent) { return; } GoatFXMotion.beforeUpdate(parent); parent.textContent = ''; parent.dataset.studio = 'true';
     var item = libraryItem(selectedId) || activePreset(), section = surface(parent, item.name);
     note(section, item.description); var compatibility = details(section, 'Compatibility & settings'); note(compatibility, item.compatibility); addOptions(compatibility, activePreset().controls);
     button(section, 'Edit text, timing & typography →', function () { config.animateMode = 'text'; navigate('Animate'); }); studioActions(section);
@@ -369,13 +411,14 @@
     button(save, 'Save as Preset', async function () { if (await run('savePreset', {name:name.value, options:copy(options)}, 'Preset saved.')) { await refreshLibrary(); } });
     updateCapabilities();
   }
-  function placePreview() {
+  function placePreview(quiet) {
     var parent = currentView, live = $('live'), sizeFooter = $('preset-size-footer'), showSize = workspace === 'Presets';
     if (sizeFooter) { sizeFooter.hidden = !showSize; }
     document.querySelector('footer').classList.toggle('has-preview-size', showSize);
     if (workspace === 'Presets' && presetSection === 'text') { parent.querySelector('.gallery-preview').appendChild(live); }
     else { $('scroll-area').appendChild(live); }
-    GoatFXMotion.setVisible(live, !((workspace !== 'Animate' || config.animateMode === 'universal') && (workspace !== 'Presets' || presetSection !== 'text')));
+    var show = !((workspace !== 'Animate' || config.animateMode === 'universal') && (workspace !== 'Presets' || presetSection !== 'text'));
+    if (quiet) { live.hidden = !show; } else { GoatFXMotion.setVisible(live, show); }
   }
   function renderWorkspace() {
     if (!data) { return; }
@@ -419,7 +462,10 @@
     currentView.hidden = false; currentView.removeAttribute('aria-hidden'); $('workspace').appendChild(currentView);
     // Modules with their own asynchronous state refresh it on re-entry.
     if (fresh || /^(Captions|Documentary)$/.test(name)) { renderWorkspace(); }
-    else { placePreview(); updateCapabilities(); GoatFXPreview.refresh(); }
+    else {
+      if (name === 'Presets' && currentView.querySelector('.preset-collection').dataset.collection !== presetSection) { buildPresetCollection(currentView, false); }
+      placePreview(); updateCapabilities(); GoatFXPreview.refresh();
+    }
     $('scroll-area').scrollTop = workspaceScroll[name] || 0; positionSelection();
     // Shared entrances own each visual branch; the viewport backdrop stays anchored.
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && currentView.animate) {
@@ -442,8 +488,8 @@
     data.actions.filter(function (id) { return id.toLowerCase().indexOf(q) >= 0; }).forEach(function (id) { result('Action · ' + id, function () { if (/^(Fade|Slide|Pop)/.test(id)) { config.animateMode = 'layers'; config.motion = id; } navigate(actionTab(id)); }); });
     ['Typography','Timing','Advanced','Style'].filter(function (s) { return s.toLowerCase().indexOf(q) >= 0; }).forEach(function (s) { result('Tool · ' + s, function () { config.animateMode = 'text'; navigate('Animate'); var d = $(s.toLowerCase()); $('text-options').open = true; d.open = true; d.scrollIntoView({block:'start'}); }); });
     [['statistic','Number counter / statistic'],['highlight','Phrase highlight / evidence'],['quote','Quote / attribution'],['lowerThird','Name / role lower third'],['date','Date / event']].forEach(function (tool) { if (tool[1].toLowerCase().indexOf(q) >= 0) { result('Documentary · ' + tool[1], function () { navigate('Documentary'); GoatFXDocumentary.select(tool[0]); }); } });
-    GoatFXTransitionData.catalog.filter(function (p) { return (p[1]+' transition '+p[2]).toLowerCase().indexOf(q) >= 0; }).forEach(function (p) { result('Transition · ' + p[1], function () { presetSection = 'transitions'; navigate('Presets'); GoatFXTransitions.select(p[0]); }); });
-    data.library.filter(function (p) { return (p.name+' '+p.tags).toLowerCase().indexOf(q) >= 0; }).slice(0,20).forEach(function (p) { result('Preset · ' + p.name, function () { query = ''; category = 'All'; filter = 'All'; presetSection = 'text'; navigate('Presets'); selectPreset(p,true); }); });
+    GoatFXTransitionData.catalog.filter(function (p) { return (p[1]+' transition '+p[2]).toLowerCase().indexOf(q) >= 0; }).forEach(function (p) { result('Transition · ' + p[1], function () { openPresetSection('transitions'); GoatFXTransitions.select(p[0]); }); });
+    data.library.filter(function (p) { return (p.name+' '+p.tags).toLowerCase().indexOf(q) >= 0; }).slice(0,20).forEach(function (p) { result('Preset · ' + p.name, function () { query = ''; category = 'All'; filter = 'All'; openPresetSection('text', true); selectPreset(p,true); }); });
     if (!results.children.length) { note(results, 'No matches'); }
   }
   async function initialize() {

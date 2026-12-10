@@ -10,7 +10,7 @@
   var popups='.dropdown-menu,#search-results,.motion-tooltip,[role=dialog],dialog';
   var groups='.shortcut-grid,.preset-grid,.ms-grid,.font-pairing-grid,.collection-links,.doc-tools,.organizer-groups';
   var preview='.doc-sketch,.doc-preview-viewport,.preset-preview canvas,.ms-card-preview canvas,canvas';
-  var tooltip=null,tooltipTimer=null,lazy=null,stopped=false,snapshotSheet=null,keyboardMode=true,pressed=new Set();
+  var tooltip=null,tooltipTimer=null,lazy=null,stopped=false,snapshotSheet=null,keyboardMode=true,pressed=new Set(),collectionAnimation=null;
   try{if(window.CSSStyleSheet&&CSSStyleSheet.prototype.replaceSync){snapshotSheet=new CSSStyleSheet();snapshotSheet.replaceSync(css);}}catch(e){snapshotSheet=null;}
   function visible(node){return !!(node&&node.isConnected&&!node.hidden&&node.getClientRects().length);}
   function insidePrepared(node){for(var n=node;n;n=n.parentElement)if(prepared.has(n))return true;return false;}
@@ -40,7 +40,7 @@
     var old=outgoing.get(node);if(old)old();
     if(options.popup&&node.id)ghosts.forEach(function(ghost){if(ghost.motionSourceId===node.id)ghost.disposeMotion();});
     if(ancestorMotion(node)){node.classList.remove('motion-pending');pending.delete(node);if(lazy)lazy.unobserve(node);return null;}
-    var previous=records.get(node),opacity=previous?getComputedStyle(node).opacity:'0',from=previous?getComputedStyle(node).transform:null;
+    var previous=records.get(node),opacity=previous?getComputedStyle(node).opacity:(options.opacity||'0'),from=previous?getComputedStyle(node).transform:null;
     cancel(node);node.classList.remove('motion-pending');pending.delete(node);if(lazy)lazy.unobserve(node);
     var style=getComputedStyle(node),endOpacity=style.opacity,endTransform=style.transform==='none'?'translate3d(0,0,0)':style.transform;
     var distance=options.distance===undefined?tokens.distance:options.distance;
@@ -83,6 +83,12 @@
     if(node.matches('#scroll-area,.workspace-view'))return scene(node,true);
     return reveal(node,typeof options==='object'?options:{});
   }
+  function enterCollection(node){
+    var animation=reveal(node,{duration:260,distance:5,opacity:'.35'});
+    collectionAnimation=animation;
+    if(animation){var clear=function(){if(collectionAnimation===animation)collectionAnimation=null;};animation.finished.then(clear,clear);}
+  }
+  function collectionMoving(){return !!collectionAnimation;}
   function snapshot(node,options){
     options=options||{};if(!visible(node)||!css||!Element.prototype.attachShadow)return null;
     var rect=node.getBoundingClientRect(),style=getComputedStyle(node);if(Number(style.opacity)<.03)return null;
@@ -155,7 +161,8 @@
   function beforeUpdate(root,options){
     options=options||{};if(!root||insidePrepared(root)||updates.has(root))return;
     updates.add(root);var focus=focusDescriptor(root);
-    if(!options.quiet&&performance.now()>typingUntil)depart(root);
+    var movingCollection=collectionAnimation&&collectionAnimation.effect.target.contains(root);
+    if(!options.quiet&&!movingCollection&&performance.now()>typingUntil)depart(root);
     Promise.resolve().then(function(){Promise.resolve().then(function(){updates.delete(root);restoreFocus(root,focus);});});
   }
   function setVisible(node,value,options){
@@ -336,7 +343,7 @@
   document.addEventListener('visibilitychange',function(){if(document.hidden)stop();});
   window.addEventListener('resize',function(){hideTooltip();syncSegments(true);});
   window.addEventListener('beforeunload',function(){stopped=true;stop();observer.disconnect();if(lazy)lazy.disconnect();});
-  window.GoatFXMotion={tokens:tokens,enter:enter,scene:scene,depart:depart,beforeUpdate:beforeUpdate,setVisible:setVisible,prepare:prepare,release:releaseRegion,selection:selection,hideTooltip:hideTooltip,settleForFocus:settleForFocus,busy:function(){return false;},stats:function(){return {running:running.size,exits:ghosts.size,pending:pending.size,system:'fade-slide-up'};}};
+  window.GoatFXMotion={tokens:tokens,enter:enter,enterCollection:enterCollection,scene:scene,depart:depart,beforeUpdate:beforeUpdate,setVisible:setVisible,prepare:prepare,release:releaseRegion,selection:selection,hideTooltip:hideTooltip,settleForFocus:settleForFocus,busy:collectionMoving,stats:function(){return {running:running.size,exits:ghosts.size,pending:pending.size,system:'fade-slide-up'};}};
   if(window.GoatFXMotionBoot)clearTimeout(GoatFXMotionBoot);document.documentElement.classList.remove('motion-boot');
   if(!reduced.matches){reveal(document.querySelector('.sidebar'));reveal(document.querySelector('footer'),{delay:120});}
 }());

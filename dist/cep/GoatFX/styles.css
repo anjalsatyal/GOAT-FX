@@ -165,7 +165,7 @@ footer{background:#18191de6;border-color:#a5acba1c;color:var(--sage)}.footer-lab
 .font-pairing-preview{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#e9e8e4}
 .font-pairing-footer{padding:7px;text-align:center;border-top:1px solid var(--border,#454852)}
 .font-pairing-footer h3{margin:0 0 4px;font-size:12px}.font-pairing-footer p{font-size:10px;margin:0 0 4px}
-.font-pairing-state{font-size:10px;color:var(--muted)}.font-pairing-state.missing{color:#ffb796}.font-pairing-state:empty{display:none}
+.font-pairing-state{display:block;min-height:1.4em;font-size:10px;color:var(--muted)}.font-pairing-state.missing{color:#ffb796}
 
 /* YouTube workspace uses the shared surface, field and action styles. */
 .youtube-thumbnail{display:block;width:100%;max-width:360px;border-radius:8px;margin:12px 0}
@@ -320,6 +320,8 @@ summary{transition:color 160ms var(--ease-ui)}summary::marker{color:var(--muted)
 /* Clip the moving selection during narrow resizes without clipping control focus. */
 .preset-sections,.motion-studio .ms-tabs{overflow:hidden}
 .preset-sections button,.motion-studio .ms-tabs button{flex:1 1 0;min-width:0;white-space:normal;padding-left:6px;padding-right:6px}
+.preset-sections button{transition:color 160ms var(--ease-ui)}
+.preset-sections button:not(:disabled):active{transform:none}
 @media(max-width:340px){.preset-sections button{font-size:9px}}
 
 /* Quiet, compositor-led motion. Selection sizes change once, never every frame. */
