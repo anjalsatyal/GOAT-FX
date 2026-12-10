@@ -499,35 +499,36 @@ footer.has-preview-size[data-idle=true]>.footer-content{display:none}
 body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview { display: none; }
 #iphone-preview {
   max-width:1060px; margin:14px auto 16px; padding:0; border:0;
-  --iphone-preview-edge:#abb6e02e;
-  --iphone-preview-control:#2c2e38;
+  --iphone-preview-edge:var(--glass-edge);
+  --iphone-preview-radius:24px;
+  --iphone-preview-pill:999px;
 }
 #iphone-preview .iphone-preview-capsule {
   position:relative; display:flex; align-items:center; gap:10px; min-height:48px;
   margin:0; padding:7px 14px 7px 9px; list-style:none; border:1px solid var(--iphone-preview-edge);
-  border-radius:999px; color:#faf9ff; font-size:15px; font-weight:550; line-height:1.25;
-  background:radial-gradient(100% 85% at 90% 100%,#9eabed29,transparent 72%),
-    linear-gradient(105deg,#33284ee8,#393a5ae8 65%,#434e72dd);
-  box-shadow:inset 0 1px 2px #cabfff24,inset 0 -4px 12px #18162642,0 4px 12px #080a1455;
+  border-radius:var(--iphone-preview-pill); color:var(--text); font-size:15px; font-weight:550; line-height:1.25;
+  background:radial-gradient(100% 85% at 90% 100%,#d9dfe51c,transparent 72%),
+    linear-gradient(105deg,#ffffff04,#ffffff0a 65%,#ffffff12),var(--glass-fill);
+  box-shadow:var(--glass-highlight),inset 0 -4px 12px #0003,0 4px 12px #0005;
   cursor:pointer;
 }
 #iphone-preview summary::-webkit-details-marker { display:none; }
 #iphone-preview summary::marker { content:''; }
 #iphone-preview summary:hover {
-  box-shadow:inset 0 1px 2px #dfd3ff45,inset 0 -2px 12px #a5aaff15,0 4px 12px #080a1466;
+  box-shadow:inset 0 1px 2px #ffffff3d,inset 0 -2px 12px #ffffff13,0 4px 12px #0006;
 }
 @supports (-webkit-mask-composite:xor) {
   #iphone-preview .iphone-preview-capsule::before {
     content:''; position:absolute; inset:-1px; padding:1px; border-radius:inherit; pointer-events:none;
-    background:linear-gradient(143deg,#e3ddffb8 0%,#b8aef753 24%,#9fa2c012 47%,#a6b2ef36 72%,#dce4ffc4 100%);
+    background:linear-gradient(143deg,#f0f2f67a 0%,#a5acba38 24%,#a5acba12 47%,#a5acba2b 72%,#f0f2f680 100%);
     -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
     -webkit-mask-composite:xor;
   }
 }
 .iphone-preview-device {
   position:relative; display:grid; flex:0 0 32px; height:32px; place-items:center; border-radius:50%;
-  background:linear-gradient(145deg,#6250b7,#463790);
-  box-shadow:inset 0 1px 1px #b5a4ff42,0 2px 4px #17112955;
+  background:linear-gradient(145deg,#ffffff21,transparent),var(--selected);
+  box-shadow:inset 0 1px 1px #ffffff30,0 2px 4px #0005;
 }
 .iphone-preview-device::before {
   content:''; width:11px; height:17px; border:1.5px solid #fff; border-radius:3px;
@@ -542,23 +543,27 @@ body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview { dis
 }
 #iphone-preview[open] .iphone-preview-chevron { transform:translateY(2px) rotate(225deg); }
 .iphone-preview-controls {
-  margin-top:8px; padding:12px; border:1px solid #afb7d61e; border-radius:14px;
-  background:linear-gradient(135deg,#66659612,transparent 65%),#23252e;
-  box-shadow:inset 0 1px 0 #ffffff08;
+  margin-top:8px; padding:14px; border:1px solid var(--iphone-preview-edge);
+  border-radius:var(--iphone-preview-radius);
+  background:linear-gradient(135deg,#ffffff08,transparent 65%),var(--glass-fill);
+  box-shadow:var(--glass-highlight);
 }
 #iphone-preview .fields { gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(86px,100%),1fr)); }
 #iphone-preview .field { color:var(--muted); font-size:11px; font-weight:500; }
 #iphone-preview select,#iphone-preview input {
-  min-width:0; min-height:33px; border-radius:8px; border-color:var(--iphone-preview-edge);
-  background-color:var(--iphone-preview-control); color:var(--text);
+  min-width:0; min-height:33px; border-radius:var(--iphone-preview-pill); border-color:var(--iphone-preview-edge);
+  background-color:var(--control); color:var(--text);
 }
 .iphone-preview-transport { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:13px; }
-#iphone-preview button { min-height:33px; border-radius:8px; font-size:12px; }
+#iphone-preview button { min-height:33px; border-radius:var(--iphone-preview-pill); font-size:12px; }
 #iphone-preview-toggle {
-  color:#fff; border-color:#b6afe747; background:linear-gradient(115deg,#493c82,#4c548b);
-  box-shadow:inset 0 1px 0 #d9ccff27;
+  color:var(--text); border-color:#f0f2f651;
+  background:linear-gradient(120deg,#ffffff0e,#ffffff29),var(--selected);
+  box-shadow:var(--glass-highlight);
 }
-#iphone-preview-toggle:hover:not(:disabled) { background:linear-gradient(115deg,#594998,#5964a0); }
+#iphone-preview-toggle:hover:not(:disabled) {
+  background:linear-gradient(120deg,#ffffff20,#ffffff3b),var(--selected);
+}
 #iphone-preview-status {
   flex:1 1 100px; min-width:0; margin:0; color:var(--muted);
   font-size:11px; line-height:1.5; overflow-wrap:anywhere;
@@ -566,17 +571,21 @@ body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview { dis
 #iphone-preview-status[data-tone="connected"] { color:#a5d5ba; }
 #iphone-preview-status[data-tone="error"] { color:#ffc2b2; }
 #iphone-preview-pairing {
-  display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:12px; padding:10px;
-  border:1px solid #aeb8e023; border-radius:10px; background:#1a1c24;
+  display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:12px; padding:12px;
+  border:1px solid var(--iphone-preview-edge); border-radius:var(--iphone-preview-radius);
+  background:var(--surface);
 }
-#iphone-preview-qr { display:block; width:min(96px,100%); height:auto; border-radius:5px; image-rendering:pixelated; }
+#iphone-preview-qr {
+  display:block; width:min(96px,100%); height:auto; padding:4px; background:#fff;
+  border-radius:var(--iphone-preview-radius); image-rendering:pixelated;
+}
 .iphone-preview-pairing-content { flex:1 1 146px; min-width:0; }
 .iphone-preview-pairing-content p { margin:0 0 7px; font-size:12px; line-height:1.4; }
 .iphone-preview-link { display:flex; flex-wrap:wrap; gap:6px; }
 .iphone-preview-link input { flex:1 1 105px; width:100%; font-size:11px; }
-#iphone-preview-copy { background:#303345; color:#e1e5f6; border-color:var(--iphone-preview-edge); }
-#iphone-preview-copy:hover { background:#3b4056; }
-#iphone-preview :is(summary,button,input,select):focus-visible { outline:2px solid #b8c6ff; outline-offset:2px; }
+#iphone-preview-copy { background:var(--control); color:var(--text); border-color:var(--iphone-preview-edge); }
+#iphone-preview-copy:hover { background:var(--selected); }
+#iphone-preview :is(summary,button,input,select):focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 @media(max-width:290px) {
   #iphone-preview .iphone-preview-capsule { gap:7px; padding-inline:7px 9px; font-size:14px; }
 }
