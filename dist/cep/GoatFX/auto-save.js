@@ -5,8 +5,8 @@
   function paint(){
     if(!button)return;button.disabled=pending;if(!state)return;
     button.dataset.enabled=String(state.enabled);card.dataset.enabled=String(state.enabled);card.dataset.failed=String(!!state.error);
-    label.textContent='Auto Save';detail.textContent=state.restartRequired?'Restart AE':state.enabled?(state.error?'Save needs attention':'On · '+state.interval+' sec'):'Paused';button.dataset.failed=String(!!state.error);
-    button.title='Save the current project now and keep saving at the selected interval.';
+    label.textContent='Auto Save';detail.textContent=state.restartRequired?'Restart AE':state.error?'Save needs attention':state.waitingForFirstSave?'Save project first':state.enabled?'On · '+state.interval+' sec':'Paused';button.dataset.failed=String(!!state.error);
+    button.title=state.waitingForFirstSave?state.message:'Save the current project now and keep saving at the selected interval.';
     if(intervalInput){intervalInput.disabled=pending;if(document.activeElement!==intervalInput)intervalInput.value=state.interval;}
     if(pause){pause.textContent=state.restartRequired?'Restart AE to resume':state.enabled?'Pause Auto Save':'Resume Auto Save';pause.disabled=pending||!!state.restartRequired;}
     var statusText=state.message;if(state.lastSaved)statusText+=' Last saved '+new Date(state.lastSaved).toLocaleTimeString()+'.';
@@ -48,7 +48,7 @@
       finally{pending=false;paint();}
     });
     function action(text,fn){var b=document.createElement('button');b.type='button';b.textContent=text;b.addEventListener('click',fn);controls.appendChild(b);return b;}
-    pause=action('Pause Auto Save',async function(){if(pending)return;pending=true;paint();try{var r=await GoatFXBridge.call(state&&state.enabled?'autoSaveStop':'autoSaveStart');if(!r.ok)throw new Error(r.error||'Cannot change Auto Save.');state=r.value;}catch(error){notice.textContent=error.message;}finally{pending=false;paint();}});
+    pause=action('Resume Auto Save',async function(){if(pending)return;pending=true;paint();try{var r=await GoatFXBridge.call(state&&state.enabled?'autoSaveStop':'autoSaveStart');if(!r.ok)throw new Error(r.error||'Cannot change Auto Save.');state=r.value;}catch(error){notice.textContent=error.message;}finally{pending=false;paint();}});
     action('Open untitled project folder',async function(){try{var r=await GoatFXBridge.call('autoSaveOpenFolder');if(!r.ok)throw new Error(r.error||'Cannot open Auto Save folder.');}catch(error){notice.textContent=error.message;notice.classList.add('caption-error');}});
     paint();refresh();
   }

@@ -57,7 +57,7 @@
         if (command === "organizerApply") { return bcOrgApply(a.token); }
         if (command === "organizerRestore") { return bcOrgRestore(); }
         if (command === "init") {
-            runAction("Start Auto Save", function () { bcAutoSaveController().ensure(); }, {undo: false});
+            runAction("Initialize Auto Save", function () { bcAutoSaveController(); }, {undo: false});
             return state();
         }
         if (command === "captionContext") { return bcCaptionContext(); }
