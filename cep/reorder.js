@@ -29,7 +29,7 @@
     const items = () => Array.from(grid.querySelectorAll(':scope > [data-tile-id]'));
     const order = () => items().map(tile => tile.dataset.tileId);
     const tileAt = target => {
-      const tile = target.closest('[data-tile-id]');
+      const tile = target.closest && target.closest('[data-tile-id]');
       return tile && tile.parentElement === grid ? tile : null;
     };
     const saved = read(key), byId = new Map(items().map(tile => [tile.dataset.tileId, tile]));
@@ -58,7 +58,21 @@
     function cancelHold() {
       if (!candidate) return;
       clearTimeout(candidate.timer);
+      delete candidate.tile.dataset.tileHolding;
       candidate = null;
+      if (!drag) stopTracking();
+    }
+    function track() {
+      document.addEventListener('pointermove',pointerMove,true);
+      document.addEventListener('pointerup',pointerUp,true);
+      document.addEventListener('pointercancel',pointerCancel,true);
+      window.addEventListener('blur',leave);
+    }
+    function stopTracking() {
+      document.removeEventListener('pointermove',pointerMove,true);
+      document.removeEventListener('pointerup',pointerUp,true);
+      document.removeEventListener('pointercancel',pointerCancel,true);
+      if (active !== controller) window.removeEventListener('blur',leave);
     }
     function stopMovement(tile) {
       const animation = movements.get(tile);
@@ -113,7 +127,9 @@
       drag = {tile, id:hold.id, x:hold.x, y:hold.y, offsetX:hold.x-bounds.left,
         offsetY:hold.y-bounds.top, original:items(), scroll};
       tile.dataset.tileDragging = '';
-      grid.setPointerCapture(hold.id);
+      // CEP can refuse capture after a long press. Document listeners still
+      // receive the drag and release anywhere inside the panel in that case.
+      try { grid.setPointerCapture(hold.id); } catch (error) { /* Capture is optional. */ }
       paintDrag();
     }
     function paintDrag() {
@@ -162,7 +178,8 @@
       const {tile,id,original} = drag, visual = tile.getBoundingClientRect();
       drag = null;
       suppressed = true;
-      if (grid.hasPointerCapture(id)) grid.releasePointerCapture(id);
+      try { if (grid.hasPointerCapture(id)) grid.releasePointerCapture(id); } catch (error) { /* Capture already ended. */ }
+      stopTracking();
       tile.style.removeProperty('transform');
       delete tile.dataset.tileDragging;
       if (!keep) original.forEach(node => grid.appendChild(node));
@@ -192,34 +209,38 @@
     grid.addEventListener('pointerdown', event => {
       suppressed = false;
       const tile = tileAt(event.target);
-      if (!tile || !event.isPrimary || event.button !== 0) return;
+      if (!tile || event.isPrimary === false || event.button !== 0) return;
       if (event.target.closest('input,select,textarea,a,summary,.auto-save-controls')) return;
       cancelHold();
       candidate = {tile,id:event.pointerId,x:event.clientX,y:event.clientY};
+      track();
       if (active === controller) { event.preventDefault(); startDrag(candidate); cancelHold(); return; }
+      tile.dataset.tileHolding = '';
       candidate.timer = setTimeout(() => {
-        if (!candidate || !grid.isConnected) return;
+        if (!candidate || !grid.isConnected) { cancelHold(); return; }
         startDrag(candidate);
         cancelHold();
       },holdTime);
     });
-    grid.addEventListener('pointermove', event => {
+    function pointerMove(event) {
       if (drag && drag.id === event.pointerId) {
         drag.x = event.clientX; drag.y = event.clientY; queueDrag();
       } else if (candidate && candidate.id === event.pointerId &&
-        Math.hypot(event.clientX-candidate.x,event.clientY-candidate.y)>8) cancelHold();
-    });
-    grid.addEventListener('pointerleave',cancelHold);
-    grid.addEventListener('pointerup', event => {
+        (tileAt(event.target) !== candidate.tile ||
+          Math.hypot(event.clientX-candidate.x,event.clientY-candidate.y)>20)) cancelHold();
+    }
+    function pointerUp(event) {
       if (drag && drag.id === event.pointerId) {
         if (frame) { cancelAnimationFrame(frame); frame = 0; }
         drag.x = event.clientX; drag.y = event.clientY; dragFrame();
         endDrag(true);
       }
       cancelHold();
-    });
-    grid.addEventListener('pointercancel', () => { cancelHold(); endDrag(false); });
-    grid.addEventListener('lostpointercapture', () => { if (drag) endDrag(false); });
+    }
+    function pointerCancel(event) {
+      if (candidate && candidate.id === event.pointerId) cancelHold();
+      if (drag && drag.id === event.pointerId) endDrag(false);
+    }
     grid.addEventListener('contextmenu', event => { cancelHold(); if (active === controller) event.preventDefault(); });
     grid.addEventListener('click', event => {
       if (active === controller || suppressed) { event.preventDefault(); event.stopImmediatePropagation(); suppressed = false; }

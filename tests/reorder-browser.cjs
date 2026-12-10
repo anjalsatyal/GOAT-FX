@@ -7,6 +7,7 @@ const {pathToFileURL} = require('node:url');
 const {makeEnvironment} = require('./ae-mock.cjs');
 
 async function main() {
+  const panel = path.resolve(process.env.GOAT_FX_CEP_DIR || 'dist/cep/GoatFX');
   const browser = await chromium.launch({
     executablePath: process.env.GOAT_FX_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     headless:true
@@ -14,7 +15,7 @@ async function main() {
   try {
     const env = makeEnvironment();
     env.context.$.global = {};
-    vm.runInContext(fs.readFileSync('dist/cep/GoatFX/host.jsx','utf8'),env.context);
+    vm.runInContext(fs.readFileSync(path.join(panel,'host.jsx'),'utf8'),env.context);
     const page = await browser.newPage({viewport:{width:1040,height:900}});
     const errors = [];
     page.on('pageerror',error => errors.push(error.message));
@@ -23,7 +24,7 @@ async function main() {
       window.__adobe_cep__ = {getHostEnvironment:()=>JSON.stringify({appId:'AEFT'}),
         evalScript:(script,callback)=>window.__host(script).then(callback)};
     });
-    await page.goto(pathToFileURL(path.resolve('dist/cep/GoatFX/index.html')).href);
+    await page.goto(pathToFileURL(path.join(panel,'index.html')).href);
     const grid = page.locator('.shortcut-grid');
     const nav = page.locator('#navigation');
     const tiles = region => region.locator(':scope > [data-tile-id]');
@@ -33,8 +34,12 @@ async function main() {
     const start = await ids(grid);
     const originalNav = await ids(nav);
     const from = await tiles(grid).first().boundingBox(), to = await tiles(grid).nth(2).boundingBox();
+    await grid.evaluate(node=>{
+      node.setPointerCapture=()=>{throw new DOMException('No active capture in host','NotFoundError');};
+    });
     await page.mouse.move(from.x+from.width/2,from.y+from.height/2);
     await page.mouse.down();
+    await page.mouse.move(from.x+from.width/2+12,from.y+from.height/2);
     await page.waitForTimeout(4500);
     assert.equal(await page.locator('.tile-sort-bar:visible').count(),0);
     await page.getByRole('button',{name:'Done',exact:true}).waitFor();

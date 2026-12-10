@@ -599,6 +599,9 @@ body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview { dis
   border-radius:var(--radius-group); background:var(--surface); box-shadow:0 6px 20px #0005;
 }
 .tile-sort-bar button { border-radius:var(--radius-control); }
+.tile-sort > [data-tile-holding] {
+  animation:tile-hold 4.7s linear .3s both;
+}
 .tile-sort[data-tile-editing] { user-select:none; touch-action:none; }
 .tile-sort[data-tile-editing] > [data-tile-id] {
   cursor:grab; transform-origin:center; transition:none;
@@ -614,4 +617,8 @@ body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview { dis
 @keyframes tile-adjust {
   from { transform:rotate(-.6deg); }
   to { transform:rotate(.6deg); }
+}
+@keyframes tile-hold {
+  from { filter:brightness(1); }
+  to { filter:brightness(1.28); }
 }
