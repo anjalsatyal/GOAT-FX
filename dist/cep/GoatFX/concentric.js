@@ -259,10 +259,11 @@
       var width = pixels(face.width) + pixels(face.borderLeftWidth) + pixels(face.borderRightWidth);
       var height = pixels(face.height) + pixels(face.borderTopWidth) + pixels(face.borderBottomWidth);
       var shape = box(rect.left + (rect.width - width) / 2, rect.top + (rect.height - height) / 2, width, height);
-      var defaults = readCorners(face, shape), result = calculate(shape, defaults, entry, false);
-      writes.push([node, '--concentric-device-face', shorthand(result.radii)]);
+      // The rectangular glyph is artwork inside the circular icon backplate.
+      var defaults = readCorners(face, shape), result = calculate(shape, defaults, entry, true);
       entries.push({element:entry.element + '::before', parent:entry.element, parentRadii:entry.radii,
-        offsets:result.offsets, paired:result.paired, old:defaults.rendered, own:defaults.own, radii:result.radii});
+        offsets:result.offsets, paired:result.paired, old:defaults.rendered, own:defaults.own, radii:result.radii,
+        preserved:'phone glyph'});
     }
   }
 

@@ -102,6 +102,8 @@ async function main() {
     await capture('Customize shortcuts', quick.getByText('Customize shortcuts',{exact:true}).locator('..'), '06-customize.png');
 
     await phone.getByText('Preview on Phone',{exact:true}).click();
+    assert.equal(await phone.locator('.iphone-preview-device').evaluate(node =>
+      getComputedStyle(node, '::before').borderRadius), '3px');
     await phone.getByRole('button',{name:'Start preview'}).click();
     const qr = phone.locator('#iphone-preview-qr');
     await qr.waitFor();
