@@ -520,7 +520,7 @@ body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview { dis
 }
 @supports (-webkit-mask-composite:xor) {
   #iphone-preview .iphone-preview-capsule::before {
-    content:''; position:absolute; inset:-1px; padding:1px; border-radius:inherit; pointer-events:none;
+    content:''; position:absolute; inset:-1px; padding:1px; border-radius:var(--concentric-lip,inherit); pointer-events:none;
     background:linear-gradient(143deg,#f0f2f63d 0%,#a5acba1c 24%,#a5acba09 47%,#a5acba16 72%,#f0f2f640 100%);
     -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
     -webkit-mask-composite:xor;
@@ -532,7 +532,7 @@ body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview { dis
   box-shadow:inset 0 1px 1px #ffffff18,0 2px 4px #0000002b;
 }
 .iphone-preview-device::before {
-  content:''; width:11px; height:17px; border:1.5px solid #fff; border-radius:3px;
+  content:''; width:11px; height:17px; border:1.5px solid #fff; border-radius:var(--concentric-device-face,3px);
 }
 .iphone-preview-device::after {
   content:''; position:absolute; top:10px; width:4px; height:1.5px; border-radius:1px; background:#fff;
@@ -589,4 +589,13 @@ body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview { dis
 #iphone-preview :is(summary,button,input,select):focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 @media(max-width:290px) {
   #iphone-preview .iphone-preview-capsule { gap:7px; padding-inline:7px 9px; font-size:14px; }
+}
+
+/* Only Quick Actions uses the geometry-driven radius overrides. */
+body[data-workspace="Quick Actions"] [data-concentric-focus] {
+  outline-color:transparent!important;
+}
+.concentric-focus-ring { display:none; }
+body[data-workspace="Quick Actions"] .concentric-focus-ring {
+  display:block; position:fixed; z-index:99; pointer-events:none;
 }
