@@ -1,13 +1,19 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm');
 const {autoSaveEnvironment}=require('./auto-save-mock.cjs');
-test('Auto Save starts paused with no timer or save', () => {
+test('Auto Save starts enabled and waits for the first interval before saving', () => {
  const e = autoSaveEnvironment();
  e.call('init');
  const state = e.call('autoSaveStatus').value;
- assert.equal(state.enabled, false);
+ assert.equal(state.enabled, true);
  assert.equal(state.interval, 10);
- assert.equal(e.tasks.size, 0);
+ assert.equal(e.tasks.size, 1);
+ assert.equal([...e.tasks.values()][0].delay, 10000);
  assert.equal(e.saves, 0);
+ e.project.dirty = true;
+ e.fire();
+ assert.equal(e.saves, 1);
+ assert.equal(e.tasks.size, 1);
+ assert.equal(e.begins, 0);
 });
 test('a stale project file handle keeps the panel and Auto Save timer available', () => {
  const e = autoSaveEnvironment();
@@ -34,7 +40,8 @@ test('untitled projects wait for the first manual save, then update that file', 
  e.project.file = null;
  e.project.activeItem = null;
  e.project.dirty = false;
- const state = e.call('autoSaveStart').value;
+ e.call('init');
+ const state = e.call('autoSaveStatus').value;
  assert.equal(state.waitingForFirstSave, true);
  assert.match(state.message, /Cmd\+S/);
  e.fire();
@@ -52,9 +59,17 @@ test('untitled projects wait for the first manual save, then update that file', 
  assert.equal(e.disk.size, 2);
 });
 test('choosing three seconds replaces the old timer immediately',()=>{const e=autoSaveEnvironment();e.call('autoSaveStart');const old=[...e.tasks.values()][0];const r=e.call('autoSaveInterval',{seconds:3});assert(r.ok);assert.equal(r.value.interval,3);assert.equal(e.tasks.size,1);assert.equal([...e.tasks.values()][0].delay,3000);const before=e.saves;vm.runInContext(old.script,e.context);assert.equal(e.saves,before);e.fire();assert.equal(e.saves,before+1);assert.equal([...e.tasks.values()][0].delay,3000);});
-test('the interval is remembered across host reloads and new AE sessions',()=>{const e=autoSaveEnvironment();e.call('autoSaveStart');e.call('autoSaveInterval',{seconds:3});e.load();e.call('init');assert.equal(e.call('autoSaveStatus').value.interval,3);assert.equal(e.tasks.size,1);e.tasks.clear();e.context.$.global={};e.load();e.call('init');assert.equal(e.call('autoSaveStatus').value.interval,3);assert.equal(e.tasks.size,0);e.call('autoSaveStart');assert.equal([...e.tasks.values()][0].delay,3000);});
+test('the interval is remembered across host reloads and new AE sessions',()=>{const e=autoSaveEnvironment();e.call('autoSaveStart');e.call('autoSaveInterval',{seconds:3});e.load();e.call('init');assert.equal(e.call('autoSaveStatus').value.interval,3);assert.equal(e.tasks.size,1);e.tasks.clear();e.context.$.global={};e.load();e.call('init');assert.equal(e.call('autoSaveStatus').value.interval,3);assert.equal(e.tasks.size,1);assert.equal([...e.tasks.values()][0].delay,3000);});
 test('invalid intervals do not change the active setting or timer',()=>{const e=autoSaveEnvironment();e.call('autoSaveStart');for(const seconds of [0,-3,1.5,3601,'bad',null]){assert.equal(e.call('autoSaveInterval',{seconds}).ok,false);assert.equal(e.call('autoSaveStatus').value.interval,10);assert.equal(e.tasks.size,1);}for(const seconds of [1,3,30,3600])assert.equal(e.call('autoSaveInterval',{seconds}).value.interval,seconds);});
 test('Pause cancels stale callbacks and changing the interval does not resume it',()=>{const e=autoSaveEnvironment();e.call('autoSaveStart');const old=[...e.tasks.values()][0];e.call('autoSaveStop');e.call('autoSaveInterval',{seconds:3});e.call('init');assert.equal(e.tasks.size,0);vm.runInContext(old.script,e.context);assert.equal(e.saves,1);e.call('autoSaveNow');assert.equal(e.saves,2);assert.equal([...e.tasks.values()][0].delay,3000);});
+test('explicit Pause and Resume are remembered after AE restarts',()=>{
+ const e=autoSaveEnvironment();
+ e.call('init');e.call('autoSaveStop');
+ e.context.$.global={};e.load();e.call('init');
+ assert.equal(e.call('autoSaveStatus').value.enabled,false);assert.equal(e.tasks.size,0);
+ e.call('autoSaveStart');e.tasks.clear();e.context.$.global={};e.load();e.call('init');
+ assert.equal(e.call('autoSaveStatus').value.enabled,true);assert.equal(e.tasks.size,1);
+});
 test('new projects and Save As continue saving in place at the selected interval',()=>{const e=autoSaveEnvironment();e.call('autoSaveNow');e.call('autoSaveInterval',{seconds:3});e.project.file=null;e.content='new project';e.fire();assert.equal(e.project.file,null);assert.equal(e.saves,1);e.project.file=new e.File('/project/save-as.aep');e.content='saved as';e.fire();assert.equal(e.project.file.fsName,'/project/save-as.aep');assert.equal(e.disk.get('/project/save-as.aep').data,'saved as');assert.equal(e.copies,0);assert.equal([...e.tasks.values()][0].delay,3000);});
 test('rendering defers saves while retaining the selected timer',()=>{const e=autoSaveEnvironment();e.call('autoSaveInterval',{seconds:3});e.project.renderQueue.rendering=true;e.call('autoSaveStart');e.fire();assert.equal(e.saves,0);assert.equal([...e.tasks.values()][0].delay,3000);e.project.renderQueue.rendering=false;e.fire();assert.equal(e.saves,1);});
 test('failures are reported and retried at the selected interval',()=>{const e=autoSaveEnvironment();e.call('autoSaveNow');e.call('autoSaveInterval',{seconds:3});e.saveError='Disk full';e.fire();assert.match(e.call('autoSaveStatus').value.error,/Disk full/);assert.equal([...e.tasks.values()][0].delay,3000);e.saveError='';e.fire();assert.equal(e.call('autoSaveStatus').value.error,'');assert.equal(e.saves,2);});
@@ -80,5 +95,15 @@ test('a hot host reload shares edit-depth state with the existing save controlle
 });
 test('upgrading the unsafe timer pauses it until AE restarts',()=>{
  const e=autoSaveEnvironment();let stopped=false;e.context.$.global.GoatFXAutoSave={version:5,stop(){stopped=true;}};e.call('init');assert(stopped);let state=e.call('autoSaveStatus').value;assert.equal(state.enabled,false);assert.equal(state.restartRequired,true);assert.equal(e.tasks.size,0);e.call('autoSaveNow');assert.equal(e.saves,0);assert.equal(e.call('autoSaveStatus').value.enabled,false);
- e.context.$.global={};e.load();e.call('init');state=e.call('autoSaveStatus').value;assert.equal(state.restartRequired,false);assert.equal(state.enabled,false);
+ e.context.$.global={};e.load();e.call('init');state=e.call('autoSaveStatus').value;assert.equal(state.restartRequired,false);assert.equal(state.enabled,true);
+});
+test('upgrading the previous controller replaces its timer without an immediate save',()=>{
+ const e=autoSaveEnvironment(),active=e.context.app.scheduleTask('old timer',10000,false);
+ e.context.$.global.GoatFXAutoSave={version:7,stop(){e.context.app.cancelTask(active);return {restartRequired:false};}};
+ e.call('init');
+ assert.equal(e.call('autoSaveStatus').value.enabled,true);
+ assert.equal(e.tasks.size,1);assert(!e.tasks.has(active));assert.equal(e.saves,0);
+ const task=[...e.tasks.values()][0];
+ vm.runInContext(task.script.replace(/,8\);/,');'),e.context);
+ assert.equal(e.saves,0);assert.equal(e.tasks.size,1);
 });

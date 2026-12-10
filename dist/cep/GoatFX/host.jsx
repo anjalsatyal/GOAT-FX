@@ -646,14 +646,15 @@ function getLastSolidColor() {
 // Source: src/core/autoSave.jsx
 // Save the current project in place. AE owns the user-selected interval timer.
 function bcAutoSaveController() {
+    var version=8;
     var current=$.global.GoatFXAutoSave;
     var previous=current||$.global[["Edit","Suite","AutoSave"].join("")]||$.global[PREVIOUS_PANEL_NAMES[1]+"AutoSave"];
-    if(current&&current.version===7)return current;
+    if(current&&current.version===version)return current;
     var restartRequired=!!previous;
     if(previous){
         try{
             var stopped=previous.stop();
-            if(previous===current&&current.version===6)restartRequired=stopped.restartRequired;
+            if(previous===current&&(current.version===6||current.version===7))restartRequired=stopped.restartRequired;
         }catch(oldError){}
     }
     var enabled=false,task=null,generation=new Date().getTime(),saving=false;
@@ -700,8 +701,11 @@ function bcAutoSaveController() {
         if(!result)throw new Error(errorMessage||'AE could not save the project.');
     }
     function schedule(){
-        task=app.scheduleTask('if ($.global.GoatFXAutoSave) { $.global.GoatFXAutoSave.tick('+generation+'); }',interval*1000,false);
+        task=app.scheduleTask('if ($.global.GoatFXAutoSave) { $.global.GoatFXAutoSave.tick('+generation+','+version+'); }',interval*1000,false);
         if(typeof task!=='number')throw new Error('AE could not start the Auto Save timer.');
+    }
+    function scheduleOrPause(){
+        try{schedule();}catch(e){failure=errorText(e);enabled=false;message='Auto Save timer stopped. '+failure;}
     }
     function status(){
         var current=false,untitled=false,unavailable=false;
@@ -715,21 +719,22 @@ function bcAutoSaveController() {
         if(enabled&&untitled&&!failure){
             detail='Save this project once with Cmd+S. Auto Save will then use that file.';
         }else if(enabled&&!current&&!failure&&!isUndoActionRunning()){
-            detail=unavailable?'Auto Save is on. Waiting for After Effects to finish switching projects.':'Auto Save is on. Waiting for this project’s first save.';
+            detail=unavailable?'Auto Save is on. Waiting for After Effects to finish switching projects.':'Auto Save is on · checking every '+interval+' seconds.';
         }
         return {enabled:enabled,restartRequired:restartRequired,waitingForFirstSave:enabled&&untitled,interval:interval,path:current?boundPath:'',lastSaved:current?lastSaved:0,message:detail,error:failure};
     }
-    function tick(token){
-        if(!enabled||token!==generation||saving)return;task=null;saving=true;
+    function tick(token,taskVersion){
+        if(!enabled||taskVersion!==version||token!==generation||saving)return;task=null;saving=true;
         try{write(false);}catch(e){failure=errorText(e);message='Auto Save failed. '+failure+' Retrying in '+interval+' seconds.';}
         finally{saving=false;}
-        if(enabled){try{schedule();}catch(e){failure=errorText(e);enabled=false;message='Auto Save timer stopped. '+failure;}}
+        if(enabled)scheduleOrPause();
     }
     function start(){
         if(restartRequired){enabled=false;message='Auto Save is paused after the safety update. Save manually and restart After Effects before resuming.';return status();}
+        saveSetting('autoSave.enabled','true');
         cancel();enabled=true;failure='';message='Auto Save is on · every '+interval+' seconds.';
         try{write(true);}catch(e){failure=errorText(e);message='Auto Save failed. '+failure+' Retrying in '+interval+' seconds.';}
-        try{schedule();}catch(e){enabled=false;failure=errorText(e);message='Auto Save timer stopped. '+failure;}
+        scheduleOrPause();
         return status();
     }
     function setIntervalSeconds(value){
@@ -742,8 +747,10 @@ function bcAutoSaveController() {
         if(!remembered)message+=' This interval is applied for this session only.';
         return status();
     }
-    function stop(){cancel();enabled=false;failure='';message='Auto Save is paused. Click Auto Save to resume.';return status();}
-    $.global.GoatFXAutoSave={version:7,start:start,saveNow:start,stop:stop,status:status,tick:tick,setInterval:setIntervalSeconds,openFolder:function(){if(!folder().execute())throw new Error('Open the Auto Save folder manually: '+folder().fsName);return true;}};
+    function stop(){cancel();enabled=false;failure='';saveSetting('autoSave.enabled','false');message='Auto Save is paused. Click Auto Save to resume.';return status();}
+    $.global.GoatFXAutoSave={version:version,start:start,saveNow:start,stop:stop,status:status,tick:tick,setInterval:setIntervalSeconds,openFolder:function(){if(!folder().execute())throw new Error('Open the Auto Save folder manually: '+folder().fsName);return true;}};
+    // Check after the selected interval so opening the panel does not force a write.
+    if(!restartRequired&&loadSetting('autoSave.enabled','true')!=='false'){enabled=true;scheduleOrPause();}
     return $.global.GoatFXAutoSave;
 }
 
@@ -3920,7 +3927,7 @@ function bcYoutubeImport(args) {
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "399db0dbcdf18806",
+        version: "b5847a1e567392dc",
         dispatch: function (encoded) {
             notices = [];
             try {
