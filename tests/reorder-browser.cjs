@@ -37,9 +37,9 @@ async function main() {
     await grid.evaluate(node=>{
       node.setPointerCapture=()=>{throw new DOMException('No active capture in host','NotFoundError');};
     });
-    await page.mouse.move(from.x+from.width/2,from.y+from.height/2);
+    await page.mouse.move(from.x+5,from.y+from.height/2);
     await page.mouse.down();
-    await page.mouse.move(from.x+from.width/2+12,from.y+from.height/2);
+    await page.mouse.move(from.x+from.width/2,from.y+from.height/2);
     await page.waitForTimeout(4500);
     assert.equal(await page.locator('.tile-sort-bar:visible').count(),0);
     await page.getByRole('button',{name:'Done',exact:true}).waitFor();
@@ -71,6 +71,24 @@ async function main() {
     await page.keyboard.press('Escape');
     await page.mouse.up();
     assert.deepEqual(await ids(grid),sorted,'Escape cancels an in-progress drag, including a disabled tile');
+
+    const settings = grid.locator('.auto-save-settings summary');
+    await settings.evaluate(node=>{
+      const rect = node.getBoundingClientRect();
+      node.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:0,buttons:1,
+        clientX:rect.left+4,clientY:rect.top+4}));
+    });
+    await page.getByRole('button',{name:'Done',exact:true}).waitFor();
+    await settings.evaluate(node=>{
+      const rect = node.getBoundingClientRect();
+      node.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button:0,clientX:rect.left+4,clientY:rect.top+4}));
+    });
+    await settings.dispatchEvent('click');
+    assert.equal(await settings.evaluate(node=>node.parentElement.open),false);
+    await page.getByRole('button',{name:'Done',exact:true}).click();
+    await settings.click();
+    assert.equal(await settings.evaluate(node=>node.parentElement.open),true,'Short clicks still open Settings');
+    await settings.click();
 
     await page.getByText('Customize shortcuts',{exact:true}).click();
     assert.equal(await page.locator('.custom-row').first().getAttribute('data-shortcut-id'),sorted[0]);

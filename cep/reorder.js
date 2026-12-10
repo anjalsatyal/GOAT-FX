@@ -4,6 +4,7 @@
   const holdTime = 5000;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const keyPrefix = 'goat-fx.tile-order.';
+  const clickGuards = new WeakMap();
   let active;
 
   function read(key) {
@@ -66,12 +67,16 @@
       document.addEventListener('pointermove',pointerMove,true);
       document.addEventListener('pointerup',pointerUp,true);
       document.addEventListener('pointercancel',pointerCancel,true);
+      document.addEventListener('mousemove',pointerMove,true);
+      document.addEventListener('mouseup',pointerUp,true);
       window.addEventListener('blur',leave);
     }
     function stopTracking() {
       document.removeEventListener('pointermove',pointerMove,true);
       document.removeEventListener('pointerup',pointerUp,true);
       document.removeEventListener('pointercancel',pointerCancel,true);
+      document.removeEventListener('mousemove',pointerMove,true);
+      document.removeEventListener('mouseup',pointerUp,true);
       if (active !== controller) window.removeEventListener('blur',leave);
     }
     function stopMovement(tile) {
@@ -124,12 +129,14 @@
       stopMovement(tile);
       const bounds = slot(tile,grid.getBoundingClientRect());
       const scroll = grid.closest('#scroll-area') || grid.closest('.sidebar');
-      drag = {tile, id:hold.id, x:hold.x, y:hold.y, offsetX:hold.x-bounds.left,
+      drag = {tile, id:hold.id, mouse:hold.mouse, x:hold.x, y:hold.y, offsetX:hold.x-bounds.left,
         offsetY:hold.y-bounds.top, original:items(), scroll};
       tile.dataset.tileDragging = '';
       // CEP can refuse capture after a long press. Document listeners still
       // receive the drag and release anywhere inside the panel in that case.
-      try { grid.setPointerCapture(hold.id); } catch (error) { /* Capture is optional. */ }
+      if (hold.id !== undefined) {
+        try { grid.setPointerCapture(hold.id); } catch (error) { /* Capture is optional. */ }
+      }
       paintDrag();
     }
     function paintDrag() {
@@ -178,7 +185,9 @@
       const {tile,id,original} = drag, visual = tile.getBoundingClientRect();
       drag = null;
       suppressed = true;
-      try { if (grid.hasPointerCapture(id)) grid.releasePointerCapture(id); } catch (error) { /* Capture already ended. */ }
+      if (id !== undefined) {
+        try { if (grid.hasPointerCapture(id)) grid.releasePointerCapture(id); } catch (error) { /* Capture already ended. */ }
+      }
       stopTracking();
       tile.style.removeProperty('transform');
       delete tile.dataset.tileDragging;
@@ -206,13 +215,13 @@
       if (focused) focused.focus({preventScroll:true});
     });
 
-    grid.addEventListener('pointerdown', event => {
-      suppressed = false;
+    function beginHold(event) {
+      if (candidate || drag || event.button !== 0) return;
       const tile = tileAt(event.target);
-      if (!tile || event.isPrimary === false || event.button !== 0) return;
-      if (event.target.closest('input,select,textarea,a,summary,.auto-save-controls')) return;
-      cancelHold();
-      candidate = {tile,id:event.pointerId,x:event.clientX,y:event.clientY};
+      if (!tile) return;
+      suppressed = false;
+      candidate = {tile,id:event.pointerId,mouse:!event.pointerType || event.pointerType==='mouse',
+        x:event.clientX,y:event.clientY};
       track();
       if (active === controller) { event.preventDefault(); startDrag(candidate); cancelHold(); return; }
       tile.dataset.tileHolding = '';
@@ -221,30 +230,43 @@
         startDrag(candidate);
         cancelHold();
       },holdTime);
-    });
+    }
+    grid.addEventListener('pointerdown',beginHold,true);
+    grid.addEventListener('mousedown',beginHold,true);
+    function matchesPress(state,event) {
+      return state && (event.pointerId === undefined ? state.mouse : state.id === event.pointerId);
+    }
     function pointerMove(event) {
-      if (drag && drag.id === event.pointerId) {
+      if (matchesPress(drag,event)) {
         drag.x = event.clientX; drag.y = event.clientY; queueDrag();
-      } else if (candidate && candidate.id === event.pointerId &&
-        (tileAt(event.target) !== candidate.tile ||
-          Math.hypot(event.clientX-candidate.x,event.clientY-candidate.y)>20)) cancelHold();
+      } else if (matchesPress(candidate,event)) {
+        const rect = candidate.tile.getBoundingClientRect(), inset = 12;
+        if (event.clientX < rect.left-inset || event.clientX > rect.right+inset ||
+          event.clientY < rect.top-inset || event.clientY > rect.bottom+inset) cancelHold();
+        else { candidate.x = event.clientX; candidate.y = event.clientY; }
+      }
     }
     function pointerUp(event) {
-      if (drag && drag.id === event.pointerId) {
+      if (event.button !== 0) return;
+      if (matchesPress(drag,event)) {
         if (frame) { cancelAnimationFrame(frame); frame = 0; }
         drag.x = event.clientX; drag.y = event.clientY; dragFrame();
         endDrag(true);
       }
-      cancelHold();
+      if (matchesPress(candidate,event)) cancelHold();
     }
     function pointerCancel(event) {
       if (candidate && candidate.id === event.pointerId) cancelHold();
       if (drag && drag.id === event.pointerId) endDrag(false);
     }
-    grid.addEventListener('contextmenu', event => { cancelHold(); if (active === controller) event.preventDefault(); });
-    grid.addEventListener('click', event => {
-      if (active === controller || suppressed) { event.preventDefault(); event.stopImmediatePropagation(); suppressed = false; }
+    grid.addEventListener('contextmenu', event => {
+      if (candidate || active === controller) event.preventDefault();
     },true);
+    clickGuards.set(grid, () => {
+      const block = active === controller || suppressed;
+      suppressed = false;
+      return block;
+    });
     grid.addEventListener('keydown', event => {
       const tile = tileAt(event.target);
       if (!tile) return;
@@ -269,6 +291,12 @@
     return order();
   }
 
+  // Run before the shared disclosure click handler, including on Settings.
+  document.addEventListener('click', event => {
+    const grid = event.target.closest && event.target.closest('.tile-sort');
+    const guard = grid && clickGuards.get(grid);
+    if (guard && guard()) { event.preventDefault(); event.stopImmediatePropagation(); }
+  },true);
   document.addEventListener('keydown', event => {
     if (active && event.key === 'Escape') active.finish(false);
   });
