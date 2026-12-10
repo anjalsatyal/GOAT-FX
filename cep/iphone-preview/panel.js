@@ -32,6 +32,8 @@
 
   function show(message) {
     if (status.textContent !== message) status.textContent = message;
+    var tone = message === 'Connected' ? 'connected' : message.indexOf('Error: ') === 0 ? 'error' : '';
+    if (status.dataset.tone !== tone) status.dataset.tone = tone;
   }
 
   function explain(error) {

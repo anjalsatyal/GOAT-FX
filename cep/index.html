@@ -24,29 +24,40 @@
     <details><summary>Preview text &amp; accuracy</summary><textarea id="sample" rows="2" aria-label="Preview sample text" readonly title="All preset previews use GOAT FX in Skia Black.">GOAT FX</textarea><button id="reset-preview">Reset Preview</button><p class="muted">Motion sketch, not an AE render. Use AE Preview below for exact masks, effects and selected-layer formatting.</p></details>
   </section>
   <section id="workspace" aria-label="Workspace controls"></section>
-  <details id="iphone-preview" class="surface">
-    <summary>Preview on iPhone</summary>
-    <div class="fields">
-      <label class="field"><span>Resolution · long edge</span>
-        <select id="iphone-preview-edge" title="Maximum long edge. Applies to the next frame After Effects sends.">
-          <option value="640">640 px</option><option value="960">960 px</option>
-          <option value="1280" selected>1280 px</option><option value="1920">1920 px</option>
-        </select>
-      </label>
-      <label class="field"><span>JPEG quality</span>
-        <select id="iphone-preview-quality" title="Higher quality uses more Wi-Fi bandwidth.">
-          <option value="40">40</option><option value="55">55</option><option value="70" selected>70</option>
-          <option value="85">85</option><option value="95">95</option>
-        </select>
-      </label>
-    </div>
-    <div class="actions"><button type="button" id="iphone-preview-toggle">Start preview</button></div>
-    <p id="iphone-preview-status" class="muted" role="status">Stopped</p>
-    <div id="iphone-preview-pairing" hidden>
-      <img id="iphone-preview-qr" alt="Scan this QR code with the iPhone Camera to open the preview">
-      <div class="iphone-preview-link">
-        <input id="iphone-preview-url" type="text" readonly aria-label="iPhone preview URL" spellcheck="false">
-        <button type="button" id="iphone-preview-copy">Copy URL</button>
+  <details id="iphone-preview">
+    <summary class="iphone-preview-capsule">
+      <span class="iphone-preview-device" aria-hidden="true"></span>
+      <span>Preview on iPhone</span>
+      <span class="iphone-preview-chevron" aria-hidden="true"></span>
+    </summary>
+    <div class="iphone-preview-controls">
+      <div class="fields">
+        <label class="field"><span>Resolution</span>
+          <select id="iphone-preview-edge" aria-label="Resolution" title="Maximum long edge. Applies to the next frame After Effects sends.">
+            <option value="640">640 px</option><option value="960">960 px</option>
+            <option value="1280" selected>1280 px</option><option value="1920">1920 px</option>
+          </select>
+        </label>
+        <label class="field"><span>JPEG quality</span>
+          <select id="iphone-preview-quality" aria-label="JPEG quality" title="Higher quality uses more Wi-Fi bandwidth.">
+            <option value="40">40%</option><option value="55">55%</option><option value="70" selected>70%</option>
+            <option value="85">85%</option><option value="95">95%</option>
+          </select>
+        </label>
+      </div>
+      <div class="iphone-preview-transport">
+        <button type="button" id="iphone-preview-toggle">Start preview</button>
+        <p id="iphone-preview-status" role="status">Stopped</p>
+      </div>
+      <div id="iphone-preview-pairing" hidden>
+        <img id="iphone-preview-qr" alt="iPhone preview pairing QR code">
+        <div class="iphone-preview-pairing-content">
+          <p>Scan with iPhone Camera</p>
+          <div class="iphone-preview-link">
+            <input id="iphone-preview-url" type="text" readonly aria-label="iPhone preview URL" spellcheck="false">
+            <button type="button" id="iphone-preview-copy">Copy URL</button>
+          </div>
+        </div>
       </div>
     </div>
   </details>
