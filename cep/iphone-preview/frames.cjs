@@ -9,7 +9,17 @@ const {promisify} = require('util');
 const run = promisify(execFile);
 const maxJPEG = 4 * 1024 * 1024;
 
-async function open(publish, directory) {
+function settingsPacket({edge, quality}) {
+    if (![640, 960, 1280, 1920].includes(edge) || ![40, 55, 70, 85, 95].includes(quality)) {
+        throw new Error('Choose a supported resolution and JPEG quality.');
+    }
+    const packet = Buffer.from([1, 0, 0, quality]);
+    packet.writeUInt16BE(edge, 1);
+    return packet;
+}
+
+async function open(publish, directory, settings) {
+    let encoding = settingsPacket(settings);
     if (!directory) {
         const {stdout} = await run('/usr/bin/getconf', ['DARWIN_USER_TEMP_DIR'], {timeout: 3000});
         directory = stdout.trim();
@@ -71,6 +81,7 @@ async function open(publish, directory) {
             producer = null;
             publish(null);
         });
+        socket.write(encoding);
     });
     server.on('error', () => { if (producer) producer.destroy(); });
 
@@ -97,7 +108,14 @@ async function open(publish, directory) {
         await close();
         throw error;
     }
-    return {close};
+    return {
+        close,
+        hasProducer: () => Boolean(producer),
+        setEncoding(settings) {
+            encoding = settingsPacket(settings);
+            if (producer) producer.write(encoding);
+        }
+    };
 }
 
 module.exports = {open};

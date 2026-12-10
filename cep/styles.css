@@ -496,4 +496,9 @@ footer.has-preview-size[data-idle=true]>.footer-content{display:none}
 @media(max-width:340px){.auto-save-shortcut .shortcut-icon{width:28px;height:29px}.auto-save-shortcut .shortcut-icon svg{width:16px;height:16px}}
 
 .auto-save-shortcut .shortcut-name>small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview-test { display: none; }
+body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview { display: none; }
+#iphone-preview { width:100%; max-width:1060px; margin-left:auto; margin-right:auto; }
+#iphone-preview .fields { grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr)); }
+#iphone-preview-qr { display:block; width:min(188px,100%); height:auto; margin:8px 0 12px; image-rendering:pixelated; }
+.iphone-preview-link { display:flex; flex-wrap:wrap; gap:8px; }
+.iphone-preview-link input { flex:1 1 160px; min-width:0; }

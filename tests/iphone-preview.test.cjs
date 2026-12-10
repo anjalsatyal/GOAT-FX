@@ -113,6 +113,20 @@ test('split IPC packets wake waiting viewers and older frames are replaced', asy
     assert.equal(session.hasFrame(), false);
 });
 
+test('JPEG settings are validated and delivered to the native socket', async t => {
+    const directory = await temporaryIPC(t);
+    const session = await start('127.0.0.1', 0, directory, {edge:640, quality:55});
+    t.after(() => session.stop());
+    const socketPath = await fs.readFile(path.join(directory, 'goatfx-iphone-preview.endpoint'), 'utf8');
+    const producer = net.connect(socketPath);
+    t.after(() => producer.destroy());
+    assert.deepEqual((await once(producer, 'data'))[0], Buffer.from([1, 2, 128, 55]));
+    const changed = once(producer, 'data');
+    session.setEncoding({edge:1920, quality:95});
+    assert.deepEqual((await changed)[0], Buffer.from([1, 7, 128, 95]));
+    assert.throws(() => session.setEncoding({edge:1921, quality:95}), /supported resolution/);
+});
+
 test('the native encoder delivers JPEGs to the CEP HTTP server', {
     skip: !process.env.GOAT_FX_TEST_SENDER
 }, async t => {

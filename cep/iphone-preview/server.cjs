@@ -38,7 +38,7 @@ async function wifiAddress() {
     return {host, isAvailable: () => addresses(device).includes(host)};
 }
 
-async function start(host, port = 0, ipcDirectory) {
+async function start(host, port = 0, ipcDirectory, settings = {edge: 1280, quality: 70}) {
     if (!net.isIPv4(host) || host === '0.0.0.0') throw new Error('A specific local IPv4 address is required.');
     const assets = await Promise.all(Object.entries(viewerFiles).map(async ([route, [file, type]]) =>
         [route, {body: await fs.readFile(path.join(__dirname, file)), type}]));
@@ -150,7 +150,7 @@ async function start(host, port = 0, ipcDirectory) {
             });
         });
         server.on('error', serverFailed);
-        feed = await frames.open(publish, ipcDirectory);
+        feed = await frames.open(publish, ipcDirectory, settings);
         if (failure) throw failure;
     } catch (error) {
         if (server.listening || feed) await stop();
@@ -172,6 +172,8 @@ async function start(host, port = 0, ipcDirectory) {
         url: 'http://' + localHost + '/' + token.toString('hex') + '/',
         connected: () => !stopping && Date.now() - lastActivity < 6000,
         hasFrame: () => latest !== null,
+        hasProducer: () => feed.hasProducer(),
+        setEncoding: settings => feed.setEncoding(settings),
         error: () => failure,
         stop
     };

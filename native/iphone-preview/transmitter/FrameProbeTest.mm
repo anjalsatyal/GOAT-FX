@@ -114,6 +114,21 @@ void checkOrientation(int stride)
     assert(!copyFrame(suite, handle));
 }
 
+void checkSettings()
+{
+    int sockets[2];
+    assert(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0);
+    EncodingSettings settings;
+    const uint8_t changed[] = {1, 3, 192, 85};
+    assert(write(sockets[0], changed, 2) == 2);
+    assert(settings.read(sockets[1]) && settings.edge == 1280 && settings.quality == 70);
+    assert(write(sockets[0], changed + 2, 2) == 2);
+    assert(settings.read(sockets[1]) && settings.edge == 960 && settings.quality == 85);
+    close(sockets[0]);
+    assert(!settings.read(sockets[1]));
+    close(sockets[1]);
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -138,6 +153,7 @@ int main(int argc, char** argv)
         checkOrientation(rowBytes);
         checkOrientation(paddedStride);
         checkOrientation(-paddedStride);
+        checkSettings();
     }
-    std::puts("JPEG row order passed for packed, padded, and negative padded strides.");
+    std::puts("JPEG row order, scaling, and fragmented encoder settings passed.");
 }

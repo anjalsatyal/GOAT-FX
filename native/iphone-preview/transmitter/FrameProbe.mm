@@ -81,7 +81,7 @@ std::unique_ptr<Frame> copyFrame(const PrSDKPPixSuite& pixels, PPixHand handle)
     return frame;
 }
 
-NSData* encodeJPEG(const Frame& frame, size_t longEdge)
+NSData* encodeJPEG(const Frame& frame, size_t longEdge, unsigned quality = 70)
 {
     CGColorSpaceRef color = CGColorSpaceCreateWithName(kCGColorSpaceITUR_709);
     CGDataProviderRef data = CGDataProviderCreateWithData(
@@ -115,7 +115,7 @@ NSData* encodeJPEG(const Frame& frame, size_t longEdge)
         (__bridge CFMutableDataRef)jpeg, (__bridge CFStringRef)UTTypeJPEG.identifier, 1, nullptr);
     bool encoded = false;
     if (destination) {
-        NSDictionary* options = @{(__bridge NSString*)kCGImageDestinationLossyCompressionQuality: @0.70};
+        NSDictionary* options = @{(__bridge NSString*)kCGImageDestinationLossyCompressionQuality: @(quality / 100.0)};
         CGImageDestinationAddImage(destination, image, (__bridge CFDictionaryRef)options);
         encoded = CGImageDestinationFinalize(destination);
         CFRelease(destination);
@@ -193,6 +193,33 @@ bool sendJPEG(int fd, NSData* jpeg)
            sendBytes(fd, jpeg.bytes, jpeg.length, deadline);
 }
 
+struct EncodingSettings {
+    size_t edge = 1280;
+    unsigned quality = 70;
+    uint8_t packet[4] = {};
+    size_t used = 0;
+
+    bool read(int fd)
+    {
+        // The back channel carries only a version byte, a big-endian long edge and JPEG quality.
+        for (int count = 0; count < 8; ++count) {
+            const auto received = recv(fd, packet + used, sizeof(packet) - used, MSG_DONTWAIT);
+            if (received < 0) return errno == EAGAIN || errno == EINTR;
+            if (received == 0) return false;
+            used += size_t(received);
+            if (used < sizeof(packet)) continue;
+            used = 0;
+            const auto nextEdge = size_t(packet[1]) * 256 + packet[2];
+            if (packet[0] != 1 || nextEdge < 640 || nextEdge > 1920 || packet[3] < 40 || packet[3] > 95) {
+                return false;
+            }
+            edge = nextEdge;
+            quality = packet[3];
+        }
+        return true;
+    }
+};
+
 class FrameSender {
 public:
     explicit FrameSender(std::string folder = frameSocketDirectory())
@@ -229,15 +256,16 @@ private:
     {
         int fd = -1;
         uint64_t sentGeneration = 0;
+        EncodingSettings settings;
         while (!stopping) {
             const auto tick = Clock::now();
             if (fd < 0) {
                 fd = connectFrameSocket(directory);
                 attached = fd >= 0;
+                settings = {};
             }
             if (fd >= 0) {
-                char unused;
-                if (recv(fd, &unused, 1, MSG_DONTWAIT) >= 0 || errno != EAGAIN) {
+                if (!settings.read(fd)) {
                     detach(fd);
                 } else {
                     @autoreleasepool {
@@ -254,7 +282,7 @@ private:
                             sentGeneration = currentGeneration;
                         }
                         if (fd >= 0 && frame && frameGeneration == currentGeneration) {
-                            NSData* jpeg = encodeJPEG(*frame, 1280);
+                            NSData* jpeg = encodeJPEG(*frame, settings.edge, settings.quality);
                             if (jpeg && generation == currentGeneration && !sendJPEG(fd, jpeg)) detach(fd);
                         }
                     }
