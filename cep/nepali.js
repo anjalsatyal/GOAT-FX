@@ -32,7 +32,7 @@
         native = window.cep_node.require('child_process');
       }
     } catch (error) { /* Use the focused field when Node is unavailable. */ }
-    const options = {encoding:'utf8',env:{LC_ALL:'en_US.UTF-8'},timeout:350};
+    const options = {encoding:'utf8',env:{LC_ALL:'en_US.UTF-8'},timeout:1500,maxBuffer:Math.max(1024*1024,text.length*4)};
     function matches() {
       return native.execFileSync('/usr/bin/pbpaste',options) === text;
     }
@@ -44,8 +44,18 @@
     }
     target.focus({preventScroll:true});
     target.select();
-    if (!document.execCommand('copy')) return false;
-    return !native || matches();
+    // Supply the whole output even if CEP restores a partial selection.
+    function writeAll(event) {
+      if (!event.clipboardData) return;
+      event.clipboardData.setData('text/plain',text);
+      event.preventDefault();
+    }
+    document.addEventListener('copy',writeAll,true);
+    try {
+      return document.execCommand('copy') && (!native || matches());
+    } finally {
+      document.removeEventListener('copy',writeAll,true);
+    }
   }
   function build(parent) {
     node(parent,'h1','','Nepali Type');
@@ -83,7 +93,7 @@
         target.select();
       }
       copyFeedback.className = copied ? 'muted' : 'caption-error';
-      copyFeedback.textContent = copied ? 'Copied “'+preview.value.slice(0,40)+(preview.value.length>40?'…':'')+'”' :
+      copyFeedback.textContent = copied ? 'Copied the entire '+(target===raw?'Preeti':'Unicode')+' output.' :
         'Automatic copy failed. Press ⌘C to copy the selected text.';
     });
     const copyFeedback = node(panel,'p','muted');

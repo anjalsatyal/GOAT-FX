@@ -59,7 +59,31 @@ const {makeEnvironment}=require('./ae-mock.cjs');
     assert.equal(await raw.inputValue(),'cGhn');
     await click('Copy Preeti');
     assert.equal(await page.evaluate(()=>window.pasteboard),'cGhn');
-    await page.getByText('Copied “अन्जल”',{exact:true}).waitFor();
+    await page.getByText('Copied the entire Preeti output.',{exact:true}).waitFor();
+    const longText='नमस्ते रू गर्छु १२३।\n\n'.repeat(100)+'अन्जल  ';
+    await preview.fill(longText);
+    const full=await raw.inputValue();
+    assert.ok(full.endsWith('cGhn  '));
+    await raw.evaluate(el=>{el.focus();el.setSelectionRange(2,6);});
+    await click('Copy Preeti');
+    assert.equal(await page.evaluate(()=>window.pasteboard),full);
+    // Simulate a short native write and a browser retaining a partial selection.
+    await page.evaluate(()=>{
+      window.failCopy=true;
+      window.pasteboard=window.pasteboard.slice(0,40);
+      window.originalCommand=document.execCommand;
+      document.execCommand=command=>{
+        document.activeElement.setSelectionRange(1,3);
+        const clipboardData=new DataTransfer();
+        const event=new ClipboardEvent(command,{clipboardData,bubbles:true,cancelable:true});
+        document.activeElement.dispatchEvent(event);
+        if(event.defaultPrevented)window.pasteboard=clipboardData.getData('text/plain');
+        return true;
+      };
+    });
+    await click('Copy Preeti');
+    assert.equal(await page.evaluate(()=>window.pasteboard),full);
+    await page.evaluate(()=>{window.failCopy=false;document.execCommand=window.originalCommand;});
     await preview.fill('नमस्ते\nरू गर्छु');
     await click('Copy Preeti');
     assert.equal(await page.evaluate(()=>window.pasteboard),"gd:t]\n¿ u5'{");
