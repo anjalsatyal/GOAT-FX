@@ -658,3 +658,8 @@ body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview { dis
 }
 .ganess-preview.sample{color:var(--muted);pointer-events:none}
 .nepali-spelling:focus-within .ganess-preview.sample{background:transparent}
+
+@font-face{font-family:"Goat Poppins";src:local("Poppins-SemiBold"),local("Poppins SemiBold");font-weight:600}
+.nepali-type .field textarea.roman-text{
+  font-family:"Goat Poppins",var(--sans);font-weight:600;font-size:16px;letter-spacing:-.05em
+}

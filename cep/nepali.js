@@ -65,9 +65,11 @@
     const panel = node(parent,'section','surface nepali-type');
     const editors = node(panel,'div','nepali-editors');
     const input = field(editors,'Roman Nepali or Devanagari','textarea');
+    input.classList.add('roman-text');
     input.placeholder = 'mero naam anjal ho';
     input.rows = 3;
     const preview = field(editors,'Edit Nepali spelling','textarea');
+    const previewField = preview.parentNode;
     preview.rows = 3;
     preview.lang = 'ne';
     // Legacy fonts need visual-order glyphs. Keep the editable value in Unicode.
@@ -102,6 +104,9 @@
 
     node(mode,'option','','Preeti').value = 'preeti';
     node(mode,'option','','Unicode').value = 'unicode';
+    node(mode,'option','','English').value = 'english';
+    function legacyMode() { return mode.value==='ganess' || mode.value==='preeti'; }
+    function draft() { return mode.value==='english' ? input : preview; }
     const hint = node(outputGroup,'p','muted');
     const raw = field(outputGroup,'Preeti clipboard text','textarea');
     raw.readOnly = true;
@@ -109,15 +114,15 @@
     raw.onclick = () => raw.select();
     const actions = node(outputGroup,'div','actions');
     const create = button(actions,'Create text layer',() => run(async () => {
-      const result = await host('nepaliApply',{create:true,mode:mode.value,rows:[{text:output(preview.value)}]});
+      const result = await host('nepaliApply',{create:true,mode:mode.value,rows:[{text:output(draft().value)}]});
       return 'Created a text layer in '+result.font+'.';
     }),true);
     // Copy has no dependency on an AE action, including pending layer reads.
     const copy = button(actions,'Copy Preeti',() => {
-      const target = mode.value!=='unicode' ? raw : preview;
+      const target = legacyMode() ? raw : draft();
       let copied = false;
       try {
-        if (target === raw) raw.value = output(preview.value);
+        if (target === raw) raw.value = output(draft().value);
         copied = !!target.value.trim() && copyText(target);
       } catch (error) { /* Keep the exact output selected for manual copy. */ }
       if (!copied) {
@@ -125,7 +130,7 @@
         target.select();
       }
       copyFeedback.className = copied ? 'muted' : 'caption-error';
-      copyFeedback.textContent = copied ? 'Copied the entire '+(target===raw?'Preeti':'Unicode')+' output.' :
+      copyFeedback.textContent = copied ? 'Copied the entire '+(target===raw?'Preeti':target===input?'English':'Unicode')+' output.' :
         'Automatic copy failed. Press ⌘C to copy the selected text.';
     });
     const copyFeedback = node(outputGroup,'p','muted');
@@ -143,12 +148,17 @@
         edit.rows = 2;
         edit.value = convert(row.original);
         attachPreview(edit);
-        return edit;
+        const english = field(list,row.name,'textarea');
+        english.value = row.original;
+        english.className = 'roman-text';
+        english.rows = 2;
+        toggleLanguage(edit.parentNode.closest('label'),english.parentNode);
+        return {edit,english};
       });
       button(list,'Apply to selected layers',() => run(async () => {
-        const rows = data.rows.map((row,i) => ({id:row.id, original:row.original, text:output(fields[i].value)}));
+        const rows = data.rows.map((row,i) => ({id:row.id, original:row.original, text:output((mode.value==='english' ? fields[i].english : fields[i].edit).value)}));
         const result = await host('nepaliApply',{compId:data.compId,mode:mode.value,rows});
-        fields.forEach(edit=>mirrors.delete(edit));
+        fields.forEach(pair=>mirrors.delete(pair.edit));
         list.textContent = '';
         return 'Updated '+result.count+' layer(s) in '+result.font+'. Undo once to revert.';
       }),true);
@@ -179,19 +189,29 @@
         footer.className = status.className==='caption-error' ? 'error' : 'success';
       }
     }
+    function toggleLanguage(nepali,english) {
+      nepali.hidden = mode.value==='english';
+      english.hidden = !nepali.hidden;
+    }
     function output(text) {
-      if (!text.trim()) throw new Error('Enter Nepali text first.');
-      return mode.value!=='unicode' ? encode(text) : text;
+      if (!text.trim()) throw new Error('Enter text first.');
+      return legacyMode() ? encode(text) : text;
     }
     function update() {
       copyFeedback.textContent = '';
       mirrors.forEach(sync=>sync());
-      const legacy = mode.value!=='unicode';
-      copy.textContent = legacy ? 'Copy Preeti' : 'Copy Unicode';
-      create.disabled = copy.disabled = !preview.value.trim();
+      const english = mode.value==='english';
+      previewField.hidden = choices.hidden = english;
+      input.parentNode.firstChild.textContent = english ? 'English text' : 'Roman Nepali or Devanagari';
+      input.setAttribute('aria-label',input.parentNode.firstChild.textContent);
+      input.placeholder = english ? 'Type your text' : 'mero naam anjal ho';
+      list.querySelectorAll('.roman-text').forEach(el=>toggleLanguage(el.parentNode.previousElementSibling,el.parentNode));
+      const legacy = legacyMode();
+      copy.textContent = legacy ? 'Copy Preeti' : english ? 'Copy English' : 'Copy Unicode';
+      create.disabled = copy.disabled = !draft().value.trim();
       raw.value = '';
       raw.parentNode.hidden = !legacy || !preview.value.trim();
-      hint.textContent = legacy ? (preview.value.trim() ? 'After pasting, set the font to '+mode.selectedOptions[0].textContent+'.' : 'Enter text to see the Preeti encoding.') : 'Use a Devanagari font for Nepali text.';
+      hint.textContent = english ? 'Poppins SemiBold · Tracking −50' : legacy ? (preview.value.trim() ? 'After pasting, set the font to '+mode.selectedOptions[0].textContent+'.' : 'Enter text to see the Preeti encoding.') : 'Use a Devanagari font for Nepali text.';
       if (legacy && preview.value.trim()) {
         try { raw.value = encode(preview.value); }
         catch (error) { raw.parentNode.hidden = true; hint.textContent = error.message; create.disabled = copy.disabled = true; }
@@ -214,10 +234,21 @@
       }
       render(true);
     }
-    input.oninput = refresh;
+    let needsConversion = false;
+    input.oninput = () => {
+      needsConversion = mode.value==='english';
+      if (needsConversion) update();
+      else refresh();
+    };
     preview.oninput = () => { choices.textContent = ''; update(); };
     let chosen = false;
-    mode.onchange = () => { chosen = true; update(); };
+    mode.onchange = () => {
+      chosen = true;
+      if (needsConversion && mode.value!=='english') {
+        needsConversion = false;
+        refresh();
+      } else update();
+    };
     ganessReady.then(available=>{
       if (!available) return;
       hasGaness = true;
@@ -226,7 +257,7 @@
       mode.insertBefore(option,mode.firstChild);
       if (!chosen) mode.value = 'ganess';
       attachPreview(preview);
-      list.querySelectorAll('textarea').forEach(attachPreview);
+      list.querySelectorAll('textarea[lang=ne]').forEach(attachPreview);
       update();
     });
     update();
