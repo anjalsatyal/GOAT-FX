@@ -399,9 +399,10 @@ progress::-webkit-progress-value{transition:width 180ms var(--motion-ease)}
 .youtube-storage[open] summary{margin-bottom:14px}
 @media(max-width:340px){.youtube-source{gap:8px}.youtube-fetch button{min-width:0;padding:7px 10px}.youtube-options{grid-template-columns:minmax(0,1fr);gap:14px}.youtube-storage-hint{display:none}.youtube-downloader .youtube-storage{margin-top:36px}}
 
-#navigation button[aria-current=page]>svg{color:var(--accent)}
+
 /* Keep paired silhouettes crisp at both dock sizes. */
-#navigation button>svg{width:20px;height:20px;flex:none}
+#navigation button>svg{width:20px;height:20px;flex:none;color:var(--tool-tone);opacity:.88;transition:opacity .16s}
+#navigation button:is(:hover,:focus-visible,[aria-current=page])>svg{opacity:1}
 @media(max-width:759px){#navigation button>svg{width:18px;height:18px}}
 
 /* Carry the shared corner scale through smaller, workspace-specific surfaces. */

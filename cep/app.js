@@ -14,32 +14,48 @@
   function el(tag, cls, text) { var node = document.createElement(tag); if (cls) { node.className = cls; } if (text !== undefined) { node.textContent = text; } return node; }
   function copy(o) { return JSON.parse(JSON.stringify(o)); }
   function button(parent, text, fn, primary) { var b = el('button', primary ? 'primary' : '', text); b.type = 'button'; b.addEventListener('click', fn); parent.appendChild(b); return b; }
-  // Each navigation glyph pairs a soft silhouette with a solid detail.
+  // Two layers per symbol. Strokes stay rounded at compact dock sizes.
   var navigationGlyphs = {
-    navQuick:[
-      'M18 1q.6 0 .8 1.2Q19.3 4.7 22 5.3q2 .7 0 1.4-2.7.6-3.2 3.1-.8 2.4-1.6 0Q16.7 7.3 14 6.7q-2-.7 0-1.4 2.7-.6 3.2-3.1Q17.4 1 18 1Z',
-      'M9.6 4.5c1.6 0 .8 6.6 7.7 7.9 1.8.4 1.8 1.6 0 2-6.9 1.3-6.1 7.9-7.7 7.9S8.8 15.7 2 14.4c-1.8-.4-1.8-1.6 0-2 6.8-1.3 6-7.9 7.6-7.9Z'],
-    navFetch:[
-      'M2 14.5a1.5 1.5 0 0 1 3 0v2Q5 18 6.5 18h11q1.5 0 1.5-1.5v-2a1.5 1.5 0 0 1 3 0v2Q22 21 17.5 21h-11Q2 21 2 16.5Z',
-      'M12 3v12m-5-5 5 5 5-5',2.7],
-    navComps:[
-      'M6 6q0-4 4-4h8q4 0 4 4v7q0 4-4 4H10q-4 0-4-4Z',
-      'M2 11q0-4 4-4h8q4 0 4 4v6q0 4-4 4H6q-4 0-4-4ZM8.3 11.4v5.2q0 .9.8.5l4.1-2.5q.9-.6 0-1.2l-4.1-2.5q-.8-.4-.8.5Z'],
-    navPresets:[
-      'M13.3 5q0-2.7 2.7-2.7h3q2.7 0 2.7 2.7v3q0 2.7-2.7 2.7h-3q-2.7 0-2.7-2.7ZM2.3 16q0-2.7 2.7-2.7h3q2.7 0 2.7 2.7v3q0 2.7-2.7 2.7H5q-2.7 0-2.7-2.7Z',
-      'M2.3 5q0-2.7 2.7-2.7h3q2.7 0 2.7 2.7v3q0 2.7-2.7 2.7H5q-2.7 0-2.7-2.7ZM13.3 16q0-2.7 2.7-2.7h3q2.7 0 2.7 2.7v3q0 2.7-2.7 2.7h-3q-2.7 0-2.7-2.7Z'],
-    navAnimate:[
-      'M1.8 13.5q-1.5-1.5 0-3l6-6q1.5-1.5 3 0l6 6q1.5 1.5 0 3l-6 6q-1.5 1.5-3 0Z',
-      'M8 13.5q-1.5-1.5 0-3l6-6q1.5-1.5 3 0l6 6q1.5 1.5 0 3l-6 6q-1.5 1.5-3 0Z'],
-    navMotion:[
-      'M2 15C6 5 9 5 12 12S18 19 22 9',
-      'M2 9c4 10 7 10 10 3s6-7 10 3',2.7],
-    navNepali:[
-      'M2 8Q2 2 8 2h8q6 0 6 6v8q0 6-6 6H8q-6 0-6-6Z',
-      'M5.5 7.5h13M15.5 8v9.5M15.5 12.6h-6a1.8 1.8 0 1 0 1.8 1.8v-1.8',2],
-    navCaptions:[
-      'M1.5 9q0-5.5 5.5-5.5h10q5.5 0 5.5 5.5v5q0 5.5-5.5 5.5h-5l-4.7 3q-1 .6-1-.7v-2.4Q1.5 19.5 1.5 14Z',
-      'M6.5 10h11m-11 4h7',2.2]
+    navQuick: {
+      tone:'#ffce83',
+      back:'M11 13h9l-10 9.3q-1.4 1.1-1-.8Z',
+      front:'M14.8 2.9 13 10h6.1q2.5 0 .9 2.1L11.7 19l1.3-5H5q-2.5 0-.9-2.1L13 2q2.6-2.3 1.8.9Z'
+    },
+    navFetch: {
+      tone:'#79d8cd',
+      back:'M3 14v2.5Q3 20 6.5 20h11q3.5 0 3.5-3.5V14', backWidth:2.8,
+      front:'M12 3v11.5M7 10l5 5 5-5', frontWidth:2.8
+    },
+    navComps: {
+      tone:'#91baff',
+      back:'M2.6 12.8 11 17q1 .5 2 0l8.4-4.2M2.6 17l8.4 4.2q1 .5 2 0l8.4-4.2', backWidth:2.2,
+      front:'M2.5 7.1 10.6 3q1.4-.7 2.8 0l8.1 4.1q2 1.1 0 2.2l-8.1 4.1q-1.4.7-2.8 0L2.5 9.3q-2-1.1 0-2.2Z'
+    },
+    navPresets: {
+      tone:'#c2a7ff',
+      back:'M2 16q0-3 3-3h3q3 0 3 3v3q0 3-3 3H5q-3 0-3-3ZM13 16q0-3 3-3h3q3 0 3 3v3q0 3-3 3h-3q-3 0-3-3Z',
+      front:'M2 5q0-3 3-3h3q3 0 3 3v3q0 3-3 3H5q-3 0-3-3ZM17 1.5q.6-1.6 1.2 0c.8 2.5 1.4 3.1 3.9 3.9q1.6.6 0 1.2c-2.5.8-3.1 1.4-3.9 3.9q-.6 1.6-1.2 0c-.8-2.5-1.4-3.1-3.9-3.9q-1.6-.6 0-1.2C15.6 4.6 16.2 4 17 1.5Z'
+    },
+    navAnimate: {
+      tone:'#ffac93',
+      back:'M2 13.5q-1.5-1.5 0-3l6-6q1.5-1.5 3 0l6 6q1.5 1.5 0 3l-6 6q-1.5 1.5-3 0Z',
+      front:'M8 13.6q-1.6-1.6 0-3.2l5.6-5.6q1.6-1.6 3.2 0l5.6 5.6q1.6 1.6 0 3.2l-5.6 5.6q-1.6 1.6-3.2 0Z'
+    },
+    navMotion: {
+      tone:'#7bd6fe',
+      back:'M3 18C-2 10 18-1 21 6s-15 20-18 12Z', backWidth:2.2,
+      front:'M7.5 12a4.5 4.5 0 1 0 9 0 4.5 4.5 0 1 0-9 0M17 6a2.8 2.8 0 1 0 5.6 0A2.8 2.8 0 1 0 17 6'
+    },
+    navNepali: {
+      tone:'#ffadc8', inset:true,
+      back:'M1.5 8q0-6.5 6.5-6.5h8q6.5 0 6.5 6.5v8q0 6.5-6.5 6.5H8q-6.5 0-6.5-6.5Z',
+      front:'M5.5 7h13M15.5 7v10.5M15.5 12.2H9a2 2 0 1 0 2 2v-2', frontWidth:2.1
+    },
+    navCaptions: {
+      tone:'#a2daba', inset:true,
+      back:'M1 8.5Q1 3 6.5 3h11Q23 3 23 8.5v5q0 5.5-5.5 5.5H12l-5 3.3q-1 .6-1-.8V19q-5 0-5-5.5Z',
+      front:'M6 9h12M6 13.5h8', frontWidth:2.3
+    }
   };
   function icon(name) {
     var paths = {
@@ -66,17 +82,16 @@
     svg.setAttribute('stroke','currentColor'); svg.setAttribute('stroke-width','1.5'); svg.setAttribute('stroke-linecap','round'); svg.setAttribute('stroke-linejoin','round');
     var glyph = navigationGlyphs[name];
     if (glyph) {
-      glyph.slice(0,2).forEach(function (shape,i) {
+      svg.style.setProperty('--tool-tone',glyph.tone);
+      ['back','front'].forEach(function (key) {
         var part = document.createElementNS(svg.namespaceURI,'path');
-        part.setAttribute('d',shape);
-        if (!i) part.setAttribute('opacity','0.4');
-        if (glyph[2] && (i || name==='navMotion')) {
-          part.setAttribute('stroke-width',glyph[2]);
-        } else {
-          part.setAttribute('stroke','none');
-          part.setAttribute('fill','currentColor');
-          part.setAttribute('fill-rule','evenodd');
-        }
+        var width = glyph[key+'Width'];
+        var ink = glyph.inset && key==='front' ? '#1d2029' : 'currentColor';
+        part.setAttribute('d',glyph[key]);
+        if (!glyph.inset && key==='back') part.setAttribute('opacity','0.56');
+        part.setAttribute('stroke',width ? ink : 'none');
+        part.setAttribute('fill',width ? 'none' : ink);
+        if (width) part.setAttribute('stroke-width',width);
         svg.appendChild(part);
       });
       return svg;
