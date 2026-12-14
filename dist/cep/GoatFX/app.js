@@ -14,12 +14,11 @@
   function el(tag, cls, text) { var node = document.createElement(tag); if (cls) { node.className = cls; } if (text !== undefined) { node.textContent = text; } return node; }
   function copy(o) { return JSON.parse(JSON.stringify(o)); }
   function button(parent, text, fn, primary) { var b = el('button', primary ? 'primary' : '', text); b.type = 'button'; b.addEventListener('click', fn); parent.appendChild(b); return b; }
-  // Two layers per symbol. Strokes stay rounded at compact dock sizes.
+  // Optional background layer for two-tone symbols. Strokes stay rounded at compact dock sizes.
   var navigationGlyphs = {
     navQuick: {
       tone:'#ffce83',
-      back:'M11 13h9l-10 9.3q-1.4 1.1-1-.8Z',
-      front:'M14.8 2.9 13 10h6.1q2.5 0 .9 2.1L11.7 19l1.3-5H5q-2.5 0-.9-2.1L13 2q2.6-2.3 1.8.9Z'
+      front:'M8.7 1h6.2q.85 0 .54.8l-3.2 7.35h5.8q.94 0 .46.8L10 22.7c-.32.5-1.02.23-.91-.35l1.78-8.93H5.86q-.74 0-.57-.72L8.12 1.48Q8.24 1 8.7 1Z'
     },
     navFetch: {
       tone:'#79d8cd',
@@ -84,6 +83,7 @@
     if (glyph) {
       svg.style.setProperty('--tool-tone',glyph.tone);
       ['back','front'].forEach(function (key) {
+        if (!glyph[key]) return;
         var part = document.createElementNS(svg.namespaceURI,'path');
         var width = glyph[key+'Width'];
         part.setAttribute('d',glyph[key]);
