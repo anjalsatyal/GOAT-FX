@@ -24,7 +24,7 @@ const {pathToFileURL}=require('node:url'),{host}=require('./motion-mock.cjs');
   const conflicts=await page.locator('.workspace-view').evaluate(root=>Array.from(root.querySelectorAll('[data-motion-enter]')).filter(n=>{for(let p=n.parentElement;p&&p!==root.parentElement;p=p.parentElement)if(p.hasAttribute('data-motion-enter'))return true;return false;}).length);
   assert.equal(conflicts,0,name+' must not stack parent and child fades');
  }
- const stagger=await page.evaluate(()=>__motion.filter(e=>e.parent==='shortcut-grid'&&e.options.duration===560).map(e=>e.options.delay));assert(stagger.includes(0)&&stagger.some(n=>n>0)&&Math.max(...stagger)<=180);
+ const stagger=await page.evaluate(()=>__motion.filter(e=>e.parent && e.parent.split(' ').includes('shortcut-grid')&&e.options.duration===560).map(e=>e.options.delay));assert(stagger.includes(0)&&stagger.some(n=>n>0)&&Math.max(...stagger)<=180);
  await page.waitForTimeout(800);
  const quickClose=await page.evaluate(async()=>{
   const button=Array.from(document.querySelectorAll('.shortcut-grid button')).find(n=>n.textContent.includes('Zoom Loop'));
@@ -75,7 +75,7 @@ const {pathToFileURL}=require('node:url'),{host}=require('./motion-mock.cjs');
  const state=await page.evaluate(async()=>{const button=document.createElement('button');button.textContent='State fixture';button.disabled=true;document.body.appendChild(button);GoatFXMotion.enter(button);await new Promise(r=>setTimeout(r,90));const before=+getComputedStyle(button).opacity;button.disabled=false;await new Promise(r=>setTimeout(r,0));const after=+getComputedStyle(button).opacity;await new Promise(r=>setTimeout(r,300));const end=+getComputedStyle(button).opacity;button.remove();return {before,after,end};});assert(Math.abs(state.after-state.before)<.12);assert.equal(state.end,1);
  await nav.getByRole('button',{name:'Comps',exact:true}).click();await page.waitForTimeout(100);await page.screenshot({path:'/tmp/goat-fx-premium-motion-entrance.png'});await page.waitForTimeout(700);await format.click();await page.waitForTimeout(100);await page.screenshot({path:'/tmp/goat-fx-premium-motion-menu.png'});await format.press('Escape');
  // Mid-exit navigation and Reduce Motion must immediately settle every lifecycle.
- await page.evaluate(()=>{const names=['Presets','Animate','Comps'];for(let i=0;i<20;i++)Array.from(document.querySelectorAll('#navigation button')).find(b=>b.textContent===names[i%names.length]).click();});
+ await page.evaluate(()=>{const names=['Presets','Animate','Comps'];for(let i=0;i<7*names.length;i++)Array.from(document.querySelectorAll('#navigation button')).find(b=>b.textContent===names[i%names.length]).click();});
  await page.emulateMedia({reducedMotion:'reduce'});await page.waitForTimeout(30);assert.deepEqual(await page.evaluate(()=>({running:GoatFXMotion.stats().running,exits:GoatFXMotion.stats().exits,pending:GoatFXMotion.stats().pending})),{running:0,exits:0,pending:0});
  await format.click();assert.equal(await page.getByRole('listbox').evaluate(n=>n.getAnimations().length),0);await format.press('Escape');
  for(const width of [240,480,1000]){await page.setViewportSize({width,height:700});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:'/tmp/goat-fx-premium-motion-'+width+'.png',animations:'disabled'});}
