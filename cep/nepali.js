@@ -60,22 +60,26 @@
   function build(parent) {
     node(parent,'h1','','Nepali Type');
     const panel = node(parent,'section','surface nepali-type');
-    const input = field(panel,'Roman Nepali or Devanagari','textarea');
+    const editors = node(panel,'div','nepali-editors');
+    const input = field(editors,'Roman Nepali or Devanagari','textarea');
     input.placeholder = 'mero naam anjal ho';
     input.rows = 3;
-    const preview = field(panel,'Edit Nepali spelling','textarea');
+    const preview = field(editors,'Edit Nepali spelling','textarea');
     preview.rows = 3;
     preview.lang = 'ne';
-    const choices = node(panel,'div','actions');
-    const mode = field(panel,'Output for text and selected layers','select');
+    const choices = node(panel,'div','actions nepali-choices');
+    const outputGroup = node(panel,'div','nepali-output');
+    const mode = field(outputGroup,'Output for text and selected layers','select');
+    mode.parentNode.firstChild.textContent = 'Output format';
+    mode.parentNode.classList.add('nepali-format');
     node(mode,'option','','Preeti').value = 'preeti';
     node(mode,'option','','Unicode').value = 'unicode';
-    const hint = node(panel,'p','muted');
-    const raw = field(panel,'Preeti clipboard text','textarea');
+    const hint = node(outputGroup,'p','muted');
+    const raw = field(outputGroup,'Preeti clipboard text','textarea');
     raw.readOnly = true;
     raw.rows = 2;
     raw.onclick = () => raw.select();
-    const actions = node(panel,'div','actions');
+    const actions = node(outputGroup,'div','actions');
     const create = button(actions,'Create text layer',() => run(async () => {
       const result = await host('nepaliApply',{create:true,mode:mode.value,rows:[{text:output(preview.value)}]});
       return 'Created a text layer in '+result.font+'.';
@@ -96,7 +100,7 @@
       copyFeedback.textContent = copied ? 'Copied the entire '+(target===raw?'Preeti':'Unicode')+' output.' :
         'Automatic copy failed. Press ⌘C to copy the selected text.';
     });
-    const copyFeedback = node(panel,'p','muted');
+    const copyFeedback = node(outputGroup,'p','muted');
     copyFeedback.setAttribute('role','status');
     const batch = node(parent,'section','surface nepali-type');
     node(batch,'h3','','Selected layers');
@@ -119,7 +123,7 @@
       }),true);
       return 'Review each spelling before applying.';
     }));
-    const list = node(batch,'div');
+    const list = node(batch,'div','nepali-layer-list');
     const status = node(parent,'p','muted');
     status.setAttribute('role','status');
     let busy = false, notices = [];
@@ -155,7 +159,7 @@
       create.disabled = copy.disabled = !preview.value.trim();
       raw.value = '';
       raw.parentNode.hidden = !legacy || !preview.value.trim();
-      hint.textContent = legacy ? (preview.value.trim() ? 'The letters and symbols below display as Nepali in the Preeti font.' : 'Enter text to see the Preeti encoding.') : 'Uses an installed Devanagari font. English can be typed in the preview.';
+      hint.textContent = legacy ? (preview.value.trim() ? 'After pasting, set the font to Preeti.' : 'Enter text to see the Preeti encoding.') : 'Use a Devanagari font for Nepali text.';
       if (legacy && preview.value.trim()) {
         try { raw.value = encode(preview.value); }
         catch (error) { raw.parentNode.hidden = true; hint.textContent = error.message; create.disabled = copy.disabled = true; }
@@ -167,6 +171,7 @@
       function render(show) {
         preview.value = convert(input.value,(word,variants,index) => {
           if (show && variants.length>1) {
+            if (!choices.firstChild) node(choices,'span','muted','Spelling options');
             const select = field(choices,word,'select');
             variants.forEach(v => { node(select,'option','',v).value = v; });
             select.onchange = () => { picked[index] = select.value; render(false); };
