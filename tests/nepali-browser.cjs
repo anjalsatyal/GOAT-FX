@@ -25,7 +25,42 @@ const {makeEnvironment}=require('./ae-mock.cjs');
     assert.equal(await preview.inputValue(),'म तिमीलाई माया गर्छु');
     await page.getByLabel('ma',{exact:true}).selectOption('मा');
     assert.equal(await preview.inputValue(),'मा तिमीलाई माया गर्छु');
+    // Simulate CEP leaving a previous clipboard value in place on browser copy.
+    await page.evaluate(()=>{
+      window.pasteboard='previous link';
+      window.cep_node={require(name){
+        if(name==='process')return {platform:'darwin'};
+        if(name==='child_process')return {execFile(path,args,options,done){
+          window.command={path,args,locale:options.env.LC_ALL};
+          return {stdin:{on(){},end(text,encoding){
+            window.encoding=encoding;
+            if(window.failCopy)return done(new Error('denied'));
+            window.pasteboard=text;
+            done(null);
+          }}};
+        }};
+      }};
+    });
+    const raw=page.getByLabel('Preeti clipboard text');
+    await page.getByLabel('Roman Nepali or Devanagari').fill('anjal');
+    assert.equal(await raw.inputValue(),'cGhn');
+    await click('Copy Preeti');
+    assert.equal(await page.evaluate(()=>window.pasteboard),'cGhn');
+    assert.deepEqual(await page.evaluate(()=>window.command),{path:'/usr/bin/pbcopy',args:[],locale:'en_US.UTF-8'});
+    await preview.fill('नमस्ते\nरू गर्छु');
+    await click('Copy Preeti');
+    assert.equal(await page.evaluate(()=>window.pasteboard),"gd:t]\n¿ u5'{");
+    assert.equal(await page.evaluate(()=>window.encoding),'utf8');
+    const mode=page.getByLabel('Output for text and selected layers');
+    await mode.selectOption('unicode');
+    await click('Copy Unicode');
+    assert.equal(await page.evaluate(()=>window.pasteboard),'नमस्ते\nरू गर्छु');
+    await mode.selectOption('preeti');
     await preview.fill('नमस्ते');
+    await page.evaluate(()=>{window.failCopy=true;});
+    await click('Copy Preeti');
+    await page.getByText(/Automatic copy failed/).first().waitFor();
+    assert.equal(await raw.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),'gd:t]');
     await click('Create text layer');
     await page.getByText('Created a text layer in Preeti.',{exact:true}).first().waitFor();
     const source=l=>l.property('ADBE Text Properties').property('ADBE Text Document').value;
