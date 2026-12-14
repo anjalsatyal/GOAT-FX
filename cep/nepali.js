@@ -22,24 +22,30 @@
     input.spellcheck = false;
     return input;
   }
-  // CEP can acknowledge a browser copy without updating the macOS pasteboard.
-  // Use stdin so punctuation, quotes and line breaks remain literal text.
-  async function copyText(text) {
-    if (window.cep_node && window.cep_node.require('process').platform === 'darwin') {
-      const childProcess = window.cep_node.require('child_process');
-      await new Promise((resolve,reject) => {
-        const child = childProcess.execFile('/usr/bin/pbcopy', [], {
-          env:{LC_ALL:'en_US.UTF-8'}, timeout:5000
-        }, error => error ? reject(error) : resolve());
-        child.stdin.on('error',reject);
-        child.stdin.end(text,'utf8');
-      });
-      return;
+  // Finish the write inside this click. CEP may defer asynchronous Node
+  // callbacks until the next interaction, leaving the previous text on paste.
+  function copyText(target) {
+    const text = target.value;
+    let native;
+    try {
+      if (window.cep_node && window.cep_node.require('process').platform === 'darwin') {
+        native = window.cep_node.require('child_process');
+      }
+    } catch (error) { /* Use the focused field when Node is unavailable. */ }
+    const options = {encoding:'utf8',env:{LC_ALL:'en_US.UTF-8'},timeout:350};
+    function matches() {
+      return native.execFileSync('/usr/bin/pbpaste',options) === text;
     }
-    if (window.__adobe_cep__ && /Mac/.test(navigator.platform)) {
-      throw new Error('Native clipboard unavailable.');
+    if (native) {
+      try {
+        native.execFileSync('/usr/bin/pbcopy',Object.assign({input:text},options));
+        if (matches()) return true;
+      } catch (error) { /* Try CEP's synchronous selection copy below. */ }
     }
-    await navigator.clipboard.writeText(text);
+    target.focus({preventScroll:true});
+    target.select();
+    if (!document.execCommand('copy')) return false;
+    return !native || matches();
   }
   function build(parent) {
     node(parent,'h1','','Nepali Type');
@@ -64,21 +70,24 @@
       const result = await host('nepaliApply',{create:true,mode:mode.value,rows:[{text:output(preview.value)}]});
       return 'Created a text layer in '+result.font+'.';
     }),true);
-    const copy = button(actions,'Copy Preeti',() => run(async () => {
-      const legacy = mode.value==='preeti';
-      const text = output(preview.value);
-      try { await copyText(text); }
-      catch (error) {
-        const target = legacy ? raw : preview;
-        if (target.value === text && !target.parentNode.hidden) {
-          target.focus();
-          target.select();
-          throw new Error('Automatic copy failed. Press ⌘C to copy the selected text before pasting.');
-        }
-        throw new Error('Copy failed. Check the current text and try again.');
+    // Copy has no dependency on an AE action, including pending layer reads.
+    const copy = button(actions,'Copy Preeti',() => {
+      const target = mode.value==='preeti' ? raw : preview;
+      let copied = false;
+      try {
+        if (target === raw) raw.value = output(preview.value);
+        copied = !!target.value.trim() && copyText(target);
+      } catch (error) { /* Keep the exact output selected for manual copy. */ }
+      if (!copied) {
+        target.focus();
+        target.select();
       }
-      return legacy ? 'Copied Preeti text. Paste into a layer using Preeti.' : 'Copied Unicode text.';
-    }));
+      copyFeedback.className = copied ? 'muted' : 'caption-error';
+      copyFeedback.textContent = copied ? 'Copied “'+preview.value.slice(0,40)+(preview.value.length>40?'…':'')+'”' :
+        'Automatic copy failed. Press ⌘C to copy the selected text.';
+    });
+    const copyFeedback = node(panel,'p','muted');
+    copyFeedback.setAttribute('role','status');
     const batch = node(parent,'section','surface nepali-type');
     node(batch,'h3','','Selected layers');
     node(batch,'p','muted','Convert each layer separately. Locked layers, existing Preeti and animated Source Text are skipped.');
@@ -130,6 +139,7 @@
       return mode.value==='preeti' ? encode(text) : text;
     }
     function update() {
+      copyFeedback.textContent = '';
       const legacy = mode.value==='preeti';
       copy.textContent = legacy ? 'Copy Preeti' : 'Copy Unicode';
       create.disabled = copy.disabled = !preview.value.trim();

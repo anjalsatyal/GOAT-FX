@@ -25,28 +25,41 @@ const {makeEnvironment}=require('./ae-mock.cjs');
     assert.equal(await preview.inputValue(),'म तिमीलाई माया गर्छु');
     await page.getByLabel('ma',{exact:true}).selectOption('मा');
     assert.equal(await preview.inputValue(),'मा तिमीलाई माया गर्छु');
-    // Simulate CEP leaving a previous clipboard value in place on browser copy.
+    // Keep the host busy while copying twice without yielding to a callback.
     await page.evaluate(()=>{
       window.pasteboard='previous link';
       window.cep_node={require(name){
         if(name==='process')return {platform:'darwin'};
-        if(name==='child_process')return {execFile(path,args,options,done){
-          window.command={path,args,locale:options.env.LC_ALL};
-          return {stdin:{on(){},end(text,encoding){
-            window.encoding=encoding;
-            if(window.failCopy)return done(new Error('denied'));
-            window.pasteboard=text;
-            done(null);
-          }}};
+        if(name==='child_process')return {execFileSync(path,options){
+          if(path==='/usr/bin/pbpaste')return window.pasteboard;
+          if(path!=='/usr/bin/pbcopy')throw Error('Unexpected program');
+          window.encoding=options.encoding;
+          if(!window.failCopy)window.pasteboard=options.input;
         }};
       }};
+      const call=GoatFXBridge.call;
+      GoatFXBridge.call=(cmd,args)=>cmd==='nepaliRead'?new Promise(resolve=>{
+        window.releaseRead=()=>{GoatFXBridge.call=call;resolve({ok:true,value:{rows:[]}});};
+      }):call(cmd,args);
     });
+    await click('Load selected text');
+    assert.deepEqual(await page.evaluate(()=>{
+      const input=document.querySelector('.nepali-type textarea');
+      const copy=Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Copy Preeti');
+      return ['mero naam','anjal','namaste'].map(word=>{
+        input.value=word;
+        input.dispatchEvent(new Event('input'));
+        copy.click();
+        return window.pasteboard;
+      });
+    }),['d]/f] gfd','cGhn','gd:t]']);
+    await page.evaluate(()=>window.releaseRead());
     const raw=page.getByLabel('Preeti clipboard text');
     await page.getByLabel('Roman Nepali or Devanagari').fill('anjal');
     assert.equal(await raw.inputValue(),'cGhn');
     await click('Copy Preeti');
     assert.equal(await page.evaluate(()=>window.pasteboard),'cGhn');
-    assert.deepEqual(await page.evaluate(()=>window.command),{path:'/usr/bin/pbcopy',args:[],locale:'en_US.UTF-8'});
+    await page.getByText('Copied “अन्जल”',{exact:true}).waitFor();
     await preview.fill('नमस्ते\nरू गर्छु');
     await click('Copy Preeti');
     assert.equal(await page.evaluate(()=>window.pasteboard),"gd:t]\n¿ u5'{");
@@ -57,7 +70,7 @@ const {makeEnvironment}=require('./ae-mock.cjs');
     assert.equal(await page.evaluate(()=>window.pasteboard),'नमस्ते\nरू गर्छु');
     await mode.selectOption('preeti');
     await preview.fill('नमस्ते');
-    await page.evaluate(()=>{window.failCopy=true;});
+    await page.evaluate(()=>{window.failCopy=true;document.execCommand=()=>true;});
     await click('Copy Preeti');
     await page.getByText(/Automatic copy failed/).first().waitFor();
     assert.equal(await raw.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),'gd:t]');
