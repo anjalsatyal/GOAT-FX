@@ -92,6 +92,17 @@ const {makeEnvironment}=require('./ae-mock.cjs');
     await mode.selectOption('unicode');
     await click('Copy Unicode');
     assert.equal(await page.evaluate(()=>window.pasteboard),'नमस्ते\nरू गर्छु');
+    if (await mode.locator('option[value="ganess"]').count()) {
+      await mode.selectOption('ganess');
+      await preview.fill('मेरो');
+      await preview.blur();
+      assert.equal(await page.locator('.ganess-preview').innerText(),'d]/f]');
+      await click('Create text layer');
+      await page.getByText('Created a text layer in Ganess.',{exact:true}).first().waitFor();
+      const doc=comp.layer(1).property('ADBE Text Properties').property('ADBE Text Document').value;
+      assert.equal(doc.font,'Ganess');
+      assert.equal(doc.text,'d]/f]');
+    }
     await mode.selectOption('preeti');
     await preview.fill('नमस्ते');
     await page.evaluate(()=>{window.failCopy=true;document.execCommand=()=>true;});

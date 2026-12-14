@@ -1,11 +1,13 @@
 // Resolve a real installed face before changing the project.
 function bcNepaliFont(mode) {
     var names = ["DevanagariSangamMN", "DevanagariMT", "NotoSansDevanagari-Regular", "KohinoorDevanagari-Regular", "Mangal"], i;
-    if (mode === "preeti") { names = ["Preeti", "Preeti-Regular", "PREETI"]; }
-    else if (mode !== "unicode") { throw new Error("Choose Preeti or Unicode."); }
+    if (mode === "ganess") { names = ["Ganess"]; }
+    else if (mode === "preeti") { names = ["Preeti", "Preeti-Regular", "PREETI"]; }
+    else if (mode !== "unicode") { throw new Error("Choose Ganess, Preeti or Unicode."); }
     for (i = 0; i < names.length; i++) {
         if (bcPairFont(names[i])) { return names[i]; }
     }
+    if (mode === "ganess") { throw new Error("Install Ganess and restart After Effects, or choose Preeti or Unicode."); }
     throw new Error(mode === "preeti" ? "Install the Preeti font and restart After Effects, or choose Unicode." : "Install a Devanagari font such as Devanagari MT or Noto Sans Devanagari and restart After Effects.");
 }
 function bcNepaliSelection(comp) {
@@ -17,10 +19,10 @@ function bcNepaliSelection(comp) {
         source = group.property("ADBE Text Document");
         if (!source || source.numKeys || source.expressionEnabled) { continue; }
         doc = source.value;
-        if (/^preeti/i.test(doc.font) || !/\S/.test(doc.text)) { continue; }
+        if (/^(preeti|ganess)/i.test(doc.font) || !/\S/.test(doc.text)) { continue; }
         rows.push({id: layer.id, text: doc.text, name: layer.name, source: source});
     }
-    if (!rows.length) { throw new Error("Select editable Roman or Unicode text without Source Text keys or expressions. Existing Preeti layers are skipped."); }
+    if (!rows.length) { throw new Error("Select editable Roman or Unicode text without Source Text keys or expressions. Existing Ganess and Preeti layers are skipped."); }
     if (rows.length < layers.length) { alert("Skipped " + (layers.length - rows.length) + " ineligible layer(s)."); }
     return rows;
 }

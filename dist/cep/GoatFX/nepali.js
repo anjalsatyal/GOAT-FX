@@ -1,6 +1,9 @@
 (function () {
   'use strict';
   const {convert, encode} = GoatFXNepaliData;
+  const ganess = new FontFace('Goat Ganess','local("Ganess")');
+  document.fonts.add(ganess);
+  const ganessReady = ganess.load().then(()=>true,()=>false);
   function node(parent, tag, cls, text) {
     const el = document.createElement(tag);
     el.className = cls || '';
@@ -67,11 +70,36 @@
     const preview = field(editors,'Edit Nepali spelling','textarea');
     preview.rows = 3;
     preview.lang = 'ne';
+    // Legacy fonts need visual-order glyphs. Keep the editable value in Unicode.
+    let hasGaness = false;
+    const mirrors = new Map();
+    function attachPreview(edit) {
+      if (!hasGaness) return;
+      const wrap = node(edit.parentNode,'div','nepali-spelling');
+      wrap.appendChild(edit);
+      const face = node(wrap,'div','ganess-preview');
+      face.setAttribute('aria-hidden','true');
+      function sync() {
+        face.hidden = mode.value !== 'ganess' || (document.activeElement===edit && !!edit.value);
+        if (face.hidden) return;
+        try { face.textContent = encode(edit.value || 'नमस्ते'); }
+        catch (error) { face.hidden = true; return; }
+        face.classList.toggle('sample',!edit.value);
+        face.scrollTop = edit.scrollTop;
+      }
+      edit.addEventListener('focus',sync);
+      edit.addEventListener('blur',sync);
+      edit.addEventListener('input',sync);
+      face.onclick = () => edit.focus();
+      mirrors.set(edit,sync);
+      sync();
+    }
     const choices = node(panel,'div','actions nepali-choices');
     const outputGroup = node(panel,'div','nepali-output');
     const mode = field(outputGroup,'Output for text and selected layers','select');
     mode.parentNode.firstChild.textContent = 'Output format';
     mode.parentNode.classList.add('nepali-format');
+
     node(mode,'option','','Preeti').value = 'preeti';
     node(mode,'option','','Unicode').value = 'unicode';
     const hint = node(outputGroup,'p','muted');
@@ -86,7 +114,7 @@
     }),true);
     // Copy has no dependency on an AE action, including pending layer reads.
     const copy = button(actions,'Copy Preeti',() => {
-      const target = mode.value==='preeti' ? raw : preview;
+      const target = mode.value!=='unicode' ? raw : preview;
       let copied = false;
       try {
         if (target === raw) raw.value = output(preview.value);
@@ -104,20 +132,23 @@
     copyFeedback.setAttribute('role','status');
     const batch = node(parent,'section','surface nepali-type');
     node(batch,'h3','','Selected layers');
-    node(batch,'p','muted','Convert each layer separately. Locked layers, existing Preeti and animated Source Text are skipped.');
+    node(batch,'p','muted','Convert each layer separately. Locked layers, existing Ganess or Preeti and animated Source Text are skipped.');
     button(batch,'Load selected text',() => run(async () => {
       const data = await host('nepaliRead');
+      mirrors.forEach((sync,edit)=>{if(edit!==preview) mirrors.delete(edit);});
       list.textContent = '';
       const fields = data.rows.map(row => {
         const edit = field(list,row.name,'textarea');
         edit.lang = 'ne';
         edit.rows = 2;
         edit.value = convert(row.original);
+        attachPreview(edit);
         return edit;
       });
       button(list,'Apply to selected layers',() => run(async () => {
         const rows = data.rows.map((row,i) => ({id:row.id, original:row.original, text:output(fields[i].value)}));
         const result = await host('nepaliApply',{compId:data.compId,mode:mode.value,rows});
+        fields.forEach(edit=>mirrors.delete(edit));
         list.textContent = '';
         return 'Updated '+result.count+' layer(s) in '+result.font+'. Undo once to revert.';
       }),true);
@@ -150,16 +181,17 @@
     }
     function output(text) {
       if (!text.trim()) throw new Error('Enter Nepali text first.');
-      return mode.value==='preeti' ? encode(text) : text;
+      return mode.value!=='unicode' ? encode(text) : text;
     }
     function update() {
       copyFeedback.textContent = '';
-      const legacy = mode.value==='preeti';
+      mirrors.forEach(sync=>sync());
+      const legacy = mode.value!=='unicode';
       copy.textContent = legacy ? 'Copy Preeti' : 'Copy Unicode';
       create.disabled = copy.disabled = !preview.value.trim();
       raw.value = '';
       raw.parentNode.hidden = !legacy || !preview.value.trim();
-      hint.textContent = legacy ? (preview.value.trim() ? 'After pasting, set the font to Preeti.' : 'Enter text to see the Preeti encoding.') : 'Use a Devanagari font for Nepali text.';
+      hint.textContent = legacy ? (preview.value.trim() ? 'After pasting, set the font to '+mode.selectedOptions[0].textContent+'.' : 'Enter text to see the Preeti encoding.') : 'Use a Devanagari font for Nepali text.';
       if (legacy && preview.value.trim()) {
         try { raw.value = encode(preview.value); }
         catch (error) { raw.parentNode.hidden = true; hint.textContent = error.message; create.disabled = copy.disabled = true; }
@@ -184,7 +216,19 @@
     }
     input.oninput = refresh;
     preview.oninput = () => { choices.textContent = ''; update(); };
-    mode.onchange = update;
+    let chosen = false;
+    mode.onchange = () => { chosen = true; update(); };
+    ganessReady.then(available=>{
+      if (!available) return;
+      hasGaness = true;
+      const option = node(mode,'option','','Ganess');
+      option.value = 'ganess';
+      mode.insertBefore(option,mode.firstChild);
+      if (!chosen) mode.value = 'ganess';
+      attachPreview(preview);
+      list.querySelectorAll('textarea').forEach(attachPreview);
+      update();
+    });
     update();
   }
   window.GoatFXNepali = {build};
