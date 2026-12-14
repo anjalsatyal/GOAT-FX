@@ -28,7 +28,7 @@ function bcCaptionCheckAnchor(comp, anchor) {
         !!layer.timeRemapEnabled !== anchor.timeRemap || layer.stretch !== anchor.stretch) { throw new Error("The source layer changed or was locked. Capture it again to keep captions in sync."); }
     if (anchor.offset !== Math.max(0, layer.inPoint) || anchor.end !== Math.min(comp.duration, layer.outPoint)) { throw new Error("The source trim changed. Capture it again."); }
 }
-function bcCreateCaptions(cues, anchor, style) {
+function bcCreateCaptions(cues, anchor, style, nepali) {
     return runAction("Create Captions", function () {
         var comp = getActiveComp();
         bcCaptionCheckAnchor(comp, anchor);
@@ -46,12 +46,14 @@ function bcCreateCaptions(cues, anchor, style) {
                 (anchor.path && end > anchor.end + frame / 2)) { throw new Error("Caption " + (i + 1) + " overlaps another cue, is shorter than one frame, or extends beyond the source/comp. Correct its timing first."); }
             previousEnd = end; ready.push({start: start, end: end, text: text.replace(/\n/g, "\r")});
         }
+        var font = nepali ? bcNepaliFont(nepali) : null;
         var created = [];
         try {
             for (i = 0; i < ready.length; i++) {
                 var layer = comp.layers.addBoxText([comp.width * 0.86, comp.height * 0.28], ready[i].text); created.push(layer);
                 layer.name = "Caption / " + (i + 1) + " / " + ready[i].text.substr(0, 30).replace(/\r/g, " ");
                 var source = layer.property("ADBE Text Properties").property("ADBE Text Document"), doc = source.value;
+                if (font) { doc.font = font; }
                 doc.fontSize = Math.max(16, Math.min(120, comp.width * 0.045)); doc.justification = ParagraphJustification.CENTER_JUSTIFY;
                 doc.applyFill = true; doc.fillColor = style === "yellow" ? [1, 0.88, 0.12] : [1, 1, 1];
                 doc.applyStroke = style !== "clean"; doc.strokeColor = [0, 0, 0]; doc.strokeWidth = Math.max(2, doc.fontSize * 0.055);

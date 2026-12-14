@@ -14,6 +14,7 @@
     #include "../core/textAnimation.jsx"
     #include "../core/textPresets.jsx"
     #include "../core/workspace.jsx"
+    #include "../core/nepali.jsx"
     #include "../core/captions.jsx"
     #include "../core/organizer.jsx"
     #include "../lib/transition-data.js"
@@ -58,9 +59,11 @@
             runAction("Initialize Auto Save", function () { bcAutoSaveController(); }, {undo: false});
             return state();
         }
+        if (command === "nepaliRead") { return bcNepaliRead(); }
+        if (command === "nepaliApply") { return bcNepaliApply(a); }
         if (command === "captionContext") { return bcCaptionContext(); }
         if (command === "captionSource") { return bcCaptionSource(); }
-        if (command === "createCaptions") { return bcCreateCaptions(a.cues, a.anchor, a.style); }
+        if (command === "createCaptions") { return bcCreateCaptions(a.cues, a.anchor, a.style, a.nepali); }
         if (command === "status") { return tasCompositionStatus(); }
         if (command === "library") { return tasFilterPresets("", "All", "All"); }
         if (command === "favorite") { return tasFavoriteAction(a.id); }

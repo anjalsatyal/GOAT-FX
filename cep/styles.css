@@ -616,3 +616,9 @@ body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview { dis
   from { filter:brightness(1); }
   to { filter:brightness(1.28); }
 }
+
+/* Keep Devanagari vowel marks clear at compact dock widths. */
+.nepali-type textarea[lang=ne],.nepali-type .actions select,.caption-cue textarea[lang=ne]{font-family:"Devanagari Sangam MN","Devanagari MT",sans-serif;font-size:19px;line-height:1.6}
+.nepali-type .actions .field{flex:0 1 100px;min-width:0}
+.nepali-type .actions:empty{display:none}
+.nepali-type .field span{overflow-wrap:anywhere}
