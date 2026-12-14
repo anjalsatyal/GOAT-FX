@@ -26,9 +26,9 @@
       front:'M12 3v11.5M7 10l5 5 5-5', frontWidth:2.8
     },
     navComps: {
-      tone:'#91baff',
-      back:'M8 4H6Q2 4 2 8v8q0 4 4 4h2M16 4h2q4 0 4 4v8q0 4-4 4h-2', backWidth:2.5,
-      front:'M8.5 7.3q0-1.8 1.6-.9l7.2 4.5q1.7 1.1 0 2.2l-7.2 4.5q-1.6.9-1.6-.9Z'
+      tone:'#2084d0', frontColor:'#fff',
+      back:'M12 0a12 12 0 1 1 0 24 12 12 0 1 1 0-24Z',
+      front:'M4.6 8.4 12 4.7l7.4 3.7L12 12.1ZM8.2 10.2 4.6 12l7.4 3.7 7.4-3.7-3.6-1.8M8.2 13.8l-3.6 1.8 7.4 3.7 7.4-3.7-3.6-1.8', frontWidth:1.35
     },
     navPresets: {
       tone:'#c2a7ff',
@@ -87,8 +87,8 @@
         var part = document.createElementNS(svg.namespaceURI,'path');
         var width = glyph[key+'Width'];
         part.setAttribute('d',glyph[key]);
-        if (key==='back') part.setAttribute('opacity','0.56');
-        part.setAttribute('stroke',width ? 'currentColor' : 'none');
+        if (key==='back' && !glyph.frontColor) part.setAttribute('opacity','0.56');
+        part.setAttribute('stroke',width ? (glyph[key+'Color'] || 'currentColor') : 'none');
         part.setAttribute('fill',width ? 'none' : 'currentColor');
         if (width) part.setAttribute('stroke-width',width);
         svg.appendChild(part);
