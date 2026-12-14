@@ -625,7 +625,7 @@ body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview { dis
 .nepali-type .actions:empty{display:none}
 .nepali-type .field span{overflow-wrap:anywhere}
 
-/* Nepali Type adapts to the available panel width, including the sidebar. */
+/* Type Nepali adapts to the available panel width, including the sidebar. */
 .surface.nepali-type{padding:clamp(12px,3vw,20px)}
 .nepali-editors{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(216px,100%),1fr));gap:14px}
 .nepali-type textarea{width:100%;resize:vertical;padding:10px 12px}

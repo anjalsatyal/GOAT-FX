@@ -497,7 +497,7 @@
     if (!parent) { return; }
     GoatFXMotion.beforeUpdate(parent); $('scroll-area').appendChild(live); parent.textContent = '';
     GoatFXTransitions.pause();
-    ({'Quick Actions':buildQuick, Comps:buildComps, Animate:buildAnimate, Presets:buildPresets, 'Nepali Type':GoatFXNepali.build, Captions:GoatFXCaptions.build, 'Video Downloader':GoatFXYoutube.build})[workspace](parent);
+    ({'Quick Actions':buildQuick, Comps:buildComps, Animate:buildAnimate, Presets:buildPresets, 'Type Nepali':GoatFXNepali.build, Captions:GoatFXCaptions.build, 'Video Downloader':GoatFXYoutube.build})[workspace](parent);
     placePreview(); updateCapabilities(); GoatFXPreview.refresh();
   }
   function positionSelection(snap) {
@@ -553,7 +553,7 @@
   function searchAll() {
     var q = $('global-search').value.toLowerCase().trim(), results = $('search-results'); if (!q) { GoatFXMotion.setVisible(results,false); } results.textContent = ''; GoatFXMotion.setVisible(results,!!q); if (!q || !data) { return; }
     function result(label, fn) { button(results, label, function () { GoatFXMotion.setVisible(results,false); $('global-search').value = ''; fn(); }); }
-    if ('nepali type roman unicode preeti pretti'.indexOf(q) >= 0) { result('Tool · Nepali Type', function () { navigate('Nepali Type'); }); }
+    if ('type nepali type roman unicode preeti pretti'.indexOf(q) >= 0) { result('Tool · Type Nepali', function () { navigate('Type Nepali'); }); }
     data.actions.filter(function (id) { return id.toLowerCase().indexOf(q) >= 0; }).forEach(function (id) { result('Action · ' + id, function () { if (/^(Fade|Slide|Pop)/.test(id)) { config.animateMode = 'layers'; config.motion = id; } navigate(actionTab(id)); }); });
     ['Typography','Timing','Advanced','Style'].filter(function (s) { return s.toLowerCase().indexOf(q) >= 0; }).forEach(function (s) { result('Tool · ' + s, function () { config.animateMode = 'text'; navigate('Animate'); var d = $(s.toLowerCase()); $('text-options').open = true; d.open = true; d.scrollIntoView({block:'start'}); }); });
     GoatFXTransitionData.catalog.filter(function (p) { return (p[1]+' transition '+p[2]).toLowerCase().indexOf(q) >= 0; }).forEach(function (p) { result('Transition · ' + p[1], function () { openPresetSection('transitions'); GoatFXTransitions.select(p[0]); }); });
@@ -567,8 +567,8 @@
       // Start each panel session with the chosen composition defaults.
       config.duration = data.keyframeDuration;
       $('connection').textContent = data.status;
-      var navIcons = {'Quick Actions':'navQuick','Video Downloader':'navFetch',Presets:'navPresets',Comps:'navComps',Animate:'navAnimate','Universal Motion':'navMotion','Nepali Type':'navNepali',Captions:'navCaptions'};
-      ['Quick Actions','Comps','Animate','Presets','Captions','Video Downloader','Nepali Type'].forEach(function (name) { var b = button($('navigation'), '', function () { navigate(name); }); b.dataset.tileId = name; b.setAttribute('aria-label',name); b.title = name; b.appendChild(icon(navIcons[name])); b.appendChild(el('span','',name)); });
+      var navIcons = {'Quick Actions':'navQuick','Video Downloader':'navFetch',Presets:'navPresets',Comps:'navComps',Animate:'navAnimate','Universal Motion':'navMotion','Type Nepali':'navNepali',Captions:'navCaptions'};
+      ['Quick Actions','Comps','Animate','Presets','Captions','Video Downloader','Type Nepali'].forEach(function (name) { var b = button($('navigation'), '', function () { navigate(name); }); b.dataset.tileId = name === 'Type Nepali' ? 'Nepali Type' : name; b.setAttribute('aria-label',name); b.title = name; b.appendChild(icon(navIcons[name])); b.appendChild(el('span','',name)); });
       var selection = el('span','nav-selection'); selection.setAttribute('aria-hidden','true'); $('navigation').appendChild(selection); GoatFXMotion.scene($('navigation'),true);
       GoatFXReorder.attach($('navigation'), 'navigation', function () { positionSelection(true); });
       GoatFXPreview.bind(function () { return {options:previewOptions(),fps:data.fps,main:$('live-canvas'),sample:$('sample').value,timeline:$('progress'),scrub:scrub,progress:pausedProgress,cardOptions:cardOptions}; });

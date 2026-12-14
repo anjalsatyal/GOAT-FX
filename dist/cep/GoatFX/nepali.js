@@ -103,7 +103,7 @@
     }
   }
   function build(parent) {
-    node(parent,'h1','','Nepali Type');
+    node(parent,'h1','','Type Nepali');
     const panel = node(parent,'section','surface nepali-type');
     const editors = node(panel,'div','nepali-editors');
     const input = field(editors,'Roman Nepali or Devanagari','textarea');

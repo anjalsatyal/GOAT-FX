@@ -34,7 +34,7 @@ function bcNepaliRead() {
     }, {undo:false});
 }
 function bcNepaliApply(a) {
-    return runAction("Nepali Type", function () {
+    return runAction("Type Nepali", function () {
         var comp = getActiveComp(), create = a.create === true, rows = create ? [] : bcNepaliSelection(comp);
         var i, item, font, layer, source, doc, bounds, transform, backup = [];
         if (!(a.rows instanceof Array) || a.rows.length !== (create ? 1 : rows.length) || (!create && comp.id !== a.compId)) {

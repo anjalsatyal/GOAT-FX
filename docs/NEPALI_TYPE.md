@@ -1,6 +1,6 @@
-# Nepali Type
+# Type Nepali
 
-Open GOAT FX → Nepali Type. Type Roman Nepali or paste Devanagari. Review the spelling before creating text. The offline dictionary and phonetic rules approximate informal spelling. Changing the input regenerates the preview. Finish typing before making manual corrections.
+Open GOAT FX → Type Nepali. Type Roman Nepali or paste Devanagari. Review the spelling before creating text. The offline dictionary and phonetic rules approximate informal spelling. Changing the input regenerates the preview. Finish typing before making manual corrections.
 
 - **Preeti** copies legacy keystrokes. Select the Preeti font wherever you paste them. Layer creation requires an installed Preeti font, which is not distributed with GOAT FX.
 - **Unicode** keeps Devanagari characters. For layers, the panel checks for Devanagari Sangam MN, Devanagari MT, Noto Sans Devanagari, Kohinoor Devanagari or Mangal.
