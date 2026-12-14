@@ -14,18 +14,35 @@
   function el(tag, cls, text) { var node = document.createElement(tag); if (cls) { node.className = cls; } if (text !== undefined) { node.textContent = text; } return node; }
   function copy(o) { return JSON.parse(JSON.stringify(o)); }
   function button(parent, text, fn, primary) { var b = el('button', primary ? 'primary' : '', text); b.type = 'button'; b.addEventListener('click', fn); parent.appendChild(b); return b; }
+  // Each navigation glyph pairs a soft silhouette with a solid detail.
+  var navigationGlyphs = {
+    navQuick:[
+      'M18 1q.6 0 .8 1.2Q19.3 4.7 22 5.3q2 .7 0 1.4-2.7.6-3.2 3.1-.8 2.4-1.6 0Q16.7 7.3 14 6.7q-2-.7 0-1.4 2.7-.6 3.2-3.1Q17.4 1 18 1Z',
+      'M9.6 4.5c1.6 0 .8 6.6 7.7 7.9 1.8.4 1.8 1.6 0 2-6.9 1.3-6.1 7.9-7.7 7.9S8.8 15.7 2 14.4c-1.8-.4-1.8-1.6 0-2 6.8-1.3 6-7.9 7.6-7.9Z'],
+    navFetch:[
+      'M2 14.5a1.5 1.5 0 0 1 3 0v2Q5 18 6.5 18h11q1.5 0 1.5-1.5v-2a1.5 1.5 0 0 1 3 0v2Q22 21 17.5 21h-11Q2 21 2 16.5Z',
+      'M12 3v12m-5-5 5 5 5-5',2.7],
+    navComps:[
+      'M6 6q0-4 4-4h8q4 0 4 4v7q0 4-4 4H10q-4 0-4-4Z',
+      'M2 11q0-4 4-4h8q4 0 4 4v6q0 4-4 4H6q-4 0-4-4ZM8.3 11.4v5.2q0 .9.8.5l4.1-2.5q.9-.6 0-1.2l-4.1-2.5q-.8-.4-.8.5Z'],
+    navPresets:[
+      'M13.3 5q0-2.7 2.7-2.7h3q2.7 0 2.7 2.7v3q0 2.7-2.7 2.7h-3q-2.7 0-2.7-2.7ZM2.3 16q0-2.7 2.7-2.7h3q2.7 0 2.7 2.7v3q0 2.7-2.7 2.7H5q-2.7 0-2.7-2.7Z',
+      'M2.3 5q0-2.7 2.7-2.7h3q2.7 0 2.7 2.7v3q0 2.7-2.7 2.7H5q-2.7 0-2.7-2.7ZM13.3 16q0-2.7 2.7-2.7h3q2.7 0 2.7 2.7v3q0 2.7-2.7 2.7h-3q-2.7 0-2.7-2.7Z'],
+    navAnimate:[
+      'M1.8 13.5q-1.5-1.5 0-3l6-6q1.5-1.5 3 0l6 6q1.5 1.5 0 3l-6 6q-1.5 1.5-3 0Z',
+      'M8 13.5q-1.5-1.5 0-3l6-6q1.5-1.5 3 0l6 6q1.5 1.5 0 3l-6 6q-1.5 1.5-3 0Z'],
+    navMotion:[
+      'M2 15C6 5 9 5 12 12S18 19 22 9',
+      'M2 9c4 10 7 10 10 3s6-7 10 3',2.7],
+    navNepali:[
+      'M2 8Q2 2 8 2h8q6 0 6 6v8q0 6-6 6H8q-6 0-6-6Z',
+      'M5.5 7.5h13M15.5 8v9.5M15.5 12.6h-6a1.8 1.8 0 1 0 1.8 1.8v-1.8',2],
+    navCaptions:[
+      'M1.5 9q0-5.5 5.5-5.5h10q5.5 0 5.5 5.5v5q0 5.5-5.5 5.5h-5l-4.7 3q-1 .6-1-.7v-2.4Q1.5 19.5 1.5 14Z',
+      'M6.5 10h11m-11 4h7',2.2]
+  };
   function icon(name) {
     var paths = {
-      // Original navigation symbols, drawn on the same 24px outline grid.
-      navQuick:'M10 4C11 10 12 11 18 12C12 13 11 14 10 20C9 14 8 13 2 12C8 11 9 10 10 4ZM19 3v5m-2.5-2.5h5',
-      navFetch:'M12 3v12m-5-5 5 5 5-5M3 15v2.5A2.5 2.5 0 0 0 5.5 20h13a2.5 2.5 0 0 0 2.5-2.5V15',
-      navComps:'M12 3 22 8 12 13 2 8ZM2 12l10 5 10-5M2 16l10 5 10-5',
-      navPresets:'M5 3h3q2 0 2 2v3q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM14 6.5a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0ZM5 14h3q2 0 2 2v3q0 2-2 2H5q-2 0-2-2v-3q0-2 2-2ZM16 14h3q2 0 2 2v3q0 2-2 2h-3q-2 0-2-2v-3q0-2 2-2Z',
-      navAnimate:'M10 5.5q0-2 1.7-1l9.5 6.3q1.8 1.2 0 2.4l-9.5 6.3q-1.7 1-1.7-1ZM6 8H3m3 4H1.5M6 16H3',
-      navMotion:'M6.5 18C15 18 9 6 17.5 6M2 18a2.25 2.25 0 1 0 4.5 0 2.25 2.25 0 1 0-4.5 0M17.5 6A2.25 2.25 0 1 0 22 6a2.25 2.25 0 1 0-4.5 0',
-      navNepali:'M3 4.5h18M17 4.5V20M17 12H8a2.5 2.5 0 1 0 2.5 2.5V12',
-      navCaptions:'M6 4.5h12q4 0 4 4v7q0 4-4 4H6q-4 0-4-4v-7q0-4 4-4ZM6 12h4m3 0h5M6 15.5h12',
-
       spark:'M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3',
       comps:'M3 5h18v14H3zM3 9h18M7 5v4m5-4v4m5-4v4',
       animate:'m9 5 11 7-11 7V5ZM4 6v12',
@@ -47,6 +64,23 @@
     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox','0 0 24 24'); svg.setAttribute('aria-hidden','true'); svg.setAttribute('fill','none');
     svg.setAttribute('stroke','currentColor'); svg.setAttribute('stroke-width','1.5'); svg.setAttribute('stroke-linecap','round'); svg.setAttribute('stroke-linejoin','round');
+    var glyph = navigationGlyphs[name];
+    if (glyph) {
+      glyph.slice(0,2).forEach(function (shape,i) {
+        var part = document.createElementNS(svg.namespaceURI,'path');
+        part.setAttribute('d',shape);
+        if (!i) part.setAttribute('opacity','0.4');
+        if (glyph[2] && (i || name==='navMotion')) {
+          part.setAttribute('stroke-width',glyph[2]);
+        } else {
+          part.setAttribute('stroke','none');
+          part.setAttribute('fill','currentColor');
+          part.setAttribute('fill-rule','evenodd');
+        }
+        svg.appendChild(part);
+      });
+      return svg;
+    }
     var path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d',paths[name] || paths.spark); svg.appendChild(path); return svg;
   }
   function decorateShortcut(b) {
