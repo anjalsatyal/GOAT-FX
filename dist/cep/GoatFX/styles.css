@@ -401,8 +401,8 @@ progress::-webkit-progress-value{transition:width 180ms var(--motion-ease)}
 
 
 /* Keep paired silhouettes crisp at both dock sizes. */
-#navigation button>svg{width:20px;height:20px;flex:none;color:var(--tool-tone);opacity:.88;transition:opacity .16s}
-#navigation button:is(:hover,:focus-visible,[aria-current=page])>svg{opacity:1}
+#navigation button>svg{width:20px;height:20px;flex:none;color:#bdbdbd;transition:color .16s}
+#navigation button:is(:hover,:focus-visible,[aria-current=page])>svg{color:#fff}
 @media(max-width:759px){#navigation button>svg{width:18px;height:18px}}
 
 /* Carry the shared corner scale through smaller, workspace-specific surfaces. */

@@ -17,31 +17,26 @@
   // Optional background layer for two-tone symbols. Strokes stay rounded at compact dock sizes.
   var navigationGlyphs = {
     navQuick: {
-      tone:'#ffce83',
       front:'M8.7 1h6.2q.85 0 .54.8l-3.2 7.35h5.8q.94 0 .46.8L10 22.7c-.32.5-1.02.23-.91-.35l1.78-8.93H5.86q-.74 0-.57-.72L8.12 1.48Q8.24 1 8.7 1Z'
     },
     navFetch: {
-      tone:'#79d8cd',
       back:'M3 14v2.5Q3 20 6.5 20h11q3.5 0 3.5-3.5V14', backWidth:2.8,
       front:'M12 3v11.5M7 10l5 5 5-5', frontWidth:2.8
     },
     navComps: {
-      tone:'#2084d0', frontColor:'#fff',
+      frontColor:'#202020',
       back:'M12 0a12 12 0 1 1 0 24 12 12 0 1 1 0-24Z',
       front:'M4.6 8.4 12 4.7l7.4 3.7L12 12.1ZM8.2 10.2 4.6 12l7.4 3.7 7.4-3.7-3.6-1.8M8.2 13.8l-3.6 1.8 7.4 3.7 7.4-3.7-3.6-1.8', frontWidth:1.35
     },
     navPresets: {
-      tone:'#c2a7ff',
       back:'M3 7h18M3 17h18', backWidth:2.8,
       front:'M4.3 7a3.7 3.7 0 1 0 7.4 0 3.7 3.7 0 1 0-7.4 0M12.3 17a3.7 3.7 0 1 0 7.4 0 3.7 3.7 0 1 0-7.4 0'
     },
     navAnimate: {
-      tone:'#ffac93',
       back:'M2 13.5q-1.5-1.5 0-3l6-6q1.5-1.5 3 0l6 6q1.5 1.5 0 3l-6 6q-1.5 1.5-3 0Z',
       front:'M8 13.6q-1.6-1.6 0-3.2l5.6-5.6q1.6-1.6 3.2 0l5.6 5.6q1.6 1.6 0 3.2l-5.6 5.6q-1.6 1.6-3.2 0Z'
     },
     navMotion: {
-      tone:'#7bd6fe',
       front:'M3.9 1.5C-.8 1.5-.8 22 3.9 22S8.6 1.5 3.9 1.5Z'+
         'M3.9 3.8C5.9 7 5.9 16.5 3.9 19.7 1.9 16.5 1.9 7 3.9 3.8Z'+
         'M6.7 2.3Q7.2 3.2 7.6 4.5L8.1 3.8C10 7 9.1 18.4 6.2 21.8 11.6 23.7 13.4-3.5 6.7 2.3Z'+
@@ -50,17 +45,15 @@
         'M20.5 7.9L19.8 11Q21 9.9 21.9 9.5C21.4 11.6 19.8 14.2 18.5 16.1 17.8 17.2 19.4 18.4 20.2 17.2 24.4 11.3 25.7 4.8 20.5 7.9Z'
     },
     navNepali: {
-      tone:'#064b9d',
       layers:[
-        ['currentColor','M12 0a12 12 0 1 1 0 24 12 12 0 1 1 0-24Z'],
-        ['#f6f8ff','M5.2 2.11A12 12 0 0 1 17.6 22.61L8 13h12Z'],
-        ['#e30936','M4.1 2.97A12 12 0 0 0 16.1 23.28L4.55 11.7H15.9Z'],
-        ['#fff','M1.8 7.3Q3 9 4.1 8.8L3.5 8l.95.15L5 7l.55 1.15L6.5 8l-.6.8Q7 9 8.2 7.3C7.4 11.6 2.6 11.6 1.8 7.3Z'+
+        ['#262626','M12 0a12 12 0 1 1 0 24 12 12 0 1 1 0-24Z'],
+        ['currentColor','M5.2 2.11A12 12 0 0 1 17.6 22.61L8 13h12Z'],
+        ['#606060','M4.1 2.97A12 12 0 0 0 16.1 23.28L4.55 11.7H15.9Z'],
+        ['currentColor','M1.8 7.3Q3 9 4.1 8.8L3.5 8l.95.15L5 7l.55 1.15L6.5 8l-.6.8Q7 9 8.2 7.3C7.4 11.6 2.6 11.6 1.8 7.3Z'+
           'M5.65 13.9l.7 1.55 1.52-.66-.52 1.5 1.6.66-1.6.67.52 1.5-1.52-.66-.7 1.56-.68-1.56-1.52.66.52-1.5-1.6-.67 1.6-.66-.52-1.5 1.52.66Z']
       ]
     },
     navCaptions: {
-      tone:'#a2daba',
       back:'M2.5 9.5a4 4 0 1 0 8 0 4 4 0 1 0-8 0ZM.3 20.4C.8 17 3.2 15 6.5 15s5.7 2 6.2 5.4c.2 1.4-.7 2.1-2 2.1H2.3c-1.3 0-2.2-.7-2-2.1Z',
       front:'M10 5C11 2.6 13.4 1.3 16.7 1.3c4.2 0 7 2.5 7 5.9s-2.9 5.9-7 5.9h-1l-3.1 1.8q-1 .6-.8-.6l.6-2.9C13 8.8 12 6.6 10 5ZM13.4 7.2a1 1 0 1 0 2 0 1 1 0 1 0-2 0ZM16.5 7.2a1 1 0 1 0 2 0 1 1 0 1 0-2 0ZM19.6 7.2a1 1 0 1 0 2 0 1 1 0 1 0-2 0Z'
     }
@@ -90,7 +83,6 @@
     svg.setAttribute('stroke','currentColor'); svg.setAttribute('stroke-width','1.5'); svg.setAttribute('stroke-linecap','round'); svg.setAttribute('stroke-linejoin','round');
     var glyph = navigationGlyphs[name];
     if (glyph) {
-      svg.style.setProperty('--tool-tone',glyph.tone);
       if (glyph.layers) {
         svg.setAttribute('stroke','none');
         glyph.layers.forEach(function (layer) {
