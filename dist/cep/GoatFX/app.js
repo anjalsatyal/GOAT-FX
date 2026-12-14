@@ -50,9 +50,14 @@
         'M20.5 7.9L19.8 11Q21 9.9 21.9 9.5C21.4 11.6 19.8 14.2 18.5 16.1 17.8 17.2 19.4 18.4 20.2 17.2 24.4 11.3 25.7 4.8 20.5 7.9Z'
     },
     navNepali: {
-      tone:'#ffadc8',
-      back:'M2.5 4.5h19', backWidth:3,
-      front:'M16 4.5V20M16 12H7.8a3 3 0 1 0 3 3v-3', frontWidth:3
+      tone:'#064b9d',
+      layers:[
+        ['currentColor','M12 0a12 12 0 1 1 0 24 12 12 0 1 1 0-24Z'],
+        ['#f6f8ff','M5.2 2.11A12 12 0 0 1 17.6 22.61L8 13h12Z'],
+        ['#e30936','M4.1 2.97A12 12 0 0 0 16.1 23.28L4.55 11.7H15.9Z'],
+        ['#fff','M1.8 7.3Q3 9 4.1 8.8L3.5 8l.95.15L5 7l.55 1.15L6.5 8l-.6.8Q7 9 8.2 7.3C7.4 11.6 2.6 11.6 1.8 7.3Z'+
+          'M5.65 13.9l.7 1.55 1.52-.66-.52 1.5 1.6.66-1.6.67.52 1.5-1.52-.66-.7 1.56-.68-1.56-1.52.66.52-1.5-1.6-.67 1.6-.66-.52-1.5 1.52.66Z']
+      ]
     },
     navCaptions: {
       tone:'#a2daba',
@@ -86,6 +91,16 @@
     var glyph = navigationGlyphs[name];
     if (glyph) {
       svg.style.setProperty('--tool-tone',glyph.tone);
+      if (glyph.layers) {
+        svg.setAttribute('stroke','none');
+        glyph.layers.forEach(function (layer) {
+          var shape = document.createElementNS(svg.namespaceURI,'path');
+          shape.setAttribute('fill',layer[0]);
+          shape.setAttribute('d',layer[1]);
+          svg.appendChild(shape);
+        });
+        return svg;
+      }
       ['back','front'].forEach(function (key) {
         if (!glyph[key]) return;
         var part = document.createElementNS(svg.namespaceURI,'path');
