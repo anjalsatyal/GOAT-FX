@@ -491,7 +491,7 @@ footer.has-preview-size[data-idle=true]>.footer-content{display:none}
 /* Preserve original shortcut icon dimensions inside the compact Auto Save tile. */
 .auto-save-shortcut .shortcut-icon{width:33px;height:35px}
 .auto-save-shortcut .shortcut-icon svg{width:19px;height:19px}
-.auto-save-shortcut .shortcut-name{line-height:1.4}
+.auto-save-shortcut .shortcut-name{line-height:1.4;max-width:100%;overflow-wrap:anywhere}
 .auto-save-settings[open]{padding-bottom:10px}
 .shortcut-grid .auto-save-card>.auto-save-shortcut:hover{transform:none}
 @media(max-width:340px){.auto-save-shortcut .shortcut-icon{width:28px;height:29px}.auto-save-shortcut .shortcut-icon svg{width:16px;height:16px}}
@@ -677,11 +677,11 @@ body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview { dis
 
 /* Lift each editor as one surface, keeping its label and text aligned. */
 .nepali-type .nepali-editors>.field{
-  --editor-fill:#22242b;
+  --editor-fill:var(--float-face);
   --editor-inset:16px;
   align-self:start;gap:0;border-radius:var(--radius-control);
-  background:linear-gradient(180deg,#ffffff08,transparent 28px),var(--editor-fill);
-  box-shadow:inset 0 1px 0 #ffffff0e,0 2px 3px #0002,0 6px 12px -5px #0005;
+  background:var(--float-sheen),var(--editor-fill);
+  box-shadow:var(--float-depth);
   transition:transform 240ms var(--ease-ui),box-shadow 240ms var(--ease-ui)
 }
 .nepali-editors>.field>span{
@@ -690,8 +690,8 @@ body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview { dis
 }
 .nepali-editors>.field:hover{transform:translateY(-1px)}
 .nepali-type .nepali-editors>.field:focus-within{
-  --editor-fill:#2c303b;transform:translateY(-3px);
-  box-shadow:inset 0 1px 0 #ffffff17,0 3px 5px #0002,0 12px 20px -7px #0007
+  --editor-fill:var(--float-active);transform:translateY(-3px);
+  box-shadow:var(--float-raised)
 }
 .nepali-type .nepali-editors textarea,
 .nepali-type .nepali-editors textarea:focus{
@@ -709,23 +709,28 @@ body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview { dis
   .nepali-type .nepali-editors>.field:is(:hover,:focus-within){transform:none}
 }
 
-/* Quick Actions shares the floating editor treatment. Lift whole tiles, never their icons. */
-#view-quick-actions,body[data-workspace="Quick Actions"] #iphone-preview{
-  --quick-depth:inset 0 1px 0 #ffffff0e,0 2px 3px #0002,0 6px 12px -5px #0005;
-  --quick-raised:inset 0 1px 0 #ffffff17,0 3px 5px #0002,0 12px 20px -7px #0007;
-  --quick-sheen:linear-gradient(180deg,#ffffff08,transparent 28px);
-  --quick-transition:240ms var(--ease-ui)
+/* Shared depth across workspaces. Keep the canvas and menu anchors stationary. */
+:root{
+  --float-face:#22242b;
+  --float-active:#2c303b;
+  --float-depth:inset 0 1px 0 #ffffff0e,0 2px 3px #0002,0 6px 12px -5px #0005;
+  --float-raised:inset 0 1px 0 #ffffff17,0 3px 5px #0002,0 12px 20px -7px #0007;
+  --float-control:inset 0 1px 0 #ffffff0c,0 3px 7px -2px #0005;
+  --float-sheen:linear-gradient(180deg,#ffffff08,transparent 28px);
+  --float-transition:240ms var(--ease-ui)
 }
+
+/* Lift whole shortcuts, never their icons. */
 #view-quick-actions :is(.shortcut-grid>[data-tile-id],.surface,details:not(.auto-save-settings)){
-  background:var(--quick-sheen),#22242b;box-shadow:var(--quick-depth);
+  background:var(--float-sheen),var(--float-face);box-shadow:var(--float-depth);
   border-color:transparent;border-radius:var(--radius-control);
-  transition:transform var(--quick-transition),box-shadow var(--quick-transition),background-color var(--quick-transition)
+  transition:transform var(--float-transition),box-shadow var(--float-transition),background-color var(--float-transition)
 }
 #view-quick-actions .shortcut-grid{gap:14px;margin-bottom:18px}
 #view-quick-actions .shortcut-grid:not([data-tile-editing])>[data-tile-id]:not(:disabled):is(:hover,:focus-within),
 #view-quick-actions :is(.surface,details:not(.auto-save-settings)):focus-within,
 #view-quick-actions>details:not([open]):hover{
-  background-color:#2c303b;box-shadow:var(--quick-raised)
+  background-color:var(--float-active);box-shadow:var(--float-raised)
 }
 #view-quick-actions .shortcut-grid:not([data-tile-editing])>[data-tile-id]:not(:disabled):is(:hover,:focus-within) .shortcut-icon,
 #view-quick-actions .auto-save-shortcut[data-enabled=true] .shortcut-icon{
@@ -735,22 +740,22 @@ body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview { dis
 #view-quick-actions .auto-save-card[data-enabled=true]{border-color:var(--accent)}
 #view-quick-actions .auto-save-card[data-failed=true]{border-color:#ffb4a1}
 #view-quick-actions .shortcut-grid[data-tile-editing]>[data-tile-id]{transition:none}
-#view-quick-actions .shortcut-grid>[data-tile-dragging]{box-shadow:var(--quick-raised),0 0 0 1px var(--accent)}
+#view-quick-actions .shortcut-grid>[data-tile-dragging]{box-shadow:var(--float-raised),0 0 0 1px var(--accent)}
 #view-quick-actions>details{padding:0 14px;border:0}
 #view-quick-actions>details>summary{padding:15px 0;margin:0}
 #view-quick-actions>details[open]{padding-bottom:14px}
 #view-quick-actions .custom-row{gap:6px;padding:8px 0;border-top:1px solid #ffffff0b}
 #view-quick-actions .custom-row>span{min-width:0;overflow-wrap:anywhere}
-#view-quick-actions :is(input:not([type=checkbox]),select,button:not([data-tile-id],.auto-save-shortcut)){
-  box-shadow:inset 0 1px 0 #ffffff0c,0 3px 7px -2px #0005
+#view-quick-actions :is(input:not([type=checkbox]),select,button:not([data-tile-id],.auto-save-shortcut)):not(:focus){
+  box-shadow:var(--float-control)
 }
-body[data-workspace="Quick Actions"] #iphone-preview .iphone-preview-capsule{
-  background:var(--quick-sheen),#22242b;border-color:transparent;box-shadow:var(--quick-depth);
-  transition:transform var(--quick-transition),box-shadow var(--quick-transition),background-color var(--quick-transition)
+#iphone-preview .iphone-preview-capsule{
+  background:var(--float-sheen),var(--float-face);border-color:transparent;box-shadow:var(--float-depth);
+  transition:transform var(--float-transition),box-shadow var(--float-transition),background-color var(--float-transition)
 }
-body[data-workspace="Quick Actions"] #iphone-preview .iphone-preview-capsule::before{content:none}
-body[data-workspace="Quick Actions"] #iphone-preview .iphone-preview-capsule:is(:hover,:focus-visible){
-  background-color:#2c303b;box-shadow:var(--quick-raised)
+#iphone-preview .iphone-preview-capsule::before{content:none}
+#iphone-preview .iphone-preview-capsule:is(:hover,:focus-visible){
+  background-color:var(--float-active);box-shadow:var(--float-raised)
 }
 @media(prefers-reduced-motion:reduce){
   #view-quick-actions .shortcut-grid>button[data-kind]:hover{transform:none}
@@ -758,8 +763,148 @@ body[data-workspace="Quick Actions"] #iphone-preview .iphone-preview-capsule:is(
 @media(prefers-reduced-motion:no-preference){
   #view-quick-actions .shortcut-grid:not([data-tile-editing])>[data-tile-id]:not(:disabled,[data-motion-enter]):hover,
   #view-quick-actions>details:not([open]):hover,
-  body[data-workspace="Quick Actions"] #iphone-preview .iphone-preview-capsule:hover{transform:translateY(-1px)}
+  #iphone-preview .iphone-preview-capsule:hover{transform:translateY(-1px)}
   #view-quick-actions .shortcut-grid:not([data-tile-editing])>[data-tile-id]:not(:disabled,[data-motion-enter]):focus-within,
   #view-quick-actions :is(.surface,details:not(.auto-save-settings)):focus-within{transform:translateY(-3px)}
   #view-quick-actions .shortcut-grid:not([data-tile-editing])>button:not(:disabled):active{transform:none}
 }
+
+/* Navigation, workspace search and segmented controls. */
+#navigation,.preset-sections,.motion-studio .ms-tabs{
+  background:var(--float-sheen),#1c1e24;border-color:transparent;box-shadow:var(--float-depth)
+}
+#navigation .nav-selection,.preset-sections .segment-selection,.motion-studio .segment-selection,
+.categories button.selected{
+  background:var(--float-sheen),#333845;border-color:transparent;box-shadow:var(--float-control)
+}
+#global-search,.motion-studio .ms-search-field,.library-tools input{
+  background:var(--float-sheen),var(--float-face);border-color:transparent;box-shadow:var(--float-depth)
+}
+#global-search:focus,.motion-studio .ms-search-field:focus,.library-tools input:focus{
+  background-color:var(--float-active);box-shadow:var(--float-raised);outline:none;caret-color:var(--accent)
+}
+#search-results,.dropdown-menu,.motion-tooltip,.tile-sort-bar{
+  background:var(--float-sheen),#292c35;border-color:#ffffff0b;
+  box-shadow:inset 0 1px 0 #ffffff12,0 5px 12px #0003,0 14px 32px -6px #0008
+}
+.dropdown-option.is-active,#search-results button:hover{background:#3b414f;box-shadow:var(--float-control)}
+footer{background:var(--float-sheen),#202228;border-color:transparent;box-shadow:0 -4px 16px #0002}
+
+/* Panels and cards share a resting surface; selection and focus stay distinct. */
+.workspace-view:not(#view-quick-actions) .surface:not(.nepali-type),#live,.gallery-preview,
+#iphone-preview .iphone-preview-controls,#iphone-preview-pairing,
+.preset-card,.font-pairing-card,.motion-studio .ms-card,.collection-link,.collection-link:nth-child(2),
+.youtube-downloader .youtube-storage,.caption-cue,.empty{
+  background:var(--float-sheen),var(--float-face);border-color:transparent;box-shadow:var(--float-depth);
+  transition:background-color var(--float-transition),box-shadow var(--float-transition),transform var(--float-transition)
+}
+.gallery-preview #live{background:none;box-shadow:none}
+.workspace-view:not(#view-quick-actions) .surface:not(.nepali-type):focus-within,
+.gallery-preview:focus-within,.caption-cue:focus-within,.youtube-storage:focus-within{
+  background-color:#262932;box-shadow:var(--float-raised)
+}
+:is(.preset-card,.font-pairing-card,.ms-card,.collection-link):is(:hover,:focus-within){
+  background-color:var(--float-active);border-color:transparent;box-shadow:var(--float-raised)
+}
+:is(.preset-card,.ms-card,.font-pairing-card).selected,.font-pairing-card:focus-visible{
+  background-color:#303644;border-color:#9fbcf670;box-shadow:var(--float-raised)
+}
+#live-canvas,.ms-main,.transition-main{border-color:transparent;box-shadow:var(--float-control)}
+.caption-cue,.youtube-downloader .youtube-storage{
+  padding:clamp(12px,2vw,18px);border:0;border-radius:var(--radius-control)
+}
+.youtube-downloader .youtube-storage{margin-top:24px}
+.caption-cue{background-color:#292c34;overflow-wrap:anywhere}
+.caption-cue:focus-within{background-color:var(--float-active)}
+.youtube-downloader .youtube-options{border-top:0;padding-top:0;margin-top:18px}
+.youtube-downloader .youtube-trim.trim-active{
+  background:var(--float-sheen),var(--float-face);box-shadow:var(--float-depth);
+  border-radius:var(--radius-control);padding:12px
+}
+
+/* Float label and value together. Keep select arrows and native pickers intact. */
+:is(.workspace-view:not(#view-quick-actions,#view-type-nepali),.youtube-downloader,#iphone-preview) label.field{
+  gap:2px;min-width:0;padding:10px 12px 5px;border-radius:var(--radius-control);
+  background:var(--float-sheen),#1e2027;box-shadow:var(--float-control);
+  transition:background-color var(--float-transition),box-shadow var(--float-transition)
+}
+:is(.workspace-view:not(#view-quick-actions,#view-type-nepali),.youtube-downloader,#iphone-preview) label.field:hover{
+  background-color:#252832;box-shadow:var(--float-depth)
+}
+:is(.workspace-view:not(#view-quick-actions,#view-type-nepali),.youtube-downloader,#iphone-preview) label.field:focus-within{
+  background-color:#303541;box-shadow:var(--float-raised)
+}
+:is(.workspace-view:not(#view-quick-actions,#view-type-nepali),.youtube-downloader,#iphone-preview) label.field>span:first-child{
+  color:#c5c9d3;font-size:11px;font-weight:550;line-height:1.4;overflow-wrap:anywhere
+}
+:is(.workspace-view:not(#view-quick-actions,#view-type-nepali),.youtube-downloader,#iphone-preview) label.field:focus-within>span:first-child{
+  color:var(--accent)
+}
+:is(.workspace-view:not(#view-quick-actions,#view-type-nepali),.youtube-downloader,#iphone-preview) label.field
+> :is(select,input:not([type=checkbox],[type=color],[type=range]),textarea){
+  min-width:0;padding-left:0;border:0;border-radius:0;box-shadow:none;
+  background-color:transparent;outline:none;caret-color:var(--accent)
+}
+:is(.workspace-view:not(#view-quick-actions,#view-type-nepali),.youtube-downloader,#iphone-preview) label.field>select{
+  background-position:right 2px center;padding-right:18px;text-overflow:ellipsis
+}
+.library-tools select,.transition-speed,.color-field input,.iphone-preview-link input{
+  border-color:transparent;background-color:#202229;box-shadow:var(--float-control)
+}
+.library-tools select:focus,.transition-speed:focus,.color-field input:focus,.iphone-preview-link input:focus{
+  outline:none;background-color:var(--float-active);box-shadow:var(--float-raised)
+}
+.workspace-view:not(#view-quick-actions) details>.field+.field{margin-top:10px}
+#view-captions .nepali-spelling textarea,#view-captions .nepali-spelling .ganess-preview{
+  padding:9px 10px;min-height:72px
+}
+#view-captions .caption-cue .field{margin-top:10px}
+#view-captions .nepali-spelling :is(textarea,.ganess-preview){
+  background:var(--float-face);border-color:transparent;box-shadow:none
+}
+#view-captions .nepali-spelling textarea:focus{outline:none;background:var(--float-active)}
+.youtube-downloader .youtube-source input{min-height:34px}
+.youtube-downloader .youtube-source{align-items:stretch}
+.youtube-downloader .youtube-fetch button{height:100%;min-height:44px}
+#view-captions .surface>.field{margin:12px 0}
+#view-captions .surface>.field input[type=file]{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#view-captions .surface>.field input[type=file]::file-selector-button{
+  border:0;border-radius:16px;background:#363a45;color:var(--text);padding:6px 10px;cursor:pointer
+}
+
+/* Smaller controls have a shallower shadow than their containing cards. */
+:is(.workspace-view:not(#view-quick-actions),#live,#iphone-preview)
+:is(.actions>button,.comp-create-actions>button,.transport>button,.ms-pages>button,.ms-apply,
+.youtube-fetch>button,.transition-apply,.preset-edges>button,.surface>button,.iphone-preview-transport>button,
+.iphone-preview-link>button,.library-tools>button,.ms-search-toggle),
+.header-actions button,.nepali-format select,.nepali-choices select,.nepali-output textarea,
+.nepali-layer-list textarea,.caption-cue textarea,#sample{
+  box-shadow:var(--float-control)
+}
+:is(.workspace-view:not(#view-quick-actions),#live,#iphone-preview)
+:is(.actions,.comp-create-actions,.transport,.ms-pages,.youtube-fetch,.surface,.iphone-preview-transport,.library-tools)
+>button:not(.primary,:disabled):hover{background-color:#3b404c;box-shadow:var(--float-depth)}
+:is(.workspace-view:not(#view-quick-actions),#live) button.primary:not(:disabled){
+  box-shadow:inset 0 1px 0 #ffffff50,0 4px 10px -3px #0006
+}
+:is(.workspace-view:not(#view-quick-actions),#live) details:not(.gallery-preview,.youtube-storage){
+  border-top:0;border-radius:var(--radius-control);background:var(--float-sheen),#1e2026;
+  box-shadow:var(--float-control);padding:0 12px
+}
+:is(.workspace-view:not(#view-quick-actions),#live) details:not(.gallery-preview,.youtube-storage)>summary{
+  padding:12px 0;margin:0;overflow-wrap:anywhere
+}
+:is(.workspace-view:not(#view-quick-actions),#live) details[open]:not(.gallery-preview,.youtube-storage){padding-bottom:12px}
+@media(prefers-reduced-motion:no-preference){
+  :is(.workspace-view:not(#view-quick-actions),#live,#iphone-preview)
+  :is(.actions,.comp-create-actions,.ms-pages,.youtube-fetch,.surface,.iphone-preview-transport,.library-tools)
+  >button:not(:disabled,:active,[data-motion-enter]):hover{transform:translateY(-1px)}
+}
+@media(prefers-reduced-motion:reduce){
+  :is(.preset-card,.font-pairing-card,.ms-card,.collection-link):not([data-motion-enter]):hover{transform:none}
+}
+
+/* Give name and format the first row; allow the three shorter values to wrap. */
+#view-comps .fields{display:flex;flex-wrap:wrap;gap:14px}
+#view-comps .fields>.field{flex:1 1 132px}
+#view-comps .fields>.field:nth-child(-n+2){flex-basis:max(45%,170px)}

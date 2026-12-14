@@ -85,19 +85,22 @@ window.ScriptUI = {newFont: function (name, style, size) { return {name: name ||
     frame = null; if (!read) { return; }
     var state = read(), o = state.options, duration = seconds(o, state.fps);
     var busy = window.GoatFXMotion && GoatFXMotion.busy();
-    // Warm incoming previews before their entry; hold already-painted canvases during motion.
+    // Freeze warm thumbnails during collection changes, never the user's live preview.
+    var skipGallery = false;
     if (busy) {
       if (suspendedAt === null) { suspendedAt = now; }
       var coldMain = state.main && !state.main.closest('[hidden]') && !state.main._goatFxWarm;
       var coldCards = Array.prototype.some.call(document.querySelectorAll('.preset-preview canvas[data-id]'), function(c) { return !c._goatFxWarm; });
-      if (!coldMain && !coldCards) { frame = requestFrame(paint); return; }
+      skipGallery = !coldCards;
+      if (!playing && !coldMain && skipGallery) { frame = requestFrame(paint); return; }
     } else {
-      if (suspendedAt !== null) { var held = now - suspendedAt; start += held; cardOffset += held; suspendedAt = null; }
-      if (playing) { elapsed = now - start; }
+      if (suspendedAt !== null) { cardOffset += now - suspendedAt; suspendedAt = null; }
     }
+    if (playing) { elapsed = now - start; }
     var p = state.scrub === null ? (playing ? cycleProgress(elapsed, duration) : state.progress) : state.scrub;
-    if (state.main && !state.main.closest('[hidden]') && (!busy || !state.main._goatFxPainted)) { draw(state.main, fullCycle ? cycleOptions(o, p) : o, p, state.sample, duration); }
+    if (state.main && !state.main.closest('[hidden]') && (playing || !busy || !state.main._goatFxPainted)) { draw(state.main, fullCycle ? cycleOptions(o, p) : o, p, state.sample, duration); }
     if (state.timeline) { state.timeline.value = Math.round(p * 100); }
+    if (skipGallery) { frame = requestFrame(paint); return; }
     var scrollArea = document.getElementById && document.getElementById('scroll-area');
     var area = scrollArea ? scrollArea.getBoundingClientRect() : {top:0,bottom:window.innerHeight || Infinity};
     var cards = Array.prototype.map.call(document.querySelectorAll('.preset-preview canvas[data-id]'), function (canvas) { return {canvas:canvas,rect:canvas.getBoundingClientRect()}; });
