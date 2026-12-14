@@ -28,13 +28,13 @@
     },
     navComps: {
       tone:'#91baff',
-      back:'M2.6 12.8 11 17q1 .5 2 0l8.4-4.2M2.6 17l8.4 4.2q1 .5 2 0l8.4-4.2', backWidth:2.2,
-      front:'M2.5 7.1 10.6 3q1.4-.7 2.8 0l8.1 4.1q2 1.1 0 2.2l-8.1 4.1q-1.4.7-2.8 0L2.5 9.3q-2-1.1 0-2.2Z'
+      back:'M8 4H6Q2 4 2 8v8q0 4 4 4h2M16 4h2q4 0 4 4v8q0 4-4 4h-2', backWidth:2.5,
+      front:'M8.5 7.3q0-1.8 1.6-.9l7.2 4.5q1.7 1.1 0 2.2l-7.2 4.5q-1.6.9-1.6-.9Z'
     },
     navPresets: {
       tone:'#c2a7ff',
-      back:'M2 16q0-3 3-3h3q3 0 3 3v3q0 3-3 3H5q-3 0-3-3ZM13 16q0-3 3-3h3q3 0 3 3v3q0 3-3 3h-3q-3 0-3-3Z',
-      front:'M2 5q0-3 3-3h3q3 0 3 3v3q0 3-3 3H5q-3 0-3-3ZM17 1.5q.6-1.6 1.2 0c.8 2.5 1.4 3.1 3.9 3.9q1.6.6 0 1.2c-2.5.8-3.1 1.4-3.9 3.9q-.6 1.6-1.2 0c-.8-2.5-1.4-3.1-3.9-3.9q-1.6-.6 0-1.2C15.6 4.6 16.2 4 17 1.5Z'
+      back:'M3 7h18M3 17h18', backWidth:2.8,
+      front:'M4.3 7a3.7 3.7 0 1 0 7.4 0 3.7 3.7 0 1 0-7.4 0M12.3 17a3.7 3.7 0 1 0 7.4 0 3.7 3.7 0 1 0-7.4 0'
     },
     navAnimate: {
       tone:'#ffac93',
@@ -43,18 +43,18 @@
     },
     navMotion: {
       tone:'#7bd6fe',
-      back:'M3 18C-2 10 18-1 21 6s-15 20-18 12Z', backWidth:2.2,
-      front:'M7.5 12a4.5 4.5 0 1 0 9 0 4.5 4.5 0 1 0-9 0M17 6a2.8 2.8 0 1 0 5.6 0A2.8 2.8 0 1 0 17 6'
+      back:'M2.5 18.5C15 18.5 9 6 21 6', backWidth:3.2,
+      front:'M15.5 2.5 21.5 6l-3.8 5.5', frontWidth:2.8
     },
     navNepali: {
-      tone:'#ffadc8', inset:true,
-      back:'M1.5 8q0-6.5 6.5-6.5h8q6.5 0 6.5 6.5v8q0 6.5-6.5 6.5H8q-6.5 0-6.5-6.5Z',
-      front:'M5.5 7h13M15.5 7v10.5M15.5 12.2H9a2 2 0 1 0 2 2v-2', frontWidth:2.1
+      tone:'#ffadc8',
+      back:'M2.5 4.5h19', backWidth:3,
+      front:'M16 4.5V20M16 12H7.8a3 3 0 1 0 3 3v-3', frontWidth:3
     },
     navCaptions: {
-      tone:'#a2daba', inset:true,
-      back:'M1 8.5Q1 3 6.5 3h11Q23 3 23 8.5v5q0 5.5-5.5 5.5H12l-5 3.3q-1 .6-1-.8V19q-5 0-5-5.5Z',
-      front:'M6 9h12M6 13.5h8', frontWidth:2.3
+      tone:'#a2daba',
+      back:'M3 20h18', backWidth:2.5,
+      front:'M10 6.5C7 3 2.5 5.2 2.5 10s4.5 7 7.5 3.5M21.5 6.5C18.5 3 14 5.2 14 10s4.5 7 7.5 3.5', frontWidth:2.7
     }
   };
   function icon(name) {
@@ -86,11 +86,10 @@
       ['back','front'].forEach(function (key) {
         var part = document.createElementNS(svg.namespaceURI,'path');
         var width = glyph[key+'Width'];
-        var ink = glyph.inset && key==='front' ? '#1d2029' : 'currentColor';
         part.setAttribute('d',glyph[key]);
-        if (!glyph.inset && key==='back') part.setAttribute('opacity','0.56');
-        part.setAttribute('stroke',width ? ink : 'none');
-        part.setAttribute('fill',width ? 'none' : ink);
+        if (key==='back') part.setAttribute('opacity','0.56');
+        part.setAttribute('stroke',width ? 'currentColor' : 'none');
+        part.setAttribute('fill',width ? 'none' : 'currentColor');
         if (width) part.setAttribute('stroke-width',width);
         svg.appendChild(part);
       });
