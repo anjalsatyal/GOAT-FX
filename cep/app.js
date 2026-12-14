@@ -16,11 +16,20 @@
   function button(parent, text, fn, primary) { var b = el('button', primary ? 'primary' : '', text); b.type = 'button'; b.addEventListener('click', fn); parent.appendChild(b); return b; }
   function icon(name) {
     var paths = {
+      // Original navigation symbols, drawn on the same 24px outline grid.
+      navQuick:'M10 4C11 10 12 11 18 12C12 13 11 14 10 20C9 14 8 13 2 12C8 11 9 10 10 4ZM19 3v5m-2.5-2.5h5',
+      navFetch:'M12 3v12m-5-5 5 5 5-5M3 15v2.5A2.5 2.5 0 0 0 5.5 20h13a2.5 2.5 0 0 0 2.5-2.5V15',
+      navComps:'M12 3 22 8 12 13 2 8ZM2 12l10 5 10-5M2 16l10 5 10-5',
+      navPresets:'M5 3h3q2 0 2 2v3q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM14 6.5a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0ZM5 14h3q2 0 2 2v3q0 2-2 2H5q-2 0-2-2v-3q0-2 2-2ZM16 14h3q2 0 2 2v3q0 2-2 2h-3q-2 0-2-2v-3q0-2 2-2Z',
+      navAnimate:'M10 5.5q0-2 1.7-1l9.5 6.3q1.8 1.2 0 2.4l-9.5 6.3q-1.7 1-1.7-1ZM6 8H3m3 4H1.5M6 16H3',
+      navMotion:'M6.5 18C15 18 9 6 17.5 6M2 18a2.25 2.25 0 1 0 4.5 0 2.25 2.25 0 1 0-4.5 0M17.5 6A2.25 2.25 0 1 0 22 6a2.25 2.25 0 1 0-4.5 0',
+      navNepali:'M3 4.5h18M17 4.5V20M17 12H8a2.5 2.5 0 1 0 2.5 2.5V12',
+      navCaptions:'M6 4.5h12q4 0 4 4v7q0 4-4 4H6q-4 0-4-4v-7q0-4 4-4ZM6 12h4m3 0h5M6 15.5h12',
+
       spark:'M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3',
       comps:'M3 5h18v14H3zM3 9h18M7 5v4m5-4v4m5-4v4',
       animate:'m9 5 11 7-11 7V5ZM4 6v12',
       presets:'m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5',
-      navNepali:'M3 5h18M7 5v8a4 4 0 0 0 4 4h5M16 5v15M7 11h9',
       captions:'M3 5h18v14H3zM6 10h5m2 0h5M6 14h8m2 0h2',
       text:'M4 5h16M12 5v15m-4 0h8M4 5v3m16-3v3',
       solid:'M5 5h14v14H5zM9 9h6v6H9z',
@@ -499,7 +508,7 @@
       // Start each panel session with the chosen composition defaults.
       config.duration = data.keyframeDuration;
       $('connection').textContent = data.status;
-      var navIcons = {'Quick Actions':'spark',Comps:'comps',Animate:'animate',Presets:'presets','Nepali Type':'navNepali',Captions:'captions','Video Downloader':'comps'};
+      var navIcons = {'Quick Actions':'navQuick','Video Downloader':'navFetch',Presets:'navPresets',Comps:'navComps',Animate:'navAnimate','Universal Motion':'navMotion','Nepali Type':'navNepali',Captions:'navCaptions'};
       ['Quick Actions','Comps','Animate','Presets','Captions','Video Downloader','Nepali Type'].forEach(function (name) { var b = button($('navigation'), '', function () { navigate(name); }); b.dataset.tileId = name; b.setAttribute('aria-label',name); b.title = name; b.appendChild(icon(navIcons[name])); b.appendChild(el('span','',name)); });
       var selection = el('span','nav-selection'); selection.setAttribute('aria-hidden','true'); $('navigation').appendChild(selection); GoatFXMotion.scene($('navigation'),true);
       GoatFXReorder.attach($('navigation'), 'navigation', function () { positionSelection(true); });
