@@ -654,7 +654,7 @@ body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview { dis
 .ganess-preview{
   position:absolute;inset:1px;overflow:auto;cursor:text;user-select:none;
   padding:10px 12px;border-radius:var(--radius-control);background:#1e2026;
-  white-space:pre-wrap;overflow-wrap:anywhere;font:24px/1.4 "Goat Ganess"
+  white-space:pre-wrap;overflow-wrap:anywhere;font:600 16px/1.5 "Goat Poppins",var(--sans);letter-spacing:-.05em
 }
 .ganess-preview.sample{color:var(--muted);pointer-events:none}
 .nepali-spelling:focus-within .ganess-preview.sample{background:transparent}
@@ -663,3 +663,8 @@ body[data-workspace]:not([data-workspace="Quick Actions"]) #iphone-preview { dis
 .nepali-type .field textarea.roman-text{
   font-family:"Goat Poppins",var(--sans);font-weight:600;font-size:16px;letter-spacing:-.05em
 }
+
+.ganess-run,.nepali-type .actions select.ganess-choice{
+  font:normal 24px/1.4 "Goat Ganess";letter-spacing:normal
+}
+.nepali-spelling>textarea{width:100%;display:block}

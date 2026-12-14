@@ -1,15 +1,11 @@
 // Resolve a real installed face before changing the project.
 function bcNepaliFont(mode) {
     var names = ["DevanagariSangamMN", "DevanagariMT", "NotoSansDevanagari-Regular", "KohinoorDevanagari-Regular", "Mangal"], i;
-    if (mode === "english") { names = ["Poppins-SemiBold"]; }
-    else if (mode === "ganess") { names = ["Ganess"]; }
-    else if (mode === "preeti") { names = ["Preeti", "Preeti-Regular", "PREETI"]; }
-    else if (mode !== "unicode") { throw new Error("Choose Ganess, Preeti, Unicode or English."); }
+    if (mode === "preeti") { names = ["Ganess", "Preeti", "Preeti-Regular", "PREETI"]; }
+    else if (mode !== "unicode") { throw new Error("Choose Preeti or Unicode."); }
     for (i = 0; i < names.length; i++) {
         if (bcPairFont(names[i])) { return names[i]; }
     }
-    if (mode === "english") { throw new Error("Install Poppins SemiBold and restart After Effects."); }
-    if (mode === "ganess") { throw new Error("Install Ganess and restart After Effects, or choose Preeti or Unicode."); }
     throw new Error(mode === "preeti" ? "Install the Preeti font and restart After Effects, or choose Unicode." : "Install a Devanagari font such as Devanagari MT or Noto Sans Devanagari and restart After Effects.");
 }
 function bcNepaliSelection(comp) {
@@ -64,7 +60,6 @@ function bcNepaliApply(a) {
                 doc = source.value;
                 doc.text = a.rows[i].text.replace(/\r\n?|\n/g, "\r");
                 doc.font = font;
-                if (a.mode === "english") { doc.tracking = -50; }
                 source.setValue(doc);
                 if (create) {
                     applyLabel(layer, "text");

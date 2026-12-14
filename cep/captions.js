@@ -83,6 +83,7 @@
     language.appendChild(mode);source.appendChild(language);
     var upload=el('label','field');upload.appendChild(el('span','','Import timed SRT'));var file=el('input');file.type='file';file.accept='.srt,text/plain';file.disabled=state.running;file.setAttribute('aria-label','Import timed SRT');file.addEventListener('change',function(){importSrt(file.files[0]);});upload.appendChild(file);source.appendChild(upload);
     var scriptLabel=el('label','field');scriptLabel.appendChild(el('span','','Or paste your script — one caption per line'));var script=el('textarea');script.rows=4;script.value=state.script;script.disabled=state.running;script.setAttribute('aria-label','Supplied script');script.addEventListener('input',function(){state.script=script.value;});scriptLabel.appendChild(script);source.appendChild(scriptLabel);
+    GoatFXNepali.attachPreview(script);
     button(source,'Prepare script for manual timing',prepareScript).disabled=state.running;
     note(source,'Automatic script-to-audio alignment is unavailable in this build. Import timed SRT or enter the actual speech timing below. No local model or external service is used.');
     if(state.anchor||state.cues.length){button(source,'Start over',function(){if(!state.running){state.created=false;state.anchor=null;state.cues=[];status('Import SRT or prepare a script.');refresh();}}).disabled=state.running;}
@@ -97,7 +98,8 @@
       function fromPlayhead(key,input){return async function(){try{var position=await host('captionContext');if(position.compId!==state.anchor.compId)throw new Error('Return to the captured composition before timing this cue.');var value=Number((position.offset-state.anchor.offset).toFixed(3));if(value<0)throw new Error('Move the playhead to or after the captured caption origin.');edit(key,value);input.value=value;status('Caption '+(index+1)+' '+key+' set from the AE playhead. Check its wording and timing.');}catch(error){fail(error);}};}
       button(captureTimes,'Start at playhead',fromPlayhead('start',startInput)).disabled=state.running;button(captureTimes,'End at playhead',fromPlayhead('end',endInput)).disabled=state.running;
       var label=el('label','field');label.appendChild(el('span','','Caption text'));var text=el('textarea');if(state.nepali)text.lang="ne";text.rows=2;text.value=cue.text;text.maxLength=300;text.disabled=state.running;text.setAttribute('aria-label','Caption '+(index+1)+' text');text.addEventListener('input',function(){edit('text',text.value);});label.appendChild(text);row.appendChild(label);
-      note(row,cue.note);if(cue.original){var original=el('details');original.appendChild(el('summary','','Original wording'));original.appendChild(el('p','',cue.original));row.appendChild(original);}
+      GoatFXNepali.attachPreview(text);
+      note(row,cue.note);if(cue.original){var original=el('details');original.appendChild(el('summary','','Original wording'));original.appendChild(el('p','',cue.original));row.appendChild(original);GoatFXNepali.displayLabel(original.lastChild,cue.original);}
       var check=el('label','check'),checked=el('input');checked.type='checkbox';checked.disabled=state.running;checked.checked=cue.reviewed;checked.addEventListener('change',function(){cue.reviewed=checked.checked;updateCreate();});check.appendChild(checked);check.appendChild(el('span','','I checked the wording and timing'));row.appendChild(check);
       button(row,'Delete cue',function(){state.cues.splice(index,1);refresh();}).disabled=state.running;review.appendChild(row);
     });
