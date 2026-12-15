@@ -1,15 +1,28 @@
-// Resolve bundled sounds when the host file loads, before CEP dispatch.
-var flashAssetFolder = typeof File !== "undefined" && $.fileName ? new File($.fileName).parent.fsName + "/assets/" : "";
+// CEP can preload host.jsx without setting $.fileName to the extension path.
+var flashHostRoot = typeof File !== "undefined" && $.fileName ? new File($.fileName).parent.fsName : "";
 
-function flashSound(name, imports) {
-    var file = new File(flashAssetFolder + name + ".wav"), i, item;
-    if (!file.exists) { throw new Error("Missing " + name + ".wav. Reinstall GOAT FX or switch off sound."); }
+function flashSound(name, root, imports) {
+    var roots = [root, flashHostRoot], file, i, item;
+    for (i = 0; i < roots.length; i++) {
+        if (typeof roots[i] !== "string" || !roots[i]) { continue; }
+        file = new File(roots[i].replace(/[\\\/]+$/, "") + "/assets/" + name + ".wav");
+        if (file.exists) { break; }
+    }
+    if (!file || !file.exists) { return null; }
     for (i = 1; i <= app.project.numItems; i++) {
         item = app.project.item(i);
-        if (item instanceof FootageItem && item.file && item.file.fsName === file.fsName) { return item; }
+        if (item instanceof FootageItem && item.file && item.file.fsName === file.fsName && !item.footageMissing) { return item; }
     }
     item = app.project.importFile(new ImportOptions(file));
     imports.push(item);
+    return item;
+}
+
+function flashCue(name, root, imports, skipped) {
+    var item;
+    try { item = flashSound("flash-" + name, root, imports); }
+    catch (error) { /* A failed optional audio import must not cancel the stills. */ }
+    if (!item) { skipped.push(name); }
     return item;
 }
 
@@ -74,28 +87,28 @@ function flashStill(sequence, scene, index, capture, start, end, settings) {
     amount.setValue(settings.noise);
 }
 
-function buildFlashSlide(sequence, scene, start, settings, imports) {
+function buildFlashSlide(sequence, scene, start, settings, imports, skipped) {
     var frame = sequence.frameDuration, i, first, last, capture, audio, shutter, printer;
     var length = Math.round(sequence.duration / frame);
     sequence.motionBlur = true;
     sequence.shutterAngle = 360;
     sequence.shutterPhase = -180;
     if (settings.sound) {
-        shutter = flashSound("flash-shutter", imports);
-        printer = flashSound("flash-printer", imports);
+        shutter = flashCue("shutter", settings.extensionRoot, imports, skipped);
+        printer = flashCue("printer", settings.extensionRoot, imports, skipped);
     }
     for (i = 0; i < settings.stills; i++) {
         first = Math.round(i * length / settings.stills);
         last = Math.round((i + 1) * length / settings.stills);
         capture = Math.min(scene.duration - frame, start + Math.floor((first + last) / 2) * frame);
         flashStill(sequence, scene, i, capture, first * frame, last * frame, settings);
-        if (settings.sound) {
+        if (shutter) {
             audio = sequence.layers.add(shutter);
             audio.startTime = first * frame;
             audio.audioEnabled = true;
         }
     }
-    if (settings.sound) {
+    if (printer) {
         audio = sequence.layers.add(printer);
         audio.startTime = Math.max(0, sequence.duration - printer.duration);
         audio.audioEnabled = true;

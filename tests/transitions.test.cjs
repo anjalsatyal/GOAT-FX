@@ -331,3 +331,19 @@ test('Flash Slide rejects bad settings and cleans up on native effect failure',(
   e.failOn='ADBE Noise';assert(!apply({}).ok);
   assert.equal(c.numLayers,2);assert.equal(e.items.length,n);assert.equal(e.begins,e.ends);
 });
+test('Flash Slide tolerates missing files and failed optional audio imports',()=>{
+  for(const failure of ['missing','printer']){
+    const e=host(''),{c}=e.shots(),load=e.project.importFile;
+    e.project.importFile=opts=>{
+      if(opts.file.name==='flash-printer.wav')throw Error('Import rejected');
+      return load(opts);
+    };
+    const extensionRoot=failure==='missing'?'':require('node:path').resolve('dist/cep/GoatFX');
+    const r=e.call('transitionApply',{options:{id:'flashSlide',frames:30,extensionRoot}});
+    assert(r.ok,JSON.stringify(r));
+    assert.match(r.value.message,failure==='missing'?/Audio unavailable: shutter and printer/:/Audio unavailable: printer/);
+    assert.equal(c.layer(1).source.numLayers,failure==='missing'?3:6);
+    assert.equal(c.layer(1).audioEnabled,failure!=='missing');
+    assert.equal(e.begins,e.ends);
+  }
+});

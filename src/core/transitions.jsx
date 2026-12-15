@@ -177,9 +177,10 @@ function applyPlayheadTransition(c, preset, options) {
     var middle = Math.max(first + 1, Math.min(first + size - 1, at)) * frame;
     var original = c.selectedLayers, solo = false, i, source, wrapper, layer;
     var name = "GOAT FX / " + preset.name, plans = [], effects = [];
-    var sequence, imports = [], settings;
+    var sequence, imports = [], skipped = [], settings;
     if (preset.source === "sequence") {
         settings = GoatFXTransitionData.flashSettings(options);
+        settings.extensionRoot = options.extensionRoot;
         if (size < options.frames) { throw new Error("Shorten the stills to fit the composition."); }
     }
     if (preset.source === "shots") {
@@ -208,7 +209,7 @@ function applyPlayheadTransition(c, preset, options) {
             if (settings) {
                 sequence = app.project.items.addComp(name, c.width, c.height, c.pixelAspect, size * frame, c.frameRate);
                 sequence.parentFolder = c.parentFolder;
-                buildFlashSlide(sequence, source, start, settings, imports);
+                buildFlashSlide(sequence, source, start, settings, imports, skipped);
             }
             layer = c.layers.add(sequence || wrapper || source);
             layer.timeRemapEnabled = true;
@@ -220,7 +221,7 @@ function applyPlayheadTransition(c, preset, options) {
         layer.inPoint = start;
         layer.outPoint = end;
         layer.moveToBeginning();
-        if (layer.hasAudio) { layer.audioEnabled = !!(settings && settings.sound); }
+        if (layer.hasAudio) { layer.audioEnabled = !!(settings && settings.sound && skipped.length < 2); }
         if (solo) { layer.solo = true; }
         layer.property("ADBE Marker").setValueAtTime(cut, new MarkerValue("CUT"));
         planPlayheadPreset(preset, options, layer, [start,middle,end], plans, effects);
@@ -228,7 +229,8 @@ function applyPlayheadTransition(c, preset, options) {
         linkTransitionTiming(c, layer, wrapper, plans, effects, cut, sequence);
         for (i = 0; i < original.length; i++) { original[i].selected = false; }
         layer.selected = true;
-        return {message:"Applied " + preset.name + " at the playhead · " + size + " frames. Undo once to restore."};
+        return {message:"Applied " + preset.name + " at the playhead · " + size + " frames. Undo once to restore." +
+            (skipped.length ? " Audio unavailable: " + skipped.join(" and ") + "." : "")};
     } catch (error) {
         // Only resources created in this invocation can be removed.
         try { if (layer) { layer.remove(); } } catch (layerError) {}

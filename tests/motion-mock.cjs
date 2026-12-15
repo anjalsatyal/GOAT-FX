@@ -5,7 +5,8 @@ const effects={'ADBE Channel Blur':[0,0,0,0,1,false],'ADBE Brightness & Contrast
 const add=Group.prototype.addProperty,can=Group.prototype.canAddProperty;
 Group.prototype.canAddProperty=function(name){return this.env.motionTest&&effects[name]?!this.env.unavailable.has(name):can.call(this,name);};
 Group.prototype.addProperty=function(name){if(!this.env.motionTest||!effects[name])return add.call(this,name);if(!this.canAddProperty(name)||this.env.failOn===name)throw Error('Unavailable '+name);const g=this.append(new Group(name,this.env));effects[name].forEach((v,i)=>g.append(new Prop(name+'-'+String(i+1).padStart(4,'0'),v)));return g;};
-function host(){const e=transitionEnvironment();e.motionTest=true;
+function host(hostFile){const e=transitionEnvironment();e.motionTest=true;
+ if(hostFile!==undefined)e.context.$.fileName=hostFile;
  const prepare=l=>{if(l._motionReady)return l;l._motionReady=true;l.width=l.source?l.source.width||640:640;l.height=l.source?l.source.height||360:360;
   l.sourceRectAtTime=()=>({left:l.property('ADBE Text Properties')?-20:0,top:l.property('ADBE Text Properties')?-60:0,width:l.width,height:l.height});
   const tr=l.property('ADBE Transform Group');let is3D=l.threeDLayer;

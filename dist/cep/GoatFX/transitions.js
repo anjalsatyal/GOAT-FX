@@ -47,6 +47,15 @@
     });
   }
 
+  function flashExtensionRoot() {
+    try {
+      var path = new CSInterface().getSystemPath(SystemPath.EXTENSION);
+      if (path && path !== 'undefined') return path;
+    } catch (error) { /* The panel URL also resolves when CEP preloads the host. */ }
+    if (location.protocol === 'file:') return decodeURIComponent(new URL('.', location.href).pathname);
+    return '';
+  }
+
   function buildFlash(body) {
     var box = body.querySelector('.flash-settings');
     box.innerHTML = '<button type="button" class="push-replay" aria-label="Replay Flash Slide" title="Replay Flash Slide"><span class="preset-preview">' + flashArt() + '</span></button>' +
@@ -233,6 +242,7 @@
           var hold = form.querySelector('[name=hold]');
           if (!hold.validity.valid) throw new Error('Use 4–40 whole frames per still.');
           Object.assign(options, flash, {target:'playhead',frames:flash.stills * hold.valueAsNumber});
+          if (flash.sound) options.extensionRoot = flashExtensionRoot();
         }
         GoatFXTransitionData.validate(options);
         apply.disabled = true;
