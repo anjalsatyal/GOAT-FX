@@ -1033,3 +1033,30 @@ input[type=range]:focus-visible::-webkit-slider-thumb{
 .scan-scrub{display:flex;align-items:center;gap:12px;margin:0 auto 10px;max-width:540px}
 .scan-scrub input[type=range]{flex:1;min-width:0;margin:0;accent-color:var(--accent);cursor:pointer}
 .scan-scrub output{white-space:nowrap;font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted)}
+
+/* Frame cuts stay still until Replay, including when browsing the gallery. */
+[data-id=flashBlock] .film-light{left:44%;width:19%;background:#fff;opacity:calc(var(--strength,.75)*.85);mix-blend-mode:overlay}
+[data-id=invertStrobe] .shot-a{filter:invert(var(--strength,1)) blur(2px);transform:scale(1.15) skewX(-16deg)}
+[data-id=punchCut] .shot-a{transform:translate(-9%,11%) scale(1.8)}
+[data-id=punchCut] .film-light{inset:18% 26%;border:1px solid #ffffff80}
+@media(prefers-reduced-motion:no-preference){
+  [data-id=flashBlock] .playing .film-light{animation:frame-strip var(--play-time,1.6s) steps(1)}
+  [data-id=invertStrobe] .playing .shot-a{animation:frame-negative var(--play-time,1.6s) steps(1)}
+  [data-id=punchCut] .playing .shot-a{animation:frame-punch var(--play-time,1.6s) steps(1)}
+  [data-id=punchCut] .playing .film-light{display:none}
+}
+@keyframes frame-strip{0%{left:67%}20%{left:11%}40%{left:44%}60%{left:81%}80%{left:25%}}
+@keyframes frame-negative{
+  0%{filter:invert(var(--strength)) blur(5px)}
+  25%{filter:blur(5px)}
+  50%{filter:grayscale(var(--strength)) blur(5px)}
+  75%{filter:invert(var(--strength));transform:none}
+}
+@keyframes frame-punch{
+  0%{transform:scale(1.3);filter:invert(var(--strength))}
+  16.67%{transform:translate(12%,-10%) scale(2);filter:blur(3px)}
+  33.33%{transform:translate(-18%,-24%) scale(2.9);filter:none}
+  50%{transform:translate(15%,20%) scale(2.3);filter:blur(2px)}
+  66.67%{transform:translate(-19%,-7%) scale(1.8);filter:invert(var(--strength))}
+  83.33%{transform:translate(6%,4%) scale(1.3);filter:none}
+}

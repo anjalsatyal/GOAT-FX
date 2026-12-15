@@ -3001,7 +3001,10 @@ var GoatFXTransitionData = (function () {
         {id:"blur", soundLabel:"Soft wash", name:"Blur", source:"adjustment"},
         {id:"flashSlide", name:"Flash Slide", source:"sequence"},
         {id:"shutterBlur", name:"Shutter Blur", source:"sequence", frames:20, cue:"vinyl", amount:100},
-        {id:"filmBurn", name:"Film Burn", source:"sequence", frames:6, cue:"burn", amount:30}
+        {id:"filmBurn", name:"Film Burn", source:"sequence", frames:6, cue:"burn", amount:30},
+        {id:"flashBlock", name:"Flash Block", source:"sequence", frames:5, steps:true, cue:"blocks", amount:75, control:"Gain", audio:"Relay clicks", hint:"Five bright vertical blocks jump across the frame."},
+        {id:"invertStrobe", name:"Invert Blur Strobe", source:"sequence", frames:4, steps:true, cue:"strobe", amount:100, control:"Intensity", audio:"Static burst", hint:"Flashing imagery. Four fast cuts combine inversion, directional blur and a monochrome frame."},
+        {id:"punchCut", name:"Multi-Frame Punch Cut", source:"sequence", frames:6, steps:true, cue:"punch", amount:75, control:"Punch", audio:"Impact hits", hint:"Three punch-ins on each side of CUT with changing crops, blur and inversion."}
     ];
     // Positive axes point right and down in both AE and CSS.
     function pushVector(direction) {
@@ -3296,13 +3299,62 @@ function buildFilmBurn(sequence, scene, clock, noise) {
 function buildFilmTransition(c, overlay, sequence, scene, preset, settings, imports, skipped) {
     var clock = filmSourceClock(c, overlay);
     filmImage(sequence, scene, clock, "Scene");
-    if (preset.id === "shutterBlur") { buildShutterBlur(sequence, scene, clock, settings.amount); }
+    if (preset.steps) { buildFrameCuts(sequence,scene,clock,preset,settings.amount); }
+    else if (preset.id === "shutterBlur") { buildShutterBlur(sequence, scene, clock, settings.amount); }
     else { buildFilmBurn(sequence, scene, clock, settings.amount); }
     if (settings.sound) {
         var cue = flashCue(preset.cue, settings.extensionRoot, imports, skipped);
         if (cue) {
             transitionSoundLayer(sequence,cue,0,sequence.duration);
         }
+    }
+}
+
+// One editable slice per beat. The parent sequence maps the whole pattern to CUT.
+function buildFrameCuts(sequence, scene, clock, preset, amount) {
+    var w = sequence.width, h = sequence.height, f = sequence.frameDuration, strength = amount/100;
+    var blocks = [0.67,0.11,0.44,0.81,0.25];
+    var crops = [[0.45,-0.55,0.2],[1.4,0.4,-0.42],[2.5,-0.2,-0.55],
+                 [1.7,0.25,0.6],[1.1,-0.65,-0.18],[0.42,0.28,0.35]];
+    var i, image, mask, shape, x, zoom, crop, blur, fx, angle, invert, scale;
+    for (i = 0; i < preset.frames; i++) {
+        image = filmImage(sequence,scene,clock,preset.name + " / " + (i+1));
+        image.inPoint = i*f;
+        image.outPoint = (i+1)*f;
+        if (preset.id === "flashBlock") {
+            x = blocks[i]*w;
+            mask = image.property("ADBE Mask Parade").addProperty("ADBE Mask Atom");
+            mask.maskMode = MaskMode.ADD;
+            shape = new Shape();
+            shape.vertices = [[x,0],[x+w*0.19,0],[x+w*0.19,h],[x,h]];
+            shape.closed = true;
+            shape.inTangents = [[0,0],[0,0],[0,0],[0,0]];
+            shape.outTangents = shape.inTangents;
+            mask.property("ADBE Mask Shape").setValue(shape);
+            filmEffect(image,"ADBE Lumetri","Block exposure").property("ADBE Lumetri-0011").setValue(4*strength);
+            continue;
+        }
+        if (preset.id === "invertStrobe") {
+            blur = i < 3 ? 0.32 : 0;
+            angle = 48;
+            invert = i === 0 || i === 3;
+            if (i === 2) { filmEffect(image,"ADBE Tint","Monochrome").property("ADBE Tint-0003").setValue(amount); }
+        } else {
+            crop = crops[i];
+            zoom = 1+crop[0]*strength;
+            scale = bcMotionProperty(image,"ADBE Scale");
+            scale.setValue(scale.value.length === 3 ? [zoom*100,zoom*100,100] : [zoom*100,zoom*100]);
+            bcMotionProperty(image,"ADBE Position").setValue([w*(1+crop[1]*(zoom-1))/2,h*(1+crop[2]*(zoom-1))/2]);
+            blur = i === 1 || i === 3 ? 0.06 : 0;
+            angle = i === 1 ? 65 : -45;
+            invert = i === 0 || i === 4;
+        }
+        if (blur) {
+            fx = filmEffect(image,"ADBE Motion Blur","Directional Blur");
+            fx.property("ADBE Motion Blur-0001").setValue(angle);
+            fx.property("ADBE Motion Blur-0002").setValue(Math.min(1000,Math.min(w,h)*blur*strength));
+        }
+        if (invert) { filmEffect(image,"ADBE Invert","Negative").property("ADBE Invert-0002").setValue(100-amount); }
     }
 }
 
@@ -3518,6 +3570,8 @@ function directTransitionSound(c, preset, options, start, end, cut) {
 // owns source sampling, layer trims, CUT, timing expressions and rollback.
 function planPlayheadPreset(preset, options, layer, windowTimes, plans, effects, wrapper) {
     var start = windowTimes[0], end = windowTimes[2], plan, shots;
+    // Frame cuts are timed entirely by the sequence remap.
+    if (preset.steps) { return; }
     if (preset.id === "push") {
         shots = wrapper;
         planPushFrame(shots, shots.layer(2), shots.layer(1), preset, options, start, end, plans, effects);
@@ -3590,7 +3644,7 @@ function applyPlayheadTransition(c, preset, options) {
                 transitionSide(wrapper, source, true, cut, frame);
             }
             if (settings) {
-                sequence = app.project.items.addComp(name, c.width, c.height, c.pixelAspect, size * frame, c.frameRate);
+                sequence = app.project.items.addComp(name, c.width, c.height, c.pixelAspect, (preset.steps ? preset.frames : size) * frame, c.frameRate);
                 sequence.parentFolder = c.parentFolder;
                 if (preset.id === "flashSlide") { buildFlashSlide(sequence, source, start, settings, imports, skipped); }
             }
@@ -4385,7 +4439,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "756224b05c502e52",
+        version: "659857dd88f28571",
         dispatch: function (encoded) {
             notices = [];
             try {

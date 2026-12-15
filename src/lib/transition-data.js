@@ -8,7 +8,10 @@ var GoatFXTransitionData = (function () {
         {id:"blur", soundLabel:"Soft wash", name:"Blur", source:"adjustment"},
         {id:"flashSlide", name:"Flash Slide", source:"sequence"},
         {id:"shutterBlur", name:"Shutter Blur", source:"sequence", frames:20, cue:"vinyl", amount:100},
-        {id:"filmBurn", name:"Film Burn", source:"sequence", frames:6, cue:"burn", amount:30}
+        {id:"filmBurn", name:"Film Burn", source:"sequence", frames:6, cue:"burn", amount:30},
+        {id:"flashBlock", name:"Flash Block", source:"sequence", frames:5, steps:true, cue:"blocks", amount:75, control:"Gain", audio:"Relay clicks", hint:"Five bright vertical blocks jump across the frame."},
+        {id:"invertStrobe", name:"Invert Blur Strobe", source:"sequence", frames:4, steps:true, cue:"strobe", amount:100, control:"Intensity", audio:"Static burst", hint:"Flashing imagery. Four fast cuts combine inversion, directional blur and a monochrome frame."},
+        {id:"punchCut", name:"Multi-Frame Punch Cut", source:"sequence", frames:6, steps:true, cue:"punch", amount:75, control:"Punch", audio:"Impact hits", hint:"Three punch-ins on each side of CUT with changing crops, blur and inversion."}
     ];
     // Positive axes point right and down in both AE and CSS.
     function pushVector(direction) {

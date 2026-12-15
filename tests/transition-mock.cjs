@@ -3,6 +3,7 @@ const {organizerEnvironment}=require('./organizer-mock.cjs');
 const {Group,Prop}=require('./ae-mock.cjs');
 let next=200000;
 const fx={
+ 'ADBE Invert':[1,0],
  'ADBE Luma Key':[1,0],'ADBE Tritone':[[1,1,1,1],[.5,.5,.5,1],[0,0,0,1]],
  'ADBE Ramp':[[0,0],[0,0,0,1],[0,0],[1,1,1,1],1],
  'ADBE Noise':[0,true,true],'ADBE Lumetri':Array(20).fill(0),'ADBE Gaussian Blur 2':[0,1,false],'ADBE Motion Blur':[0,0],'ADBE Tint':[[0,0,0,1],[1,1,1,1],100],'ADBE Mosaic':[100,100,true]};

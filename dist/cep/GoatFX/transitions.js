@@ -99,6 +99,7 @@
     var area = card.querySelector('.preset-preview');
     var controls = film[card.dataset.id];
     if (controls) {
+      area.style.setProperty('--strength', controls.amount/100);
       area.style.setProperty('--streak', controls.amount / 18 + 'px');
       area.style.setProperty('--grain', controls.amount / 180);
       area.style.setProperty('--play-time', Math.min(4,1.3 + controls.frames/30) + 's');
@@ -181,7 +182,10 @@
       range.nextElementSibling.textContent = range.value;
       body.querySelector('[role=status]').textContent = '';
     });
-    range.addEventListener('change', function () { preview(box); });
+    range.addEventListener('change', function () {
+      if (current.steps) box.querySelector('.preset-preview').style.setProperty('--strength',range.valueAsNumber/100);
+      else preview(box);
+    });
     sound.addEventListener('change', function () {
       film[current.id].sound = sound.checked;
       body.querySelector('[role=status]').textContent = '';
@@ -200,11 +204,14 @@
     range.max = shutter ? 200 : 100;
     range.value = settings.amount;
     range.nextElementSibling.textContent = range.value;
-    box.querySelector('.film-label').textContent = shutter ? 'Blur length' : 'Grain';
-    box.querySelector('.film-cue').textContent = shutter ? 'Vinyl whoosh' : 'Film burn sound';
+    box.querySelector('.film-label').textContent = preset.control || (shutter ? 'Blur length' : 'Grain');
+    box.querySelector('.film-cue').textContent = preset.audio || (shutter ? 'Vinyl whoosh' : 'Film burn sound');
     box.querySelector('[name=sound]').checked = settings.sound;
     box.querySelector('.push-replay').setAttribute('aria-label','Replay ' + preset.name);
-    preview(box);
+    if (preset.steps) {
+      box.querySelector('.preset-preview').classList.remove('playing');
+      box.querySelector('.preset-preview').style.setProperty('--strength',settings.amount/100);
+    } else { preview(box); }
   }
 
   function select(id) {
@@ -215,7 +222,7 @@
       var active = card.dataset.id === id;
       card.setAttribute('aria-pressed', String(active));
       card.classList.toggle('selected', active);
-      if (active) preview(card);
+      if (active && !preset.steps) preview(card);
     });
     showFilm(preset);
     var cue = view.querySelector('.transition-sound');
@@ -238,7 +245,9 @@
 
   function updateHint() {
     var hint = view.querySelector('.transition-hint');
-    if (current.cue) {
+    if (current.steps) {
+      hint.textContent = current.hint + ' Replay to preview. Trim to change speed.';
+    } else if (current.cue) {
       hint.textContent = current.id === 'shutterBlur' ?
         'Stepped highlights and a flash at CUT. At 20 frames the blur jumps every two frames.' :
         'Amber negative and grain before CUT, then a warm flare. Use 6 frames for a 3-frame burn.';

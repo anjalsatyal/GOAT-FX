@@ -9,7 +9,7 @@ const {host}=require('./motion-mock.cjs');
  await page.goto(pathToFileURL(path.resolve('dist/cep/GoatFX/index.html')).href);
  const button=name=>page.getByRole('button',{name,exact:true});
  await button('Presets').click();await button('Transitions').click();
- assert.equal(await page.locator('.transition-card').count(),8);
+ assert.equal(await page.locator('.transition-card').count(),11);
  for(const name of ['Cross Dissolve','Dip to Black','Push Frame','Zoom In','Blur']){
    await button('Preview '+name).click();
    assert(await button('Apply '+name).isVisible());
@@ -99,5 +99,14 @@ const {host}=require('./motion-mock.cjs');
    if(frames===6)assert.equal(fx('Film / Negative').property('ADBE Noise').property(1).value,42);
    else assert.equal(fx('Shutter / Highlights').property('ADBE Motion Blur').property(2).keyValue(6),42);
  }
- assert.deepEqual(errors,[]);console.log('PASS: eight previews, duration, native apply and responsive layout');
+ for(const [name,frames,label] of [['Flash Block',5,'Gain'],['Invert Blur Strobe',4,'Intensity'],['Multi-Frame Punch Cut',6,'Punch']]){
+   await button('Preview '+name).click();
+   assert.equal(await duration.inputValue(),String(frames));
+   await page.getByRole('slider',{name:label,exact:true}).fill('60');
+   await button('Replay '+name).click();
+   await button('Apply '+name).click();
+   await page.locator('.transition-settings [role=status]').getByText('Applied '+name).waitFor({timeout:3000});
+   assert.equal(c.layer(1).source.numLayers,frames+2);
+ }
+ assert.deepEqual(errors,[]);console.log('PASS: eleven previews, duration, native apply and responsive layout');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

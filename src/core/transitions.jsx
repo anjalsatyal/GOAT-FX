@@ -208,6 +208,8 @@ function directTransitionSound(c, preset, options, start, end, cut) {
 // owns source sampling, layer trims, CUT, timing expressions and rollback.
 function planPlayheadPreset(preset, options, layer, windowTimes, plans, effects, wrapper) {
     var start = windowTimes[0], end = windowTimes[2], plan, shots;
+    // Frame cuts are timed entirely by the sequence remap.
+    if (preset.steps) { return; }
     if (preset.id === "push") {
         shots = wrapper;
         planPushFrame(shots, shots.layer(2), shots.layer(1), preset, options, start, end, plans, effects);
@@ -280,7 +282,7 @@ function applyPlayheadTransition(c, preset, options) {
                 transitionSide(wrapper, source, true, cut, frame);
             }
             if (settings) {
-                sequence = app.project.items.addComp(name, c.width, c.height, c.pixelAspect, size * frame, c.frameRate);
+                sequence = app.project.items.addComp(name, c.width, c.height, c.pixelAspect, (preset.steps ? preset.frames : size) * frame, c.frameRate);
                 sequence.parentFolder = c.parentFolder;
                 if (preset.id === "flashSlide") { buildFlashSlide(sequence, source, start, settings, imports, skipped); }
             }

@@ -237,7 +237,7 @@ test('successive pushes keep independent timing',()=>{
 // Recorded edit at 30 fps: extend the lead-in, move CUT five frames earlier,
 // slide the overlay five frames later to realign CUT, then extend it again.
 // Discover animated properties instead of maintaining a separate preset list.
-for(const {id,name,source} of catalog) {
+for(const {id,name,source,steps} of catalog) {
   test(name+' stays aligned after trimming, moving CUT and sliding back to the edit',()=>{
     const {e,c,a,b}=setup(), frame=c.frameDuration, edit=56*frame;
     c.time=a.outPoint=b.inPoint=edit;
@@ -257,7 +257,8 @@ for(const {id,name,source} of catalog) {
         animated.push({layer,prop});
       }
     }
-    assert(animated.length>0, 'Expected native animation on '+name);
+    if(steps)assert(top.property('ADBE Time Remapping').expressionEnabled);
+    else assert(animated.length>0, 'Expected native animation on '+name);
     const sample=(side,t)=>expressionAt(side.property('ADBE Time Remapping'),side,c,t);
     function checkTiming(){
       for(let i=Math.round(top.inPoint/frame);i<Math.round(top.outPoint/frame);i++){
@@ -439,3 +440,27 @@ test('Push Frame matches stereo travel and degrades to silent visuals when the a
   assert.ok(result.ok);assert.match(result.value.message,/Audio unavailable/);
   assert.equal(c.layer(1).audioEnabled,false);
 });
+for(const preset of catalog.filter(p=>p.steps)){
+  test(preset.name+' uses editable single-frame slices with synced sound',()=>{
+    const {e,c}=setup();
+    const r=e.call('transitionApply',{options:{id:preset.id,frames:preset.frames}});
+    assert.ok(r.ok,JSON.stringify(r));
+    const top=c.layer(1),seq=top.source;
+    assert.equal(seq.numLayers,preset.frames+2);
+    assert.equal(seq.layer(1).source.file.name,'flash-'+preset.cue+'.wav');
+    close(seq.duration,preset.frames*c.frameDuration);
+    for(let i=0;i<preset.frames;i++){
+      const l=seq.layer(preset.name+' / '+(i+1));
+      close(l.inPoint,i*c.frameDuration);close(l.outPoint,(i+1)*c.frameDuration);
+      assert.ok(!l.audioEnabled);
+      if(preset.id==='flashBlock'){
+        assert.equal(l.property('ADBE Mask Parade').numProperties,1);
+        assert.equal(fx(l).property(1).property(11).value,3);
+      }else if(preset.id==='invertStrobe'){
+        assert.equal(!!fx(l).property('ADBE Motion Blur'),i<3);
+        assert.equal(!!fx(l).property('ADBE Invert'),i===0||i===3);
+        assert.equal(!!fx(l).property('ADBE Tint'),i===2);
+      }else assert.ok(transform(l,'Scale').value[0]>100);
+    }
+  });
+}
