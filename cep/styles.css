@@ -962,3 +962,14 @@ footer{background:var(--float-sheen),#202228;border-color:transparent;box-shadow
 .push-settings label{display:grid;grid-template-columns:46px minmax(0,1fr) 36px}
 .push-settings label input{width:100%;padding:0;margin:0;accent-color:var(--mint)}
 .push-settings label span{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* Keep slider focus on the thumb, without drawing a frame around the track. */
+input[type=range]:focus,#iphone-preview input[type=range]:focus{
+  outline:none;border-color:transparent;box-shadow:none
+}
+input[type=range]:focus-visible::-webkit-slider-thumb{
+  transform:scale(1.18);filter:drop-shadow(0 0 4px var(--accent))
+}
+.transition-settings input[type=number]:focus{
+  outline:none;border-color:transparent;background:var(--float-active);box-shadow:var(--float-raised);caret-color:var(--accent)
+}
