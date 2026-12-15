@@ -127,6 +127,37 @@ function pixelScanFinish(light, glow, palette) {
     pixelScanEffect(light,"ADBE Glo2",[2,60,3,200,4,glow/100]);
 }
 
+// One independent sound layer per start time, even when multiple images scan together.
+function pixelScanAudio(comp, targets, raw, duration) {
+    var imports = [], sound, cue, starts = {}, i, start, key, count = 0, missed = false;
+    try { sound = flashSound("pixel-scan",raw.extensionRoot,imports); }
+    catch (error) { return false; }
+    if (!sound) { return false; }
+    for (i = 0; i < targets.length; i++) {
+        start = raw.playhead ? comp.time : targets[i].inPoint;
+        key = String(Math.round(start/comp.frameDuration));
+        if (starts[key]) { continue; }
+        cue = null;
+        try {
+            cue = comp.layers.add(sound);
+            cue.name = "Pixel Scan / Sound";
+            cue.stretch = Math.max(1, Math.min(9900,100*duration/sound.duration));
+            cue.startTime = start;
+            cue.inPoint = start;
+            cue.outPoint = Math.min(comp.duration,start+duration,start+sound.duration*cue.stretch/100);
+            cue.audioEnabled = true;
+            cue.selected = false;
+            starts[key] = true;
+            count++;
+        } catch (error) {
+            missed = true;
+            if (cue) { try { cue.remove(); } catch (ignored) {} }
+        }
+    }
+    if (!count && imports.length) { try { sound.remove(); } catch (ignoredImport) {} }
+    return !missed;
+}
+
 function applyPixelScan(raw) {
     return runAction("Apply Pixel Scan", function () {
         var comp = getActiveComp(), layers = getSelectedLayers(comp), targets = [], made = [], outputs = [];
@@ -189,7 +220,9 @@ function applyPixelScan(raw) {
             for (i = 0; i < targets.length; i++) { targets[i].enabled = true; targets[i].selected = true; }
             throw error;
         }
+        var silent = raw.sound === true && !pixelScanAudio(comp,targets,raw,o.frames*comp.frameDuration);
         return {message:"Pixel Scan applied to " + targets.length + " layer(s). Edit Sweep in Logo 1 and the effects on Logo 2." +
+            (silent ? " Scan sound unavailable for one or more layers." : "") +
             (targets.length < layers.length ? " Skipped " + (layers.length-targets.length) + " incompatible layer(s)." : "")};
     });
 }

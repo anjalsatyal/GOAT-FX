@@ -106,3 +106,25 @@ test('Custom colors map to the rim only and remain editable before glow',()=>{
   assert.deepEqual(values(tint).slice(0,3).map(v=>Array.from(v)),[[1,0,0,1],[0,1,0,1],[0,0,1,1]]);
   assert.equal(fx(a).length,0);
 });
+test('Scan sound is shared at simultaneous starts and stretched to the sweep',()=>{
+  const {a,b,c,e,apply}=setup();
+  a.inPoint=b.inPoint=1;c.time=2;
+  const load=e.project.importFile;
+  e.project.importFile=opts=>Object.assign(load(opts),{duration:4});
+  const result=apply({sound:true,frames:60,playhead:true});
+  assert.ok(result.ok,JSON.stringify(result));
+  const cues=c._layers.filter(l=>l.name==='Pixel Scan / Sound');
+  assert.equal(cues.length,1);
+  assert.equal(cues[0].stretch,50);
+  assert.equal(cues[0].startTime,2);
+  assert.equal(cues[0].outPoint,4);
+  assert.ok(cues[0].audioEnabled);
+});
+test('Missing scan sound keeps visual results intact',()=>{
+  const {a,b,e,apply}=setup();
+  e.context.File=function(){this.exists=false;};
+  const result=apply({sound:true});
+  assert.ok(result.ok);
+  assert.match(result.value.message,/sound unavailable/);
+  assert.ok(!a.enabled&&!b.enabled);
+});

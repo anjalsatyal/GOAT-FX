@@ -399,7 +399,7 @@
     sizeSlider.addEventListener('change', function () { try { localStorage.setItem('goat-fx.presetPreviewSize', String(presetPreviewSize)); } catch (error) { /* The chosen size remains available for this session. */ } });
     resizePreviews();
   }
-  var scan = {direction:'Right',frames:null,columns:100,rows:50,amount:200,glow:100,customColors:false,low:"#6534ce",mid:"#34eaff",high:"#dcff82",out:false,playhead:false};
+  var scan = {direction:'Right',frames:null,columns:100,rows:50,amount:200,glow:100,sound:true,customColors:false,low:"#6534ce",mid:"#34eaff",high:"#dcff82",out:false,playhead:false};
   function buildPixelScan(parent) {
     var card = surface(parent,'Pixel Scan'), canvas = el('canvas'), ctx = canvas.getContext('2d'), frame;
     var fps = Number(data.fps) || 30;
@@ -408,15 +408,24 @@
     canvas.width = 720; canvas.height = 288;
     canvas.setAttribute('aria-label','Illustration of the scan');
     card.appendChild(canvas);
+    var cue = new Audio('assets/pixel-scan.wav');
+    cue.preservesPitch = false;
     var play = button(card,'Preview scan',function () {
+      cue.pause();
+      if (scan.sound) {
+        cue.currentTime = 0;
+        cue.playbackRate = Math.max(.25,Math.min(4,4*fps/Math.max(1,Number(scan.frames)||1)));
+        cue.play().catch(function () { feedback('Sound preview unavailable.',true); });
+      }
       cancelAnimationFrame(frame);
       var start = performance.now();
       function tick(now) {
-        if (!canvas.isConnected) return;
+        if (!canvas.isConnected) { cue.pause(); return; }
         var p = Math.min(1,(now-start)*fps/1000/Math.max(1,Math.min(600,Number(scan.frames)||24)));
         draw(p);
         if (p < 1) frame = requestAnimationFrame(tick);
         else frame = requestAnimationFrame(function hold(t) {
+          cue.pause();
           if (t-now>450) draw(.54);
           else if (canvas.isConnected) frame=requestAnimationFrame(hold);
         });
@@ -425,7 +434,7 @@
     });
     play.title = 'Preview on a sample';
     var group = fields(card);
-    function refresh() { cancelAnimationFrame(frame); draw(.54); }
+    function refresh() { cancelAnimationFrame(frame); cue.pause(); draw(.54); }
     function number(key,label,min,max) {
       var input=field(group,key,scan,null,label,refresh);
       input.type='number'; input.min=min; input.max=max; input.step=1;
@@ -438,6 +447,7 @@
     number('glow','Glow (%)',0,500);
     field(group,'out',scan,null,'Scan out',refresh);
     field(group,'playhead',scan,null,'Start at playhead');
+    field(group,'sound',scan,null,'Scan sound',refresh);
     var custom = field(card,'customColors',scan,null,'Custom scan colors',refresh);
     var colors = fields(card);
     [['low','Shadows'],['mid','Midtones'],['high','Highlights']].forEach(function (entry) {
@@ -471,7 +481,12 @@
       hex.addEventListener('keydown',function (e) { if (e.key==='Enter') hex.blur(); });
     });
     note(card,'Click a swatch or enter a six-digit hex color. Uncheck to restore Colorama. After applying, edit Pixel Scan Colors on Logo 2 and Sweep in Logo 1.');
-    button(card,'Apply Pixel Scan',function () { run('pixelScanApply',{options:scan}); },true);
+    button(card,'Apply Pixel Scan',function () {
+      cue.pause();
+      var options=Object.assign({},scan);
+      if (scan.sound && location.protocol==='file:') options.extensionRoot=decodeURIComponent(new URL('.',location.href).pathname);
+      run('pixelScanApply',{options:options});
+    },true);
     refresh();
 
     // Sample artwork only. The host builds the reveal against the selected footage.
