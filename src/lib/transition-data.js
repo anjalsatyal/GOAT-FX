@@ -1,11 +1,11 @@
 // Shared by CEP and ExtendScript.
 var GoatFXTransitionData = (function () {
     var catalog = [
-        {id:"dissolve", name:"Cross Dissolve", overlap:true},
-        {id:"dip", name:"Dip to Black"},
-        {id:"push", name:"Push Frame", overlap:true},
-        {id:"zoom", name:"Zoom In"},
-        {id:"blur", name:"Blur"}
+        {id:"dissolve", name:"Cross Dissolve", source:"shots"},
+        {id:"dip", name:"Dip to Black", source:"adjustment"},
+        {id:"push", name:"Push Frame", source:"shots"},
+        {id:"zoom", name:"Zoom In", source:"scene"},
+        {id:"blur", name:"Blur", source:"adjustment"}
     ];
     // Positive axes point right and down in both AE and CSS.
     function pushVector(direction) {

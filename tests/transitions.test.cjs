@@ -1,5 +1,9 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {host} = require('./motion-mock.cjs');
+const {properties}=require('./ae-mock.cjs');
+const catalog=require('node:vm').runInNewContext(
+  require('node:fs').readFileSync('src/lib/transition-data.js','utf8')+';GoatFXTransitionData.catalog'
+);
 const transform = (l,name) => l.property('ADBE Transform Group').property('ADBE '+name);
 const fx = l => l.property('ADBE Effect Parade');
 function setup() {
@@ -232,36 +236,60 @@ test('successive pushes keep independent timing',()=>{
 
 // Recorded edit at 30 fps: extend the lead-in, move CUT five frames earlier,
 // slide the overlay five frames later to realign CUT, then extend it again.
-for(const id of ['push','dissolve']) {
-  test(id+' keeps distinct shots after trimming, moving CUT and sliding back to the edit',()=>{
+// Discover animated properties instead of maintaining a separate preset list.
+for(const {id,name,source} of catalog) {
+  test(name+' stays aligned after trimming, moving CUT and sliding back to the edit',()=>{
     const {e,c,a,b}=setup(), frame=c.frameDuration, edit=56*frame;
     c.time=a.outPoint=b.inPoint=edit;
-    assert(e.call('transitionApply',{options:{id,frames:12,blur:40}}).ok);
+    const options={id,frames:12};
+    if(id==='push')Object.assign(options,{blur:40,fadeIn:60});
+    const result=e.call('transitionApply',{options});
+    assert(result.ok,JSON.stringify(result));
     const top=c.layer(1), marker=top.property('ADBE Marker').keys[0];
-    const incoming=top.source.layer(1), outgoing=top.source.layer(2);
-    const sample=(side,t)=>expressionAt(side.property('ADBE Time Remapping'),side,c,t);
-    function checkShots(){
-      for(let i=Math.round(top.inPoint/frame); i<Math.round(top.outPoint/frame);i++){
-        const t=i*frame;
-        close(sample(outgoing,t),Math.min(t,edit-frame));
-        close(sample(incoming,t),Math.max(t,edit));
+    const layers=[top];
+    assert.equal(!!top.adjustmentLayer,source==='adjustment');
+    if(source==='shots')layers.push(top.source.layer(1),top.source.layer(2));
+    const animated=[];
+    for(const layer of layers){
+      for(const prop of properties(layer.groups)){
+        if(!prop.numKeys||['ADBE Marker','ADBE Time Remapping'].includes(prop.matchName))continue;
+        assert(prop.expressionEnabled,prop.matchName+' needs linked timing');
+        animated.push({layer,prop});
       }
-      const prop=id==='push'?transform(incoming,'Position'):transform(incoming,'Opacity');
-      const clock=t=>expressionAt(prop,incoming,c,t,x=>x);
-      close(clock(top.inPoint),edit-6*frame);
-      close(clock(marker.time),edit);
-      close(clock(top.outPoint),edit+6*frame);
-      if(id==='push')close(expressionAt(fx(incoming).property(1).property(1),incoming,c,marker.time),40);
+    }
+    assert(animated.length>0, 'Expected native animation on '+name);
+    const sample=(side,t)=>expressionAt(side.property('ADBE Time Remapping'),side,c,t);
+    function checkTiming(){
+      for(let i=Math.round(top.inPoint/frame);i<Math.round(top.outPoint/frame);i++){
+        const t=i*frame;
+        if(source!=='adjustment')close(sample(top,t),t);
+        if(source==='shots'){
+          close(sample(layers[2],t),Math.min(t,edit-frame));
+          close(sample(layers[1],t),Math.max(t,edit));
+        }
+      }
+      for(const {layer,prop} of animated){
+        const clock=t=>expressionAt(prop,layer,c,t,x=>x);
+        const start=prop.keyTime(1),end=prop.keyTime(prop.numKeys);
+        close(clock(top.inPoint),start);
+        close(clock(marker.time),prop.numKeys===3?prop.keyTime(2):(start+end)/2);
+        close(clock(top.outPoint),end);
+        assert(clock(marker.time-frame)<clock(marker.time+frame));
+      }
+      if(id==='push')close(expressionAt(fx(layers[1]).property(1).property(1),layers[1],c,marker.time),40);
     }
     for(const shift of [5,-5]){
       top.startTime=0;top.inPoint=edit-14*frame;top.outPoint=edit+6*frame;
       marker.time=edit-shift*frame;
-      checkShots();
+      checkTiming();
       top.startTime=shift*frame;top.inPoint+=top.startTime;top.outPoint+=top.startTime;
       marker.time+=top.startTime;
+      // AE moves the overlay's own keys but leaves nested comps untouched.
+      for(const {layer,prop} of animated)if(layer===top)for(const key of prop.keys)key.time+=top.startTime;
       if(shift>0)top.inPoint-=3*frame;
       else top.outPoint+=10*frame;
-      checkShots();
+      checkTiming();
+      for(const {layer,prop} of animated)if(layer===top)for(const key of prop.keys)key.time-=top.startTime;
     }
   });
 }

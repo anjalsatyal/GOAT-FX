@@ -31,3 +31,9 @@ Check **Edit two selected layers directly** to write keys to two visible, unlock
 ## After Effects check
 
 Deselect everything, put the playhead at a hard cut and apply Push Frame. Extend the left edge eight frames, drag CUT five frames earlier, slide the entire layer five frames later to align CUT with the edit again, and extend the left edge three more frames. Scrub through the transition. Both shots should remain visible at CUT and the push should finish smoothly. Verify the original clips and audio timing. Undo once. Repeat inside one clip with Blur, then try an application near the start or end of the composition.
+
+## Adding a preset
+
+Register the preset in `src/lib/transition-data.js` with its source type. Use `adjustment` for effects on the live composition, `scene` for one composition copy, or `shots` for a held outgoing and incoming pair. Add the animated properties in `planPlayheadPreset` using the supplied time window. The shared application code creates the layers, links all planned keys to CUT and the layer edges, and handles cleanup on failure. Keep source sampling independent of the animation curve.
+
+After building, run `node --test tests/transitions.test.cjs`. The recording-based check automatically exercises every catalog entry in both drag directions. Check the rendered result in After Effects as well.

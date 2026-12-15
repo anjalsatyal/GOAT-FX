@@ -104,10 +104,10 @@
   function updateHint() {
     var hint = view.querySelector('.transition-hint');
     if (view.querySelector('.transition-direct').checked) {
-      hint.textContent = current.overlap ? 'Select two shots overlapping by at least the chosen duration.' :
+      hint.textContent = current.source === 'shots' ? 'Select two shots overlapping by at least the chosen duration.' :
         'Select two shots that meet at a cut.';
     } else {
-      var kind = current.id === 'dip' || current.id === 'blur' ? 'an adjustment layer' : 'a scene copy';
+      var kind = current.source === 'adjustment' ? 'an adjustment layer' : 'a scene copy';
       hint.textContent = 'Adds ' + kind + ' at the playhead. Drag CUT to move the animation midpoint. Trim the edges to change duration.';
     }
   }

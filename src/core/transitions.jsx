@@ -138,6 +138,28 @@ function linkTransitionTiming(c, layer, wrapper, plans, effects, sourceCut) {
     }
 }
 
+// Presets supply native animation plans only. The shared application path
+// owns source sampling, layer trims, CUT, timing expressions and rollback.
+function planPlayheadPreset(preset, options, layer, windowTimes, plans, effects) {
+    var start = windowTimes[0], end = windowTimes[2], plan, shots;
+    if (preset.id === "push") {
+        shots = layer.source;
+        planPushFrame(shots, shots.layer(2), shots.layer(1), preset, options, start, end, plans, effects);
+    } else if (preset.id === "dissolve") {
+        plans.push(transitionTransform(layer.source.layer(1), "ADBE Opacity", [start,end], true));
+    } else if (preset.id === "zoom") {
+        plan = transitionTransform(layer, "ADBE Scale", windowTimes, false);
+        plan.values.push(plan.values[0]);
+        plans.push(plan);
+    } else if (preset.id === "dip" || preset.id === "blur") {
+        plan = transitionEffect(layer, preset, windowTimes, false);
+        plan.params[plan.params.length - 1].values.push(0);
+        effects.push(plan);
+    } else {
+        throw new Error("No animation plan for " + preset.name + ".");
+    }
+}
+
 function applyPlayheadTransition(c, preset, options) {
     var frame = c.frameDuration, count = Math.round(c.duration / frame);
     var at = Math.max(0, Math.min(count - 1, Math.round(c.time / frame)));
@@ -145,9 +167,9 @@ function applyPlayheadTransition(c, preset, options) {
     var first = Math.max(0, Math.min(count - size, at - Math.floor(size / 2)));
     var start = first * frame, end = Math.min(c.duration, (first + size) * frame), cut = at * frame;
     var middle = Math.max(first + 1, Math.min(first + size - 1, at)) * frame;
-    var original = c.selectedLayers, solo = false, i, source, wrapper, layer, a, b, zoom, fx;
+    var original = c.selectedLayers, solo = false, i, source, wrapper, layer;
     var name = "GOAT FX / " + preset.name, plans = [], effects = [];
-    if (preset.overlap) {
+    if (preset.source === "shots") {
         var suffix = 2;
         while (c.layers.byName(name)) { name = "GOAT FX / " + preset.name + " " + suffix++; }
     }
@@ -156,36 +178,24 @@ function applyPlayheadTransition(c, preset, options) {
         if (c.layer(i).solo) { solo = true; break; }
     }
     try {
-        if (preset.id === "dip" || preset.id === "blur") {
-            // Live adjustments follow any edits to the underlying layers.
+        if (preset.source === "adjustment") {
             layer = c.layers.addSolid([1,1,1], name, c.width, c.height, c.pixelAspect, c.duration);
             source = layer.source;
             layer.adjustmentLayer = true;
-            fx = transitionEffect(layer, preset, [start,middle,end], false);
-            fx.params[fx.params.length - 1].values.push(0);
-            effects.push(fx);
-        } else {
+        } else if (preset.source === "scene" || preset.source === "shots") {
             // Duplicate before adding the overlay so the scene never references itself.
             source = c.duplicate();
             source.name = name + " / Scene";
-            if (preset.overlap) {
+            if (preset.source === "shots") {
                 wrapper = app.project.items.addComp(name, c.width, c.height, c.pixelAspect, c.duration, c.frameRate);
                 wrapper.parentFolder = c.parentFolder;
-                a = transitionSide(wrapper, source, false, cut, frame);
-                b = transitionSide(wrapper, source, true, cut, frame);
-                if (preset.id === "push") {
-                    planPushFrame(wrapper, a, b, preset, options, start, end, plans, effects);
-                } else {
-                    plans.push(transitionTransform(b, "ADBE Opacity", [start,end], true));
-                }
+                transitionSide(wrapper, source, false, cut, frame);
+                transitionSide(wrapper, source, true, cut, frame);
             }
             layer = c.layers.add(wrapper || source);
             layer.timeRemapEnabled = true;
-            if (preset.id === "zoom") {
-                zoom = transitionTransform(layer, "ADBE Scale", [start,middle,end], false);
-                zoom.values.push(zoom.values[0]);
-                plans.push(zoom);
-            }
+        } else {
+            throw new Error("Unknown transition source for " + preset.name + ".");
         }
         layer.name = name;
         layer.startTime = 0;
@@ -195,6 +205,7 @@ function applyPlayheadTransition(c, preset, options) {
         if (layer.hasAudio) { layer.audioEnabled = false; }
         if (solo) { layer.solo = true; }
         layer.property("ADBE Marker").setValueAtTime(cut, new MarkerValue("CUT"));
+        planPlayheadPreset(preset, options, layer, [start,middle,end], plans, effects);
         bcMotionCommit(plans, effects, [], wrapper || c, false);
         linkTransitionTiming(c, layer, wrapper, plans, effects, cut);
         for (i = 0; i < original.length; i++) { original[i].selected = false; }
@@ -232,7 +243,7 @@ function applyBasicTransition(options) {
         var overlap = a.outPoint - b.inPoint, incomingAbove = b.index < a.index;
         var start, end, cut, times, plans = [], effects = [];
         if (a.outPoint > b.outPoint + epsilon) { throw new Error("End the first shot before the second shot ends."); }
-        if (preset.overlap) {
+        if (preset.source === "shots") {
             if (overlap + epsilon < length) { throw new Error("Overlap the two layers by at least " + options.frames + " frames for " + preset.name + "."); }
             start = b.inPoint + Math.floor((overlap - length + epsilon) / (2 * frame)) * frame;
             end = start + length;
