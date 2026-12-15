@@ -2,6 +2,7 @@
   'use strict';
   var catalog = GoatFXTransitionData.catalog, current = catalog[0], frames = 12, view;
 
+  var sounds = {};
   var push = {direction:'left', blur:0, fadeIn:0};
 
   // A separate illustration per card keeps the previews identifiable at rest.
@@ -217,6 +218,10 @@
       if (active) preview(card);
     });
     showFilm(preset);
+    var cue = view.querySelector('.transition-sound');
+    cue.hidden = !preset.soundLabel;
+    cue.querySelector('span').textContent = preset.soundLabel || '';
+    cue.querySelector('input').checked = sounds[id] !== false;
     var sequence = preset.id === 'flashSlide';
     var strip = view.querySelector('.flash-settings');
     strip.hidden = !sequence;
@@ -257,12 +262,14 @@
       '<div class="flash-settings" hidden></div>' +
       '<div class="film-settings" hidden></div>' +
       '<div class="push-settings" data-id="push" hidden></div>' +
+      '<label class="check transition-sound" title="Sound follows the transition duration and CUT"><input type="checkbox"><span></span></label>' +
       '<label class="check transition-target"><input class="transition-direct" type="checkbox">Edit two selected layers directly</label>' +
       '<p class="muted transition-hint"></p><button type="submit" class="primary"></button>' +
       '<p class="muted" role="status"></p></form>';
     var grid = body.querySelector('.transition-grid'), form = body.querySelector('form');
     var input = form.querySelector('input'), status = form.querySelector('[role=status]');
     var direct = form.querySelector('.transition-direct');
+    form.querySelector('.transition-sound input').addEventListener('change',function () { sounds[current.id]=this.checked; });
     direct.addEventListener('change', function () { updateHint(); status.textContent = ''; });
     input.value = frames;
     buildPush(body);
@@ -297,6 +304,10 @@
       if (apply.disabled) return;
       try {
         var options = {id:current.id, frames:input.valueAsNumber, target:direct.checked ? 'layers' : 'playhead'};
+        if (current.soundLabel) {
+          options.sound = sounds[current.id] !== false;
+          if (options.sound) options.extensionRoot = flashExtensionRoot();
+        }
         if (current.id === 'push') Object.assign(options, push);
         if (current.cue) {
           options.target = 'playhead';

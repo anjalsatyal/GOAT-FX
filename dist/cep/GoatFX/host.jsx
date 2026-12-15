@@ -2994,11 +2994,11 @@ function bcOrgRestore() {
 // Shared by CEP and ExtendScript.
 var GoatFXTransitionData = (function () {
     var catalog = [
-        {id:"dissolve", name:"Cross Dissolve", source:"shots"},
-        {id:"dip", name:"Dip to Black", source:"adjustment"},
-        {id:"push", name:"Push Frame", source:"shots"},
-        {id:"zoom", name:"Zoom In", source:"scene"},
-        {id:"blur", name:"Blur", source:"adjustment"},
+        {id:"dissolve", soundLabel:"Air swell", name:"Cross Dissolve", source:"shots"},
+        {id:"dip", soundLabel:"Low impact", name:"Dip to Black", source:"adjustment"},
+        {id:"push", soundLabel:"Directional whoosh", name:"Push Frame", source:"shots"},
+        {id:"zoom", soundLabel:"Rising rush", name:"Zoom In", source:"scene"},
+        {id:"blur", soundLabel:"Soft wash", name:"Blur", source:"adjustment"},
         {id:"flashSlide", name:"Flash Slide", source:"sequence"},
         {id:"shutterBlur", name:"Shutter Blur", source:"sequence", frames:20, cue:"vinyl", amount:100},
         {id:"filmBurn", name:"Film Burn", source:"sequence", frames:6, cue:"burn", amount:30}
@@ -3050,6 +3050,7 @@ var GoatFXTransitionData = (function () {
         if (options.target !== undefined && options.target !== "playhead" && options.target !== "layers") {
             throw new Error("Choose the playhead or two selected layers.");
         }
+        if (options.sound !== undefined && typeof options.sound !== "boolean") { throw new Error("Choose sound on or off."); }
         if (options.id === "push") {
             pushVector(options.direction);
             checkAmount(options.blur);
@@ -3158,7 +3159,7 @@ function flashStill(sequence, scene, index, capture, start, end, settings) {
 }
 
 function buildFlashSlide(sequence, scene, start, settings, imports, skipped) {
-    var frame = sequence.frameDuration, i, first, last, capture, audio, shutter, printer;
+    var frame = sequence.frameDuration, i, first, last, capture, shutter, printer;
     var length = Math.round(sequence.duration / frame);
     sequence.motionBlur = true;
     sequence.shutterAngle = 360;
@@ -3173,15 +3174,11 @@ function buildFlashSlide(sequence, scene, start, settings, imports, skipped) {
         capture = Math.min(scene.duration - frame, start + Math.floor((first + last) / 2) * frame);
         flashStill(sequence, scene, i, capture, first * frame, last * frame, settings);
         if (shutter) {
-            audio = sequence.layers.add(shutter);
-            audio.startTime = first * frame;
-            audio.audioEnabled = true;
+            transitionSoundLayer(sequence,shutter,first*frame,(last-first)*frame*0.54);
         }
     }
     if (printer) {
-        audio = sequence.layers.add(printer);
-        audio.startTime = Math.max(0, sequence.duration - printer.duration);
-        audio.audioEnabled = true;
+        transitionSoundLayer(sequence,printer,sequence.duration*0.51,sequence.duration*0.49);
     }
 }
 
@@ -3304,9 +3301,7 @@ function buildFilmTransition(c, overlay, sequence, scene, preset, settings, impo
     if (settings.sound) {
         var cue = flashCue(preset.cue, settings.extensionRoot, imports, skipped);
         if (cue) {
-            var audio = sequence.layers.add(cue);
-            audio.startTime = (sequence.duration - cue.duration) / 2;
-            audio.audioEnabled = true;
+            transitionSoundLayer(sequence,cue,0,sequence.duration);
         }
     }
 }
@@ -3458,12 +3453,73 @@ function linkTransitionTiming(c, layer, wrapper, plans, effects, sourceCut, sequ
     }
 }
 
+// Fit the sound once in local time. The outer CUT remap then drives audio and picture together.
+function transitionSoundLayer(sequence, cue, start, duration) {
+    var audio = sequence.layers.add(cue);
+    try {
+        audio.stretch = Math.max(1, Math.min(9900,100*duration/cue.duration));
+        audio.startTime = start;
+        audio.inPoint = start;
+        audio.outPoint = start+duration;
+        audio.audioEnabled = true;
+        return audio;
+    } catch (error) { audio.remove(); throw error; }
+}
+
+function transitionSoundComp(c, preset, options, duration, imports, skipped) {
+    var seq, cue;
+    if (!preset.soundLabel || !options.sound) { return null; }
+    try {
+        var asset = "transition-" + preset.id;
+        if (preset.id === "push") {
+            if (options.direction === "right") { asset += "-right"; }
+            if (options.direction === "top" || options.direction === "bottom") { asset += "-vertical"; }
+        }
+        cue = flashSound(asset,options.extensionRoot,imports);
+        if (!cue) { throw new Error("Missing audio"); }
+        seq = app.project.items.addComp("GOAT FX / " + preset.name + " / Mix",c.width,c.height,c.pixelAspect,duration,c.frameRate);
+        seq.parentFolder = c.parentFolder;
+        transitionSoundLayer(seq,cue,0,duration);
+        return seq;
+    } catch (error) {
+        if (seq) { seq.remove(); }
+        if (imports.length && !imports[0].usedIn.length) { imports[0].remove(); imports.pop(); }
+        skipped.push(preset.soundLabel);
+        return null;
+    }
+}
+
+// Direct edits have no visual overlay. Give their cue an independent trimmable CUT layer.
+function directTransitionSound(c, preset, options, start, end, cut) {
+    var imports = [], skipped = [], layer, seq = transitionSoundComp(c,preset,options,end-start,imports,skipped);
+    if (seq) {
+        try {
+            layer = c.layers.add(seq);
+            layer.name = "GOAT FX / " + preset.name + " / Sound";
+            layer.startTime = start;
+            layer.timeRemapEnabled = true;
+            layer.inPoint = start;
+            layer.outPoint = end;
+            layer.audioEnabled = true;
+            layer.property("ADBE Marker").setValueAtTime(cut,new MarkerValue("CUT"));
+            linkTransitionTiming(c,layer,null,[],[],cut,seq);
+            layer.selected = false;
+            return "";
+        } catch (error) {
+            if (layer) { layer.remove(); }
+            seq.remove();
+        }
+    }
+    if (imports.length && !imports[0].usedIn.length) { imports[0].remove(); }
+    return " Audio unavailable.";
+}
+
 // Presets supply native animation plans only. The shared application path
 // owns source sampling, layer trims, CUT, timing expressions and rollback.
-function planPlayheadPreset(preset, options, layer, windowTimes, plans, effects) {
+function planPlayheadPreset(preset, options, layer, windowTimes, plans, effects, wrapper) {
     var start = windowTimes[0], end = windowTimes[2], plan, shots;
     if (preset.id === "push") {
-        shots = layer.source;
+        shots = wrapper;
         planPushFrame(shots, shots.layer(2), shots.layer(1), preset, options, start, end, plans, effects);
     } else if (preset.cue) {
         var mid = (start + end) / 2, width = (end - start) / preset.frames;
@@ -3474,7 +3530,7 @@ function planPlayheadPreset(preset, options, layer, windowTimes, plans, effects)
         var tail = Math.min(2 * layer.source.frameDuration, (end - start) / 4);
         plans.push({layer:layer, name:"ADBE Opacity", times:[start,start + tail,end - tail,end], values:[100,100,100,0]});
     } else if (preset.id === "dissolve") {
-        plans.push(transitionTransform(layer.source.layer(1), "ADBE Opacity", [start,end], true));
+        plans.push(transitionTransform(wrapper.layer(1), "ADBE Opacity", [start,end], true));
     } else if (preset.id === "zoom") {
         plan = transitionTransform(layer, "ADBE Scale", windowTimes, false);
         plan.values.push(plan.values[0]);
@@ -3503,7 +3559,7 @@ function applyPlayheadTransition(c, preset, options) {
         settings.extensionRoot = options.extensionRoot;
         if (size < options.frames) { throw new Error("Shorten the transition to fit the composition."); }
     }
-    if (preset.source === "shots" || preset.cue) {
+    if (preset.source === "shots" || preset.cue || options.sound) {
         var suffix = 2;
         while (c.layers.byName(name)) { name = "GOAT FX / " + preset.name + " " + suffix++; }
     }
@@ -3512,9 +3568,16 @@ function applyPlayheadTransition(c, preset, options) {
         if (c.layer(i).solo) { solo = true; break; }
     }
     try {
+        sequence = transitionSoundComp(c,preset,options,size*frame,imports,skipped);
         if (preset.source === "adjustment") {
-            layer = c.layers.addSolid([1,1,1], name, c.width, c.height, c.pixelAspect, c.duration);
-            source = layer.source;
+            if (sequence) {
+                source = sequence.layers.addSolid([1,1,1],name,c.width,c.height,c.pixelAspect,sequence.duration).source;
+                layer = c.layers.add(sequence);
+                layer.timeRemapEnabled = true;
+            } else {
+                layer = c.layers.addSolid([1,1,1], name, c.width, c.height, c.pixelAspect, c.duration);
+                source = layer.source;
+            }
             layer.adjustmentLayer = true;
         } else if (preset.source === "scene" || preset.source === "shots" || settings) {
             // Duplicate before adding the overlay so the scene never references itself.
@@ -3541,13 +3604,16 @@ function applyPlayheadTransition(c, preset, options) {
         layer.inPoint = start;
         layer.outPoint = end;
         layer.moveToBeginning();
+        if (sequence && !settings && !layer.adjustmentLayer) {
+            filmImage(sequence,wrapper || source,filmSourceClock(c,layer),"Scene");
+        }
         if (preset.cue) { buildFilmTransition(c, layer, sequence, source, preset, settings, imports, skipped); }
         if (layer.hasAudio) {
-            layer.audioEnabled = !!(settings && settings.sound && skipped.length < (preset.cue ? 1 : 2));
+            layer.audioEnabled = !!(sequence && (!settings || (settings.sound && skipped.length < (preset.cue ? 1 : 2))));
         }
         if (solo) { layer.solo = true; }
         layer.property("ADBE Marker").setValueAtTime(cut, new MarkerValue("CUT"));
-        planPlayheadPreset(preset, options, layer, [start,middle,end], plans, effects);
+        planPlayheadPreset(preset, options, layer, [start,middle,end], plans, effects, wrapper);
         bcMotionCommit(plans, effects, [], wrapper || c, false);
         linkTransitionTiming(c, layer, wrapper, plans, effects, cut, sequence);
         for (i = 0; i < original.length; i++) { original[i].selected = false; }
@@ -3620,7 +3686,8 @@ function applyBasicTransition(options) {
             }
         }
         bcMotionCommit(plans, effects, [], c, false);
-        return {message:"Applied " + preset.name + " · " + options.frames + " frames. Undo once to restore."};
+        var note = options.sound ? directTransitionSound(c,preset,options,start,end,cut === undefined ? (start+end)/2 : cut) : "";
+        return {message:"Applied " + preset.name + " · " + options.frames + " frames. Undo once to restore." + note};
     });
 }
 
@@ -4318,7 +4385,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "f67dc2f1bec9dc99",
+        version: "756224b05c502e52",
         dispatch: function (encoded) {
             notices = [];
             try {

@@ -88,7 +88,7 @@ function flashStill(sequence, scene, index, capture, start, end, settings) {
 }
 
 function buildFlashSlide(sequence, scene, start, settings, imports, skipped) {
-    var frame = sequence.frameDuration, i, first, last, capture, audio, shutter, printer;
+    var frame = sequence.frameDuration, i, first, last, capture, shutter, printer;
     var length = Math.round(sequence.duration / frame);
     sequence.motionBlur = true;
     sequence.shutterAngle = 360;
@@ -103,14 +103,10 @@ function buildFlashSlide(sequence, scene, start, settings, imports, skipped) {
         capture = Math.min(scene.duration - frame, start + Math.floor((first + last) / 2) * frame);
         flashStill(sequence, scene, i, capture, first * frame, last * frame, settings);
         if (shutter) {
-            audio = sequence.layers.add(shutter);
-            audio.startTime = first * frame;
-            audio.audioEnabled = true;
+            transitionSoundLayer(sequence,shutter,first*frame,(last-first)*frame*0.54);
         }
     }
     if (printer) {
-        audio = sequence.layers.add(printer);
-        audio.startTime = Math.max(0, sequence.duration - printer.duration);
-        audio.audioEnabled = true;
+        transitionSoundLayer(sequence,printer,sequence.duration*0.51,sequence.duration*0.49);
     }
 }

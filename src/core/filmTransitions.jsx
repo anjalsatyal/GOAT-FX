@@ -115,9 +115,7 @@ function buildFilmTransition(c, overlay, sequence, scene, preset, settings, impo
     if (settings.sound) {
         var cue = flashCue(preset.cue, settings.extensionRoot, imports, skipped);
         if (cue) {
-            var audio = sequence.layers.add(cue);
-            audio.startTime = (sequence.duration - cue.duration) / 2;
-            audio.audioEnabled = true;
+            transitionSoundLayer(sequence,cue,0,sequence.duration);
         }
     }
 }

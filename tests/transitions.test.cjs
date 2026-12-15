@@ -356,7 +356,7 @@ for(const [id,frames] of [['shutterBlur',20],['filmBurn',6]]){
     close(seq.duration,frames*c.frameDuration);
     const audio=seq.layer(1);
     assert(audio.audioEnabled&&overlay.audioEnabled);
-    close(audio.startTime+audio.source.duration/2,seq.duration/2);
+    close(audio.startTime,0);close(audio.source.duration*audio.stretch/100,seq.duration);
     const scene=seq.layer('Scene');
     assert(!scene.audioEnabled);
     const prop=l=>l.property('ADBE Time Remapping');
@@ -394,3 +394,48 @@ for(const [id,frames] of [['shutterBlur',20],['filmBurn',6]]){
     assert.equal(e.items.length,before+2);
   });
 }
+
+for(const {id,soundLabel} of catalog.filter(p=>p.soundLabel)){
+  test(id+' '+soundLabel+' follows both edges and CUT without replaying scene audio',()=>{
+    const {e,c}=setup();
+    const r=e.call('transitionApply',{options:{id,frames:18,sound:true}});
+    assert.ok(r.ok,JSON.stringify(r));
+    const top=c.layer(1),seq=top.source,audio=seq.layer(2);
+    assert.equal(audio.source.file.name,'transition-'+id+'.wav');
+    assert.ok(top.audioEnabled&&audio.audioEnabled);
+    close(audio.stretch*audio.source.duration/100,0.6);
+    const marker=top.property('ADBE Marker').keys[0];
+    for(const [start,cut,end] of [[3.7,4,4.3],[2,3,7],[4,4.08,4.2]]){
+      top.inPoint=start;top.outPoint=end;marker.time=cut;
+      const local=t=>expressionAt(top.property('ADBE Time Remapping'),top,c,t);
+      close(local(start),0);close(local(cut),.3);close(local(end),.6);
+      if(!top.adjustmentLayer){
+        const scene=seq.layer(1);
+        assert.equal(scene.audioEnabled,false);
+        for(const t of [(start+cut)/2,cut,(cut+end)/2]){
+          close(expressionAt(scene.property('ADBE Time Remapping'),scene,c,local(t)),t);
+        }
+      }
+    }
+  });
+  test(id+' direct sound follows the chosen edit duration',()=>{
+    const {e,c,a}=setup();
+    if(id==='push'||id==='dissolve')a.outPoint=4.8;
+    const r=e.call('transitionApply',{options:{id,frames:12,sound:true,target:'layers'}});
+    assert.ok(r.ok,JSON.stringify(r));
+    const sound=c.layer(1);
+    assert.ok(sound.audioEnabled);close(sound.outPoint-sound.inPoint,.4);
+    close(expressionAt(sound.property('ADBE Time Remapping'),sound,c,sound.property('ADBE Marker').keyTime(1)),.2);
+  });
+}
+
+test('Push Frame matches stereo travel and degrades to silent visuals when the asset is missing',()=>{
+  const {e,c}=setup();
+  const apply=()=>e.call('transitionApply',{options:{id:'push',direction:'right',frames:10,sound:true}});
+  assert.ok(apply().ok);
+  assert.equal(c.layer(1).source.layer(2).source.file.name,'transition-push-right.wav');
+  e.context.File=function(){this.exists=false;};
+  const result=apply();
+  assert.ok(result.ok);assert.match(result.value.message,/Audio unavailable/);
+  assert.equal(c.layer(1).audioEnabled,false);
+});

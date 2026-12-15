@@ -1,11 +1,11 @@
 // Shared by CEP and ExtendScript.
 var GoatFXTransitionData = (function () {
     var catalog = [
-        {id:"dissolve", name:"Cross Dissolve", source:"shots"},
-        {id:"dip", name:"Dip to Black", source:"adjustment"},
-        {id:"push", name:"Push Frame", source:"shots"},
-        {id:"zoom", name:"Zoom In", source:"scene"},
-        {id:"blur", name:"Blur", source:"adjustment"},
+        {id:"dissolve", soundLabel:"Air swell", name:"Cross Dissolve", source:"shots"},
+        {id:"dip", soundLabel:"Low impact", name:"Dip to Black", source:"adjustment"},
+        {id:"push", soundLabel:"Directional whoosh", name:"Push Frame", source:"shots"},
+        {id:"zoom", soundLabel:"Rising rush", name:"Zoom In", source:"scene"},
+        {id:"blur", soundLabel:"Soft wash", name:"Blur", source:"adjustment"},
         {id:"flashSlide", name:"Flash Slide", source:"sequence"},
         {id:"shutterBlur", name:"Shutter Blur", source:"sequence", frames:20, cue:"vinyl", amount:100},
         {id:"filmBurn", name:"Film Burn", source:"sequence", frames:6, cue:"burn", amount:30}
@@ -57,6 +57,7 @@ var GoatFXTransitionData = (function () {
         if (options.target !== undefined && options.target !== "playhead" && options.target !== "layers") {
             throw new Error("Choose the playhead or two selected layers.");
         }
+        if (options.sound !== undefined && typeof options.sound !== "boolean") { throw new Error("Choose sound on or off."); }
         if (options.id === "push") {
             pushVector(options.direction);
             checkAmount(options.blur);
