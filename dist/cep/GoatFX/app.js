@@ -441,13 +441,36 @@
     var custom = field(card,'customColors',scan,null,'Custom scan colors',refresh);
     var colors = fields(card);
     [['low','Shadows'],['mid','Midtones'],['high','Highlights']].forEach(function (entry) {
-      var picker = field(colors,entry[0],scan,null,entry[1],function () {
-        custom.checked = scan.customColors = true;
-        refresh();
+      var key=entry[0], name=entry[1], wrap=el('div','field'), row=el('div','scan-color-row');
+      var hex=el('input');
+      wrap.appendChild(el('span','',name));
+      wrap.appendChild(row);
+      colors.appendChild(wrap);
+      var swatch=button(row,'',async function () {
+        var selected=await run('color',{hex:scan[key]});
+        if (typeof selected==='string') { choose(selected); hex.value=scan[key]; }
       });
-      picker.type = 'color';
+      swatch.title='Choose '+name.toLowerCase();
+      swatch.setAttribute('aria-label',swatch.title);
+      swatch.style.background=scan[key];
+      hex.type='text'; hex.dataset.key=key; hex.value=scan[key];
+      hex.setAttribute('aria-label',name+' hex color');
+      hex.title='Six-digit hex color, with or without #';
+      hex.spellcheck=false;
+      row.appendChild(hex);
+      function choose(value) {
+        var digits=value.trim().replace(/^#/,'');
+        if (!/^[0-9a-f]{6}$/i.test(digits)) return;
+        scan[key]='#'+digits.toUpperCase();
+        swatch.style.background=scan[key];
+        custom.checked=scan.customColors=true;
+        refresh();
+      }
+      hex.addEventListener('input',function () { choose(hex.value); });
+      hex.addEventListener('blur',function () { hex.value=scan[key]; });
+      hex.addEventListener('keydown',function (e) { if (e.key==='Enter') hex.blur(); });
     });
-    note(card,'Pick a color to enable custom colors. Uncheck to restore Colorama. After applying, edit Pixel Scan Colors on Logo 2 and Sweep in Logo 1.');
+    note(card,'Click a swatch or enter a six-digit hex color. Uncheck to restore Colorama. After applying, edit Pixel Scan Colors on Logo 2 and Sweep in Logo 1.');
     button(card,'Apply Pixel Scan',function () { run('pixelScanApply',{options:scan}); },true);
     refresh();
 

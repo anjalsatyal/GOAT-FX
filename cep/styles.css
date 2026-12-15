@@ -1020,8 +1020,9 @@ input[type=range]:focus-visible::-webkit-slider-thumb{
 .pixel-scan canvas{display:block;width:100%;max-width:540px;margin:0 auto 8px;border-radius:var(--radius-control)}
 .pixel-scan>button{width:100%}
 .pixel-scan .fields{margin:14px 0;grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));align-items:center}
-.pixel-scan input[type=color]{width:100%;padding:4px;cursor:pointer}
-.pixel-scan input::-webkit-color-swatch{border:none;border-radius:var(--radius-control)}
+.scan-color-row{display:flex;align-items:center;gap:7px;min-width:0}
+.pixel-scan .scan-color-row button{flex:0 0 28px;width:28px;height:28px;min-height:28px;padding:0;border-radius:9px;cursor:pointer}
+.pixel-scan .scan-color-row input{flex:1;min-width:0;padding-inline:0;font-size:11px;font-variant-numeric:tabular-nums}
 @media(max-width:390px){
   .preset-sections{gap:1px}
   .preset-sections button{padding-inline:1px}
