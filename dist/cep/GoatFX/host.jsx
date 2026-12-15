@@ -3018,6 +3018,9 @@ var GoatFXTransitionData = (function () {
         if (typeof frames !== "number" || frames !== Math.floor(frames) || frames < 4 || frames > 120) {
             throw new Error("Use a whole number from 4 to 120 frames.");
         }
+        if (options.target !== undefined && options.target !== "playhead" && options.target !== "layers") {
+            throw new Error("Choose the playhead or two selected layers.");
+        }
         if (options.id === "push") {
             pushVector(options.direction);
             checkAmount(options.blur);
@@ -3083,15 +3086,105 @@ function planPushFrame(c, a, b, preset, options, start, end, plans, effects) {
         plans.push(fade);
     }
     if (options.blur) {
-        times = [start, start + Math.floor(options.frames / 2) * c.frameDuration, end];
+        times = [start, start + Math.floor((end - start) / (2 * c.frameDuration) + 0.0001) * c.frameDuration, end];
         effects.push(transitionEffect(a, preset, times, false, options.blur));
         effects.push(transitionEffect(b, preset, times, true, options.blur));
+    }
+}
+
+// Remap only generated layers. Each side plays normally up to its boundary,
+// then holds the nearest real frame while the other side is visible.
+function transitionSide(wrapper, source, incoming, cut, frame) {
+    var layer = wrapper.layers.add(source);
+    layer.name = incoming ? "Incoming" : "Outgoing";
+    layer.startTime = 0;
+    layer.inPoint = 0;
+    layer.outPoint = wrapper.duration;
+    if (layer.hasAudio) { layer.audioEnabled = false; }
+    layer.timeRemapEnabled = true;
+    var remap = layer.property("ADBE Time Remapping");
+    var edge = incoming ? cut : Math.max(0, cut - frame), i;
+    remap.setValueAtTime(0, incoming ? edge : 0);
+    remap.setValueAtTime(edge, edge);
+    remap.setValueAtTime(wrapper.duration, incoming ? wrapper.duration : edge);
+    for (i = 1; i <= remap.numKeys; i++) {
+        remap.setInterpolationTypeAtKey(i, KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.LINEAR);
+    }
+    return layer;
+}
+
+function applyPlayheadTransition(c, preset, options) {
+    var frame = c.frameDuration, count = Math.round(c.duration / frame);
+    var at = Math.max(0, Math.min(count - 1, Math.round(c.time / frame)));
+    var size = Math.min(options.frames, count);
+    var first = Math.max(0, Math.min(count - size, at - Math.floor(size / 2)));
+    var start = first * frame, end = Math.min(c.duration, (first + size) * frame), cut = at * frame;
+    var middle = Math.max(first + 1, Math.min(first + size - 1, at)) * frame;
+    var original = c.selectedLayers, solo = false, i, source, wrapper, layer, a, b, zoom, fx;
+    var name = "GOAT FX / " + preset.name, plans = [], effects = [];
+    if (size < 2) { throw new Error("Use a composition at least two frames long."); }
+    for (i = 1; i <= c.numLayers; i++) {
+        if (c.layer(i).solo) { solo = true; break; }
+    }
+    try {
+        if (preset.id === "dip" || preset.id === "blur") {
+            // Live adjustments follow any edits to the underlying layers.
+            layer = c.layers.addSolid([1,1,1], name, c.width, c.height, c.pixelAspect, c.duration);
+            source = layer.source;
+            layer.adjustmentLayer = true;
+            fx = transitionEffect(layer, preset, [start,middle,end], false);
+            fx.params[fx.params.length - 1].values.push(0);
+            effects.push(fx);
+        } else {
+            // Duplicate before adding the overlay so the scene never references itself.
+            source = c.duplicate();
+            source.name = name + " / Scene";
+            if (preset.overlap) {
+                wrapper = app.project.items.addComp(name, c.width, c.height, c.pixelAspect, c.duration, c.frameRate);
+                wrapper.parentFolder = c.parentFolder;
+                a = transitionSide(wrapper, source, false, cut, frame);
+                b = transitionSide(wrapper, source, true, cut, frame);
+                if (preset.id === "push") {
+                    planPushFrame(wrapper, a, b, preset, options, start, end, plans, effects);
+                } else {
+                    plans.push(transitionTransform(b, "ADBE Opacity", [start,end], true));
+                }
+            }
+            layer = c.layers.add(wrapper || source);
+            if (preset.id === "zoom") {
+                zoom = transitionTransform(layer, "ADBE Scale", [start,middle,end], false);
+                zoom.values.push(zoom.values[0]);
+                plans.push(zoom);
+            }
+        }
+        layer.name = name;
+        layer.startTime = 0;
+        layer.inPoint = start;
+        layer.outPoint = end;
+        layer.moveToBeginning();
+        if (layer.hasAudio) { layer.audioEnabled = false; }
+        if (solo) { layer.solo = true; }
+        layer.property("ADBE Marker").setValueAtTime(cut, new MarkerValue("CUT"));
+        bcMotionCommit(plans, effects, [], wrapper || c, false);
+        for (i = 0; i < original.length; i++) { original[i].selected = false; }
+        layer.selected = true;
+        return {message:"Applied " + preset.name + " at the playhead · " + size + " frames. Undo once to restore."};
+    } catch (error) {
+        // Only resources created in this invocation can be removed.
+        try { if (layer) { layer.remove(); } } catch (layerError) {}
+        try { if (wrapper) { wrapper.remove(); } } catch (wrapperError) {}
+        try { if (source) { source.remove(); } } catch (sourceError) {}
+        for (i = 0; i < original.length; i++) {
+            try { original[i].selected = true; } catch (selectionError) {}
+        }
+        throw error;
     }
 }
 
 function applyBasicTransition(options) {
     return runAction("Apply Transition", function () {
         var preset = GoatFXTransitionData.validate(options), c = getActiveComp(), layers = c.selectedLayers;
+        if (options.target !== "layers") { return applyPlayheadTransition(c, preset, options); }
         if (layers.length !== 2) { throw new Error("Select exactly two layers in the active composition."); }
         var a = layers[0], b = layers[1], i, layer;
         if (a.inPoint > b.inPoint || (a.inPoint === b.inPoint && a.index < b.index)) {
@@ -3539,7 +3632,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "4d8a01effa1885af",
+        version: "4f635e7c9ec65cac",
         dispatch: function (encoded) {
             notices = [];
             try {

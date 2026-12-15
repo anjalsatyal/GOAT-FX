@@ -1,7 +1,7 @@
 const {chromium}=require('playwright-core'),assert=require('node:assert/strict'),path=require('node:path'),{pathToFileURL}=require('node:url'),vm=require('node:vm');
 const {host}=require('./motion-mock.cjs');
 (async()=>{const browser=await chromium.launch({executablePath:process.env.GOAT_FX_CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});try{
- const e=host(),{a,b}=e.shots();
+ const e=host(),{a,b,c}=e.shots();a.selected=b.selected=false;
  const page=await browser.newPage({viewport:{width:480,height:800}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.exposeFunction('__host',s=>vm.runInContext(s,e.context));
@@ -20,7 +20,8 @@ const {host}=require('./motion-mock.cjs');
  assert.equal(e.begins,0);
  await duration.fill('12');await button('Apply Blur').click();
  await page.locator('.transition-settings [role=status]').getByText('Applied Blur').waitFor({timeout:3000});
- assert.equal(a.property('ADBE Effect Parade').numProperties,1);
+ assert.equal(c.layer(1).adjustmentLayer,true);
+ assert.equal(a.property('ADBE Effect Parade').numProperties,0);
  assert(await page.locator('.push-settings').isHidden());
  await button('Preview Push Frame').click();
  assert.equal(await button('Left').getAttribute('aria-pressed'),'true');
@@ -35,11 +36,13 @@ const {host}=require('./motion-mock.cjs');
  await page.getByRole('slider',{name:'Fade in',exact:true}).fill('70');
  await button('Replay Push Frame').click();
  assert.equal(await button('Top').getAttribute('aria-pressed'),'true');
- a.outPoint=4.4;
+ c.layer(1).selected=false;
  await button('Apply Push Frame').click();
  await page.locator('.transition-settings [role=status]').getByText('Applied Push Frame').waitFor({timeout:3000});
- assert.equal(b.property('ADBE Effect Parade').property(2).property(1).keys[1].value,36);
- assert.equal(Math.round(b.property('ADBE Transform Group').property('ADBE Opacity').keys[0].value),30);
+ const incoming=c.layer(1).source.layer(1);
+ assert.equal(c.layer(1).property('ADBE Marker').keyTime(1),4);
+ assert.equal(incoming.property('ADBE Effect Parade').property(1).property(1).keys[1].value,36);
+ assert.equal(Math.round(incoming.property('ADBE Transform Group').property('ADBE Opacity').keys[0].value),30);
  await page.emulateMedia({reducedMotion:'reduce'});
  for(const width of [240,480,900]){
    await page.setViewportSize({width,height:800});

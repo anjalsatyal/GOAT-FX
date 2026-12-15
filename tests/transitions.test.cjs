@@ -4,7 +4,7 @@ const transform = (l,name) => l.property('ADBE Transform Group').property('ADBE 
 const fx = l => l.property('ADBE Effect Parade');
 function setup() {
   const e = host();
-  return {...e.shots(), e, apply:(id,frames=12)=>e.call('transitionApply',{options:{id,frames}})};
+  return {...e.shots(), e, apply:(id,frames=12)=>e.call('transitionApply',{options:{target:"layers",id,frames}})};
 }
 for(const id of ['dissolve','push','dip','blur','zoom']) {
   test(id+' creates native keys in one undo group',()=>{
@@ -60,7 +60,7 @@ for(const [direction,x,y] of [['left',-1,0],['right',1,0],['top',0,-1],['bottom'
     const {e,a,b,c}=setup();
     c.width=1080;c.height=1920;a.outPoint=4.4;
     transform(b,'Opacity').setValue(80);
-    const result=e.call('transitionApply',{options:{id:'push',frames:12,direction,blur:32,fadeIn:75}});
+    const result=e.call('transitionApply',{options:{target:"layers",id:'push',frames:12,direction,blur:32,fadeIn:75}});
     assert(result.ok,JSON.stringify(result));
     for(const layer of [a,b]){
       const [start,end]=transform(layer,'Position').keys;
@@ -77,11 +77,68 @@ for(const [direction,x,y] of [['left',-1,0],['right',1,0],['top',0,-1],['bottom'
 }
 test('Push Frame rejects bad settings or conflicting opacity before editing',()=>{
   const {e,a,b}=setup();a.outPoint=4.4;
-  const push=options=>e.call('transitionApply',{options:{id:'push',frames:12,...options}});
+  const push=options=>e.call('transitionApply',{options:{target:"layers",id:'push',frames:12,...options}});
   for(const options of [{direction:'diagonal'},{fadeIn:101},{blur:-1},{blur:'25'}])assert.equal(push(options).ok,false);
   transform(b,'Opacity').expressionEnabled=true;
   assert.equal(push({fadeIn:30,blur:25}).ok,false);
   assert.equal(transform(a,'Position').numKeys,0);
   assert(push({fadeIn:0,blur:0}).ok);
   for(const layer of [a,b])assert.equal(fx(layer).numProperties,0);
+});
+for(const id of ['push','dissolve','blur','dip','zoom']){
+  test(id+' defaults to the playhead regardless of selection or trims',()=>{
+    for(const selected of [0,1,2,3]){
+      const {e,c,a,b}=setup();
+      a.selected=selected>0;b.selected=selected>1;
+      if(selected===3)c.layers.addText('Caption');
+      a.locked=true;b.threeDLayer=true;
+      const count=c.numLayers;
+      const r=e.call('transitionApply',{options:{id,frames:12,blur:24,fadeIn:50,direction:'top'}});
+      assert(r.ok,JSON.stringify(r));
+      assert.equal(c.numLayers,count+1);
+      const top=c.layer(1);
+      assert(Math.abs(top.inPoint-3.8)<1e-6);assert.equal(top.outPoint,4.2);
+      assert.equal(top.property('ADBE Marker').keyValue(1).comment,'CUT');
+      assert.equal(top.property('ADBE Marker').keyTime(1),4);
+      assert.equal(top.audioEnabled,false);assert(top.selected);
+      assert.equal(a.outPoint,4);assert.equal(b.inPoint,4);
+      assert(a.locked&&b.threeDLayer&&a.audioEnabled&&b.audioEnabled);
+      assert.equal(e.begins,1);assert.equal(e.ends,1);
+      if(id==='push'||id==='dissolve'){
+        const outgoing=top.source.layer(2),incoming=top.source.layer(1);
+        assert.equal(outgoing.source,incoming.source);
+        assert.equal(outgoing.source.numLayers,count);
+        assert.equal(outgoing.property('ADBE Time Remapping').valueAtTime(4.1),4-c.frameDuration);
+        assert.equal(incoming.property('ADBE Time Remapping').valueAtTime(3.9),4);
+        assert.equal(transform(incoming,'Opacity').keyValue(1),id==='push'?50:0);
+      }else if(id==='zoom'){
+        assert.equal(transform(top,'Scale').keyValue(2)[0],135);
+      }else{
+        assert(top.adjustmentLayer);
+        const prop=fx(top).property(1).property(id==='dip'?3:1);
+        assert.deepEqual(prop.keys.map(k=>k.value),[0,id==='dip'?100:45,0]);
+      }
+    }
+  });
+}
+test('single continuous shot, off-grid playhead and comp boundaries',()=>{
+  for(const t of [0,0.01,3.317,9.98,10]){
+    const {e,c,b}=setup();b.remove();c.layer(1).outPoint=10;c.time=t;
+    const r=e.call('transitionApply',{options:{id:'push',frames:13}});
+    assert(r.ok,JSON.stringify(r));
+    const top=c.layer(1);
+    assert(top.inPoint>=0&&top.outPoint<=c.duration);
+    assert(Math.abs(top.outPoint-top.inPoint-13/30)<1e-6);
+    assert.equal(top.property('ADBE Marker').keyTime(1),Math.min(299,Math.round(t*30))/30);
+  }
+});
+test('failed playhead builds remove generated comps, effects and solids',()=>{
+  for(const id of ['push','blur']){
+    const {e,c,a,b}=setup(),before=e.items.length;
+    e.failOn='ADBE Gaussian Blur 2';
+    const r=e.call('transitionApply',{options:{id,frames:12,blur:40}});
+    assert(!r.ok);
+    assert.equal(e.items.length,before);assert.equal(c.numLayers,2);
+    assert(a.selected&&b.selected);assert.equal(e.begins,e.ends);
+  }
 });

@@ -96,11 +96,21 @@
     var panel = view.querySelector('.push-settings');
     panel.hidden = id !== 'push';
     if (!panel.hidden) preview(panel);
-    view.querySelector('.transition-hint').textContent = preset.overlap ?
-      'Overlap both shots by at least the chosen duration. The transition is centered in the overlap.' :
-      'Place the shots edge to edge. The transition is centered on the cut.';
+    updateHint();
     view.querySelector('.transition-settings [type=submit]').textContent = 'Apply ' + preset.name;
     view.querySelector('[role=status]').textContent = '';
+  }
+
+  function updateHint() {
+    var hint = view.querySelector('.transition-hint');
+    if (view.querySelector('.transition-direct').checked) {
+      hint.textContent = current.overlap ? 'Select two shots overlapping by at least the chosen duration.' :
+        'Select two shots that meet at a cut.';
+    } else {
+      hint.textContent = current.id === 'dip' || current.id === 'blur' ?
+        'Adds an adjustment layer at the playhead.' :
+        'Adds a scene copy at the playhead. The CUT marker shows the transition point.';
+    }
   }
 
   function build(body) {
@@ -109,10 +119,13 @@
       '<form class="surface transition-settings" novalidate>' +
       '<label>Duration (frames)<input type="number" min="4" max="120" step="1" required></label>' +
       '<div class="push-settings" data-id="push" hidden></div>' +
+      '<label class="check transition-target"><input class="transition-direct" type="checkbox">Edit two selected layers directly</label>' +
       '<p class="muted transition-hint"></p><button type="submit" class="primary"></button>' +
       '<p class="muted" role="status"></p></form>';
     var grid = body.querySelector('.transition-grid'), form = body.querySelector('form');
     var input = form.querySelector('input'), status = form.querySelector('[role=status]');
+    var direct = form.querySelector('.transition-direct');
+    direct.addEventListener('change', function () { updateHint(); status.textContent = ''; });
     input.value = frames;
     buildPush(body);
     catalog.forEach(function (preset, i) {
@@ -139,7 +152,7 @@
       var apply = form.querySelector('[type=submit]');
       if (apply.disabled) return;
       try {
-        var options = {id:current.id, frames:input.valueAsNumber};
+        var options = {id:current.id, frames:input.valueAsNumber, target:direct.checked ? 'layers' : 'playhead'};
         if (current.id === 'push') Object.assign(options, push);
         GoatFXTransitionData.validate(options);
         apply.disabled = true;

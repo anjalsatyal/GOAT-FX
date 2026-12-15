@@ -25,6 +25,9 @@ var GoatFXTransitionData = (function () {
         if (typeof frames !== "number" || frames !== Math.floor(frames) || frames < 4 || frames > 120) {
             throw new Error("Use a whole number from 4 to 120 frames.");
         }
+        if (options.target !== undefined && options.target !== "playhead" && options.target !== "layers") {
+            throw new Error("Choose the playhead or two selected layers.");
+        }
         if (options.id === "push") {
             pushVector(options.direction);
             checkAmount(options.blur);

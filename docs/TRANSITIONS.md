@@ -1,19 +1,25 @@
 # Transitions
 
-Open **Presets → Transitions** or use the **Transitions** shortcut in Universal Motion. Select two visible, unlocked, unparented 2D shots. The earlier in-point goes first. For equal starts, the lower layer goes first. Use full-frame footage, especially for Push Frame.
+Open **Presets → Transitions** or the **Transitions** shortcut in Universal Motion. Move the playhead to the first frame of the incoming shot, or anywhere within a shot. Choose a card, set 4–120 frames (default 12), then click Apply. No layer selection or overlap is required.
 
-Choose a card to replay an illustration, set 4–120 frames (default 12), then click Apply. The previews use fixed illustrative timing. The timeline uses the composition frame rate and layer edges. The playhead can be anywhere.
+A new top layer carries a **CUT** marker at the playhead. Its interval shifts inward near the composition edges and shortens if the composition is shorter than the requested duration. Original audio and clip timing stay in place. Undo once to remove the application and its generated resources.
 
-| Transition | Prepare the shots | Editable result |
-| --- | --- | --- |
-| Cross Dissolve | Overlap by at least the duration | Upper shot fades through Opacity |
-| Push Frame | Overlap by at least the duration | Both shots move one frame width or height |
-| Dip to Black | Meet at a cut | Tint peaks at black |
-| Zoom In | Meet at a cut | Scale reaches 135% of the original at the cut and settles |
-| Blur | Meet at a cut | Gaussian Blur peaks at 45 with repeated edges |
+| Transition | Playhead result |
+| --- | --- |
+| Cross Dissolve | The incoming scene fades over the outgoing scene. |
+| Push Frame | Two views of the scene move one frame width or height. |
+| Dip to Black | An adjustment layer applies Tint, peaking at black. |
+| Zoom In | A scene copy scales to 135% and settles. |
+| Blur | An adjustment layer applies Gaussian Blur, peaking at 45. |
+
+Blur and Dip to Black follow edits below them. The other three copy the composition’s layer stack at application time. Reapply after changing the original edit. Push Frame and Cross Dissolve put two instances of that copy inside a transition precomp. One holds the last outgoing frame after the cut, the other holds the first incoming frame before it. Double-click the transition layer to edit their keys. Use full-frame footage because transparent regions can reveal the original timeline underneath.
 
 Select **Push Frame** to reveal its controls. The arrows point in the direction both shots travel. Left is the default, so the incoming shot enters from the right. **Blur** adds Gaussian Blur to both layers, peaking near the midpoint and returning to zero. **Fade in** sets how much of the incoming opacity to remove at the start. At 100% it starts transparent and fades to its original opacity. Both sliders default to Off. Click the illustration above the arrows to replay.
 
-The overlap effects center in the shared footage. The others split across the cut, with the extra frame on the incoming side for odd durations. Existing transform keys or expressions on properties that would be written block the edit. Clips keep their timing, stacking and audio. Undo once to remove a new application.
+## Optional direct editing
 
-To check in After Effects, use two five-second clips. Test each cut effect and undo between tests. Overlap the shots by 12 frames and try the other two at the default duration. Press U to inspect keys and confirm Undo restores the original pair.
+Check **Edit two selected layers directly** to write keys to two visible, unlocked, unparented 2D shots instead. The earlier in-point goes first. If tied, the lower layer goes first. Push Frame and Cross Dissolve center within the overlap and require at least the chosen duration of shared footage. The other effects require the shots to meet at a cut. Existing keys or expressions on the affected transforms block direct edits.
+
+## After Effects check
+
+Deselect everything, put the playhead at a hard cut and apply Push Frame. Check the CUT marker, scrub both sides, and verify the original clips and audio timing. Undo once. Repeat inside one clip with Blur, then try an application near the start or end of the composition.

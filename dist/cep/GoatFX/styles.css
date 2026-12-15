@@ -925,7 +925,8 @@ footer{background:var(--float-sheen),#202228;border-color:transparent;box-shadow
 .transition-card[data-id=blur] .shot-a{filter:blur(3px);transform:scale(1.1)}
 .transition-settings{margin-top:14px}
 .transition-settings label{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.transition-settings input{width:76px;min-width:0;text-align:center}
+.transition-settings .transition-target{justify-content:flex-start;flex-wrap:nowrap;margin-top:14px}
+.transition-settings input[type=number]{width:76px;min-width:0;text-align:center}
 .transition-settings button{width:100%;height:auto;min-height:38px;white-space:normal}
 .transition-settings p{margin:10px 0;line-height:1.5}
 .transition-settings [role=status]:empty{display:none}

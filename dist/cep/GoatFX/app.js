@@ -422,7 +422,7 @@
   function buildPresetCollection(parent, animate) {
     var intro = {
       text:['Text presets','Browse text animations, preview a style, then apply it to your selected layers.'],
-      transitions:['Transitions','Select two layers in the timeline. The earlier layer plays first.'],
+      transitions:['Transitions','Place the playhead where you want the transition. No selection needed.'],
       fonts:['Font Pairings','Browse font pairings. Double-click a card or press Enter to create editable text layers.']
     }[presetSection];
     var old = parent.querySelector('.preset-collection'), body = el('div', 'preset-collection');
