@@ -3126,7 +3126,7 @@ function transitionClock(owner) {
         "try { var mark = shot.marker.key('CUT').time; if (mark > first && mark < last) cut = mark; } catch (missing) {}\n";
 }
 
-function linkTransitionTiming(c, layer, wrapper, plans, effects) {
+function linkTransitionTiming(c, layer, wrapper, plans, effects, sourceCut) {
     var owner = "thisLayer", i, j, fx, param, remap;
     if (wrapper) {
         // AE updates literal layer references on rename. Give each instance a
@@ -3150,14 +3150,16 @@ function linkTransitionTiming(c, layer, wrapper, plans, effects) {
         transitionExpression(layer.property("ADBE Time Remapping"), "time;");
     }
     if (wrapper) {
+        // The scene copy is sampled in main-comp time. Sliding the overlay
+        // to realign CUT must not also slide the edit inside that copy.
+        var origin = "var shot = " + owner + ", edit = " + sourceCut + ";\n" +
+            "var coversEdit = shot.inPoint <= edit && edit < shot.outPoint;\n" +
+            "var split = coversEdit ? edit : edit + shot.startTime;\n";
         for (i = 1; i <= 2; i++) {
             remap = wrapper.layer(i).property("ADBE Time Remapping");
-            // The remap endpoints store the first incoming and last outgoing
-            // frames. Only moving the entire overlay moves this source split.
-            var origin = "var offset = " + owner + ".startTime;\n";
             transitionExpression(remap, origin + (i === 1 ?
-                "Math.min(thisComp.duration - thisComp.frameDuration, Math.max(time, offset + key(1).value));" :
-                "Math.max(0, Math.min(time, offset + key(numKeys).value));"));
+                "Math.min(thisComp.duration - thisComp.frameDuration, Math.max(time, split));" :
+                "Math.max(0, Math.min(time, split - thisComp.frameDuration));"));
         }
     }
     for (i = 0; i < plans.length; i++) {
@@ -3232,7 +3234,7 @@ function applyPlayheadTransition(c, preset, options) {
         if (solo) { layer.solo = true; }
         layer.property("ADBE Marker").setValueAtTime(cut, new MarkerValue("CUT"));
         bcMotionCommit(plans, effects, [], wrapper || c, false);
-        linkTransitionTiming(c, layer, wrapper, plans, effects);
+        linkTransitionTiming(c, layer, wrapper, plans, effects, cut);
         for (i = 0; i < original.length; i++) { original[i].selected = false; }
         layer.selected = true;
         return {message:"Applied " + preset.name + " at the playhead · " + size + " frames. Undo once to restore."};
@@ -3699,7 +3701,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "1f9015279c61ed07",
+        version: "d0408b19507205b3",
         dispatch: function (encoded) {
             notices = [];
             try {

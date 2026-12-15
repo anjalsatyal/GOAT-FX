@@ -8,7 +8,7 @@ A new top layer carries a **CUT** marker at the playhead. Its interval shifts in
 
 On the new layer in the **main composition**, drag the left edge to change the lead-in or the right edge to change the finish. Drag the **CUT** layer marker between them to move the animation’s midpoint. Push Frame reaches half its travel there, Cross Dissolve reaches half opacity, and Zoom, Dip and Blur peak there. The animation eases continuously through CUT and still starts and ends at the layer edges.
 
-For Push Frame and Cross Dissolve, the playhead at application sets the source split. Moving CUT alone preserves the outgoing and incoming shots. Drag the entire transition layer to move both the source split and animation together. The expressions follow the visible layer interval and keep source playback at normal speed. If CUT is deleted or outside the trimmed interval, the midpoint is used.
+For Push Frame and Cross Dissolve, the playhead at application sets the source split. Trim the transition, move CUT, or slide the layer to align CUT with the edit. As long as the layer covers the original edit, the two shots stay anchored to that edit. Moving the layer completely away shifts the source split by the layer’s time offset. The expressions follow the visible layer interval and keep source playback at normal speed. If CUT is deleted or outside the trimmed interval, the midpoint is used.
 
 Changing a nested composition’s duration alone does not trim its layer in the main timeline. Replace transitions created with earlier timing expressions or fixed keys once to pick up this behavior. Make each Push Frame or Cross Dissolve with Apply so its nested expressions reference its own layer. Keep composition names unique.
 
@@ -30,4 +30,4 @@ Check **Edit two selected layers directly** to write keys to two visible, unlock
 
 ## After Effects check
 
-Deselect everything, put the playhead at a hard cut and apply Push Frame. Drag CUT two frames later, extend each edge, scrub both sides, and verify the original clips and audio timing. Undo once. Repeat inside one clip with Blur, then try an application near the start or end of the composition.
+Deselect everything, put the playhead at a hard cut and apply Push Frame. Extend the left edge eight frames, drag CUT five frames earlier, slide the entire layer five frames later to align CUT with the edit again, and extend the left edge three more frames. Scrub through the transition. Both shots should remain visible at CUT and the push should finish smoothly. Verify the original clips and audio timing. Undo once. Repeat inside one clip with Blur, then try an application near the start or end of the composition.
