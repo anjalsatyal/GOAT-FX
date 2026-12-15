@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {host}=require('./motion-mock.cjs'),{Group,Prop}=require('./ae-mock.cjs');
-const specs={'ADBE Turbulent Displace':6,'ADBE Mosaic':3,'ADBE Fill':2,'ADBE Minimax':5,
+const specs={'ADBE Turbulent Displace':6,'ADBE Mosaic':3,'ADBE Fill':4,'ADBE Minimax':5,
   'CC Glass':6,'ADBE Displacement Map':8,'APC Colorama':9};
 const add=Group.prototype.addProperty,can=Group.prototype.canAddProperty;
 Group.prototype.canAddProperty=function(id){return specs[id]?!this.env.unavailable.has(id):can.call(this,id);};
@@ -10,13 +10,20 @@ Group.prototype.addProperty=function(id){
   for(let i=1;i<=specs[id];i++){
     const p=fx.append(new Prop(id+i,1));
     p.propertyValueType=id==='APC Colorama'?[0,0,1,2,0,1,1,1,0,2][i]:id==='CC Glass'&&i===2?2:1;
+    if(id==='ADBE Fill'&&i===3)p.propertyValueType=3;
+    if(id==='ADBE Turbulent Displace'&&i===4)p.propertyValueType=20;
+    const set=p.setValue.bind(p);
+    p.setValue=value=>{
+      if(Array.isArray(value)&&p.propertyValueType===1)throw Error('Array is not a number');
+      set(value);
+    };
   }
   return fx;
 };
 function setup(){
   const e=host(),{a,b,c}=e.shots();
   e.context.TrackMatteType={ALPHA:1,ALPHA_INVERTED:2};
-  Object.assign(e.context.PropertyValueType,{LAYER_INDEX:2,OneD:1,NO_VALUE:0});
+  Object.assign(e.context.PropertyValueType,{COLOR:3,TwoD:4,LAYER_INDEX:2,OneD:1,NO_VALUE:0});
   function matte(layer,type){this.matte=layer;this.type=type;}
   a.setTrackMatte=b.setTrackMatte=matte;
   const create=e.project.items.addComp;
@@ -50,6 +57,11 @@ test('Native sweep, inverted maximum matte, self maps and dual glow',()=>{
   assert.deepEqual(values(fx(sweep)[1]),[100,50,0]);
   const bottom=light.source.layer(2);
   assert.equal(bottom.type,2);
+  assert.deepEqual(Array.from(values(fx(sweep)[0])[3]),[960,540]);
+  for(const layer of [bottom,bottom.matte]){
+    assert.equal(values(fx(layer)[0])[1],1);
+    assert.deepEqual(Array.from(values(fx(layer)[0])[2]),[1,1,1,1]);
+  }
   assert.deepEqual(values(fx(bottom.matte)[1]).slice(0,4),[2,1,6,1]);
   const stack=fx(light);
   assert.deepEqual(stack.map(f=>f.matchName),['CC Glass','ADBE Displacement Map','ADBE Displacement Map','APC Colorama','ADBE Glo2','ADBE Glo2']);

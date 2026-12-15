@@ -3647,6 +3647,22 @@ function pixelScanEffect(layer, id, settings) {
     return fx;
 }
 
+// Fill can expose an extra numeric mask option before Color. Locate vector
+// parameters by their native value type instead of assuming a panel position.
+function pixelScanVector(fx, value) {
+    var i, prop, type;
+    for (i = 1; i <= fx.numProperties; i++) {
+        prop = fx.property(i);
+        type = prop.propertyValueType;
+        if (value.length === 4 ? type === PropertyValueType.COLOR :
+                (type === PropertyValueType.TwoD || type === PropertyValueType.TwoD_SPATIAL)) {
+            prop.setValue(value);
+            return;
+        }
+    }
+    throw new Error("Missing " + (value.length === 4 ? "color" : "point") + " control in " + fx.matchName);
+}
+
 function pixelScanMatte(comp, source, o, start) {
     var matte = comp.layers.addShape(), w = comp.width, h = comp.height;
     matte.startTime = 0;
@@ -3665,7 +3681,7 @@ function pixelScanMatte(comp, source, o, start) {
     pos.setValueAtTime(start, o.out ? center : off);
     pos.setValueAtTime(start + o.frames*comp.frameDuration, o.out ? [w-off[0],h-off[1]] : center);
     // Leave Turbulent, Pin All and Low at their native defaults.
-    pixelScanEffect(matte,"ADBE Turbulent Displace",[2,o.amount,3,25,4,center,5,10]);
+    pixelScanVector(pixelScanEffect(matte,"ADBE Turbulent Displace",[2,o.amount,3,25,5,10]),center);
     pixelScanEffect(matte,"ADBE Mosaic",[1,o.columns,2,o.rows,3,0]);
     source.setTrackMatte(matte,TrackMatteType.ALPHA);
     matte.enabled = false;
@@ -3677,8 +3693,8 @@ function pixelScanRim(comp, logo) {
     top.startTime = 0;
     bottom.name = "White silhouette";
     top.name = "Alpha maximum";
-    pixelScanEffect(bottom,"ADBE Fill",[2,[1,1,1,1]]);
-    pixelScanEffect(top,"ADBE Fill",[2,[1,1,1,1]]);
+    pixelScanVector(pixelScanEffect(bottom,"ADBE Fill",[]),[1,1,1,1]);
+    pixelScanVector(pixelScanEffect(top,"ADBE Fill",[]),[1,1,1,1]);
     pixelScanEffect(top,"ADBE Minimax",[1,2,2,1,3,6,4,1]);
     bottom.setTrackMatte(top,TrackMatteType.ALPHA_INVERTED);
     top.enabled = false;
@@ -4184,7 +4200,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "fc0832b7b65411cd",
+        version: "5d29f976a3be57ca",
         dispatch: function (encoded) {
             notices = [];
             try {
