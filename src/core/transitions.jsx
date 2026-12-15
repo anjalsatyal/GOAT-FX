@@ -75,8 +75,6 @@ function transitionSide(wrapper, source, incoming, cut, frame) {
     return layer;
 }
 
-// Keep the editable keyframes as a curve. Sample its two halves against the
-// current trim and CUT marker instead of stretching the source footage.
 function transitionExpression(prop, text) {
     if (!prop || !prop.canSetExpression) { throw new Error("This layer cannot link transition timing."); }
     prop.expression = text;
@@ -97,11 +95,18 @@ function linkTransitionTiming(c, layer, wrapper, plans, effects) {
         // distinct name so successive pushes have independent controllers.
         owner = "comp(" + JSON.stringify(c.name) + ").layer(" + JSON.stringify(layer.name) + ")";
     }
-    var clock = transitionClock(owner);
-    var curve = clock +
+    // Map the layer's edges to 0 and 1 and CUT to 0.5. The quadratic
+    // correction has zero slope at CUT, so both sides cross at the same
+    // speed (one cycle per layer duration) even after an asymmetric trim.
+    var curve = transitionClock(owner) +
+        "var span = last - first, before = time < cut;\n" +
+        "var side = before ? cut - first : last - cut;\n" +
+        "var u = Math.min(1, Math.abs(time - cut) / side);\n" +
+        "var ratio = side / span;\n" +
+        "var distance = u * (ratio + (0.5 - ratio) * u);\n" +
         "var a = key(1).time, b = key(numKeys).time;\n" +
         "var pivot = numKeys === 3 ? key(2).time : (a + b) / 2;\n" +
-        "valueAtTime(time < cut ? linear(time, first, cut, a, pivot) : linear(time, cut, last, pivot, b));";
+        "valueAtTime(pivot + 2 * distance * ((before ? a : b) - pivot));";
     if (!layer.adjustmentLayer) {
         // Dragging the entire overlay must also keep the scene in sync.
         transitionExpression(layer.property("ADBE Time Remapping"), "time;");
@@ -109,9 +114,12 @@ function linkTransitionTiming(c, layer, wrapper, plans, effects) {
     if (wrapper) {
         for (i = 1; i <= 2; i++) {
             remap = wrapper.layer(i).property("ADBE Time Remapping");
-            transitionExpression(remap, clock + (i === 1 ?
-                "Math.max(time, cut);" :
-                "Math.max(0, Math.min(time, cut - thisComp.frameDuration));"));
+            // The remap endpoints store the first incoming and last outgoing
+            // frames. Only moving the entire overlay moves this source split.
+            var origin = "var offset = " + owner + ".startTime;\n";
+            transitionExpression(remap, origin + (i === 1 ?
+                "Math.min(thisComp.duration - thisComp.frameDuration, Math.max(time, offset + key(1).value));" :
+                "Math.max(0, Math.min(time, offset + key(numKeys).value));"));
         }
     }
     for (i = 0; i < plans.length; i++) {

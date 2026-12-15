@@ -6,9 +6,11 @@ A new top layer carries a **CUT** marker at the playhead. Its interval shifts in
 
 ## Adjust timing in the timeline
 
-On the new layer in the **main composition**, drag the left edge to change the lead-in or the right edge to change the finish. Drag the **CUT** layer marker between them to move the handoff or effect peak. Drag the whole layer to reposition it. The expressions follow the visible layer interval and keep source playback at normal speed. If CUT is deleted or outside the trimmed interval, the midpoint is used.
+On the new layer in the **main composition**, drag the left edge to change the lead-in or the right edge to change the finish. Drag the **CUT** layer marker between them to move the animation’s midpoint. Push Frame reaches half its travel there, Cross Dissolve reaches half opacity, and Zoom, Dip and Blur peak there. The animation eases continuously through CUT and still starts and ends at the layer edges.
 
-Changing a nested composition’s duration alone does not trim its layer in the main timeline. Apply a fresh transition to get linked timing on projects using older fixed-keyframe transitions. Make each Push Frame or Cross Dissolve with Apply so its nested expressions reference its own layer. Keep composition names unique.
+For Push Frame and Cross Dissolve, the playhead at application sets the source split. Moving CUT alone preserves the outgoing and incoming shots. Drag the entire transition layer to move both the source split and animation together. The expressions follow the visible layer interval and keep source playback at normal speed. If CUT is deleted or outside the trimmed interval, the midpoint is used.
+
+Changing a nested composition’s duration alone does not trim its layer in the main timeline. Replace transitions created with earlier timing expressions or fixed keys once to pick up this behavior. Make each Push Frame or Cross Dissolve with Apply so its nested expressions reference its own layer. Keep composition names unique.
 
 | Transition | Playhead result |
 | --- | --- |

@@ -108,7 +108,7 @@
         'Select two shots that meet at a cut.';
     } else {
       var kind = current.id === 'dip' || current.id === 'blur' ? 'an adjustment layer' : 'a scene copy';
-      hint.textContent = 'Adds ' + kind + ' at the playhead. Drag CUT to move the handoff. Trim either edge to change duration.';
+      hint.textContent = 'Adds ' + kind + ' at the playhead. Drag CUT to move the animation midpoint. Trim the edges to change duration.';
     }
   }
 

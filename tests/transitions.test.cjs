@@ -149,7 +149,7 @@ function expressionAt(prop, layer, comp, time, sample=t=>prop.valueAtTime(t)){
   const vm=require('node:vm');
   assert(prop.expressionEnabled,prop.matchName);
   function owner(l){
-    return {inPoint:l.inPoint,outPoint:l.outPoint,marker:{key(name){
+    return {startTime:l.startTime,inPoint:l.inPoint,outPoint:l.outPoint,marker:{key(name){
       const key=l.property('ADBE Marker').keys.find(k=>k.value.comment===name);
       if(!key)throw Error('Missing marker');
       return key;
@@ -175,14 +175,31 @@ for(const id of ['push','dissolve','zoom','dip','blur']){
     const prop=nested?transform(layer,'Opacity'):id==='zoom'?transform(layer,'Scale'):fx(layer).property(1).property(id==='dip'?3:1);
     const clock=t=>expressionAt(prop,layer,c,t,s=>s);
     top.inPoint=2;top.outPoint=7;
-    close(clock(3),3.9);close(clock(5.5),4.1);
+    close(clock(3),3.91);close(clock(5.5),4.11);
     marker.keys[0].time=5;
-    close(clock(2),3.8);close(clock(3.5),3.9);close(clock(5),4);close(clock(6),4.1);close(clock(7),4.2);
+    close(clock(2),3.8);close(clock(3.5),3.89);close(clock(5),4);close(clock(6),4.09);close(clock(7),4.2);
+    // Move to both extremes as well as the center. Require monotonic
+    // progress and the same instantaneous speed through every midpoint.
+    for(const cut of [2.1,3,4.5,6.9]){
+      marker.keys[0].time=cut;
+      // Three samples per side cancel the quadratic term when measuring slope.
+      const dt=0.001, pivot=clock(cut);
+      close(pivot,4);
+      close((3*pivot-4*clock(cut-dt)+clock(cut-2*dt))/(2*dt),0.4/5);
+      close((-3*pivot+4*clock(cut+dt)-clock(cut+2*dt))/(2*dt),0.4/5);
+      let prev=clock(2);
+      for(let i=1;i<=16;i++){
+        const sample=clock(2+i*5/16);
+        assert(sample>prev&&sample<=4.2);
+        prev=sample;
+      }
+    }
+    marker.keys[0].time=5;
     if(!top.adjustmentLayer)close(expressionAt(top.property('ADBE Time Remapping'),top,c,3.5),3.5);
     if(nested){
       const other=top.source.layer(2);
-      close(expressionAt(layer.property('ADBE Time Remapping'),layer,c,3.5),5);
-      close(expressionAt(other.property('ADBE Time Remapping'),other,c,5.8),5-c.frameDuration);
+      close(expressionAt(layer.property('ADBE Time Remapping'),layer,c,3.5),4);
+      close(expressionAt(other.property('ADBE Time Remapping'),other,c,5.8),4-c.frameDuration);
       close(expressionAt(other.property('ADBE Time Remapping'),other,c,3.5),3.5);
       close(expressionAt(prop,layer,c,5),50);
       if(id==='push')for(const side of [layer,other]){
@@ -202,8 +219,13 @@ test('successive pushes keep independent timing',()=>{
   c.time=6;assert(apply().ok);const second=c.layer(1);
   assert.notEqual(first.name,second.name);
   first.property('ADBE Marker').keys[0].time=4.1;
-  for(const [top,expected] of [[first,4.1],[second,6]]){
+  for(const [top,expected] of [[first,4],[second,6]]){
     const incoming=top.source.layer(1);
     close(expressionAt(incoming.property('ADBE Time Remapping'),incoming,c,3),expected);
+    const midpoint=top.property('ADBE Marker').keyTime(1);
+    close(expressionAt(transform(incoming,'Position'),incoming,c,midpoint,t=>t),expected);
+    top.startTime+=1;top.inPoint+=1;top.outPoint+=1;top.property('ADBE Marker').keys[0].time+=1;
+    close(expressionAt(incoming.property('ADBE Time Remapping'),incoming,c,3),expected+1);
+    close(expressionAt(transform(incoming,'Position'),incoming,c,midpoint+1,t=>t),expected);
   }
 });
