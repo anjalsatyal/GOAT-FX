@@ -31,6 +31,12 @@ function setup(){
   Object.assign(e.context.PropertyValueType,{COLOR:3,TwoD:4,LAYER_INDEX:2,OneD:1,NO_VALUE:0});
   function matte(layer,type){this.matte=layer;this.type=type;}
   a.setTrackMatte=b.setTrackMatte=matte;
+  const insertLayer=c.layers.add;
+  c.layers.add=item=>{
+    const layer=insertLayer(item);
+    if(item.hasAudio)layer.groups.append(new Group('ADBE Audio Group',e)).append(new Prop('ADBE Audio Levels',[0,0]));
+    return layer;
+  };
   const create=e.project.items.addComp;
   e.project.items.addComp=(...args)=>{
     const comp=create(...args),insert=comp.layers.add;
@@ -158,4 +164,24 @@ test('Short footage limits the precomps and sound together',()=>{
   assert.equal(c.layer(1).outPoint,9);
   assert.equal(c.layer(2).source.duration,1);
   assert.equal(c.layer(3).source.duration,5);
+});
+
+test('Stereo SFX fades meet inside short scans and respect linear volume',()=>{
+  const {a,c,apply}=setup();a.selected=false;
+  assert.ok(apply({sound:true,frames:6,volume:50,fadeIn:6,fadeOut:12}).ok);
+  const keys=c.layer(1).property('ADBE Audio Group').property('ADBE Audio Levels').keys;
+  assert.equal(keys[0].time,4);
+  assert.equal(keys.at(-1).time,4.2);
+  assert.equal(keys[0].value[0],-96);
+  assert.equal(keys.at(-1).value[0],-96);
+  const peak=keys.find(k=>Math.abs(k.time-4-2/30)<1e-7);
+  assert.ok(Math.abs(peak.value[0]+6.0206)<.001);
+  assert.ok(keys.every(k=>k.value[0]===k.value[1]));
+});
+test('Zero fade durations leave static stereo levels',()=>{
+  const {a,c,apply}=setup();a.selected=false;
+  assert.ok(apply({sound:true,fadeIn:0,fadeOut:0,volume:100}).ok);
+  const levels=c.layer(1).property('ADBE Audio Group').property('ADBE Audio Levels');
+  assert.equal(levels.numKeys,0);
+  assert.deepEqual(Array.from(levels.value),[0,0]);
 });

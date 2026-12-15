@@ -129,8 +129,29 @@ function pixelScanFinish(light, glow, palette) {
     pixelScanEffect(light,"ADBE Glo2",[2,60,3,200,4,glow/100]);
 }
 
+// Approximate a linear amplitude fade using editable stereo dB keyframes.
+function pixelScanLevels(cue, mix, frameDuration) {
+    var levels = cue.property("ADBE Audio Group").property("ADBE Audio Levels");
+    var start = cue.inPoint, end = cue.outPoint;
+    var unit = Math.min(frameDuration,(end-start)/Math.max(1,mix.fadeIn+mix.fadeOut));
+    function stereo(fraction) {
+        var gain = mix.volume*fraction/100;
+        var db = gain > 0 ? Math.max(-96,20*Math.log(gain)/Math.LN10) : -96;
+        return [db,db];
+    }
+    function ramp(time, span) {
+        var steps = Math.min(8,Math.max(1,Math.round(Math.abs(span)/frameDuration))), j;
+        for (j = 0; j <= steps; j++) {
+            levels.setValueAtTime(time+span*j/steps,stereo(j/steps));
+        }
+    }
+    if (!mix.fadeIn && !mix.fadeOut) { levels.setValue(stereo(1)); return; }
+    if (mix.fadeIn) { ramp(start,mix.fadeIn*unit); }
+    if (mix.fadeOut) { ramp(end,-mix.fadeOut*unit); }
+}
+
 // One independent sound layer per start time, even when multiple images scan together.
-function pixelScanAudio(comp, windows, raw) {
+function pixelScanAudio(comp, windows, raw, mix) {
     var imports = [], sound, cue, starts = {}, i, start, duration, key, missed = false;
     try { sound = flashSound("pixel-scan-readout",raw.extensionRoot,imports); }
     catch (error) { return false; }
@@ -148,6 +169,7 @@ function pixelScanAudio(comp, windows, raw) {
             cue.startTime = start;
             cue.inPoint = start;
             cue.outPoint = Math.min(comp.duration,start+duration,start+sound.duration*cue.stretch/100);
+            pixelScanLevels(cue,mix,comp.frameDuration);
             cue.audioEnabled = true;
             cue.selected = false;
             starts[key] = true;
@@ -178,6 +200,11 @@ function applyPixelScan(raw) {
             rows:pixelScanNumber(raw.rows,1,1000,"Vertical blocks"),
             glow:pixelScanNumber(raw.glow,0,500,"Glow"), out:raw.out, direction:raw.direction
         };
+        var mix = raw.sound === true ? {
+            volume:pixelScanNumber(raw.volume === undefined ? 100 : raw.volume,0,100,"Volume"),
+            fadeIn:pixelScanNumber(raw.fadeIn === undefined ? 3 : raw.fadeIn,0,600,"Fade in"),
+            fadeOut:pixelScanNumber(raw.fadeOut === undefined ? 6 : raw.fadeOut,0,600,"Fade out")
+        } : null;
         var i, src, start, end, copy, index, logo, rim, base, light, inside, offset, windows = [];
         if (!/^(Right|Left|Down|Up)$/.test(o.direction)) { throw new Error("Choose a scan direction."); }
         for (i = 0; i < layers.length; i++) {
@@ -237,7 +264,7 @@ function applyPixelScan(raw) {
             for (i = 0; i < targets.length; i++) { targets[i].enabled = true; targets[i].selected = true; }
             throw error;
         }
-        var silent = raw.sound === true && !pixelScanAudio(comp,windows,raw);
+        var silent = mix && mix.volume > 0 && !pixelScanAudio(comp,windows,raw,mix);
         return {message:"Pixel Scan applied to " + targets.length + " layer(s). Edit Sweep in Logo 1 and the effects on Logo 2." +
             (silent ? " Scan sound unavailable for one or more layers." : "") +
             (targets.length < layers.length ? " Skipped " + (layers.length-targets.length) + " incompatible layer(s)." : "")};

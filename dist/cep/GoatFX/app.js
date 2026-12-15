@@ -399,7 +399,7 @@
     sizeSlider.addEventListener('change', function () { try { localStorage.setItem('goat-fx.presetPreviewSize', String(presetPreviewSize)); } catch (error) { /* The chosen size remains available for this session. */ } });
     resizePreviews();
   }
-  var scan = {direction:'Right',frames:null,columns:100,rows:50,amount:200,glow:100,sound:true,customColors:false,low:"#6534ce",mid:"#34eaff",high:"#dcff82",out:false,playhead:false};
+  var scan = {direction:'Right',frames:null,columns:100,rows:50,amount:200,glow:100,sound:true,volume:100,fadeIn:3,fadeOut:6,customColors:false,low:"#6534ce",mid:"#34eaff",high:"#dcff82",out:false,playhead:false};
   function buildPixelScan(parent) {
     var card = surface(parent,'Pixel Scan'), canvas = el('canvas'), ctx = canvas.getContext('2d'), frame;
     var fps = Number(data.fps) || 30;
@@ -410,10 +410,17 @@
     card.appendChild(canvas);
     var cue = new Audio('assets/pixel-scan-readout.wav');
     cue.preservesPitch = false;
+    function previewGain(progress) {
+      var a=Math.max(0,Number(scan.fadeIn)||0), b=Math.max(0,Number(scan.fadeOut)||0);
+      var total=Math.max(Number(scan.frames)||1,a+b);
+      var gain=Math.min(1,Math.max(0,Number(scan.volume)||0)/100);
+      return gain*Math.min(1,a ? progress*total/a : 1,b ? (1-progress)*total/b : 1);
+    }
     var play = button(card,'Preview scan',function () {
       cue.pause();
       if (scan.sound) {
         var seconds = Math.max(1,Number(scan.frames)||1)/fps;
+        cue.volume=previewGain(0);
         cue.currentTime = 0;
         var duration = Number.isFinite(cue.duration) ? cue.duration : 3.984898;
         cue.playbackRate = Math.max(.25,Math.min(4,duration/seconds));
@@ -424,6 +431,7 @@
       function tick(now) {
         if (!canvas.isConnected) { cue.pause(); return; }
         var p = Math.min(1,(now-start)*fps/1000/Math.max(1,Math.min(600,Number(scan.frames)||24)));
+        if (scan.sound) cue.volume=previewGain(p);
         draw(p);
         if (p < 1) frame = requestAnimationFrame(tick);
         else frame = requestAnimationFrame(function hold(t) {
@@ -449,7 +457,17 @@
     number('glow','Glow (%)',0,500);
     field(group,'out',scan,null,'Scan out',refresh);
     field(group,'playhead',scan,null,'Start at playhead');
-    field(group,'sound',scan,null,'Glitchy readout sound',refresh);
+    field(group,'sound',scan,null,'Glitchy readout sound',function () {
+      audioFields.hidden=!scan.sound;
+      refresh();
+    });
+    var audioFields=el('div');
+    card.appendChild(audioFields);
+    audioFields.hidden=!scan.sound;
+    group=fields(audioFields);
+    number('volume','Volume (%)',0,100);
+    number('fadeIn','Fade in (frames)',0,600);
+    number('fadeOut','Fade out (frames)',0,600);
     var custom = field(card,'customColors',scan,null,'Custom scan colors',refresh);
     var colors = fields(card);
     [['low','Shadows'],['mid','Midtones'],['high','Highlights']].forEach(function (entry) {
