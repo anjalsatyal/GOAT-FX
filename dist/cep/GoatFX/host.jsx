@@ -3642,7 +3642,8 @@ function pixelScanEffect(layer, id, settings) {
     for (i = 0; i < settings.length; i += 2) {
         prop = fx.property(settings[i]);
         if (!prop) { throw new Error("Missing " + id + " parameter " + settings[i]); }
-        prop.setValue(settings[i+1]);
+        try { prop.setValue(settings[i+1]); }
+        catch (error) { throw new Error(id + " / " + prop.name + " (" + prop.matchName + ") — " + error.toString()); }
     }
     return fx;
 }
@@ -3700,9 +3701,15 @@ function pixelScanRim(comp, logo) {
     top.enabled = false;
 }
 
+// AE represents checkboxes and popup menus as OneD. A popup cannot accept zero.
+function pixelScanSwitch(prop) {
+    return prop.propertyValueType === PropertyValueType.OneD &&
+        (!prop.hasMin || prop.minValue === 0) && (!prop.hasMax || prop.maxValue === 1);
+}
+
 function pixelScanFinish(light, glow) {
     // CC Glass includes a Surface group header before the bump source.
-    var id = light.index, i, p, q, phase = false, modify = false;
+    var id = light.index, i, p, q, phase = 0, modify = false;
     var glass = pixelScanEffect(light,"CC Glass",[]);
     for (i = 1; i <= glass.numProperties; i++) {
         if (glass.property(i).propertyValueType === PropertyValueType.LAYER_INDEX) { break; }
@@ -3721,15 +3728,13 @@ function pixelScanFinish(light, glow) {
         p = color.property(i);
         if (!phase && p.propertyValueType === PropertyValueType.LAYER_INDEX) {
             p.setValue(id);
-            phase = true;
+            phase = i;
         }
-        // Modify is a popup followed by two switches, bounded by group markers.
-        if (!phase || i < 2 || i+3 > color.numProperties || p.propertyValueType !== PropertyValueType.OneD) { continue; }
+        // Skip Add Phase From, Add Mode and Phase Shift even if AE omits their ranges.
+        if (!phase || i <= phase+3 || i+2 > color.numProperties || p.propertyValueType !== PropertyValueType.OneD) { continue; }
         q = color.property(i+1);
-        if (color.property(i-1).propertyValueType !== PropertyValueType.OneD &&
-                q.propertyValueType === PropertyValueType.OneD &&
-                color.property(i+2).propertyValueType === PropertyValueType.OneD &&
-                color.property(i+3).propertyValueType !== PropertyValueType.OneD) {
+        if (pixelScanSwitch(q) && pixelScanSwitch(color.property(i+2)) &&
+                (p.hasMax ? p.maxValue > 4 : color.property(i-1).propertyValueType !== PropertyValueType.OneD)) {
             q.setValue(0);
             color.property(i+2).setValue(0);
             modify = true;
@@ -4200,7 +4205,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "5d29f976a3be57ca",
+        version: "913cc394b6c88f13",
         dispatch: function (encoded) {
             notices = [];
             try {

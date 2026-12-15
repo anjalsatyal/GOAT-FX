@@ -1,7 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {host}=require('./motion-mock.cjs'),{Group,Prop}=require('./ae-mock.cjs');
 const specs={'ADBE Turbulent Displace':6,'ADBE Mosaic':3,'ADBE Fill':4,'ADBE Minimax':5,
-  'CC Glass':6,'ADBE Displacement Map':8,'APC Colorama':9};
+  'CC Glass':6,'ADBE Displacement Map':8,'APC Colorama':13};
 const add=Group.prototype.addProperty,can=Group.prototype.canAddProperty;
 Group.prototype.canAddProperty=function(id){return specs[id]?!this.env.unavailable.has(id):can.call(this,id);};
 Group.prototype.addProperty=function(id){
@@ -9,12 +9,17 @@ Group.prototype.addProperty=function(id){
   const fx=this.append(new Group(id,this.env));
   for(let i=1;i<=specs[id];i++){
     const p=fx.append(new Prop(id+i,1));
-    p.propertyValueType=id==='APC Colorama'?[0,0,1,2,0,1,1,1,0,2][i]:id==='CC Glass'&&i===2?2:1;
+    p.propertyValueType=id==='APC Colorama'?[0,0,1,2,1,1,1,0,0,1,1,1,0,2][i]:id==='CC Glass'&&i===2?2:1;
     if(id==='ADBE Fill'&&i===3)p.propertyValueType=3;
     if(id==='ADBE Turbulent Displace'&&i===4)p.propertyValueType=20;
+    if(id==='APC Colorama'&&[4,5,6,9,10,11].includes(i)){
+      const [minValue,maxValue]=({4:[1,10],5:[1,4],6:[-360,360],9:[1,15]})[i]||[0,1];
+      Object.assign(p,{hasMin:true,hasMax:true,minValue,maxValue});
+    }
     const set=p.setValue.bind(p);
     p.setValue=value=>{
       if(Array.isArray(value)&&p.propertyValueType===1)throw Error('Array is not a number');
+      if(value<p.minValue||value>p.maxValue)throw Error('Value '+value+' out of range '+p.minValue+' to '+p.maxValue);
       set(value);
     };
   }
@@ -67,7 +72,8 @@ test('Native sweep, inverted maximum matte, self maps and dual glow',()=>{
   assert.deepEqual(stack.map(f=>f.matchName),['CC Glass','ADBE Displacement Map','ADBE Displacement Map','APC Colorama','ADBE Glo2','ADBE Glo2']);
   assert.deepEqual(values(stack[0]).slice(1),[light.index,4,1,-50,200]);
   assert.deepEqual(stack.slice(1,3).map(f=>values(f)[2]),[100,-200]);
-  assert.deepEqual(values(stack[3]).slice(5,7),[0,0]);
+  assert.deepEqual(values(stack[3]).slice(3,6),[1,1,1]);
+  assert.deepEqual(values(stack[3]).slice(9,11),[0,0]);
   assert.deepEqual(stack.slice(4).map(f=>values(f).slice(1,4)),[[60,80,1],[60,200,1]]);
 });
 for(const direction of ['Right','Left','Up','Down'])test('Delayed scan out '+direction,()=>{
