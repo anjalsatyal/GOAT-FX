@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {host}=require('./motion-mock.cjs'),{Group,Prop}=require('./ae-mock.cjs');
-const specs={'ADBE Turbulent Displace':6,'ADBE Mosaic':3,'ADBE Fill':4,'ADBE Minimax':5,
+const specs={'ADBE Linear Wipe':3,'ADBE Turbulent Displace':6,'ADBE Mosaic':3,'ADBE Fill':4,'ADBE Minimax':5,
   'CC Glass':6,'ADBE Displacement Map':8,'APC Colorama':13};
 const add=Group.prototype.addProperty,can=Group.prototype.canAddProperty;
 Group.prototype.canAddProperty=function(id){return specs[id]?!this.env.unavailable.has(id):can.call(this,id);};
@@ -16,6 +16,7 @@ Group.prototype.addProperty=function(id){
       const [minValue,maxValue]=({4:[1,10],5:[1,4],6:[-360,360],9:[1,15]})[i]||[0,1];
       Object.assign(p,{hasMin:true,hasMax:true,minValue,maxValue});
     }
+    if(id==='ADBE Linear Wipe')p.setInterpolationTypeAtKey=(k,type)=>{p.keys[k-1].type=type;};
     const set=p.setValue.bind(p);
     p.setValue=value=>{
       if(Array.isArray(value)&&p.propertyValueType===1)throw Error('Array is not a number');
@@ -31,16 +32,14 @@ function setup(){
   Object.assign(e.context.PropertyValueType,{COLOR:3,TwoD:4,LAYER_INDEX:2,OneD:1,NO_VALUE:0});
   function matte(layer,type){this.matte=layer;this.type=type;}
   a.setTrackMatte=b.setTrackMatte=matte;
-  const insertLayer=c.layers.add;
-  c.layers.add=item=>{
-    const layer=insertLayer(item);
-    if(item.hasAudio)layer.groups.append(new Group('ADBE Audio Group',e)).append(new Prop('ADBE Audio Levels',[0,0]));
-    return layer;
-  };
   const create=e.project.items.addComp;
   e.project.items.addComp=(...args)=>{
     const comp=create(...args),insert=comp.layers.add;
-    comp.layers.add=s=>{const l=insert(s);l.setTrackMatte=matte;return l;};
+    comp.layers.add=s=>{
+      const l=insert(s);l.setTrackMatte=matte;
+      if(s.hasAudio)l.groups.append(new Group('ADBE Audio Group',e)).append(new Prop('ADBE Audio Levels',[0,0]));
+      return l;
+    };
     return comp;
   };
   c.layers.precompose=([index],name,move)=>{
@@ -86,14 +85,14 @@ test('Native sweep, inverted maximum matte, self maps and dual glow',()=>{
 for(const direction of ['Right','Left','Up','Down'])test('Delayed scan out '+direction,()=>{
   const {a,b,c,apply}=setup();c.time=5;
   assert.ok(apply({playhead:true,out:true,direction}).ok);
-  assert.ok(a.enabled&&!b.enabled);
-  assert.deepEqual([c.layer(2).inPoint,c.layer(2).outPoint],[4,9]);
-  for(const layer of [c.layer(1)]){
+  assert.ok(a.enabled&&b.enabled);
+  assert.deepEqual(fx(b)[0].property(1).keys.map(k=>[k.time,k.value]),[[4,0],[5,100]]);
+  for(const layer of [c.layer(1),c.layer(2)]){
     assert.equal(layer.source.duration,4);
     assert.deepEqual([layer.startTime,layer.inPoint,layer.outPoint],[5,5,9]);
   }
   const keys=c.layer(2).source.layer(1).property('ADBE Transform Group').property('ADBE Position').keys;
-  assert.deepEqual(keys.map(k=>k.time),[1,5]);
+  assert.deepEqual(keys.map(k=>k.time),[0,4]);
   assert.deepEqual(Array.from(keys[1].value),{Right:[2880,540],Left:[-960,540],Up:[960,-540],Down:[960,1620]}[direction]);
 });
 test('Reject bad settings and remove partial precomps when a required effect is missing',()=>{
@@ -124,12 +123,13 @@ test('Scan sound is shared at simultaneous starts and stretched to the sweep',()
   e.project.importFile=opts=>Object.assign(load(opts),{duration:3.984898});
   const result=apply({sound:true,frames:60,playhead:true});
   assert.ok(result.ok,JSON.stringify(result));
-  const cues=c._layers.filter(l=>l.name==='Pixel Scan / Sound');
+  assert.equal(c.numLayers,6);
+  const cues=c._layers.flatMap(l=>l.source._layers).filter(l=>l.name==='Pixel Scan / Sound');
   assert.equal(cues.length,1);
   assert.equal(cues[0].source.file.name,'pixel-scan-readout.wav');
   assert.equal(cues[0].stretch,200/3.984898);
-  assert.equal(cues[0].startTime,2);
-  assert.equal(cues[0].outPoint,4);
+  assert.equal(cues[0].startTime,0);
+  assert.equal(cues[0].outPoint,2);
   assert.ok(cues[0].audioEnabled);
 });
 test('Missing scan sound keeps visual results intact',()=>{
@@ -138,21 +138,21 @@ test('Missing scan sound keeps visual results intact',()=>{
   const result=apply({sound:true});
   assert.ok(result.ok);
   assert.match(result.value.message,/sound unavailable/);
-  assert.ok(!a.enabled&&!b.enabled);
+  assert.ok(!a.enabled&&b.enabled);
 });
 
-test('Only the rim is trimmed and the applied footage stays continuous',()=>{
+test('Both comps are trimmed and the applied footage stays continuous',()=>{
   const {a,b,c,apply}=setup();
   a.selected=false;c.time=6;
   assert.ok(apply({frames:30,playhead:true}).ok);
-  for(const layer of [c.layer(1)]){
+  for(const layer of [c.layer(1),c.layer(2)]){
     assert.equal(layer.source.duration,1);
     assert.deepEqual([layer.startTime,layer.inPoint,layer.outPoint],[6,6,7]);
   }
-  assert.equal(c.layer(2).source.layer(2).startTime,-4);
-  assert.equal(c.layer(1).source.layer(2).startTime,-2);
-  assert.deepEqual([c.layer(2).inPoint,c.layer(2).outPoint],[4,9]);
-  assert.equal(c.layer(2).source.duration,5);
+  assert.equal(c.layer(2).source.layer(2).startTime,-6);
+  assert.equal(c.layer(1).source.layer(2).startTime,0);
+  assert.deepEqual([b.inPoint,b.outPoint],[4,9]);
+  assert.deepEqual(fx(b)[0].property(1).keys.map(k=>[k.time,k.value]),[[4,100],[7,0]]);
   assert.equal(c.numLayers,4);
   assert.equal(b.outPoint,9);
   assert.equal(c.duration,10);
@@ -163,25 +163,25 @@ test('Short footage limits the precomps and sound together',()=>{
   assert.ok(apply({playhead:true,sound:true}).ok);
   assert.equal(c.layer(1).outPoint,9);
   assert.equal(c.layer(2).source.duration,1);
-  assert.equal(c.layer(3).source.duration,5);
+  assert.equal(c.layer(1).source.layer(1).outPoint,1);
 });
 
 test('Stereo SFX fades meet inside short scans and respect linear volume',()=>{
   const {a,c,apply}=setup();a.selected=false;
   assert.ok(apply({sound:true,frames:6,volume:50,fadeIn:6,fadeOut:12}).ok);
-  const keys=c.layer(1).property('ADBE Audio Group').property('ADBE Audio Levels').keys;
-  assert.equal(keys[0].time,4);
-  assert.equal(keys.at(-1).time,4.2);
+  const keys=c.layer(1).source.layer(1).property('ADBE Audio Group').property('ADBE Audio Levels').keys;
+  assert.equal(keys[0].time,0);
+  assert.equal(keys.at(-1).time,4.2-4);
   assert.equal(keys[0].value[0],-96);
   assert.equal(keys.at(-1).value[0],-96);
-  const peak=keys.find(k=>Math.abs(k.time-4-2/30)<1e-7);
+  const peak=keys.find(k=>Math.abs(k.time-2/30)<1e-7);
   assert.ok(Math.abs(peak.value[0]+6.0206)<.001);
   assert.ok(keys.every(k=>k.value[0]===k.value[1]));
 });
 test('Zero fade durations leave static stereo levels',()=>{
   const {a,c,apply}=setup();a.selected=false;
   assert.ok(apply({sound:true,fadeIn:0,fadeOut:0,volume:100}).ok);
-  const levels=c.layer(1).property('ADBE Audio Group').property('ADBE Audio Levels');
+  const levels=c.layer(1).source.layer(1).property('ADBE Audio Group').property('ADBE Audio Levels');
   assert.equal(levels.numKeys,0);
   assert.deepEqual(Array.from(levels.value),[0,0]);
 });

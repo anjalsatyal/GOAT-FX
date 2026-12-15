@@ -3664,7 +3664,7 @@ function pixelScanVector(fx, value) {
     throw new Error("Missing " + (value.length === 4 ? "color" : "point") + " control in " + fx.matchName);
 }
 
-function pixelScanMatte(comp, source, o, offset, duration) {
+function pixelScanMatte(comp, source, o) {
     var matte = comp.layers.addShape(), w = comp.width, h = comp.height;
     matte.startTime = 0;
     matte.inPoint = 0;
@@ -3679,8 +3679,8 @@ function pixelScanMatte(comp, source, o, offset, duration) {
     var center = [w/2,h/2], off = [w/2,h/2];
     if (o.direction === "Left" || o.direction === "Right") { off[0] += o.direction === "Right" ? -w : w; }
     else { off[1] += o.direction === "Down" ? -h : h; }
-    pos.setValueAtTime(offset, o.out ? center : off);
-    pos.setValueAtTime(offset+duration, o.out ? [w-off[0],h-off[1]] : center);
+    pos.setValueAtTime(0, o.out ? center : off);
+    pos.setValueAtTime(comp.duration, o.out ? [w-off[0],h-off[1]] : center);
     // Leave Turbulent, Pin All and Low at their native defaults.
     pixelScanVector(pixelScanEffect(matte,"ADBE Turbulent Displace",[2,o.amount,3,25,5,10]),center);
     pixelScanEffect(matte,"ADBE Mosaic",[1,o.columns,2,o.rows,3,0]);
@@ -3688,10 +3688,10 @@ function pixelScanMatte(comp, source, o, offset, duration) {
     matte.enabled = false;
 }
 
-function pixelScanRim(comp, logo, offset) {
+function pixelScanRim(comp, logo) {
     var bottom = comp.layers.add(logo), top = comp.layers.add(logo);
-    bottom.startTime = -offset;
-    top.startTime = -offset;
+    bottom.startTime = 0;
+    top.startTime = 0;
     bottom.inPoint = top.inPoint = 0;
     bottom.outPoint = top.outPoint = comp.duration;
     bottom.name = "White silhouette";
@@ -3779,7 +3779,7 @@ function pixelScanLevels(cue, mix, frameDuration) {
 }
 
 // One independent sound layer per start time, even when multiple images scan together.
-function pixelScanAudio(comp, windows, raw, mix) {
+function pixelScanAudio(comp, windows, raw, mix, outputs) {
     var imports = [], sound, cue, starts = {}, i, start, duration, key, missed = false;
     try { sound = flashSound("pixel-scan-readout",raw.extensionRoot,imports); }
     catch (error) { return false; }
@@ -3791,15 +3791,16 @@ function pixelScanAudio(comp, windows, raw, mix) {
         if (starts[key]) { continue; }
         cue = null;
         try {
-            cue = comp.layers.add(sound);
+            cue = outputs[i].source.layers.add(sound);
             cue.name = "Pixel Scan / Sound";
             cue.stretch = Math.max(1, Math.min(9900,100*duration/sound.duration));
-            cue.startTime = start;
-            cue.inPoint = start;
-            cue.outPoint = Math.min(comp.duration,start+duration,start+sound.duration*cue.stretch/100);
+            cue.startTime = 0;
+            cue.inPoint = 0;
+            cue.outPoint = duration;
             pixelScanLevels(cue,mix,comp.frameDuration);
             cue.audioEnabled = true;
             cue.selected = false;
+            outputs[i].audioEnabled = true;
             starts[key] = true;
         } catch (error) {
             missed = true;
@@ -3810,6 +3811,24 @@ function pixelScanAudio(comp, windows, raw, mix) {
         try { if (!imports[i].usedIn.length) { imports[i].remove(); } } catch (ignoredImport) {}
     }
     return !missed;
+}
+
+// Hide the source only on the unrevealed side of the scan. A separate effect
+// leaves the original trim, audio, opacity keys and expressions intact.
+function pixelScanVisibility(src, window, out, made) {
+    var boundary = out ? window.start : window.end;
+    if (out ? boundary <= src.inPoint : boundary >= src.outPoint) {
+        src.enabled = false;
+        return;
+    }
+    if (src.effectsActive === false) { throw new Error("Enable effects on " + src.name + " before applying Pixel Scan."); }
+    var gate = pixelScanEffect(src,"ADBE Linear Wipe",[]);
+    made.push(gate);
+    gate.name = "Pixel Scan / Source visibility";
+    var completion = gate.property(1);
+    completion.setValueAtTime(src.inPoint,out ? 0 : 100);
+    completion.setValueAtTime(boundary,out ? 100 : 0);
+    completion.setInterpolationTypeAtKey(1,KeyframeInterpolationType.HOLD,KeyframeInterpolationType.HOLD);
 }
 
 function applyPixelScan(raw) {
@@ -3833,7 +3852,7 @@ function applyPixelScan(raw) {
             fadeIn:pixelScanNumber(raw.fadeIn === undefined ? 3 : raw.fadeIn,0,600,"Fade in"),
             fadeOut:pixelScanNumber(raw.fadeOut === undefined ? 6 : raw.fadeOut,0,600,"Fade out")
         } : null;
-        var i, src, start, end, copy, index, logo, rim, base, light, inside, offset, windows = [];
+        var i, src, start, end, copy, index, logo, rim, base, light, inside, windows = [];
         if (!/^(Right|Left|Down|Up)$/.test(o.direction)) { throw new Error("Choose a scan direction."); }
         for (i = 0; i < layers.length; i++) {
             src = layers[i];
@@ -3851,7 +3870,6 @@ function applyPixelScan(raw) {
                 src = targets[i];
                 start = windows[i].start;
                 end = windows[i].end;
-                offset = start - src.inPoint;
                 copy = src.duplicate();
                 made.push(copy);
                 if (copy.hasAudio) { copy.audioEnabled = false; }
@@ -3861,21 +3879,21 @@ function applyPixelScan(raw) {
                 made.push(logo);
                 base = comp.layer(index);
                 made.push(base);
-                // The reveal holds its end state across the full clip. Only the rim is short.
+                // Both generated comps use local zero for the first frame of the scan.
                 inside = logo.layer(1);
-                inside.startTime = inside.startTime - src.inPoint;
+                inside.startTime = inside.startTime - start;
                 inside.inPoint = 0;
-                inside.outPoint = src.outPoint - src.inPoint;
+                inside.outPoint = windows[i].duration;
                 logo.workAreaStart = 0;
-                logo.workAreaDuration = src.outPoint - src.inPoint;
-                logo.duration = src.outPoint - src.inPoint;
-                base.startTime = src.inPoint;
-                base.inPoint = src.inPoint;
-                base.outPoint = src.outPoint;
-                pixelScanMatte(logo,inside,o,offset,windows[i].duration);
+                logo.workAreaDuration = windows[i].duration;
+                logo.duration = windows[i].duration;
+                base.startTime = start;
+                base.inPoint = start;
+                base.outPoint = end;
+                pixelScanMatte(logo,inside,o);
                 rim = app.project.items.addComp("Logo 2 · " + src.name,comp.width,comp.height,comp.pixelAspect,windows[i].duration,comp.frameRate);
                 made.push(rim);
-                pixelScanRim(rim,logo,offset);
+                pixelScanRim(rim,logo);
                 light = comp.layers.add(rim);
                 made.push(light);
                 light.moveBefore(base);
@@ -3885,14 +3903,17 @@ function applyPixelScan(raw) {
                 pixelScanFinish(light,o.glow,o.palette);
                 outputs.push(light);
             }
-            // Keep original audio and the untouched source for recovery.
-            for (i = 0; i < targets.length; i++) { targets[i].enabled = false; targets[i].selected = false; outputs[i].selected = true; }
+            for (i = 0; i < targets.length; i++) {
+                pixelScanVisibility(targets[i],windows[i],o.out,made);
+                targets[i].selected = false;
+                outputs[i].selected = true;
+            }
         } catch (error) {
             for (i = made.length-1; i >= 0; i--) { try { made[i].remove(); } catch (ignored) {} }
             for (i = 0; i < targets.length; i++) { targets[i].enabled = true; targets[i].selected = true; }
             throw error;
         }
-        var silent = mix && mix.volume > 0 && !pixelScanAudio(comp,windows,raw,mix);
+        var silent = mix && mix.volume > 0 && !pixelScanAudio(comp,windows,raw,mix,outputs);
         return {message:"Pixel Scan applied to " + targets.length + " layer(s). Edit Sweep in Logo 1 and the effects on Logo 2." +
             (silent ? " Scan sound unavailable for one or more layers." : "") +
             (targets.length < layers.length ? " Skipped " + (layers.length-targets.length) + " incompatible layer(s)." : "")};
@@ -4297,7 +4318,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "55b3d9d26e1c1042",
+        version: "f67dc2f1bec9dc99",
         dispatch: function (encoded) {
             notices = [];
             try {
