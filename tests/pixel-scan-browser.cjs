@@ -27,6 +27,17 @@ const {host}=require('./motion-mock.cjs');
  assert.equal(await mid.inputValue(),'#FF4488');
  assert.ok(await custom.isChecked());
  await custom.uncheck();
+ const scrub=page.getByLabel('Pixel Scan preview frame');
+ const canvas=page.locator('.pixel-scan canvas');
+ const snapshot=async()=>require('node:crypto').createHash('sha256').update(await canvas.screenshot({animations:'disabled'})).digest('hex');
+ await scrub.fill('0');const empty=await snapshot();
+ await scrub.fill('120');const full=await snapshot();
+ assert.notEqual(full,empty);
+ const out=page.locator('.pixel-scan [data-key=out]');
+ await out.check();await scrub.fill('0');assert.equal(await snapshot(),full);
+ await scrub.fill('120');assert.equal(await snapshot(),empty);
+ await out.uncheck();await scrub.fill('65');
+ await canvas.screenshot({path:'/private/tmp/scan-engraving.png'});
  await button('Preview scan').click();
  for(const width of [480,240]){
    await page.setViewportSize({width,height:850});
