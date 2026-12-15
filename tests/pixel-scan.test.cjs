@@ -41,8 +41,15 @@ test('Pixel Scan creates independently editable matte chains and evaluates the a
     assert.equal(rig.threeDLayer,src.threeDLayer);
     assert.deepEqual(points(rig,0),[[0,0],[0,0],[0,0]]);
     assert.deepEqual(points(rig,24),[[0,0],[1920,0],[1920,1080],[0,1080]]);
-    for(const index of [1,2]){
-      assert.ok(points(light,12,index).length>5);
+    for(const index of [1,2,3,4]){
+      const path=points(light,12,index);
+      assert.ok(path.length>5);
+      if(index<=2){
+        // Inner contour cancels most of the outer square, preserving source detail.
+        const area=loop=>loop.slice(1).reduce((sum,[x,y],i)=>sum+loop[i][0]*y-loop[i][1]*x,0)/2;
+        const outer=area(path.slice(0,5)),inner=area(path.slice(5,10));
+        assert.ok(outer*inner<0 && Math.abs(inner/outer)>.7);
+      }
       assert.ok(points(light,24,index).every(([x,y])=>x===0&&y===0));
     }
     const middle=points(rig,12);

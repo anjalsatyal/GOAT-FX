@@ -399,7 +399,7 @@
     sizeSlider.addEventListener('change', function () { try { localStorage.setItem('goat-fx.presetPreviewSize', String(presetPreviewSize)); } catch (error) { /* The chosen size remains available for this session. */ } });
     resizePreviews();
   }
-  var scan = {direction:'Right',frames:24,size:32,scatter:4,glow:130,edge:'#acff43',trail:'#23efff',out:false,playhead:false};
+  var scan = {direction:'Right',frames:24,size:32,scatter:4,glow:130,edge:'#acff43',trail:'#64dbff',out:false,playhead:false};
   function buildPixelScan(parent) {
     var card = surface(parent,'Pixel Scan'), canvas = el('canvas'), ctx = canvas.getContext('2d'), frame;
     card.classList.add('pixel-scan');
@@ -433,7 +433,7 @@
     number('size','Pixel size (px)',1,1024);
     number('scatter','Scatter',0,10);
     number('glow','Glow (%)',0,500);
-    field(group,'edge',scan,null,'Edge color',refresh).type='color';
+    field(group,'edge',scan,null,'Spark color',refresh).type='color';
     field(group,'trail',scan,null,'Trail color',refresh).type='color';
     field(group,'out',scan,null,'Scan out',refresh);
     field(group,'playhead',scan,null,'Start at playhead');
@@ -457,9 +457,11 @@
         if(p===1)x=length;
         rect(0,y,x,size);
         if(p>0&&p<1&&x>=size) {
-          if(hash(n+4321)<.68) lights.push([x-size,y,scan.edge]);
+          lights.push([x-size,y,'#abffdb',.68,'outline']);
+          if(hash(n+711)<.28) lights.push([x-size,y,scan.edge,.72,'spark']);
+          if(hash(n+991)<.68) lights.push([x-size*1.15,y,'#8552ff',.63,'fringe']);
           var tail=x-(2+Math.floor(hash(n+123)*3))*size;
-          if(tail>=0&&hash(n+4321)<.34) lights.push([tail,y,scan.trail]);
+          if(tail>=0&&hash(n+4321)<.66) lights.push([tail,y,scan.trail,.57,'outline']);
         }
       }
       ctx.clip();
@@ -474,9 +476,10 @@
       });
       var glow=Math.min(5,Math.max(0,scan.glow/100));
       lights.forEach(function(a) {
-        ctx.fillStyle=ctx.shadowColor=a[2];ctx.shadowBlur=glow*size;
-        ctx.globalAlpha=a[2]===scan.edge ? .86 : .48;
-        ctx.beginPath();rect(a[0],a[1],size,size);ctx.fill();
+        ctx.fillStyle=ctx.strokeStyle=ctx.shadowColor=a[2];ctx.shadowBlur=glow*size*.55;
+        ctx.globalAlpha=a[3];ctx.lineWidth=Math.max(1,size*.075);
+        ctx.beginPath();rect(a[0],a[1],a[4]==='fringe'?size*.15:size,size);
+        if(a[4]==='outline') ctx.stroke(); else ctx.fill();
       });
       ctx.restore();
     }

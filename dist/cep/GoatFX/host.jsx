@@ -3626,7 +3626,7 @@ function applyBasicTransition(options) {
 
 
 // Source: src/core/pixelScan.jsx
-// The matte and two pixel passes share one deterministic grid in source coordinates.
+// The matte and pixel passes share one deterministic grid in source coordinates.
 // Paths are evaluated live, so timing changes never require baking new keyframes.
 function pixelScanPath(pass) {
     return [
@@ -3641,6 +3641,14 @@ function pixelScanPath(pass) {
         "function point(x,y){if(reverse)x=len-x;pts.push(vertical?[y,x]:[x,y]);}",
         "function hash(n){var k=Math.sin(n*12.9898+78.233)*43758.5453;return k-Math.floor(k);}",
         "var front=p*len/side,cell=Math.floor(front);",
+        "var stroke=Math.max(.5,side*.075),starts=[];",
+        // Opposite winding cuts a transparent window. Retrace the joins so no diagonal lines render.
+        "function box(l,y,r,b,inset){",
+        " starts.push(pts.length);point(l,y);point(r,y);point(r,b);point(l,b);point(l,y);",
+        " if(inset>0&&r-l>2*inset&&b-y>2*inset){",
+        "  point(l+inset,y+inset);point(l+inset,b-inset);point(r-inset,b-inset);point(r-inset,y+inset);point(l+inset,y+inset);point(l,y);",
+        " }",
+        "}",
         "if(p>=1&&!pass){point(0,0);point(len,0);point(len,span);point(0,span);}",
         "else if(p>0&&p<1){",
         " if(!pass)point(0,0);",
@@ -3648,14 +3656,16 @@ function pixelScanPath(pass) {
         "  var y=i*side,b=Math.min(span,y+side),n=i+cell*251;",
         "  var x=clamp(Math.round(front+(hash(n)-.5)*spread*4*p*(1-p))*side,0,len);",
         "  if(!pass){point(x,y);point(x,b);}",
-        "  else if(x>0&&hash(n+4321)<(pass===1 ? .68 : .34)){",
-        // Retrace each connecting segment, leaving only the squares filled.
-        "   var r=x-(pass===1?0:1+Math.floor(hash(n+123)*3))*side;",
-        "   if(r>0){var l=Math.max(0,r-side);point(l,y);point(r,y);point(r,b);point(l,b);point(l,y);}",
+        "  else if(x>0){",
+        "   var l=Math.max(0,x-side),r=x-(1+Math.floor(hash(n+123)*3))*side;",
+        "   if(pass===1)box(l,y,x,b,stroke);",
+        "   if(pass===2&&r>0&&hash(n+4321)<.66)box(Math.max(0,r-side),y,r,b,stroke);",
+        "   if(pass===3&&hash(n+711)<.28)box(l,y,x,b,0);",
+        "   if(pass===4&&hash(n+991)<.68)box(Math.max(0,l-stroke*2),y,l,b,0);",
         "  }",
         " }",
         " if(!pass)point(0,span);",
-        " else{for(var j=pts.length-6;j>=0;j-=5)pts.push(pts[j]);}",
+        " else{for(var j=starts.length-2;j>=0;j--)pts.push(pts[starts[j]]);}",
         "}",
         "if(!pts.length)pts=[[0,0],[0,0],[0,0]];",
         "createPath(pts,[],[],true);"
@@ -3669,14 +3679,15 @@ function pixelScanExpression(prop, code) {
 
 function pixelScanPass(layer, pass) {
     var group = layer.property("ADBE Root Vectors Group").addProperty("ADBE Vector Group");
-    group.name = ["Reveal", "Scan edge", "Trailing pixels"][pass];
+    group.name = ["Reveal", "Glass edge", "Trail outlines", "Spark", "Violet fringe"][pass];
     var contents = group.property("ADBE Vectors Group");
     var path = contents.addProperty("ADBE Vector Shape - Group").property("ADBE Vector Shape");
     pixelScanExpression(path, pixelScanPath(pass));
     var fill = contents.addProperty("ADBE Vector Graphic - Fill");
     if (pass) {
-        pixelScanExpression(fill.property("ADBE Vector Fill Color"), "parent.effect('" + (pass === 1 ? "Edge color" : "Trail color") + "')(1);");
-        fill.property("ADBE Vector Fill Opacity").setValue(pass === 1 ? 86 : 48);
+        var colors = ["", "Edge color", "Trail color", "Spark color", "Fringe color"];
+        pixelScanExpression(fill.property("ADBE Vector Fill Color"), "parent.effect('" + colors[pass] + "')(1);");
+        fill.property("ADBE Vector Fill Opacity").setValue([100,68,57,72,63][pass]);
     }
 }
 
@@ -3744,17 +3755,21 @@ function applyPixelScan(o) {
                 pixelScanControl(rig, "Scan out", o.out ? 1 : 0, "ADBE Checkbox Control");
                 pixelScanControl(rig, "Pixel size", size);
                 pixelScanControl(rig, "Scatter", scatter);
-                pixelScanControl(rig, "Edge color", edge, "ADBE Color Control");
+                pixelScanControl(rig, "Spark color", edge, "ADBE Color Control");
+                pixelScanControl(rig, "Fringe color", [0.52,0.32,1,1], "ADBE Color Control");
+                pixelScanControl(rig, "Edge color", [0.67,1,0.86,1], "ADBE Color Control");
                 pixelScanControl(rig, "Trail color", trail, "ADBE Color Control");
                 pixelScanControl(rig, "Glow (%)", glow);
                 pixelScanPass(rig, 0);
                 pixels = pixelScanShape(comp, rig, "Light · " + src.name, created);
                 pixelScanPass(pixels, 1);
                 pixelScanPass(pixels, 2);
+                pixelScanPass(pixels, 3);
+                pixelScanPass(pixels, 4);
                 fx = pixels.property("ADBE Effect Parade").addProperty("ADBE Glo2");
                 fx.property("ADBE Glo2-0002").setValue(15);
-                pixelScanExpression(fx.property("ADBE Glo2-0003"), "Math.max(1,parent.effect('Pixel size')(1)*1.8);");
-                pixelScanExpression(fx.property("ADBE Glo2-0004"), "Math.max(0,parent.effect('Glow (%)')(1)/100);");
+                pixelScanExpression(fx.property("ADBE Glo2-0003"), "Math.max(1,parent.effect('Pixel size')(1)*1.15);");
+                pixelScanExpression(fx.property("ADBE Glo2-0004"), "Math.max(0,parent.effect('Glow (%)')(1)/165);");
                 // Clip light to the moving footage alpha, including holes in transparent PNGs.
                 enabled = src.enabled;
                 src.setTrackMatte(rig, TrackMatteType.ALPHA);
@@ -4174,7 +4189,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "27436dc3f803ca68",
+        version: "1de2d41ccaebf85d",
         dispatch: function (encoded) {
             notices = [];
             try {
