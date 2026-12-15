@@ -55,3 +55,33 @@ test('second-layer conflicts and write failures leave first shot intact',()=>{
     assert.equal(prop.numKeys,kind==='keys'?1:0);
   }
 });
+for(const [direction,x,y] of [['left',-1,0],['right',1,0],['top',0,-1],['bottom',0,1]]){
+  test('Push Frame '+direction+' respects the comp size, original opacity and blur timing',()=>{
+    const {e,a,b,c}=setup();
+    c.width=1080;c.height=1920;a.outPoint=4.4;
+    transform(b,'Opacity').setValue(80);
+    const result=e.call('transitionApply',{options:{id:'push',frames:12,direction,blur:32,fadeIn:75}});
+    assert(result.ok,JSON.stringify(result));
+    for(const layer of [a,b]){
+      const [start,end]=transform(layer,'Position').keys;
+      assert.equal(end.value[0]-start.value[0],x*c.width);
+      assert.equal(end.value[1]-start.value[1],y*c.height);
+      const blur=fx(layer).property(1).property('ADBE Gaussian Blur 2-0001');
+      assert.deepEqual(blur.keys.map(k=>k.value),[0,32,0]);
+      assert.deepEqual(blur.keys.map(k=>k.time),[4,4.2,4.4]);
+    }
+    assert.deepEqual(transform(b,'Opacity').keys.map(k=>k.value),[20,80]);
+    assert.equal(transform(a,'Opacity').numKeys,0);
+    assert.equal(e.begins,1);assert.equal(e.ends,1);
+  });
+}
+test('Push Frame rejects bad settings or conflicting opacity before editing',()=>{
+  const {e,a,b}=setup();a.outPoint=4.4;
+  const push=options=>e.call('transitionApply',{options:{id:'push',frames:12,...options}});
+  for(const options of [{direction:'diagonal'},{fadeIn:101},{blur:-1},{blur:'25'}])assert.equal(push(options).ok,false);
+  transform(b,'Opacity').expressionEnabled=true;
+  assert.equal(push({fadeIn:30,blur:25}).ok,false);
+  assert.equal(transform(a,'Position').numKeys,0);
+  assert(push({fadeIn:0,blur:0}).ok);
+  for(const layer of [a,b])assert.equal(fx(layer).numProperties,0);
+});

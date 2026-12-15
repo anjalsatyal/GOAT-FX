@@ -1,7 +1,7 @@
 const {chromium}=require('playwright-core'),assert=require('node:assert/strict'),path=require('node:path'),{pathToFileURL}=require('node:url'),vm=require('node:vm');
 const {host}=require('./motion-mock.cjs');
 (async()=>{const browser=await chromium.launch({executablePath:process.env.GOAT_FX_CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});try{
- const e=host(),{a}=e.shots();
+ const e=host(),{a,b}=e.shots();
  const page=await browser.newPage({viewport:{width:480,height:800}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.exposeFunction('__host',s=>vm.runInContext(s,e.context));
@@ -10,7 +10,7 @@ const {host}=require('./motion-mock.cjs');
  const button=name=>page.getByRole('button',{name,exact:true});
  await button('Presets').click();await button('Transitions').click();
  assert.equal(await page.locator('.transition-card').count(),5);
- for(const name of ['Cross Dissolve','Dip to Black','Push Left','Zoom In','Blur']){
+ for(const name of ['Cross Dissolve','Dip to Black','Push Frame','Zoom In','Blur']){
    await button('Preview '+name).click();
    assert(await button('Apply '+name).isVisible());
  }
@@ -21,9 +21,26 @@ const {host}=require('./motion-mock.cjs');
  await duration.fill('12');await button('Apply Blur').click();
  await page.locator('.transition-settings [role=status]').getByText('Applied Blur').waitFor({timeout:3000});
  assert.equal(a.property('ADBE Effect Parade').numProperties,1);
+ assert(await page.locator('.push-settings').isHidden());
+ await button('Preview Push Frame').click();
+ assert.equal(await button('Left').getAttribute('aria-pressed'),'true');
+ await button('Top').click();
+ await page.getByRole('slider',{name:'Blur',exact:true}).fill('36');
+ await page.getByRole('slider',{name:'Fade in',exact:true}).fill('70');
+ await button('Replay Push Frame').click();
+ assert.equal(await button('Top').getAttribute('aria-pressed'),'true');
+ a.outPoint=4.4;
+ await button('Apply Push Frame').click();
+ await page.locator('.transition-settings [role=status]').getByText('Applied Push Frame').waitFor({timeout:3000});
+ assert.equal(b.property('ADBE Effect Parade').property(2).property(1).keys[1].value,36);
+ assert.equal(Math.round(b.property('ADBE Transform Group').property('ADBE Opacity').keys[0].value),30);
+ await page.emulateMedia({reducedMotion:'reduce'});
  for(const width of [240,480,900]){
    await page.setViewportSize({width,height:800});
    assert(await page.locator('.transition-grid').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+   await button('Apply Push Frame').scrollIntoViewIfNeeded();
+   assert(await page.locator('.transition-settings').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+   if(width===240) await page.screenshot({path:'/private/tmp/goat-push-small.png'});
    if(width===480) await page.screenshot({path:'/private/tmp/goat-transitions.png'});
  }
  assert.deepEqual(errors,[]);console.log('PASS: five previews, duration, native apply and responsive layout');

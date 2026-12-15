@@ -2996,34 +2996,53 @@ var GoatFXTransitionData = (function () {
     var catalog = [
         {id:"dissolve", name:"Cross Dissolve", overlap:true},
         {id:"dip", name:"Dip to Black"},
-        {id:"push", name:"Push Left", overlap:true},
+        {id:"push", name:"Push Frame", overlap:true},
         {id:"zoom", name:"Zoom In"},
         {id:"blur", name:"Blur"}
     ];
+    // Positive axes point right and down in both AE and CSS.
+    function pushVector(direction) {
+        if (direction === undefined || direction === "left") { return [-1,0]; }
+        if (direction === "right") { return [1,0]; }
+        if (direction === "top") { return [0,-1]; }
+        if (direction === "bottom") { return [0,1]; }
+        throw new Error("Choose a push direction.");
+    }
+    function checkAmount(value) {
+        if (value !== undefined && (typeof value !== "number" || !isFinite(value) || value < 0 || value > 100)) {
+            throw new Error("Choose blur and fade amounts between 0 and 100.");
+        }
+    }
     function validate(options) {
         var i, frames = options && options.frames;
         if (typeof frames !== "number" || frames !== Math.floor(frames) || frames < 4 || frames > 120) {
             throw new Error("Use a whole number from 4 to 120 frames.");
+        }
+        if (options.id === "push") {
+            pushVector(options.direction);
+            checkAmount(options.blur);
+            checkAmount(options.fadeIn);
         }
         for (i = 0; i < catalog.length; i++) {
             if (catalog[i].id === options.id) { return catalog[i]; }
         }
         throw new Error("Choose a transition from the gallery.");
     }
-    return {catalog:catalog, validate:validate};
+    return {catalog:catalog, validate:validate, pushVector:pushVector};
 }());
 
 
 // Source: src/core/transitions.jsx
 // Plan both sides before writing any native keys. No layer moves or trim changes.
-function transitionTransform(layer, name, times, incoming, width) {
+function transitionTransform(layer, name, times, incoming, offset) {
     var prop = bcMotionProperty(layer, name);
     if (!prop || (name === "ADBE Position" && prop.dimensionsSeparated) || prop.numKeys || prop.expressionEnabled || prop.expression) {
         throw new Error(layer.name + ": choose an unanimated, combined " + name.substring(5) + " property.");
     }
     var base = prop.value, edge = 0;
     if (name === "ADBE Position") {
-        edge = [base[0] + (incoming ? width : -width), base[1]];
+        var sign = incoming ? -1 : 1;
+        edge = [base[0] + sign * offset[0], base[1] + sign * offset[1]];
     } else if (name === "ADBE Scale") {
         edge = base.slice(0);
         edge[0] *= 1.35;
@@ -3032,7 +3051,7 @@ function transitionTransform(layer, name, times, incoming, width) {
     return {layer:layer, name:name, times:times, values:incoming ? [edge, base] : [base, edge]};
 }
 
-function transitionEffect(layer, preset, times, incoming) {
+function transitionEffect(layer, preset, times, incoming, pushBlur) {
     var dip = preset.id === "dip", id = dip ? "ADBE Tint" : "ADBE Gaussian Blur 2";
     var group = layer.property("ADBE Effect Parade"), name = "GOAT FX / " + preset.name;
     if (!group || !group.canAddProperty(id) || layer.effectsActive === false) {
@@ -3046,8 +3065,28 @@ function transitionEffect(layer, preset, times, incoming) {
     } else {
         params.push({key:id+"-0003", value:true});
     }
-    params.push({key:id+(dip ? "-0003" : "-0001"), times:times, values:incoming ? [peak,0] : [0,peak]});
+    var values = incoming ? [peak,0] : [0,peak];
+    if (preset.id === "push") { values = [0,pushBlur,0]; }
+    params.push({key:id+(dip ? "-0003" : "-0001"), times:times, values:values});
     return {layer:layer, id:id, name:name, index:0, params:params};
+}
+
+function planPushFrame(c, a, b, preset, options, start, end, plans, effects) {
+    var direction = GoatFXTransitionData.pushVector(options.direction);
+    var offset = [direction[0] * c.width, direction[1] * c.height];
+    var times = [start,end], fade;
+    plans.push(transitionTransform(a, "ADBE Position", times, false, offset));
+    plans.push(transitionTransform(b, "ADBE Position", times, true, offset));
+    if (options.fadeIn) {
+        fade = transitionTransform(b, "ADBE Opacity", times, true);
+        fade.values[0] = fade.values[1] * (1 - options.fadeIn / 100);
+        plans.push(fade);
+    }
+    if (options.blur) {
+        times = [start, start + Math.floor(options.frames / 2) * c.frameDuration, end];
+        effects.push(transitionEffect(a, preset, times, false, options.blur));
+        effects.push(transitionEffect(b, preset, times, true, options.blur));
+    }
 }
 
 function applyBasicTransition(options) {
@@ -3085,18 +3124,16 @@ function applyBasicTransition(options) {
         if (preset.id === "dissolve") {
             // Fade only the upper shot to avoid darkening the midpoint.
             plans.push(transitionTransform(incomingAbove ? b : a, "ADBE Opacity", [start,end], incomingAbove));
+        } else if (preset.id === "push") {
+            planPushFrame(c, a, b, preset, options, start, end, plans, effects);
         } else {
             for (i = 0; i < 2; i++) {
                 layer = i ? b : a;
-                if (preset.id === "push") {
-                    plans.push(transitionTransform(layer, "ADBE Position", [start,end], i === 1, c.width));
+                times = i ? [cut,end] : [start,cut];
+                if (preset.id === "zoom") {
+                    plans.push(transitionTransform(layer, "ADBE Scale", times, i === 1));
                 } else {
-                    times = i ? [cut,end] : [start,cut];
-                    if (preset.id === "zoom") {
-                        plans.push(transitionTransform(layer, "ADBE Scale", times, i === 1));
-                    } else {
-                        effects.push(transitionEffect(layer, preset, times, i === 1));
-                    }
+                    effects.push(transitionEffect(layer, preset, times, i === 1));
                 }
             }
         }
@@ -3502,7 +3539,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "ecdc8d7f43bfb549",
+        version: "4d8a01effa1885af",
         dispatch: function (encoded) {
             notices = [];
             try {

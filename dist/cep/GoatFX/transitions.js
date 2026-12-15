@@ -2,6 +2,8 @@
   'use strict';
   var catalog = GoatFXTransitionData.catalog, current = catalog[0], frames = 12, view;
 
+  var push = {direction:'left', blur:0, fadeIn:0};
+
   // A separate illustration per card keeps the five previews identifiable at rest.
   function scene(index, incoming) {
     var cool = incoming, x = 60 + index * 47, y = 56 + index % 2 * 18;
@@ -25,6 +27,62 @@
     area.classList.add('playing');
   }
 
+  function updatePush(body, replay) {
+    var panel = body.querySelector('.push-settings');
+    var vector = GoatFXTransitionData.pushVector(push.direction);
+    body.style.setProperty('--push-x', vector[0] * 100 + '%');
+    body.style.setProperty('--push-y', vector[1] * 100 + '%');
+    body.style.setProperty('--push-blur', push.blur / 12 + 'px');
+    body.style.setProperty('--push-opacity', 1 - push.fadeIn / 100);
+    panel.querySelectorAll('[data-direction]').forEach(function (button) {
+      button.setAttribute('aria-pressed', String(button.dataset.direction === push.direction));
+    });
+    panel.querySelectorAll('input').forEach(function (range) {
+      var value = push[range.name];
+      range.value = value;
+      range.nextElementSibling.textContent = value ? value + (range.name === 'fadeIn' ? '%' : '') : 'Off';
+      range.setAttribute('aria-valuetext', range.nextElementSibling.textContent);
+    });
+    if (replay) preview(panel);
+  }
+
+  function buildPush(body) {
+    var panel = body.querySelector('.push-settings');
+    panel.innerHTML = '<button type="button" class="push-replay" aria-label="Replay Push Frame" title="Replay Push Frame">' +
+      '<span class="preset-preview">' + scene(2,false) + scene(2,true) + '</span></button>' +
+      '<div class="push-directions" role="group" aria-label="Push direction"></div>';
+    panel.querySelector('.push-replay').addEventListener('click', function () { preview(panel); });
+    ['Left','Right','Top','Bottom'].forEach(function (label, i) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.direction = label.toLowerCase();
+      button.title = 'Push toward ' + button.dataset.direction;
+      button.setAttribute('aria-label', label);
+      button.innerHTML = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path transform="rotate(' + [180,0,-90,90][i] + ' 12 12)" d="M4 12H20M13 5L20 12 13 19"/></svg>';
+      button.addEventListener('click', function () {
+        push.direction = button.dataset.direction;
+        body.querySelector('[role=status]').textContent = '';
+        updatePush(body, true);
+      });
+      panel.querySelector('.push-directions').appendChild(button);
+    });
+    [['blur','Blur'],['fadeIn','Fade in']].forEach(function (field) {
+      var label = document.createElement('label');
+      label.innerHTML = field[1] + '<input type="range" min="0" max="100" name="' + field[0] +
+        '" aria-label="' + field[1] + '"><span aria-hidden="true"></span>';
+      var range = label.querySelector('input');
+      range.addEventListener('input', function () {
+        push[field[0]] = range.valueAsNumber;
+        body.querySelector('[role=status]').textContent = '';
+        updatePush(body, false);
+      });
+      range.addEventListener('change', function () { preview(panel); });
+      panel.appendChild(label);
+    });
+    updatePush(body, false);
+  }
+
   function select(id) {
     var preset = catalog.find(function (p) { return p.id === id; });
     if (!preset || !view) return;
@@ -35,10 +93,13 @@
       card.classList.toggle('selected', active);
       if (active) preview(card);
     });
+    var panel = view.querySelector('.push-settings');
+    panel.hidden = id !== 'push';
+    if (!panel.hidden) preview(panel);
     view.querySelector('.transition-hint').textContent = preset.overlap ?
       'Overlap both shots by at least the chosen duration. The transition is centered in the overlap.' :
       'Place the shots edge to edge. The transition is centered on the cut.';
-    view.querySelector('.transition-settings button').textContent = 'Apply ' + preset.name;
+    view.querySelector('.transition-settings [type=submit]').textContent = 'Apply ' + preset.name;
     view.querySelector('[role=status]').textContent = '';
   }
 
@@ -47,11 +108,13 @@
     body.innerHTML = '<div class="preset-grid transition-grid"></div>' +
       '<form class="surface transition-settings" novalidate>' +
       '<label>Duration (frames)<input type="number" min="4" max="120" step="1" required></label>' +
+      '<div class="push-settings" data-id="push" hidden></div>' +
       '<p class="muted transition-hint"></p><button type="submit" class="primary"></button>' +
       '<p class="muted" role="status"></p></form>';
     var grid = body.querySelector('.transition-grid'), form = body.querySelector('form');
     var input = form.querySelector('input'), status = form.querySelector('[role=status]');
     input.value = frames;
+    buildPush(body);
     catalog.forEach(function (preset, i) {
       var card = document.createElement('button');
       card.className = 'preset-card transition-card';
@@ -59,7 +122,10 @@
       card.setAttribute('aria-label', 'Preview ' + preset.name);
       card.innerHTML = '<span class="preset-preview">' + scene(i,false) + scene(i,true) + '</span>' +
         '<span class="transition-title">' + preset.name + '</span>';
-      card.addEventListener('click', function () { select(preset.id); });
+      card.addEventListener('click', function () {
+        select(preset.id);
+        if (preset.id === 'push') form.scrollIntoView({block:'nearest'});
+      });
       card.addEventListener('mouseenter', function () { preview(card); });
       grid.appendChild(card);
     });
@@ -70,10 +136,11 @@
     });
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
-      var apply = form.querySelector('button');
+      var apply = form.querySelector('[type=submit]');
       if (apply.disabled) return;
       try {
         var options = {id:current.id, frames:input.valueAsNumber};
+        if (current.id === 'push') Object.assign(options, push);
         GoatFXTransitionData.validate(options);
         apply.disabled = true;
         status.textContent = 'Applying…';
