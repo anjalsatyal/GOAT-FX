@@ -9,6 +9,11 @@ const {host}=require('./motion-mock.cjs');
  await page.goto(pathToFileURL(path.resolve('dist/cep/GoatFX/index.html')).href);
  const button=name=>page.getByRole('button',{name,exact:true});
  await button('Presets').click();await button('Effects').click();
+ const custom=page.locator('.pixel-scan [data-key=customColors]');
+ assert.equal(await custom.isChecked(),false);
+ await page.locator('.pixel-scan [data-key=mid]').fill('#ff4488');
+ assert.ok(await custom.isChecked());
+ await custom.uncheck();
  await button('Preview scan').click();
  for(const width of [480,240]){
    await page.setViewportSize({width,height:850});

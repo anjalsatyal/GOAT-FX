@@ -3707,7 +3707,12 @@ function pixelScanSwitch(prop) {
         (!prop.hasMin || prop.minValue === 0) && (!prop.hasMax || prop.maxValue === 1);
 }
 
-function pixelScanFinish(light, glow) {
+function pixelScanColor(hex) {
+    if (!/^#[0-9a-f]{6}$/i.test(hex)) { throw new Error("Choose a valid Pixel Scan color."); }
+    return colorToRGB(parseInt(hex.substring(1),16)).concat([1]);
+}
+
+function pixelScanFinish(light, glow, palette) {
     // CC Glass includes a Surface group header before the bump source.
     var id = light.index, i, p, q, phase = 0, modify = false;
     var glass = pixelScanEffect(light,"CC Glass",[]);
@@ -3742,6 +3747,10 @@ function pixelScanFinish(light, glow) {
         }
     }
     if (!phase || !modify) { throw new Error("Could not identify Colorama phase and alpha controls in this version of After Effects."); }
+    // Map only the rim before both glows, preserving the original footage.
+    var tint = pixelScanEffect(light,"ADBE Tritone",[1,palette.high,2,palette.mid,3,palette.low]);
+    tint.name = "Pixel Scan Colors";
+    tint.enabled = palette.enabled;
     pixelScanEffect(light,"ADBE Glo2",[2,60,3,80,4,glow/100]);
     pixelScanEffect(light,"ADBE Glo2",[2,60,3,200,4,glow/100]);
 }
@@ -3750,6 +3759,12 @@ function applyPixelScan(raw) {
     return runAction("Apply Pixel Scan", function () {
         var comp = getActiveComp(), layers = getSelectedLayers(comp), targets = [], made = [], outputs = [];
         var o = {
+            palette:{
+                enabled:raw.customColors === true,
+                high:pixelScanColor(raw.high || "#dcff82"),
+                mid:pixelScanColor(raw.mid || "#34eaff"),
+                low:pixelScanColor(raw.low || "#6534ce")
+            },
             frames:pixelScanNumber(raw.frames,1,600,"Duration"),
             amount:pixelScanNumber(raw.amount,0,1000,"Turbulence"),
             columns:pixelScanNumber(raw.columns,1,1000,"Horizontal blocks"),
@@ -3792,7 +3807,7 @@ function applyPixelScan(raw) {
                 light.startTime = 0;
                 light.inPoint = src.inPoint;
                 light.outPoint = src.outPoint;
-                pixelScanFinish(light,o.glow);
+                pixelScanFinish(light,o.glow,o.palette);
                 outputs.push(light);
             }
             // Keep original audio and the untouched source for recovery.
@@ -4205,7 +4220,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "913cc394b6c88f13",
+        version: "ef30bc6613f0378d",
         dispatch: function (encoded) {
             notices = [];
             try {

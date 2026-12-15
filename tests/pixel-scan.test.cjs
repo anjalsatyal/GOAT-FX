@@ -69,12 +69,13 @@ test('Native sweep, inverted maximum matte, self maps and dual glow',()=>{
   }
   assert.deepEqual(values(fx(bottom.matte)[1]).slice(0,4),[2,1,6,1]);
   const stack=fx(light);
-  assert.deepEqual(stack.map(f=>f.matchName),['CC Glass','ADBE Displacement Map','ADBE Displacement Map','APC Colorama','ADBE Glo2','ADBE Glo2']);
+  assert.deepEqual(stack.map(f=>f.matchName),['CC Glass','ADBE Displacement Map','ADBE Displacement Map','APC Colorama','ADBE Tritone','ADBE Glo2','ADBE Glo2']);
   assert.deepEqual(values(stack[0]).slice(1),[light.index,4,1,-50,200]);
   assert.deepEqual(stack.slice(1,3).map(f=>values(f)[2]),[100,-200]);
   assert.deepEqual(values(stack[3]).slice(3,6),[1,1,1]);
   assert.deepEqual(values(stack[3]).slice(9,11),[0,0]);
-  assert.deepEqual(stack.slice(4).map(f=>values(f).slice(1,4)),[[60,80,1],[60,200,1]]);
+  assert.equal(stack[4].enabled,false);
+  assert.deepEqual(stack.slice(5).map(f=>values(f).slice(1,4)),[[60,80,1],[60,200,1]]);
 });
 for(const direction of ['Right','Left','Up','Down'])test('Delayed scan out '+direction,()=>{
   const {a,b,c,apply}=setup();c.time=5;
@@ -90,4 +91,18 @@ test('Reject bad settings and remove partial precomps when a required effect is 
   e.unavailable.add('CC Glass');
   assert.equal(apply().ok,false);
   assert.equal(c.numLayers,2);assert.ok(a.enabled&&b.enabled);assert.equal(e.items.length,count);
+});
+
+test('Custom colors map to the rim only and remain editable before glow',()=>{
+  const {a,b,c,apply}=setup();
+  b.selected=false;
+  assert.equal(apply({customColors:true,mid:'invalid'}).ok,false);
+  assert.equal(c.numLayers,2);
+  const result=apply({customColors:true,high:'#ff0000',mid:'#00ff00',low:'#0000ff'});
+  assert.ok(result.ok,JSON.stringify(result));
+  const tint=fx(c.layer(1))[4];
+  assert.equal(tint.name,'Pixel Scan Colors');
+  assert.equal(tint.enabled,true);
+  assert.deepEqual(values(tint).slice(0,3).map(v=>Array.from(v)),[[1,0,0,1],[0,1,0,1],[0,0,1,1]]);
+  assert.equal(fx(a).length,0);
 });

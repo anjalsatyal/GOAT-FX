@@ -399,7 +399,7 @@
     sizeSlider.addEventListener('change', function () { try { localStorage.setItem('goat-fx.presetPreviewSize', String(presetPreviewSize)); } catch (error) { /* The chosen size remains available for this session. */ } });
     resizePreviews();
   }
-  var scan = {direction:'Right',frames:null,columns:100,rows:50,amount:200,glow:100,out:false,playhead:false};
+  var scan = {direction:'Right',frames:null,columns:100,rows:50,amount:200,glow:100,customColors:false,low:"#6534ce",mid:"#34eaff",high:"#dcff82",out:false,playhead:false};
   function buildPixelScan(parent) {
     var card = surface(parent,'Pixel Scan'), canvas = el('canvas'), ctx = canvas.getContext('2d'), frame;
     var fps = Number(data.fps) || 30;
@@ -438,7 +438,16 @@
     number('glow','Glow (%)',0,500);
     field(group,'out',scan,null,'Scan out',refresh);
     field(group,'playhead',scan,null,'Start at playhead');
-    note(card,'Edit the Sweep position in Logo 1 and the glass, color and glow effects on Logo 2. The original stays underneath with its video switched off.');
+    var custom = field(card,'customColors',scan,null,'Custom scan colors',refresh);
+    var colors = fields(card);
+    [['low','Shadows'],['mid','Midtones'],['high','Highlights']].forEach(function (entry) {
+      var picker = field(colors,entry[0],scan,null,entry[1],function () {
+        custom.checked = scan.customColors = true;
+        refresh();
+      });
+      picker.type = 'color';
+    });
+    note(card,'Pick a color to enable custom colors. Uncheck to restore Colorama. After applying, edit Pixel Scan Colors on Logo 2 and Sweep in Logo 1.');
     button(card,'Apply Pixel Scan',function () { run('pixelScanApply',{options:scan}); },true);
     refresh();
 
@@ -459,11 +468,11 @@
         if(p===1)x=length;
         rect(0,y,x,step);
         if(p>0&&p<1&&x>=size) {
-          lights.push([x-size,y,'#abffdb',.68,'outline']);
-          if(hash(n+711)<.28) lights.push([x-size,y,'#acff43',.72,'spark']);
-          if(hash(n+991)<.68) lights.push([x-size*1.15,y,'#8552ff',.63,'fringe']);
+          lights.push([x-size,y,scan.customColors ? scan.mid : '#abffdb',.68,'outline']);
+          if(hash(n+711)<.28) lights.push([x-size,y,scan.customColors ? scan.high : '#acff43',.72,'spark']);
+          if(hash(n+991)<.68) lights.push([x-size*1.15,y,scan.customColors ? scan.low : '#8552ff',.63,'fringe']);
           var tail=x-(2+Math.floor(hash(n+123)*3))*size;
-          if(tail>=0&&hash(n+4321)<.66) lights.push([tail,y,'#64dbff',.57,'outline']);
+          if(tail>=0&&hash(n+4321)<.66) lights.push([tail,y,scan.customColors ? scan.mid : '#64dbff',.57,'outline']);
         }
       }
       ctx.clip();
