@@ -1,0 +1,23 @@
+const fs=require('node:fs'),vm=require('node:vm');
+const {transitionEnvironment}=require('./transition-mock.cjs');
+const {Group,Prop}=require('./ae-mock.cjs');
+const effects={'ADBE Channel Blur':[0,0,0,0,1,false],'ADBE Brightness & Contrast 2':[0,0,false],'ADBE Corner Pin':[[0,0],[1920,0],[0,1080],[1920,1080]]};
+const add=Group.prototype.addProperty,can=Group.prototype.canAddProperty;
+Group.prototype.canAddProperty=function(name){return this.env.motionTest&&effects[name]?!this.env.unavailable.has(name):can.call(this,name);};
+Group.prototype.addProperty=function(name){if(!this.env.motionTest||!effects[name])return add.call(this,name);if(!this.canAddProperty(name)||this.env.failOn===name)throw Error('Unavailable '+name);const g=this.append(new Group(name,this.env));effects[name].forEach((v,i)=>g.append(new Prop(name+'-'+String(i+1).padStart(4,'0'),v)));return g;};
+function host(){const e=transitionEnvironment();e.motionTest=true;
+ const prepare=l=>{if(l._motionReady)return l;l._motionReady=true;l.width=l.source?l.source.width||640:640;l.height=l.source?l.source.height||360:360;
+  l.sourceRectAtTime=()=>({left:l.property('ADBE Text Properties')?-20:0,top:l.property('ADBE Text Properties')?-60:0,width:l.width,height:l.height});
+  const tr=l.property('ADBE Transform Group');let is3D=l.threeDLayer;
+  const s=tr.property('ADBE Scale');s.value=[100,100,100];const position=tr.property('ADBE Position');position.propertyValueType=20;position.setTemporalEaseAtKey=(i,a,b)=>{if(a.length!==1||b.length!==1)throw Error('Spatial ease needs one speed');for(const ease of a.concat(b))if(!Number.isFinite(ease.speed))throw Error('Invalid spatial speed');};
+  Object.defineProperty(l,'threeDLayer',{get:()=>is3D,set:value=>{is3D=value;for(const name of ['ADBE Position','ADBE Anchor Point']){const p=tr.property(name);if(value&&p.value.length===2)p.value.push(0);if(!value)p.value=p.value.slice(0,2);}for(const name of ['ADBE Rotate X','ADBE Rotate Y']){const p=tr.property(name);if(value&&!p)tr.append(new Prop(name,0));if(!value&&p)p.remove();}}});
+  return l;
+ };
+ const wrap=c=>{for(const name of ['add','addText','addShape','addBoxText']){const method=c.layers[name];c.layers[name]=(...args)=>prepare(method(...args));}return c;};
+ wrap(e.project.activeItem);const create=e.project.items.addComp;e.project.items.addComp=(...args)=>wrap(create(...args));
+ e.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/GoatFX/host.jsx','utf8'),e.context);
+ e.call=(command,args={})=>JSON.parse(e.context.$.global.GoatFXCEP.dispatch(encodeURIComponent(JSON.stringify({command,args}))));
+ e.separate=l=>{const p=l.property('ADBE Transform Group').property('ADBE Position');p.dimensionsSeparated=true;const followers=p.value.map((v,i)=>new Prop('ADBE Position_'+i,v));p.getSeparationFollower=i=>followers[i];return followers;};
+ return e;
+}
+module.exports={host};

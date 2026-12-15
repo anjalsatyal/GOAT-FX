@@ -29,13 +29,9 @@ const cepDir = path.join(root, "dist", "cep", "GoatFX");
 fs.mkdirSync(cepDir, { recursive: true });
 fs.cpSync(path.join(root, "cep"), cepDir, { recursive: true });
 // Clear the retired workspace assets from incremental builds.
-for (const name of ["documentary.js", "documentary-data.js"]) fs.rmSync(path.join(cepDir, name), {force: true});
+for (const name of ["documentary.js", "documentary-data.js", "pair-data.js"]) fs.rmSync(path.join(cepDir, name), {force: true});
 // Static CSS data keeps exit snapshots styled inside an isolated shadow tree.
 fs.writeFileSync(path.join(cepDir,"motion-style-data.js"),"window.GoatFXMotionStyles = " + JSON.stringify(fs.readFileSync(path.join(root,"cep","styles.css"),"utf8")) + ";\n");
-// Inline the existing logo for origin-clean Canvas luminance/pixel operations.
-const transitionLogo = "data:image/png;base64," + fs.readFileSync(path.join(root, "cep", "assets", "goat-fx-logo-v1.png")).toString("base64");
-const transitionUI = fs.readFileSync(path.join(root, "cep", "transitions.js"), "utf8").replace("__GOAT_FX_TRANSITION_LOGO__", transitionLogo);
-fs.writeFileSync(path.join(cepDir, "transitions.js"), transitionUI);
 const hostTemplate = inline(path.join(root, "src", "cep", "main.jsx"), []);
 const fingerprint = crypto.createHash("sha256");
 fingerprint.update(fs.readFileSync(path.join(root, "build.js")));
@@ -66,6 +62,7 @@ require("acorn").parse(host, { ecmaVersion: 3 });
 fs.writeFileSync(path.join(cepDir, "host.jsx"), host);
 fs.copyFileSync(path.join(root, "src", "lib", "transition-data.js"), path.join(cepDir, "transition-data.js"));
 fs.copyFileSync(path.join(root, "src", "lib", "font-pairing-data.js"), path.join(cepDir, "font-pairing-data.js"));
+fs.copyFileSync(path.join(root, "src", "lib", "motion-data.js"), path.join(cepDir, "motion-data.js"));
 // Reuse the existing illustrative renderer through a browser Canvas adapter.
 const previewSource = fs.readFileSync(path.join(root, "src", "ui", "preview.jsx"), "utf8");
 const advance = previewSource.slice(0, previewSource.indexOf("// Illustrative ScriptUI"));

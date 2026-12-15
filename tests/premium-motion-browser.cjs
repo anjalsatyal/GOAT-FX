@@ -14,7 +14,7 @@ const {pathToFileURL}=require('node:url'),{host}=require('./motion-mock.cjs');
  assert.equal(await page.locator('html').evaluate(n=>n.classList.contains('motion-boot')),false);
  const initial=await page.evaluate(()=>__motion.filter(e=>e.cls==='sidebar'||e.tag==='FOOTER'));
  assert.equal(initial.length,2);assert(initial.every(e=>e.frames[0].opacity==='0'&&e.frames[0].transform.includes('16px')&&e.options.duration===560));
- const nav=page.locator('#navigation'),routes=['Comps','Animate','Presets','Captions','Video Downloader','Universal Motion','Transition Studio','Quick Actions'];
+ const nav=page.locator('#navigation'),routes=['Comps','Animate','Presets','Captions','Video Downloader','Universal Motion','Quick Actions'];
  for(const name of routes){
   await page.evaluate(()=>__motion=[]);await nav.getByRole('button',{name,exact:true}).click();
   await page.waitForFunction(()=>__motion.some(e=>e.options.kind===undefined&&e.options.duration===560&&e.frames[0].opacity!==undefined));
@@ -67,7 +67,7 @@ const {pathToFileURL}=require('node:url'),{host}=require('./motion-mock.cjs');
  // Search suggestions enter once, then stay anchored during consecutive typing.
  await page.locator('#global-search').fill('fade');await page.locator('#search-results button').first().waitFor();await page.waitForTimeout(250);await page.evaluate(()=>__motion=[]);
  await page.locator('#global-search').fill('fade o');assert.equal(await page.evaluate(()=>__motion.filter(e=>e.id==='search-results'&&e.options.duration===560).length),0);await page.keyboard.press('Escape');assert(await page.locator('#search-results').isHidden());await page.locator('#global-search').fill('');
- await nav.getByRole('button',{name:'Presets',exact:true}).click();await page.getByRole('button',{name:'Transitions',exact:true}).click();await page.getByRole('button',{name:'Preview Punch Zoom',exact:true}).click();assert(await page.locator('.transition-settings').isVisible());
+ await nav.getByRole('button',{name:'Presets',exact:true}).click();await page.getByRole('button',{name:'Transitions',exact:true}).click();await page.getByRole('button',{name:'Preview Zoom In',exact:true}).click();assert(await page.locator('.transition-settings').isVisible());
  await page.getByRole('button',{name:'Font Pairings',exact:true}).click();await page.locator('.font-pairing-card').first().waitFor();assert.equal(await page.locator('.font-pairing-card').count(),15);
  await page.getByRole('button',{name:'Text animations',exact:true}).click();await page.getByText('Preview studio',{exact:true}).click();await page.getByRole('button',{name:'Play',exact:true}).click();const start=await page.locator('#progress').inputValue();await page.evaluate(()=>GoatFXMotion.enter(document.getElementById('preset-settings')));await page.waitForTimeout(220);assert(await page.evaluate(()=>GoatFXPreview.playing()));assert.notEqual(await page.locator('#progress').inputValue(),start,'UI feedback must not pause playback');
  await nav.getByRole('button',{name:'Captions',exact:true}).click();await page.getByLabel('Supplied script',{exact:true}).fill('First caption\nSecond caption');await page.getByRole('button',{name:'Prepare script for manual timing',exact:true}).click();await page.locator('.caption-cue').first().waitFor();assert.equal(await page.locator('.caption-cue').count(),2);await page.getByRole('button',{name:'Delete cue',exact:true}).last().click();assert.equal(await page.locator('.caption-cue').count(),1);

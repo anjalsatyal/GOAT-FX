@@ -2991,303 +2991,119 @@ function bcOrgRestore() {
 
 
 // Source: src/lib/transition-data.js
-/* Original transition catalog and shared normalized motion/mask geometry. ES3 host compatible. */
+// Shared by CEP and ExtendScript.
 var GoatFXTransitionData = (function () {
     var catalog = [
-        ['punch','Punch Zoom','Motion','Push into the next shot with a short blur.'],
-        ['pullback','Pullback Zoom','Motion','Pull back into the incoming frame.'],
-        ['whip','Whip Pan','Motion','Directional sweep with a blurred hand-off.'],
-        ['spin','Spin Blur','Motion','A short rotation settles into the next shot.'],
-        ['shake','Impact Shake','Motion','A restrained burst of shake around the cut.'],
-        ['defocus','Soft Defocus','Clean','Defocus, blend shots, then regain focus.'],
-        ['lens','Lens Warp','Motion','Rounded lens distortion at the hand-off.'],
-        ['ripple','Ripple Reveal','Organic','A rippling circular edge opens the next frame.'],
-        ['glitch','Digital Glitch','Digital','Offset horizontal slices across the cut.'],
-        ['rgb','RGB Split','Digital','Red and cyan luminance echoes with a clean finish.'],
-        ['pixel','Pixel Break','Digital','Coarse pixel blocks resolve into the incoming shot.'],
-        ['leak','Light Leak','Light','A feathered warm light sweep crosses the cut.'],
-        ['burn','Film Burn','Light','A soft irregular burn edge reveals the next shot.'],
-        ['flash','Flash Cut','Light','A brief adjustable color flash bridges the edit.'],
-        ['lightWhite','White Burst','Light Flashes','A sharp full-frame light burst at the cut.'],
-        ['lightWarm','Golden Bloom','Light Flashes','A warm expanding halo with a bright central pulse.'],
-        ['lightCool','Ice Flash','Light Flashes','A cool cyan wash with a soft off-center bloom.'],
-        ['lightDouble','Double Flash','Light Flashes','Two clean light pulses straddle the cut.'],
-        ['lightStrobe','Triple Strobe','Light Flashes','Three short rhythmic flashes bridge the shots.'],
-        ['lightAnamorphic','Anamorphic Flare','Light Flashes','A horizontal light streak expands across a central halo.'],
-        ['lightPrism','Prism Flash','Light Flashes','Pink, violet and cyan blooms sweep across the frame.'],
-        ['paper','Paper Tear','Organic','A jagged reveal with a paper-colored leading edge.'],
-        ['ink','Ink Spread','Organic','An uneven ink-like blot expands across the frame.'],
-        ['split','Split Slide','Motion','Two outgoing panels slide apart.'],
-        ['circle','Circle Reveal','Clean','A clean circular iris opens the next shot.'],
-        ['luma','Luma Dissolve','Clean','Outgoing luminance guides the incoming reveal.'],
-        ['dissolve','Smooth Crossfade','Clean','A quiet dissolve for interviews and explainers.']
+        {id:"dissolve", name:"Cross Dissolve", overlap:true},
+        {id:"dip", name:"Dip to Black"},
+        {id:"push", name:"Push Left", overlap:true},
+        {id:"zoom", name:"Zoom In"},
+        {id:"blur", name:"Blur"}
     ];
-    function find(id) { for (var i=0;i<catalog.length;i++) { if (catalog[i][0]===id) { return catalog[i]; } } return null; }
-    function validate(raw) {
-        var o=raw||{}, n={id:String(o.id||''),duration:Number(o.duration),strength:Number(o.strength),direction:String(o.direction||'left'),color:String(o.color||'FFF3E0').replace(/^#/,'').toUpperCase(),handles:String(o.handles||'hold'),sourceMode:String(o.sourceMode||'composition')};
-        if (!/^(composition|shots)$/.test(n.sourceMode)) { throw new Error('Choose Whole composition or Selected shots.'); }
-        if (!find(n.id)) { throw new Error('Choose a transition.'); }
-        if (!isFinite(n.duration)||n.duration<0.08||n.duration>10) { throw new Error('Duration must be between 0.08 and 10 seconds.'); }
-        if (!isFinite(n.strength)||n.strength<1||n.strength>100) { throw new Error('Strength must be between 1 and 100%.'); }
-        if (!/^(left|right|up|down)$/.test(n.direction)||!/^([0-9A-F]{6})$/.test(n.color)||!/^(hold|strict)$/.test(n.handles)) { throw new Error('Invalid direction, color or footage-handle choice.'); } return n;
-    }
-    // The same function drives native wrapper expressions and Canvas sketches.
-    function motion(id,p,s,dir,aspect) {
-        p=Math.max(0,Math.min(1,p));var boost=2,rawStrength=s,u=Math.max(0,Math.min(1,(p*p*(3-2*p)-.5)*boost+.5)),pulse=Math.sin(Math.PI*p),dx=dir==='left'?-1:dir==='right'?1:0,dy=dir==='up'?-1:dir==='down'?1:0;
-        s*=boost;
-        var m={ax:0,ay:0,as:1,ar:0,ao:1,bx:0,by:0,bs:1,br:0,bo:u,blur:0,flash:0};
-        if(id==='punch'){m.as=1+u*.5*s;m.bs=1-(1-u)*.12*s;m.blur=pulse*22*s;}
-        if(id==='pullback'){m.as=1+u*.12*s;m.bs=1+(1-u)*.5*s;m.blur=pulse*22*s;}
-        if(id==='whip'){m.ax=dx*u*.35*s;m.ay=dy*u*.35*s;m.bx=-dx*(1-u)*.35*s;m.by=-dy*(1-u)*.35*s;var extra=pulse*.04*Math.max(aspect||16/9,1/(aspect||16/9));m.as=1+2*Math.abs(m.ax)+2*Math.abs(m.ay)+extra;m.bs=1+2*Math.abs(m.bx)+2*Math.abs(m.by)+extra;m.blur=pulse*60*s;}
-        if(id==='spin'){m.ar=-u*30*s;m.br=(1-u)*30*s;var ratio=Math.max(aspect||16/9,1/(aspect||16/9)),ra=Math.abs(m.ar)*Math.PI/180,rb=Math.abs(m.br)*Math.PI/180;m.as=Math.cos(ra)+ratio*Math.sin(ra)+pulse*.04*ratio;m.bs=Math.cos(rb)+ratio*Math.sin(rb)+pulse*.04*ratio;m.blur=pulse*24*s;}
-        if(id==='shake'){m.ax=m.bx=Math.sin(p*35)*pulse*.018*s;m.ay=m.by=Math.cos(p*43)*pulse*.012*s;m.as=m.bs=1+pulse*.08*s;m.blur=pulse*6*s;}
-        if(id==='defocus'){m.blur=pulse*44*s;}
-        if(id==='lens'){m.as=m.bs=1+pulse*.1*s;m.blur=pulse*8*s;}
-        if(id==='flash'){m.flash=Math.min(1,Math.pow(pulse,4)*(.25+.65*rawStrength)*boost);}
-        if(id==='ripple'||id==='paper'||id==='burn'||id==='ink'||id==='circle'||id==='luma'){m.bo=1;}
-        if(id==='split'){m.bo=1;m.ao=0;}
-        return m;
-    }
-    function isLightFlash(id) { return /^(lightWhite|lightWarm|lightCool|lightDouble|lightStrobe|lightAnamorphic|lightPrism)$/.test(id); }
-    // Normalized descriptors drive the browser and editable native shape overlays.
-    function lightProfile(id,p,s,color) {
-        p=Math.max(0,Math.min(1,p));s=Math.max(0,Math.min(1,s));
-        var pulse=Math.max(0,Math.sin(Math.PI*p)),env=p===0||p===1?0:pulse*pulse,gain=(.5+.5*s)*2,out=[];
-        function bump(center,width) { return Math.exp(-Math.pow((p-center)/width,2)); }
-        function add(kind,alpha,tint,cx,cy,rx,ry,feather) { out.push({kind:kind,alpha:Math.max(0,Math.min(1,alpha*gain*env)),color:tint,cx:cx,cy:cy,rx:rx,ry:ry,feather:feather}); }
-        color=color||'FFFFFF';
-        if(id==='lightWhite')add('full',Math.pow(pulse,8),color,.5,.5,1,1,0);
-        if(id==='lightWarm'){add('ellipse',.9,'FFB45F',.5,.5,.12+.75*p,.12+.75*p,.13);add('full',.6*Math.pow(pulse,6),color,.5,.5,1,1,0);}
-        if(id==='lightCool'){add('full',.7*Math.pow(pulse,2),'A5E8FF',.5,.5,1,1,0);add('ellipse',Math.pow(pulse,6),color,.65,.35,.4,.55,.12);}
-        if(id==='lightDouble')add('full',Math.max(bump(.35,.065),bump(.65,.065)),color,.5,.5,1,1,0);
-        if(id==='lightStrobe')add('full',Math.max(bump(.25,.06),bump(.5,.06),bump(.75,.06)),color,.5,.5,1,1,0);
-        if(id==='lightAnamorphic'){add('ellipse',1,'AFDFFF',.5,.5,.25+.95*p,.035,.04);add('ellipse',.8*Math.pow(pulse,4),color,.5,.5,.13,.25,.08);}
-        if(id==='lightPrism'){add('ellipse',.9,'FF649F',-.2+1.4*p,.35,.32,.65,.1);add('ellipse',.8,'B68AFF',.5,.5,.3,.7,.12);add('ellipse',.9,'79EAFF',1.2-1.4*p,.65,.32,.65,.1);}
-        return out;
-    }
-    function lightGeometry(part,w,h) {
-        var pts=[],i,a;for(i=0;i<64;i++){a=i/64*Math.PI*2;pts.push([(part.cx+Math.cos(a)*part.rx)*w,(part.cy+Math.sin(a)*part.ry)*h]);}return pts;
-    }
-    function geometry(kind,p,w,h,s,dir,offset) {
-        p=Math.max(0,Math.min(1,p));s*=2;var u=Math.max(0,Math.min(1,(p*p*(3-2*p)-.5)*2+.5)),pts=[],i,x,y,a,r,edge,vertical=dir==='up'||dir==='down',reverse=dir==='right'||dir==='down';offset=(offset||0)*2*Math.sin(Math.PI*p);
-        if(kind==='paper'||kind==='burn') {
-            var size=vertical?h:w,other=vertical?w:h,amp=(kind==='paper'?.025:.08)*size*s,reach=u*(size+amp*4)-amp*2+offset;
-            pts.push([-size,-other]);pts.push([reach,-other]);
-            for(i=0;i<=32;i++){y=i/32*other;edge=reach+amp*(Math.sin(i*2.37)*.6+Math.sin(i*5.11)*.4);pts.push([edge,y]);}
-            pts.push([reach,other*2]);pts.push([-size,other*2]);
-            for(i=0;i<pts.length;i++){x=pts[i][0];y=pts[i][1];if(reverse)x=size-x;pts[i]=vertical?[y,x]:[x,y];}return pts;
+    function validate(options) {
+        var i, frames = options && options.frames;
+        if (typeof frames !== "number" || frames !== Math.floor(frames) || frames < 4 || frames > 120) {
+            throw new Error("Use a whole number from 4 to 120 frames.");
         }
-        var cx=w/2,cy=h/2,diag=Math.sqrt(w*w+h*h),base=u*diag*(kind==='ink'?.8:.62);
-        if(p<=0)base=0;if(p>=1)base=diag;
-        for(i=0;i<64;i++){a=i/64*Math.PI*2;r=base;if(kind==='ink')r*=1+s*(.16*Math.sin(a*7+1)+.1*Math.sin(a*13));if(kind==='ripple')r*=1+s*.055*Math.sin(a*9-p*12);pts.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r]);}return pts;
+        for (i = 0; i < catalog.length; i++) {
+            if (catalog[i].id === options.id) { return catalog[i]; }
+        }
+        throw new Error("Choose a transition from the gallery.");
     }
-    // A transition's hand-off is always p=.5, even when the marker is off-center.
-    function progressAt(time,start,peak,end) {
-        if(time<=peak){return .5*Math.max(0,Math.min(1,(time-start)/Math.max(.000001,peak-start)));}
-        return .5+.5*Math.max(0,Math.min(1,(time-peak)/Math.max(.000001,end-peak)));
-    }
-    function clipTime(time,start,outPoint,peak,frame,sourceStart,sourcePeak,sourceEnd) {
-        var end=Math.max(start+.000002,outPoint-frame);
-        peak=Math.max(start+.000001,Math.min(end-.000001,peak));
-        var p=progressAt(time,start,peak,end);
-        return p<=.5?sourceStart+(sourcePeak-sourceStart)*p*2:sourcePeak+(sourceEnd-sourcePeak)*(p-.5)*2;
-    }
-    return {catalog:catalog,find:find,validate:validate,motion:motion,isLightFlash:isLightFlash,lightProfile:lightProfile,lightGeometry:lightGeometry,geometry:geometry,progressAt:progressAt,clipTime:clipTime};
+    return {catalog:catalog, validate:validate};
 }());
-if (typeof module !== 'undefined' && module.exports) { module.exports=GoatFXTransitionData; }
 
 
 // Source: src/core/transitions.jsx
-// Two-shot visual transitions. Originals and their audio are never modified.
-var BC_TR_TAG = '[GOAT FX Transition v1] ';
-function bcTrExpressions(group) {
-    var i,p;if(group.numProperties){for(i=1;i<=group.numProperties;i++){p=group.property(i);if(!p)continue;if(p.numProperties){bcTrExpressions(p);}else{if(p.expressionEnabled&&p.expression){throw new Error('Bake expressions or precompose the selected shots before applying a transition.');}if(typeof PropertyValueType.LAYER_INDEX!=='undefined'&&p.propertyValueType===PropertyValueType.LAYER_INDEX&&p.value!==0){throw new Error('Precompose shots with layer-control dependencies first.');}}}}
-}
-function bcTrIsShot(layer) {
-    return layer && (layer.source instanceof CompItem || layer.source instanceof FootageItem) &&
-        layer.hasVideo !== false && layer.enabled !== false && !layer.guideLayer && !layer.adjustmentLayer && !layer.nullLayer &&
-        currentPanelComment(layer.comment).indexOf(BC_TR_TAG) !== 0;
-}
-function bcTrFindShots(c, selected, options) {
-    if (selected.length === 2) { return selected; }
-    var frames = Math.max(3, Math.round(options.duration * c.frameRate));
-    var start = c.time - Math.floor(frames / 2) * c.frameDuration;
-    var end = c.time + Math.ceil(frames / 2) * c.frameDuration;
-    var tolerance = c.frameDuration * .01, best = null, distance = Infinity, ambiguous = false, i, x, y, a, b, delta;
-    if (!isFinite(c.time)) { throw new Error('Move the playhead to the desired transition peak.'); }
-    for (i = 1; i < c.numLayers; i++) {
-        x = c.layer(i); y = c.layer(i + 1);
-        if (!bcTrIsShot(x) || !bcTrIsShot(y)) { continue; }
-        a = x.inPoint < y.inPoint ? x : y; b = a === x ? y : x;
-        if (Math.abs(a.outPoint - b.inPoint) > tolerance || b.inPoint < start - tolerance || b.inPoint > end + tolerance) { continue; }
-        delta = Math.abs(b.inPoint - c.time);
-        if (delta < distance - tolerance) { best = [a, b]; distance = delta; ambiguous = false; }
-        else if (Math.abs(delta - distance) <= tolerance) { ambiguous = true; }
+// Plan both sides before writing any native keys. No layer moves or trim changes.
+function transitionTransform(layer, name, times, incoming, width) {
+    var prop = bcMotionProperty(layer, name);
+    if (!prop || (name === "ADBE Position" && prop.dimensionsSeparated) || prop.numKeys || prop.expressionEnabled || prop.expression) {
+        throw new Error(layer.name + ": choose an unanimated, combined " + name.substring(5) + " property.");
     }
-    if (ambiguous) { throw new Error('More than one footage edit is near the playhead. Select the two shots you want to transition.'); }
-    if (!best) { throw new Error('No adjoining footage edit was found at the playhead. Move the playhead to a cut between two footage/precomp shots, or select both shots explicitly.'); }
-    return best;
-}
-// Default mode captures the whole scene, including text, shapes, parenting,
-// expressions and non-adjacent layers. An actual footage cut is not required.
-function bcTrCompositionCheck(c,o) {
-    var cut=c.time,frames=Math.max(3,Math.round(o.duration*c.frameRate)),i,l,visible=0,solo=false;
-    if(!isFinite(cut)){throw new Error('Move the playhead to the desired peak.');}
-    var start=cut-Math.floor(frames/2)*c.frameDuration,end=cut+Math.ceil(frames/2)*c.frameDuration;
-    if(start<0||end>c.duration){throw new Error('Shorten the duration or move the playhead away from the composition edges.');}
-    for(i=1;i<=c.numLayers;i++){
-        l=c.layer(i);
-        if(currentPanelComment(l.comment).indexOf(BC_TR_TAG)===0){
-            if(l.inPoint<end-.00001&&l.outPoint>start+.00001){throw new Error('A GOAT FX transition already overlaps this position. Remove it before applying another.');}
-        }else{if(l.solo){solo=true;}if(l.enabled!==false&&!l.guideLayer&&!l.nullLayer){visible++;}}
+    var base = prop.value, edge = 0;
+    if (name === "ADBE Position") {
+        edge = [base[0] + (incoming ? width : -width), base[1]];
+    } else if (name === "ADBE Scale") {
+        edge = base.slice(0);
+        edge[0] *= 1.35;
+        edge[1] *= 1.35;
     }
-    if(!visible){throw new Error('Add visible text, shapes or footage to this composition first.');}
-    return {c:c,o:o,start:start,end:end,cut:cut,frames:frames,held:[],holdLayers:[],scene:true,solo:solo};
-}
-function bcTrCheck(raw) {
-    var o=GoatFXTransitionData.validate(raw),c=getActiveComp(),layers=c.selectedLayers,a,b,i,l,start,end,cut,frames,held=[],holdLayers=[];
-    if(o.sourceMode==='composition'){return bcTrCompositionCheck(c,o);}
-    layers=bcTrFindShots(c,layers,o);
-    for(i=0;i<2;i++){
-        l=layers[i];
-        if(l.locked){throw new Error('Unlock both selected shots first.');}
-        if(!(l.source instanceof CompItem)&&!(l.source instanceof FootageItem)){throw new Error('Select footage or precomp layers. Precompose text and shapes first.');}
-        if(l.hasVideo===false||l.enabled===false||l.solo||l.guideLayer||l.threeDLayer||l.parent||l.adjustmentLayer||l.nullLayer||l.hasTrackMatte||l.isTrackMatte||l.collapseTransformation||l.preserveTransparency){throw new Error('Use ordinary enabled 2D shots with no parenting, mattes, solo or collapse transformations. Precompose complex shots first.');}
-        if(l.timeRemapEnabled||l.stretch!==100||l.blendingMode!==BlendingMode.NORMAL){throw new Error('Precompose retimed or blended shots first. Transitions require 100% speed and Normal blending.');}
-        if(l.source.footageMissing){throw new Error('Relink missing footage before applying a transition.');}
-        bcTrExpressions(l);
-    }
-    if(Math.abs(layers[0].index-layers[1].index)!==1){throw new Error('The two shots must be adjacent in the layer stack. Keep titles above both shots.');}
-    a=layers[0].inPoint<layers[1].inPoint?layers[0]:layers[1];b=a===layers[0]?layers[1]:layers[0];cut=c.time;
-    if(Math.abs(a.outPoint-b.inPoint)>c.frameDuration*.01){throw new Error('The outgoing end and incoming start must meet at one cut, with no gap or overlap.');}
-    if(!isFinite(cut)){throw new Error('Move the playhead to the desired transition peak.');}
-    frames=Math.max(3,Math.round(o.duration*c.frameRate));start=cut-Math.floor(frames/2)*c.frameDuration;end=cut+Math.ceil(frames/2)*c.frameDuration;
-    if(start<0||end>c.duration||start<a.inPoint||end>b.outPoint){throw new Error('Move the playhead inside the selected shots or shorten the transition so its full length fits in the composition.');}
-    for(i=0;i<2;i++){
-        l=i?a:b;
-        if(l.source instanceof FootageItem&&(l.source.mainSource.isStill||l.source.mainSource instanceof SolidSource)){continue;}
-        var last=Math.max(0,l.source.duration-1/(l.source.frameRate||c.frameRate));
-        if(start-l.startTime<-.00001||end-c.frameDuration-l.startTime>last+.00001){if(o.handles==='strict'){throw new Error('Not enough extra footage around the cut. Trim from longer shots, shorten the duration, or choose Hold edge frames.');}if(!l.canSetTimeRemapEnabled){throw new Error('This shot cannot hold edge frames. Precompose it first.');}held.push(l.name);holdLayers.push(l);}
-    }
-    for(i=1;i<=c.numLayers;i++){l=c.layer(i);if(currentPanelComment(l.comment).indexOf(BC_TR_TAG)===0&&l.inPoint<end-.00001&&l.outPoint>start+.00001){throw new Error('A GOAT FX transition already overlaps this cut. Remove it before applying another.');}}
-    return {c:c,a:a,b:b,o:o,start:start,end:end,cut:cut,held:held,holdLayers:holdLayers,frames:frames};
-}
-function bcTrInspect(raw){var x=bcTrCheck(raw);if(x.scene){return {scope:'composition',cut:x.cut,start:x.start,end:x.end,frames:x.frames,held:[],message:'Whole composition, including text and backgrounds. CUT at playhead '+x.cut.toFixed(3)+' s; '+x.frames+' frames. No selection or edit boundary is required.'};}return {outgoing:x.a.name,incoming:x.b.name,cut:x.cut,start:x.start,end:x.end,frames:x.frames,held:x.held,message:'A: '+x.a.name+' → B: '+x.b.name+'. Peak at playhead '+x.cut.toFixed(3)+' s; '+x.frames+' frames'+(x.held.length?'. Edge frames will hold for: '+x.held.join(', '):'. Extra source frames are available.')};}
-function bcTrTransform(l,name){return l.property('ADBE Transform Group').property(name);}
-function bcTrExpr(prop,code){if(!prop||!prop.canSetExpression){throw new Error('A required native property is unavailable.');}prop.expression=code;prop.expressionEnabled=true;if(prop.expressionError){throw new Error(prop.expressionError);}}
-function bcTrHeader(x){return 'var p=('+GoatFXTransitionData.progressAt.toString()+')(time,'+x.start+','+x.cut+','+(x.end-x.c.frameDuration)+'),s='+x.o.strength/100+',boost=2,u=Math.max(0,Math.min(1,(p*p*(3-2*p)-.5)*boost+.5)),pulse=Math.sin(Math.PI*p);\n';}
-function bcTrEditablePeak(layer,x) {
-    layer.timeRemapEnabled=true;
-    layer.inPoint=x.start;layer.outPoint=x.end;
-    var remap=layer.property('ADBE Time Remapping');
-    // Keep AE's initial keys so Time Remap stays enabled. The expression below
-    // supplies the source time directly and does not depend on their values.
-    var marker=new MarkerValue('CUT');
-    marker.duration=0;
-    layer.property('ADBE Marker').setValueAtTime(x.cut,marker);
-    // Only this layer's marker and handles are referenced: renaming or moving
-    // the layer/comp cannot break the link to the generated source animation.
-    var code='var peak=(inPoint+outPoint)/2;try{peak=thisLayer.marker.key("CUT").time;}catch(e){}\n';
-    code+='var progressAt='+GoatFXTransitionData.progressAt.toString()+';\n';
-    code+='('+GoatFXTransitionData.clipTime.toString()+')(time,inPoint,outPoint,peak,thisComp.frameDuration,'+x.start+','+x.cut+','+(x.end-x.c.frameDuration)+');';
-    bcTrExpr(remap,code);
+    return {layer:layer, name:name, times:times, values:incoming ? [edge, base] : [base, edge]};
 }
 
-function bcTrMotion(l,x,side){
-    var code=bcTrHeader(x)+'var m=('+GoatFXTransitionData.motion.toString()+')('+JSON.stringify(x.o.id)+',p,s,'+JSON.stringify(x.o.direction)+','+(x.c.width/x.c.height)+');\n',w=x.c.width,h=x.c.height;
-    bcTrExpr(bcTrTransform(l,'ADBE Position'),code+'['+w+'*(.5+m.'+side+'x),'+h+'*(.5+m.'+side+'y)]');
-    bcTrExpr(bcTrTransform(l,'ADBE Scale'),code+'[100*m.'+side+'s,100*m.'+side+'s]');
-    bcTrExpr(bcTrTransform(l,'ADBE Rotate Z'),code+'m.'+side+'r');
-    bcTrExpr(bcTrTransform(l,'ADBE Opacity'),code+'100*m.'+side+'o');
+function transitionEffect(layer, preset, times, incoming) {
+    var dip = preset.id === "dip", id = dip ? "ADBE Tint" : "ADBE Gaussian Blur 2";
+    var group = layer.property("ADBE Effect Parade"), name = "GOAT FX / " + preset.name;
+    if (!group || !group.canAddProperty(id) || layer.effectsActive === false) {
+        throw new Error(layer.name + ": enable effects and check that " + id + " is available.");
+    }
+    if (group.property(name)) { throw new Error(layer.name + ": undo or remove the existing " + name + " first."); }
+    var peak = dip ? 100 : 45, params = [];
+    if (dip) {
+        params.push({key:id+"-0001", value:[0,0,0,1]});
+        params.push({key:id+"-0002", value:[0,0,0,1]});
+    } else {
+        params.push({key:id+"-0003", value:true});
+    }
+    params.push({key:id+(dip ? "-0003" : "-0001"), times:times, values:incoming ? [peak,0] : [0,peak]});
+    return {layer:layer, id:id, name:name, index:0, params:params};
 }
-function bcTrFx(l,name){var effects=l.property('ADBE Effect Parade');if(!effects.canAddProperty(name)){throw new Error('Required built-in effect unavailable: '+name+'. No transition was applied.');}var fx=effects.addProperty(name);fx.name='Transition / '+name;return fx;}
-function bcTrBlur(l,x,directional){var fx=bcTrFx(l,directional?'ADBE Motion Blur':'ADBE Gaussian Blur 2'),code=bcTrHeader(x),amp=x.o.id==='whip'?60:x.o.id==='spin'?24:x.o.id==='defocus'?44:x.o.id==='shake'?6:22;
-    if(directional){fx.property(1).setValue(x.o.direction==='up'||x.o.direction==='down'?0:90);bcTrExpr(fx.property(2),code+'pulse*'+amp+'*s*boost*'+x.c.width/1920+';');}
-    else{bcTrExpr(fx.property(1),code+'pulse*'+amp+'*s*boost*'+x.c.width/1920+';');fx.property(3).setValue(true);}
-}
-function bcTrMask(l,x,kind,offset,feather){var masks=l.property('ADBE Mask Parade'),m=masks.addProperty('ADBE Mask Atom');m.name='Transition / '+kind;m.maskMode=MaskMode.ADD;var index=m.propertyIndex;bcTrExpr(m.property('ADBE Mask Shape'),bcTrHeader(x)+'var pts=('+GoatFXTransitionData.geometry.toString()+')('+JSON.stringify(kind)+',p,'+x.c.width+','+x.c.height+',s,'+JSON.stringify(x.o.direction)+','+(offset||0)+');createPath(pts,[],[],true);');bcTrExpr(masks.property(index).property('ADBE Mask Feather'),bcTrHeader(x)+'var f='+(feather||0)+'*pulse*boost;[f,f];');return index;}
-function bcTrRectMask(l,pts){var m=l.property('ADBE Mask Parade').addProperty('ADBE Mask Atom'),shape=new Shape();shape.vertices=pts;shape.inTangents=[];shape.outTangents=[];for(var i=0;i<pts.length;i++){shape.inTangents.push([0,0]);shape.outTangents.push([0,0]);}shape.closed=true;m.maskMode=MaskMode.ADD;m.property('ADBE Mask Shape').setValue(shape);}
-function bcTrColor(hex){var n=parseInt(hex,16);return [((n>>16)&255)/255,((n>>8)&255)/255,(n&255)/255];}
-function bcTrShape(c,name,color){var l=c.layers.addShape();l.name=name;var v=l.property('ADBE Root Vectors Group'),g=v.addProperty('ADBE Vector Group'),idx=g.propertyIndex,r=g.property('ADBE Vectors Group').addProperty('ADBE Vector Shape - Rect');r.property('ADBE Vector Rect Size').setValue([c.width,c.height]);tasSetValue(v.property(idx).property('ADBE Vectors Group').addProperty('ADBE Vector Graphic - Fill').property('ADBE Vector Fill Color'),[color[0],color[1],color[2]]);bcTrTransform(l,'ADBE Position').setValue([0,0]);v.property(idx).property('ADBE Vectors Group').property('ADBE Vector Shape - Rect').property('ADBE Vector Rect Position').setValue([c.width/2,c.height/2]);return l;}
-// Seven light treatments use generated shapes only; source layers stay untouched.
-function bcTrLightFlash(t,x) {
-    var parts=GoatFXTransitionData.lightProfile(x.o.id,.5,x.o.strength/100,x.o.color),i,l,m,code,base=bcTrHeader(x),w=x.c.width,h=x.c.height;
-    for(i=0;i<parts.length;i++){
-        l=bcTrShape(t,'Light flash / '+GoatFXTransitionData.find(x.o.id)[1]+' / '+(i+1),bcTrColor(parts[i].color));l.blendingMode=BlendingMode.SCREEN;
-        code=base+'var part=('+GoatFXTransitionData.lightProfile.toString()+')('+JSON.stringify(x.o.id)+',p,s,'+JSON.stringify(x.o.color)+')['+i+'];\n';
-        bcTrExpr(bcTrTransform(l,'ADBE Opacity'),code+'part.alpha*100;');
-        if(parts[i].kind!=='full'){
-            m=l.property('ADBE Mask Parade').addProperty('ADBE Mask Atom');m.name='Light flash envelope';m.maskMode=MaskMode.ADD;
-            bcTrExpr(m.property('ADBE Mask Shape'),code+'var pts=('+GoatFXTransitionData.lightGeometry.toString()+')(part,'+w+','+h+');createPath(pts,[],[],true);');
-            m.property('ADBE Mask Feather').setValue([parts[i].feather*w,parts[i].feather*h]);
+
+function applyBasicTransition(options) {
+    return runAction("Apply Transition", function () {
+        var preset = GoatFXTransitionData.validate(options), c = getActiveComp(), layers = c.selectedLayers;
+        if (layers.length !== 2) { throw new Error("Select exactly two layers in the active composition."); }
+        var a = layers[0], b = layers[1], i, layer;
+        if (a.inPoint > b.inPoint || (a.inPoint === b.inPoint && a.index < b.index)) {
+            a = layers[1]; b = layers[0];
         }
-    }
-}
-function bcTrWrapper(c,source,name,x){var l=c.layers.add(source);l.name=name;l.startTime=0;l.inPoint=x.start;l.outPoint=x.end;l.audioEnabled=false;bcTrTransform(l,'ADBE Anchor Point').setValue([c.width/2,c.height/2]);bcTrTransform(l,'ADBE Position').setValue([c.width/2,c.height/2]);return l;}
-function bcTrBuild(x,resources,folder){
-    var c=x.c,w=c.width,h=c.height,code=bcTrHeader(x),id=x.o.id,i,l,shot,copy,shots=[],t,a,b,fx,overlay,top,mask,shift;
-    function comp(name){var result=app.project.items.addComp('Transition / '+name,w,h,c.pixelAspect,c.duration,c.frameRate);resources.push(result);result.parentFolder=folder;result.comment=BC_TR_TAG;result.displayStartTime=0;result.time=x.cut;result.motionBlur=c.motionBlur;result.frameBlending=c.frameBlending;result.shutterAngle=c.shutterAngle;result.shutterPhase=c.shutterPhase;return result;}
-    if(x.scene){
-        // Duplicate before inserting the new overlay, so the graph cannot contain
-        // that overlay. Keep the complete scene hierarchy and local expressions.
-        var snapshot=c.duplicate();resources.push(snapshot);snapshot.name='Transition / Scene snapshot';snapshot.comment=BC_TR_TAG;snapshot.parentFolder=folder;
-        for(i=snapshot.numLayers;i>=1;i--){if(currentPanelComment(snapshot.layer(i).comment).indexOf(BC_TR_TAG)===0){snapshot.layer(i).locked=false;snapshot.layer(i).remove();}}
-        for(i=0;i<2;i++){
-            shot=comp(i?'B / after CUT':'A / before CUT');copy=shot.layers.add(snapshot);copy.name=i?'Scene after CUT':'Scene before CUT';copy.startTime=0;copy.audioEnabled=false;copy.timeRemapEnabled=true;
-            var sceneTime=i?'Math.max(time,'+x.cut+')':'Math.min(time,'+Math.max(0,x.cut-c.frameDuration)+')';
-            bcTrExpr(copy.property('ADBE Time Remapping'),'Math.max(0,Math.min('+Math.max(0,c.duration-c.frameDuration)+','+sceneTime+'));');
-            copy.inPoint=x.start;copy.outPoint=x.end;copy.selected=false;shots.push(shot);
+        for (i = 0; i < 2; i++) {
+            layer = layers[i];
+            bcMotionVisual(layer);
+            if (layer.locked || !layer.enabled || layer.adjustmentLayer || layer.threeDLayer || layer.parent) {
+                throw new Error(layer.name + ": use unlocked, visible, unparented 2D shots.");
+            }
         }
-    }else{
-    for(i=0;i<2;i++){
-        l=i?x.b:x.a;shot=comp(i?'B / '+l.name:'A / '+l.name);l.copyToComp(shot);copy=shot.layer(1);copy.locked=false;copy.audioEnabled=false;copy.selected=false;copy.inPoint=x.start;copy.outPoint=x.end;
-        if(tasContains(x.holdLayers,l)){
-            copy.timeRemapEnabled=true;
-            var last=Math.max(0,l.source.duration-1/(l.source.frameRate||c.frameRate));bcTrExpr(copy.property('ADBE Time Remapping'),'Math.max(0,Math.min('+last+',time-'+l.startTime+'));');copy.inPoint=x.start;copy.outPoint=x.end;
-        }shots.push(shot);
-    }
-    }
-    t=comp(GoatFXTransitionData.find(id)[1]);bcTrShape(t,'Opaque transition backing',c.bgColor||[0,0,0]);a=bcTrWrapper(t,shots[0],'A / outgoing',x);b=bcTrWrapper(t,shots[1],'B / incoming',x);bcTrMotion(a,x,'a');bcTrMotion(b,x,'b');
-    if(/^(punch|pullback|whip|spin|shake|defocus)$/.test(id)){bcTrBlur(a,x,id==='whip');bcTrBlur(b,x,id==='whip');}
-    if(id==='lens'){for(i=0;i<2;i++){l=i?b:a;fx=bcTrFx(l,'ADBE Spherize');bcTrExpr(fx.property(1),code+'pulse*90*s;');fx.property(2).setValue([w/2,h/2]);}}
-    if(/^(circle|ripple|ink|paper|burn)$/.test(id)){
-        if(id==='paper'||id==='burn'){
-            var colors=id==='paper'?[[.12,.1,.08],bcTrColor(x.o.color)]:[[.85,.12,.015],bcTrColor(x.o.color)];
-            for(i=0;i<2;i++){l=bcTrShape(t,id==='paper'?'Paper edge '+i:'Burn glow '+i,colors[i]);l.moveAfter(b);bcTrMask(l,x,id,(i?8:16)*w/1920,id==='burn'?(i?25:65)*w/1920:0);if(id==='burn')l.blendingMode=BlendingMode.SCREEN;}
+        var frame = c.frameDuration, length = options.frames * frame, epsilon = frame / 1000;
+        var overlap = a.outPoint - b.inPoint, incomingAbove = b.index < a.index;
+        var start, end, cut, times, plans = [], effects = [];
+        if (a.outPoint > b.outPoint + epsilon) { throw new Error("End the first shot before the second shot ends."); }
+        if (preset.overlap) {
+            if (overlap + epsilon < length) { throw new Error("Overlap the two layers by at least " + options.frames + " frames for " + preset.name + "."); }
+            start = b.inPoint + Math.floor((overlap - length + epsilon) / (2 * frame)) * frame;
+            end = start + length;
+        } else {
+            if (Math.abs(overlap) > epsilon) { throw new Error("Align the first layer’s end with the second layer’s start for " + preset.name + "."); }
+            cut = b.inPoint;
+            start = cut - Math.floor(options.frames / 2) * frame;
+            end = start + length;
         }
-        bcTrMask(b,x,id,0,id==='burn'?18*w/1920:id==='ink'?2*w/1920:0);
-    }
-    if(id==='glitch'){
-        for(i=0;i<8;i++){l=bcTrWrapper(t,i%2?shots[1]:shots[0],'Glitch slice '+(i+1),x);bcTrRectMask(l,[[0,h*i/8],[w,h*i/8],[w,h*(i+1)/8],[0,h*(i+1)/8]]);bcTrExpr(bcTrTransform(l,'ADBE Position'),code+'['+w+'*(.5+Math.sin(Math.floor(p*18)*17+'+i+')*pulse*.13*s),'+h/2+'];');bcTrExpr(bcTrTransform(l,'ADBE Opacity'),code+'Math.min(100,Math.pow(pulse,2)*160*s);');}
-    }
-    if(id==='rgb'){
-        for(i=0;i<2;i++){l=bcTrWrapper(t,i?shots[1]:shots[0],i?'Cyan luminance echo':'Red luminance echo',x);l.blendingMode=BlendingMode.ADD;fx=bcTrFx(l,'ADBE Tint');tasSetValue(fx.property(1),[0,0,0]);tasSetValue(fx.property(2),i?[0,1,1]:[1,0,0]);bcTrExpr(bcTrTransform(l,'ADBE Position'),code+'['+w+'*(.5+'+(i?-1:1)+'*pulse*.036*s),'+h/2+'];');bcTrExpr(bcTrTransform(l,'ADBE Opacity'),code+'pulse*90*s;');}
-    }
-    if(id==='pixel'){for(i=0;i<2;i++){fx=bcTrFx(i?b:a,'ADBE Mosaic');bcTrExpr(fx.property(1),code+'Math.round('+w+'/(1+pulse*60*s));');bcTrExpr(fx.property(2),code+'Math.round('+h+'/(1+pulse*60*s));');fx.property(3).setValue(true);}}
-    if(GoatFXTransitionData.isLightFlash(id)){bcTrLightFlash(t,x);}
-    if(id==='flash'){l=bcTrShape(t,'Flash color',bcTrColor(x.o.color));bcTrExpr(bcTrTransform(l,'ADBE Opacity'),code+'Math.min(100,Math.pow(pulse,4)*(25+65*s)*boost);');}
-    if(id==='leak'){
-        for(i=0;i<2;i++){l=bcTrShape(t,'Light sweep '+(i+1),i?bcTrColor(x.o.color):[1,.25,.08]);l.blendingMode=BlendingMode.SCREEN;mask=l.property('ADBE Mask Parade').addProperty('ADBE Mask Atom');mask.maskMode=MaskMode.ADD;
-            bcTrExpr(mask.property('ADBE Mask Shape'),code+'var cx=(-.4+1.8*u)*'+w+',cy='+h*(i?.35:.7)+',r='+w*(i?.4:.28)+';var pts=[];for(var k=0;k<48;k++){var ang=k/48*Math.PI*2;pts.push([cx+Math.cos(ang)*r,cy+Math.sin(ang)*r]);}createPath(pts,[],[],true);');mask.property('ADBE Mask Feather').setValue([w*.18,w*.18]);bcTrExpr(bcTrTransform(l,'ADBE Opacity'),code+'Math.min(100,pulse*(20+55*s)*boost);');}
-    }
-    if(id==='split'){
-        var vert=x.o.direction==='up'||x.o.direction==='down';
-        for(i=0;i<2;i++){l=bcTrWrapper(t,shots[0],'Outgoing panel '+(i+1),x);bcTrRectMask(l,vert?[[0,h*i/2],[w,h*i/2],[w,h*(i+1)/2],[0,h*(i+1)/2]]:[[w*i/2,0],[w*(i+1)/2,0],[w*(i+1)/2,h],[w*i/2,h]]);shift=(i?1:-1);bcTrExpr(bcTrTransform(l,'ADBE Position'),code+'['+w/2+(vert?'':('+'+shift+'*u*'+w/2))+','+h/2+(vert?('+'+shift+'*u*'+h/2):'')+'];');}
-    }
-    if(id==='luma'){fx=bcTrFx(b,'ADBE Gradient Wipe');bcTrExpr(fx.property(1),code+'100*(1-u);');fx.property(2).setValue(8+x.o.strength*.6);fx.property(3).setValue(a.index);}
-    // Put the fully built overlay immediately above the selected pair; titles above it remain visible.
-    top=x.scene?c.layer(1):(x.a.index<x.b.index?x.a:x.b);overlay=c.layers.add(t);resources.push(overlay);overlay.name='Transition / '+GoatFXTransitionData.find(id)[1];overlay.startTime=0;overlay.inPoint=x.start;overlay.outPoint=x.end;overlay.audioEnabled=false;if(x.scene&&x.solo){overlay.solo=true;}overlay.label=8;overlay.comment=BC_TR_TAG+JSON.stringify({folder:folder.id,comp:t.id,peak:x.cut,version:2,sourceMode:x.o.sourceMode});bcTrEditablePeak(overlay,x);overlay.moveBefore(top);return overlay;
+        if (start < Math.max(0, a.inPoint) - epsilon || end > Math.min(c.duration, b.outPoint) + epsilon) {
+            throw new Error("Shorten the duration or give both shots more room in the composition.");
+        }
+        if (preset.id === "dissolve") {
+            // Fade only the upper shot to avoid darkening the midpoint.
+            plans.push(transitionTransform(incomingAbove ? b : a, "ADBE Opacity", [start,end], incomingAbove));
+        } else {
+            for (i = 0; i < 2; i++) {
+                layer = i ? b : a;
+                if (preset.id === "push") {
+                    plans.push(transitionTransform(layer, "ADBE Position", [start,end], i === 1, c.width));
+                } else {
+                    times = i ? [cut,end] : [start,cut];
+                    if (preset.id === "zoom") {
+                        plans.push(transitionTransform(layer, "ADBE Scale", times, i === 1));
+                    } else {
+                        effects.push(transitionEffect(layer, preset, times, i === 1));
+                    }
+                }
+            }
+        }
+        bcMotionCommit(plans, effects, [], c, false);
+        return {message:"Applied " + preset.name + " · " + options.frames + " frames. Undo once to restore."};
+    });
 }
-function bcTrApply(raw){return runAction('Apply Transition',function(){var x=bcTrCheck(raw),resources=[],folder,root,i;
-    try{folder=app.project.items.addFolder('GOAT FX Transition / '+GoatFXTransitionData.find(x.o.id)[1]);folder.comment=BC_TR_TAG;root=bcTrBuild(x,resources,folder);for(i=1;i<=x.c.numLayers;i++){x.c.layer(i).selected=false;}root.selected=true;x.c.openInViewer();x.c.time=x.cut;return {message:'Applied '+GoatFXTransitionData.find(x.o.id)[1]+(x.scene?' to the whole composition':'')+' at the playhead ('+x.frames+' frames). Drag its CUT marker to move the peak; trim either clip edge to change its length.'+(x.held.length?' Held edge frames: '+x.held.join(', ')+'.':'')+' Undo once to remove.',held:x.held};}
-    catch(error){for(i=resources.length-1;i>=0;i--){try{resources[i].remove();}catch(e){}}if(folder){try{if(folder.numItems===0)folder.remove();}catch(f){}}throw error;}
-});}
-function bcTrRemove(){return runAction('Remove Transition',function(){var c=getActiveComp(),s=c.selectedLayers;if(s.length!==1||s[0].locked||currentPanelComment(s[0].comment).indexOf(BC_TR_TAG)!==0){throw new Error('Select one unlocked GOAT FX transition layer to remove.');}var root=s[0],meta=JSON.parse(root.comment.substr(root.comment.indexOf('] ') + 2)),source=root.source,folder=source.parentFolder,i,items=[],removed=0;
-    if(source.id!==meta.comp||folder.id!==meta.folder||currentPanelComment(folder.comment)!==BC_TR_TAG){throw new Error('The generated resources changed. Remove the overlay manually or use native Undo.');}root.remove();
-    for(i=1;i<=folder.numItems;i++){items.push(folder.item(i));}
-    var passes=items.length;for(var pass=0;pass<passes;pass++){for(i=items.length-1;i>=0;i--){try{if(items[i] instanceof CompItem&&currentPanelComment(items[i].comment)===BC_TR_TAG&&items[i].usedIn.length===0){items[i].remove();items.splice(i,1);removed++;}}catch(e){}}}
-    if(folder.numItems===0)folder.remove();return {message:'Transition removed. Original shots and audio remain unchanged. Shared generated resources were retained.'};
-});}
 
 
 // Source: src/lib/font-pairing-data.js
@@ -3458,6 +3274,142 @@ function bcYoutubeImport(args) {
     });
 }
 
+
+// Source: src/lib/motion-data.js
+/* Shared ES3 motion definitions: normalized offsets are used by AE and Canvas. */
+var GoatFXMotionData = (function () {
+    var categories=['Slide In','Pop In','Zoom','Drop & Bounce','Rotate','Fade & Reveal','Spring & Elastic','Swing','Glitch & Distortion','Cinematic'];
+    // name, x/y travel, initial scale multiplier, Z angle, curve, treatment, X/Y angle, loopable
+    var rows=[
+        [['Slide From Top',0,-1,1,0,'smooth'],['Slide From Bottom',0,1,1,0,'smooth'],['Slide From Left',-1,0,1,0,'smooth'],['Slide From Right',1,0,1,0,'smooth'],['Diagonal Slide',-1,1,1,0,'smooth'],['Slide + Fade',-0.65,0,1,0,'smooth','fade'],['Slide + Blur',1,0,1,0,'swift','blur'],['Smooth Overshoot',-1,0,1,0,'back']],
+        [['Soft Pop',0,0,.7,0,'smooth','fade'],['Elastic Pop',0,0,.25,0,'elastic','fade'],['Overshoot Pop',0,0,.2,0,'back','fade'],['Back Pop',0,0,.5,0,'anticipate','fade'],['Quick Pop',0,0,.1,0,'swift','fade'],['3D Pop',0,0,.3,0,'back','fade',65,0],['Blur Pop',0,0,.45,0,'smooth','blur'],['Micro Pop',0,0,.9,0,'back','fade']],
+        [['Zoom In',0,0,.5,0,'smooth','fade'],['Zoom Out',0,0,1.65,0,'smooth','fade'],['Punch Zoom',0,0,2.2,0,'swift','blur'],['Soft Zoom',0,0,.85,0,'soft','fade'],['Zoom + Blur',0,0,.3,0,'smooth','blur'],['Zoom Bounce',0,0,.45,0,'bounce','fade'],['Zoom Through',0,0,3,0,'swift','blur'],['Zoom + Fade',0,0,1.25,0,'soft','fade']],
+        [['Drop Down',0,-1,1,0,'gravity','fade'],['Drop + Bounce',0,-1,1,0,'bounce','fade'],['Heavy Drop',0,-1.4,1,-4,'heavy','fade'],['Soft Landing',0,-.6,1,0,'soft','fade'],['Drop + Squash',0,-1,1,0,'bounce','squash'],['Drop + Rotation',0,-1,1,-35,'back','fade'],['Gravity Bounce',0,-1.3,1,0,'gravityBounce','fade'],['Double Bounce',0,-1,1,0,'double','fade']],
+        [['Rotate Clockwise',0,0,1,-90,'smooth','fade'],['Rotate Counterclockwise',0,0,1,90,'smooth','fade'],['3D Flip X',0,0,1,0,'smooth','fade',90,0],['3D Flip Y',0,0,1,0,'smooth','fade',0,90],['Spin In',0,0,.6,-270,'swift','fade'],['Tilt & Settle',0,0,1,-18,'back','fade'],['Rotate + Scale',0,0,.3,130,'smooth','fade'],['3D Swing',0,0,1,0,'elastic','fade',0,-65]],
+        [['Smooth Fade',0,0,1,0,'smooth','fade'],['Fade + Scale',0,0,.9,0,'smooth','fade'],['Fade + Blur',0,0,1,0,'smooth','blur'],['Fade + Slide',0,.3,1,0,'smooth','fade'],['Soft Focus Reveal',0,0,1.08,0,'soft','focus'],['Directional Blur Reveal',-.2,0,1,0,'swift','directional'],['Light Reveal',0,0,1,0,'smooth','light'],['Cinematic Dissolve',0,.05,1.03,0,'soft','focus']],
+        [['Spring Up',0,1,1,0,'spring','fade'],['Spring Down',0,-1,1,0,'spring','fade'],['Elastic Slide',-1,0,1,0,'elastic','fade'],['Elastic Scale',0,0,.2,0,'elastic','fade'],['Rubber Band',0,0,.55,0,'elastic','squash',0,0,true],['Overshoot Settle',0,.7,.85,0,'back','fade'],['Wobble In',0,0,.8,22,'spring','fade',0,0,true],['Smooth Spring',0,.4,.9,0,'spring','fade',0,0,true]],
+        [['Swing Left',0,0,1,-45,'elastic','fade'],['Swing Right',0,0,1,45,'elastic','fade'],['Pendulum',0,0,1,-30,'spring','fade',0,0,true],['Hanging Drop',0,-.8,1,24,'bounce','fade'],['3D Swing In',0,-.2,1,0,'spring','fade',-65,20],['Rock & Settle',0,0,1,12,'spring','fade',0,0,true],['Rotate Swing',0,0,.8,80,'elastic','fade'],['Gentle Float Swing',0,.2,1,-8,'soft','fade',0,0,true]],
+        [['RGB Glitch In',.18,0,1,0,'glitch','rgb'],['Digital Flicker',0,0,1,0,'smooth','flicker'],['Displacement Reveal',.2,.1,1,0,'glitch','warp'],['Chromatic Pop',0,0,.6,0,'back','rgb'],['Pixel Reveal',0,0,1,0,'smooth','pixel'],['Signal Distortion',.35,0,1,0,'glitch','directional'],['Glitch + Slide',-1,0,1,0,'glitch','fade'],['Glitch + Scale',0,0,.4,0,'glitch','pixel']],
+        [['Cinematic Rise',0,.4,1,0,'soft','fade'],['Slow Parallax',-.25,0,1.06,0,'soft','fade'],['Floating Entrance',0,.3,.98,0,'soft','fade',0,0,true],['Smooth Drift',.3,-.1,1,0,'soft','fade',0,0,true],['Depth Push',0,0,1.4,0,'soft','depth'],['Elegant Reveal',0,.15,1,-3,'soft','fade'],['Motion Blur Entrance',-.7,0,1,0,'swift','directional'],['Magnetic Settle',.6,.1,.9,10,'back','fade']]
+    ],catalog=[],i,j;
+    for(i=0;i<rows.length;i++){for(j=0;j<rows[i].length;j++){var r=rows[i][j];catalog.push({id:'motion-'+i+'-'+j,name:r[0],category:categories[i],variation:j+1,x:r[1],y:r[2],scale:r[3],rotation:r[4],curve:r[5],effect:r[6]||'',rx:r[7]||0,ry:r[8]||0,loop:!!r[9]});}}
+    function find(id){for(var k=0;k<catalog.length;k++){if(catalog[k].id===id)return catalog[k];}return null;}
+    function defaults(){return {id:catalog[0].id,duration:.7,intensity:100,direction:'preset',easing:'preset',overshoot:15,stagger:.08,motionBlur:true,delay:0,startOffset:0,startAt:'current',mode:'entrance',reverse:false,loop:false,cycles:3};}
+    function number(o,k,min,max){var n=Number(o[k]);if(!isFinite(n)||n<min||n>max)throw new Error(k+' must be between '+min+' and '+max+'.');return n;}
+    function validate(raw){var o=defaults(),k;for(k in o){if(o.hasOwnProperty(k)&&raw&&raw[k]!==undefined)o[k]=raw[k];}if(!find(o.id))throw new Error('Choose a motion preset.');
+        o.duration=number(o,'duration',.08,30);o.intensity=number(o,'intensity',1,200);o.overshoot=number(o,'overshoot',0,50);o.stagger=number(o,'stagger',0,10);o.delay=number(o,'delay',0,60);o.startOffset=number(o,'startOffset',-60,60);o.cycles=number(o,'cycles',1,20);if(o.cycles!==Math.floor(o.cycles))throw new Error('Loop cycles must be a whole number.');
+        if(!/^(preset|left|right|up|down)$/.test(o.direction)||!/^(preset|smooth|soft|swift|back|spring)$/.test(o.easing)||!/^(entrance|exit|both)$/.test(o.mode)||!/^(current|inPoint)$/.test(o.startAt))throw new Error('Invalid motion settings.');
+        o.motionBlur=o.motionBlur===true;o.reverse=o.reverse===true;o.loop=o.loop===true;if(o.loop&&!find(o.id).loop)throw new Error('This preset does not support looping.');if(o.loop&&o.mode!=='entrance')throw new Error('Use Entrance mode for a finite motion loop.');return o;
+    }
+    function ease(t,kind,over){t=Math.max(0,Math.min(1,t));if(t===0||t===1)return t;var q=1-t,a=over/15;
+        if(kind==='swift')return 1-Math.pow(q,5);
+        if(kind==='soft')return t*t*t*(t*(t*6-15)+10);
+        if(kind==='back')return 1+(1+1.7*a)*Math.pow(t-1,3)+1.7*a*Math.pow(t-1,2);
+        if(kind==='anticipate')return t<.2?-Math.sin(t/.2*Math.PI)*.14*a:ease((t-.2)/.8,'back',over);
+        if(kind==='spring'||kind==='elastic')return 1-q*q*(Math.cos(t*Math.PI*(kind==='spring'?5:7)))*(1+a*.25);
+        if(kind==='gravity')return t*t;
+        if(kind==='bounce'||kind==='heavy'||kind==='gravityBounce'||kind==='double'){var land=kind==='heavy'?.45:.52;if(t<land)return Math.pow(t/land,2);var z=(t-land)/(1-land);return 1-Math.abs(Math.sin(z*Math.PI*(kind==='double'?2:(kind==='gravityBounce'?3:1))))*Math.pow(1-z,2)*(kind==='heavy'?.18:.5)*a;}
+        if(kind==='glitch')return Math.min(1,Math.max(0,t+Math.sin(Math.floor(t*12)*23)*q*.3));
+        return t*t*(3-2*t);
+    }
+    function sample(p,t,o){t=Math.max(0,Math.min(1,t));if(o.reverse)t=1-t;var intensity=o.intensity/100,curve=o.easing==='preset'?p.curve:o.easing,u=ease(t,curve,o.overshoot),q=1-u;
+        if(o.loop)q=t===0||t===1?0:Math.sin(t*Math.PI*2)*.25;
+        var x=p.x,y=p.y,d=Math.sqrt(x*x+y*y);if(o.direction!=='preset'&&d){x=o.direction==='left'?-d:(o.direction==='right'?d:0);y=o.direction==='up'?-d:(o.direction==='down'?d:0);}
+        var m={x:x*q*intensity,y:y*q*intensity,z:p.effect==='depth'?q*300*intensity:0,sx:1+(p.scale-1)*q*intensity,sy:1+(p.scale-1)*q*intensity,rotation:p.rotation*q*intensity,rx:p.rx*q*intensity,ry:p.ry*q*intensity,opacity:o.loop?1:Math.max(0,Math.min(1,t/.22)),blur:0,warp:0,pixel:0,rgb:0,light:0};
+        if(p.effect==='fade'||p.effect==='focus'||p.effect==='light')m.opacity=o.loop?1:Math.max(0,Math.min(1,ease(t,'smooth',0)));
+        if(p.effect==='flicker')m.opacity=t===1?1:Math.max(0,Math.min(1,t+(Math.sin(Math.floor(t*18)*17)>.1?.25:-.45)*(1-t)));
+        if(p.effect==='squash'){var squash=Math.sin(t*Math.PI*3)*(1-t)*.22*intensity;m.sx+=squash;m.sy-=squash;}
+        if(/^(blur|focus|directional)$/.test(p.effect))m.blur=Math.abs(q)*(p.effect==='focus'?50:30)*intensity;
+        if(p.effect==='warp')m.warp=Math.sin(t*Math.PI)*50*intensity;
+        if(p.effect==='pixel')m.pixel=(1-t)*28*intensity;
+        if(p.effect==='rgb')m.rgb=Math.sin(t*Math.PI)*intensity;
+        if(p.effect==='light')m.light=Math.sin(t*Math.PI)*1.5*intensity;
+        m.sx=Math.max(.01,m.sx);m.sy=Math.max(.01,m.sy);return m;
+    }
+    return {catalog:catalog,categories:categories,find:find,defaults:defaults,validate:validate,sample:sample,ease:ease};
+}());
+if(typeof module!=='undefined'&&module.exports)module.exports=GoatFXMotionData;
+
+
+// Source: src/core/motion.jsx
+function bcStudioSelection(expected,c){if(!expected)return;var s=c.selectedLayers,ids=[],i;for(i=0;i<s.length;i++)ids.push(s[i].id);ids.sort();var want=expected.ids.slice(0);want.sort();if(expected.compId!==c.id||ids.join(',')!==want.join(','))throw new Error('The composition or selection changed. Refresh the studio and review the source layers.');}
+// Universal native-keyframe engine. No expressions or changes to anchor points.
+function bcMotionArray(v){return v!==null&&typeof v==='object'&&typeof v.length==='number';}
+function bcMotionContext(){var c=tasActiveComp(),layers=[],i,l;if(c){for(i=0;i<c.selectedLayers.length;i++){l=c.selectedLayers[i];layers.push({id:l.id,index:l.index,name:l.name,locked:!!l.locked,threeD:!!l.threeDLayer,inPoint:l.inPoint,outPoint:l.outPoint});}}return {comp:c?c.name:null,compId:c?c.id:null,time:c?c.time:0,fps:c?c.frameRate:30,width:c?c.width:1920,height:c?c.height:1080,layers:layers};}
+function bcMotionBounds(l,t){var r;try{r=l.sourceRectAtTime(t,true);}catch(e){}if(!r||!isFinite(r.width)||r.width<=0||r.height<=0)r={left:0,top:0,width:l.width||(l.source?l.source.width:0),height:l.height||(l.source?l.source.height:0)};if(!r.width||!r.height)throw new Error(l.name+': no visible source bounds.');return r;}
+function bcMotionProperty(l,name,dim){var g=l.property('ADBE Transform Group'),p=g?g.property(name):null;if(p&&dim!==undefined&&p.dimensionsSeparated){if(dim===2&&!l.threeDLayer)return null;return p.getSeparationFollower(dim);}return p;}
+function bcMotionClean(p,windows,label){if(!p||!p.canVaryOverTime)throw new Error(label+': property cannot be animated.');if(p.expressionEnabled)throw new Error(label+': disable or bake the existing expression first.');for(var k=1;k<=p.numKeys;k++){for(var j=0;j<windows.length;j++){if(p.keyTime(k)>=windows[j][0]-.000001&&p.keyTime(k)<=windows[j][1]+.000001)throw new Error(label+': existing keys overlap this time range. Undo the previous application or choose a clear time range.');}}}
+function bcMotionVisual(l){var g=l.property('ADBE Transform Group');if(!g||!g.property('ADBE Opacity')||l.hasVideo===false||l.nullLayer)throw new Error(l.name+': choose a visible image, video, text, shape, solid, adjustment or precomp layer.');}
+function bcMotionPlan(l,name,windows,values,dim,virtual){var p=bcMotionProperty(l,name,dim);if(p)bcMotionClean(p,windows,l.name+' / '+name);else if(!virtual)throw new Error(l.name+': missing '+name);return {layer:l,name:name,dim:dim,prop:p,windows:windows,times:[],values:values||[],oldValue:p?p.value:null};}
+function bcMotionFxPlan(l,id,params,windows){var g=l.property('ADBE Effect Parade'),name='GOAT FX / '+id,fx=null,i;
+    if(!g)throw new Error(l.name+': effects are unavailable.');for(i=1;i<=g.numProperties;i++){if(g.property(i).name===name){fx=g.property(i);break;}}
+    if(fx&&fx.matchName!==id)throw new Error('Rename the conflicting effect '+name+'.');
+    if(!fx&&!g.canAddProperty(id))throw new Error('Required native effect is unavailable: '+id+'.');
+    if(fx){for(i=0;i<params.length;i++){var existing=fx.property(params[i].key);bcMotionClean(existing,windows,l.name+' / '+id);if(!params[i].times&&(existing.numKeys||JSON.stringify(existing.value)!==JSON.stringify(params[i].value)))throw new Error(l.name+': the existing '+id+' uses different fixed settings. Undo/remove that effect or keep its settings.');}}
+    return {layer:l,id:id,name:name,params:params,windows:windows,index:fx?fx.propertyIndex:0};
+}
+function bcMotionWrite(p,times,values,changes){var old=p.value,record={prop:p,times:[],value:old,hadKeys:p.numKeys>0};changes.push(record);var i,j,dt,n,spatial=p.propertyValueType===PropertyValueType.TwoD_SPATIAL||p.propertyValueType===PropertyValueType.ThreeD_SPATIAL;
+    for(i=0;i<times.length;i++){p.setValueAtTime(times[i],values[i]);record.times.push(times[i]);}
+    for(i=0;i<times.length;i++){var key=p.nearestKeyIndex(times[i]),v=values[i],a=[],b=[],count=bcMotionArray(v)&&!spatial?v.length:1;
+        // Match the sampled curve's tangent, rather than easing to a stop at every sample.
+        for(j=0;j<count;j++){var speed=0;if(i>0&&i<times.length-1&&(typeof v==='number'||bcMotionArray(v))){dt=times[i+1]-times[i-1];if(Math.max(times[i]-times[i-1],times[i+1]-times[i])>1.5*Math.min(times[i]-times[i-1],times[i+1]-times[i])){dt=Infinity;}if(spatial){for(n=0;n<v.length;n++){speed+=Math.pow(values[i+1][n]-values[i-1][n],2);}speed=Math.sqrt(speed)/dt;}else speed=((bcMotionArray(v)?values[i+1][j]:values[i+1])-(bcMotionArray(v)?values[i-1][j]:values[i-1]))/dt;}a.push(new KeyframeEase(speed,33.333));b.push(new KeyframeEase(speed,33.333));}
+        p.setInterpolationTypeAtKey(key,KeyframeInterpolationType.BEZIER,KeyframeInterpolationType.BEZIER);p.setTemporalEaseAtKey(key,a,b);
+        if(spatial){try{p.setSpatialAutoBezierAtKey(key,false);var zero=v.length===3?[0,0,0]:[0,0];p.setSpatialTangentsAtKey(key,zero,zero);}catch(e){}}
+    }
+}
+function bcMotionRollback(changes,created,flags,c,oldBlur){var i,j,r;for(i=changes.length-1;i>=0;i--){r=changes[i];try{for(j=r.prop.numKeys;j>=1;j--){for(var k=0;k<r.times.length;k++){if(Math.abs(r.prop.keyTime(j)-r.times[k])<.000001){r.prop.removeKey(j);break;}}}if(!r.hadKeys)r.prop.setValue(r.value);}catch(e){}}
+    for(i=created.length-1;i>=0;i--){r=created[i];try{r.layer.property(r.group).property(r.index).remove();}catch(e2){}}
+    for(i=flags.length-1;i>=0;i--){r=flags[i];try{r.layer.threeDLayer=r.threeD;r.layer.motionBlur=r.blur;if(r.inPoint!==undefined){r.layer.inPoint=r.inPoint;r.layer.outPoint=r.outPoint;}}catch(e3){}}c.motionBlur=oldBlur;
+}
+function bcMotionCommit(plans,fxPlans,flags,c,blur,extra){var changes=[],created=[],oldBlur=c.motionBlur,i,j,f,p;
+    try{
+        for(i=0;i<flags.length;i++){f=flags[i];if(f.enable3D)f.layer.threeDLayer=true;f.layer.motionBlur=blur;}
+        if(blur)c.motionBlur=true;
+        // Add all effects before retaining child references (AE invalidates indexed groups).
+        for(i=0;i<fxPlans.length;i++){f=fxPlans[i];if(!f.index){var fx=f.layer.property('ADBE Effect Parade').addProperty(f.id);fx.name=f.name;f.index=fx.propertyIndex;created.push({layer:f.layer,group:'ADBE Effect Parade',index:f.index});}}
+        for(i=0;i<plans.length;i++){p=plans[i];p.prop=bcMotionProperty(p.layer,p.name,p.dim);bcMotionWrite(p.prop,p.times,p.values,changes);}
+        for(i=0;i<fxPlans.length;i++){f=fxPlans[i];for(j=0;j<f.params.length;j++){p=f.params[j];var nativeProp=f.layer.property('ADBE Effect Parade').property(f.index).property(p.key);if(!nativeProp)throw new Error('Missing native effect parameter: '+f.id+' / '+p.key);if(p.times)bcMotionWrite(nativeProp,p.times,p.values,changes);else{changes.push({prop:nativeProp,times:[],value:nativeProp.value,hadKeys:false});nativeProp.setValue(p.value);}}}
+        if(extra)extra(changes,created);
+    }catch(error){bcMotionRollback(changes,created,flags,c,oldBlur);throw error;}
+}
+function bcMotionWindows(l,c,o,index){var start=(o.startAt==='current'?c.time:l.inPoint)+o.delay+o.startOffset+index*o.stagger,d=o.duration,w=[],i;
+    if(o.loop){for(i=0;i<o.cycles;i++)w.push([start+i*d,start+(i+1)*d,false]);}
+    else if(o.mode==='exit'){var exit=o.startAt==='inPoint'?l.outPoint-d-o.delay-o.startOffset-index*o.stagger:start;w.push([exit,exit+d,true]);}
+    else{w.push([start,start+d,false]);if(o.mode==='both'){var end=l.outPoint-o.delay-index*o.stagger;w.push([end-d,end,true]);if(w[1][0]<=w[0][1])throw new Error(l.name+': entrance and exit overlap.');}}
+    for(i=0;i<w.length;i++){if(w[i][0]<Math.max(0,l.inPoint)-.000001||w[i][1]>Math.min(c.duration,l.outPoint)+.000001)throw new Error(l.name+': animation does not fit the visible layer range. Shorten duration, delay or stagger.');}return w;
+}
+function bcMotionApply(raw,expected){return runAction('Universal Motion',function(){var o=GoatFXMotionData.validate(raw),preset=GoatFXMotionData.find(o.id),c=getActiveComp(),layers=getSelectedLayers(c),plans=[],fxPlans=[],flags=[],i,j,k,n,warning=[];
+    bcStudioSelection(expected,c);layers.sort(function(a,b){return a.index-b.index;});if(layers.length>100)throw new Error('Select at most 100 layers per application.');
+    for(i=0;i<layers.length;i++){var l=layers[i];bcMotionVisual(l);var windows=bcMotionWindows(l,c,o,i),r=bcMotionBounds(l,windows[0][0]),tr=l.property('ADBE Transform Group'),pos=tr.property('ADBE Position'),sc=tr.property('ADBE Scale'),needs3D=!!(preset.rx||preset.ry||preset.effect==='depth'),local=[],steps=Math.max(4,Math.min(32,Math.round(o.duration*c.frameRate))),channels=[],fx=[];
+        flags.push({layer:l,threeD:l.threeDLayer,blur:l.motionBlur,enable3D:needs3D});
+        if(needs3D&&!l.threeDLayer)warning.push(l.name+' enabled 3D; check placement if the comp has a camera.');
+        if(l.parent)warning.push(l.name+' moves in its parent coordinate space.');
+        if(preset.x||preset.y||preset.effect==='depth'){if(pos.dimensionsSeparated){channels.push(['ADBE Position',0],['ADBE Position',1]);if(l.threeDLayer||needs3D)channels.push(['ADBE Position',2]);}else channels.push(['ADBE Position']);}
+        if(preset.scale!==1||preset.effect==='squash')channels.push(['ADBE Scale']);if(preset.rotation)channels.push(['ADBE Rotate Z']);if(preset.rx)channels.push(['ADBE Rotate X']);if(preset.ry)channels.push(['ADBE Rotate Y']);if(!o.loop)channels.push(['ADBE Opacity']);
+        for(j=0;j<channels.length;j++){local.push(bcMotionPlan(l,channels[j][0],windows,[],channels[j][1],needs3D));}
+        var times=[],samples=[],baseTime=windows[0][0],scaleValue=sc.valueAtTime(baseTime,false),travelX=Math.max(c.width*.22,r.width*Math.abs(scaleValue[0])/100),travelY=Math.max(c.height*.22,r.height*Math.abs(scaleValue[1])/100);
+        for(j=0;j<windows.length;j++){var win=windows[j];for(k=0;k<=steps;k++){if(o.loop&&j>0&&k===0)continue;var t=win[0]+(win[1]-win[0])*k/steps,m=GoatFXMotionData.sample(preset,win[2]?1-k/steps:k/steps,o);times.push(t);samples.push(m);
+            for(n=0;n<local.length;n++){var plan=local[n],p=plan.prop,base=p?p.valueAtTime(win[0],false):0,v=bcMotionArray(base)?base.slice(0):base;if(plan.name==='ADBE Position'){var offsets=[m.x*travelX,m.y*travelY,m.z];if(plan.dim!==undefined)v=base+offsets[plan.dim];else{if(needs3D&&v.length<3)v.push(0);for(var d=0;d<v.length;d++)v[d]+=offsets[d];}}
+                else if(plan.name==='ADBE Scale'){v[0]*=m.sx;v[1]*=m.sy;if(needs3D&&v.length<3)v.push(100);}
+                else if(plan.name==='ADBE Opacity')v*=m.opacity;
+                else v+=plan.name==='ADBE Rotate X'?m.rx:(plan.name==='ADBE Rotate Y'?m.ry:m.rotation);
+                plan.times.push(t);plan.values.push(v);
+            }
+        }}
+        var param=function(key,field,mult,offset){var values=[];for(var z=0;z<samples.length;z++)values.push((offset||0)+samples[z][field]*(mult===undefined?1:mult));return {key:key,times:times,values:values};};
+        if(/^(blur|focus)$/.test(preset.effect))fx.push(bcMotionFxPlan(l,'ADBE Gaussian Blur 2',[param('ADBE Gaussian Blur 2-0001','blur')],windows));
+        if(preset.effect==='directional')fx.push(bcMotionFxPlan(l,'ADBE Motion Blur',[{key:'ADBE Motion Blur-0001',value:o.direction==='up'||o.direction==='down'?0:90},param('ADBE Motion Blur-0002','blur')],windows));
+        if(preset.effect==='warp')fx.push(bcMotionFxPlan(l,'ADBE Spherize',[param('ADBE Spherize-0001','warp'),{key:'ADBE Spherize-0002',value:[r.left+r.width/2,r.top+r.height/2]}],windows));
+        if(preset.effect==='pixel'){var hvals=[],vvals=[];for(k=0;k<samples.length;k++){hvals.push(Math.max(1,Math.round(r.width/(1+samples[k].pixel))));vvals.push(Math.max(1,Math.round(r.height/(1+samples[k].pixel))));}fx.push(bcMotionFxPlan(l,'ADBE Mosaic',[{key:'ADBE Mosaic-0001',times:times,values:hvals},{key:'ADBE Mosaic-0002',times:times,values:vvals}],windows));}
+        if(preset.effect==='rgb')fx.push(bcMotionFxPlan(l,'ADBE Channel Blur',[param('ADBE Channel Blur-0001','rgb',18),param('ADBE Channel Blur-0003','rgb',5)],windows));
+        if(preset.effect==='light')fx.push(bcMotionFxPlan(l,'ADBE Brightness & Contrast 2',[param('ADBE Brightness & Contrast 2-0001','light',35)],windows));
+        plans=plans.concat(local);fxPlans=fxPlans.concat(fx);
+    }
+    var count=0;for(i=0;i<plans.length;i++)count+=plans[i].times.length;if(count>30000)throw new Error('Reduce layers or loop cycles; this application exceeds 30,000 transform keys.');
+    bcMotionCommit(plans,fxPlans,flags,c,o.motionBlur);
+    return {message:'Applied '+preset.name+' to '+layers.length+' layer(s). Native keys are editable; Undo once to restore.'+(warning.length?' '+warning.join(' '):''),count:layers.length,keys:count};
+});}
+
     function state() {
         var catalog = tasCatalog(), i;
         for (i = 0; i < catalog.length; i++) { catalog[i].directions = tasDirections(catalog[i].id); }
@@ -3479,14 +3431,13 @@ function bcYoutubeImport(args) {
         if (command === "autoSaveStatus") { return bcAutoSaveController().status(); }
         if (command === "autoSaveStart") { return bcAutoSaveController().start(); }
         if (command === "autoSaveStop") { return bcAutoSaveController().stop(); }
+        if (command === "motionContext") { return bcMotionContext(); }
+        if (command === "motionApply") { return bcMotionApply(a.options, a.expected); }
         if (command === "youtubeContext") { return bcYoutubeContext(); }
         if (command === "youtubeImport") { return bcYoutubeImport(a); }
         if (command === "fontPairingContext") { return bcPairContext(); }
         if (command === "fontPairingCreate") { return bcPairCreate(a.id); }
-        if (command === "transitionContext") { var transitionComp = tasActiveComp(); return {width: transitionComp ? transitionComp.width : 1920, height: transitionComp ? transitionComp.height : 1080, fps: transitionComp ? transitionComp.frameRate : 30}; }
-        if (command === "transitionInspect") { return bcTrInspect(a.options); }
-        if (command === "transitionApply") { return bcTrApply(a.options); }
-        if (command === "transitionRemove") { return bcTrRemove(); }
+        if (command === "transitionApply") { return applyBasicTransition(a.options); }
         if (command === "organizerContext") { return bcOrgContext(); }
         if (command === "organizerPreview") { return bcOrgPreview(a.options); }
         if (command === "organizerApply") { return bcOrgApply(a.token); }
@@ -3551,7 +3502,7 @@ function bcYoutubeImport(args) {
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "28c2c4f024db0c34",
+        version: "ecdc8d7f43bfb549",
         dispatch: function (encoded) {
             notices = [];
             try {

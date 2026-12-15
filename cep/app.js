@@ -286,15 +286,19 @@
     note(selection, 'Pre-compose moves all attributes and fits the new composition to the selected layers’ time span.');
   }
   function buildAnimate(parent) {
+    if(config.animateMode === 'universal'){ var back=button(parent,'Basic layer & text tools',function(){config.animateMode='layers';renderWorkspace();});GoatFXMotionStudio.build(parent.appendChild(el('div')),function(){openPresetSection('transitions');});return;}
     heading(parent, 'Animate', 'Choose what to animate, pick a style, then apply.');
-    field(parent, 'animateMode', config, [{label:'Layers — text, images & shapes',value:'layers'},{label:'Text — animated words & letters',value:'text'}], 'Animate', function () {
+    var modeBar = el('div', 'animate-mode'); parent.appendChild(modeBar);
+    field(modeBar, 'animateMode', config, [{label:'Universal Motion — 80 presets',value:'universal'},{label:'Layers — text, images & shapes',value:'layers'},{label:'Text — animated words & letters',value:'text'}], 'Animation type', function () {
       basic = config.animateMode === 'layers' ? motionPreviewId() : null;
       renderWorkspace(); restartPreview();
     });
     if (config.animateMode === 'text') { basic = null; buildStudio(parent); return; }
     basic = motionPreviewId();
     $('preview-name').textContent = config.motion;
-    var section = surface(parent, 'Animate layers'), group = fields(section);
+    var layout = el('div', 'animate-layout'); parent.appendChild(layout);
+    var section = surface(layout, 'Animate layers'), group = fields(section);
+    section.classList.add('animate-controls');
     field(group, 'motion', config, [{label:'Fade in',value:'Fade In'},{label:'Fade out',value:'Fade Out'},{label:'Slide in',value:'Slide In'},{label:'Pop',value:'Pop Scale'}], 'Effect', function () {
       basic = motionPreviewId(); renderWorkspace(); restartPreview();
     });
@@ -390,7 +394,7 @@
     var sizeFooter = $('preset-size-footer');
     if (!sizeFooter) { sizeFooter = el('div'); sizeFooter.id = 'preset-size-footer'; document.querySelector('footer').prepend(sizeFooter); }
     sizeFooter.textContent = ''; sizeFooter.appendChild(sizeControl);
-    function resizePreviews() { presetPreviewSize = Number(sizeSlider.value); parent.style.setProperty('--preset-preview-scale', presetPreviewSize / 100); sizeValue.textContent = presetPreviewSize + '%'; sizeSlider.setAttribute('aria-valuetext', presetPreviewSize + ' percent'); GoatFXPreview.refresh(); if (presetSection === 'transitions') { GoatFXTransitions.refresh(); } }
+    function resizePreviews() { presetPreviewSize = Number(sizeSlider.value); parent.style.setProperty('--preset-preview-scale', presetPreviewSize / 100); sizeValue.textContent = presetPreviewSize + '%'; sizeSlider.setAttribute('aria-valuetext', presetPreviewSize + ' percent'); GoatFXPreview.refresh(); }
     sizeSlider.addEventListener('input', resizePreviews);
     sizeSlider.addEventListener('change', function () { try { localStorage.setItem('goat-fx.presetPreviewSize', String(presetPreviewSize)); } catch (error) { /* The chosen size remains available for this session. */ } });
     resizePreviews();
@@ -414,12 +418,11 @@
     if (window.GoatFXSelects) { GoatFXSelects.close(); }
     buildPresetCollection(currentView, true);
     placePreview(true); updateCapabilities(); GoatFXPreview.refresh();
-    if (section === 'transitions') { GoatFXTransitions.refresh(); }
   }
   function buildPresetCollection(parent, animate) {
     var intro = {
       text:['Text presets','Browse text animations, preview a style, then apply it to your selected layers.'],
-      transitions:['Transitions','Preview a transition, then apply it at the playhead across your full scene.'],
+      transitions:['Transitions','Select two layers in the timeline. The earlier layer plays first.'],
       fonts:['Font Pairings','Browse font pairings. Double-click a card or press Enter to create editable text layers.']
     }[presetSection];
     var old = parent.querySelector('.preset-collection'), body = el('div', 'preset-collection');
@@ -427,12 +430,12 @@
     var scrollArea = $('scroll-area'), scrollTop = scrollArea.scrollTop;
     body.dataset.collection = presetSection;
     if (old) {
-      GoatFXPreview.pause(); GoatFXTransitions.pause();
+      GoatFXPreview.pause();
       if (old.contains($('live'))) { scrollArea.appendChild($('live')); }
       GoatFXMotion.release(old);
     }
     if (presetSection === 'fonts') { GoatFXFontPairings.build(body, true); }
-    else if (presetSection === 'transitions') { GoatFXTransitions.build(body, true); }
+    else if (presetSection === 'transitions') { GoatFXTransitions.build(body); }
     else { buildTextPresets(body); }
     header.querySelector('h1').textContent = intro[0];
     header.querySelector('.muted').textContent = intro[1];
@@ -495,6 +498,7 @@
     if (sizeFooter) { sizeFooter.hidden = !showSize; }
     document.querySelector('footer').classList.toggle('has-preview-size', showSize);
     if (workspace === 'Presets' && presetSection === 'text') { parent.querySelector('.gallery-preview').appendChild(live); }
+    else if (workspace === 'Animate' && config.animateMode === 'layers') { parent.querySelector('.animate-layout').appendChild(live); }
     else { $('scroll-area').appendChild(live); }
     var show = !((workspace !== 'Animate' || config.animateMode === 'universal') && (workspace !== 'Presets' || presetSection !== 'text'));
     if (quiet) { live.hidden = !show; } else { GoatFXMotion.setVisible(live, show); }
@@ -507,8 +511,8 @@
     var parent = currentView, live = $('live');
     if (!parent) { return; }
     GoatFXMotion.beforeUpdate(parent); $('scroll-area').appendChild(live); parent.textContent = '';
-    GoatFXTransitions.pause();
-    ({'Quick Actions':buildQuick, Comps:buildComps, Animate:buildAnimate, Presets:buildPresets, 'Type Nepali':GoatFXNepali.build, Captions:GoatFXCaptions.build, 'Video Downloader':GoatFXYoutube.build})[workspace](parent);
+    GoatFXMotionStudio.stop();
+    ({'Quick Actions':buildQuick, Comps:buildComps, Animate:buildAnimate, 'Universal Motion':function(p){GoatFXMotionStudio.build(p,function(){openPresetSection('transitions');});}, Presets:buildPresets, 'Type Nepali':GoatFXNepali.build, Captions:GoatFXCaptions.build, 'Video Downloader':GoatFXYoutube.build})[workspace](parent);
     placePreview(); updateCapabilities(); GoatFXPreview.refresh();
   }
   function positionSelection(snap) {
@@ -527,7 +531,7 @@
       workspaceScroll[workspace] = $('scroll-area').scrollTop;
       currentView.hidden = true; currentView.setAttribute('aria-hidden','true'); currentView.remove();
     }
-    GoatFXTransitions.pause();
+    GoatFXMotionStudio.stop();
     workspace = name; document.body.dataset.workspace = name;
     basic = name === 'Animate' && config.animateMode === 'layers' ? motionPreviewId() : null;
     if (name !== 'Animate' && name !== 'Presets') { GoatFXPreview.pause(); }
@@ -540,7 +544,7 @@
     currentView.id = 'view-' + name.toLowerCase().replace(/ /g,'-'); currentView.setAttribute('role','region'); currentView.setAttribute('aria-label',name);
     currentView.hidden = false; currentView.removeAttribute('aria-hidden'); $('workspace').appendChild(currentView);
     // Modules with their own asynchronous state refresh it on re-entry.
-    if (fresh || /^(Captions)$/.test(name)) { renderWorkspace(); }
+    if (fresh || /^(Captions|Universal Motion)$/.test(name) || (name === 'Animate' && config.animateMode === 'universal')) { renderWorkspace(); }
     else {
       if (name === 'Presets' && currentView.querySelector('.preset-collection').dataset.collection !== presetSection) { buildPresetCollection(currentView, false); }
       placePreview(); updateCapabilities(); GoatFXPreview.refresh();
@@ -567,7 +571,8 @@
     if ('type nepali type roman unicode preeti pretti'.indexOf(q) >= 0) { result('Tool · Type Nepali', function () { navigate('Type Nepali'); }); }
     data.actions.filter(function (id) { return id.toLowerCase().indexOf(q) >= 0; }).forEach(function (id) { result('Action · ' + id, function () { if (/^(Fade|Slide|Pop)/.test(id)) { config.animateMode = 'layers'; config.motion = id; } navigate(actionTab(id)); }); });
     ['Typography','Timing','Advanced','Style'].filter(function (s) { return s.toLowerCase().indexOf(q) >= 0; }).forEach(function (s) { result('Tool · ' + s, function () { config.animateMode = 'text'; navigate('Animate'); var d = $(s.toLowerCase()); $('text-options').open = true; d.open = true; d.scrollIntoView({block:'start'}); }); });
-    GoatFXTransitionData.catalog.filter(function (p) { return (p[1]+' transition '+p[2]).toLowerCase().indexOf(q) >= 0; }).forEach(function (p) { result('Transition · ' + p[1], function () { openPresetSection('transitions'); GoatFXTransitions.select(p[0]); }); });
+    GoatFXTransitionData.catalog.filter(function (p) { return (p.name+' transition').toLowerCase().indexOf(q) >= 0; }).forEach(function (p) { result('Transition · ' + p.name, function () { openPresetSection('transitions'); GoatFXTransitions.select(p.id); }); });
+    GoatFXMotionData.catalog.filter(function(p){return (p.name+' '+p.category).toLowerCase().indexOf(q)>=0;}).slice(0,12).forEach(function(p){result('Universal Motion · '+p.name,function(){navigate('Universal Motion');GoatFXMotionStudio.select(p.id);});});
     data.library.filter(function (p) { return (p.name+' '+p.tags).toLowerCase().indexOf(q) >= 0; }).slice(0,20).forEach(function (p) { result('Preset · ' + p.name, function () { query = ''; category = 'All'; filter = 'All'; openPresetSection('text', true); selectPreset(p,true); }); });
     if (!results.children.length) { note(results, 'No matches'); }
   }
@@ -579,7 +584,7 @@
       config.duration = data.keyframeDuration;
       $('connection').textContent = data.status;
       var navIcons = {'Quick Actions':'navQuick','Video Downloader':'navFetch',Presets:'navPresets',Comps:'navComps',Animate:'navAnimate','Universal Motion':'navMotion','Type Nepali':'navNepali',Captions:'navCaptions'};
-      ['Quick Actions','Comps','Animate','Presets','Captions','Video Downloader','Type Nepali'].forEach(function (name) { var b = button($('navigation'), '', function () { navigate(name); }); b.dataset.tileId = name === 'Type Nepali' ? 'Nepali Type' : name; b.setAttribute('aria-label',name); b.title = name; b.appendChild(icon(navIcons[name])); b.appendChild(el('span','',name)); });
+      ['Quick Actions','Comps','Animate','Universal Motion','Presets','Captions','Video Downloader','Type Nepali'].forEach(function (name) { var b = button($('navigation'), '', function () { navigate(name); }); b.dataset.tileId = name === 'Type Nepali' ? 'Nepali Type' : name; b.setAttribute('aria-label',name); b.title = name; b.appendChild(icon(navIcons[name])); b.appendChild(el('span','',name)); });
       var selection = el('span','nav-selection'); selection.setAttribute('aria-hidden','true'); $('navigation').appendChild(selection); GoatFXMotion.scene($('navigation'),true);
       GoatFXReorder.attach($('navigation'), 'navigation', function () { positionSelection(true); });
       GoatFXPreview.bind(function () { return {options:previewOptions(),fps:data.fps,main:$('live-canvas'),sample:$('sample').value,timeline:$('progress'),scrub:scrub,progress:pausedProgress,cardOptions:cardOptions}; });

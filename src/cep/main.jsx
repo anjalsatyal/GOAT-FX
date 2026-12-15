@@ -22,6 +22,8 @@
     #include "../lib/font-pairing-data.js"
     #include "../core/fontPairings.jsx"
     #include "../core/youtube.jsx"
+    #include "../lib/motion-data.js"
+    #include "../core/motion.jsx"
     function state() {
         var catalog = tasCatalog(), i;
         for (i = 0; i < catalog.length; i++) { catalog[i].directions = tasDirections(catalog[i].id); }
@@ -43,14 +45,13 @@
         if (command === "autoSaveStatus") { return bcAutoSaveController().status(); }
         if (command === "autoSaveStart") { return bcAutoSaveController().start(); }
         if (command === "autoSaveStop") { return bcAutoSaveController().stop(); }
+        if (command === "motionContext") { return bcMotionContext(); }
+        if (command === "motionApply") { return bcMotionApply(a.options, a.expected); }
         if (command === "youtubeContext") { return bcYoutubeContext(); }
         if (command === "youtubeImport") { return bcYoutubeImport(a); }
         if (command === "fontPairingContext") { return bcPairContext(); }
         if (command === "fontPairingCreate") { return bcPairCreate(a.id); }
-        if (command === "transitionContext") { var transitionComp = tasActiveComp(); return {width: transitionComp ? transitionComp.width : 1920, height: transitionComp ? transitionComp.height : 1080, fps: transitionComp ? transitionComp.frameRate : 30}; }
-        if (command === "transitionInspect") { return bcTrInspect(a.options); }
-        if (command === "transitionApply") { return bcTrApply(a.options); }
-        if (command === "transitionRemove") { return bcTrRemove(); }
+        if (command === "transitionApply") { return applyBasicTransition(a.options); }
         if (command === "organizerContext") { return bcOrgContext(); }
         if (command === "organizerPreview") { return bcOrgPreview(a.options); }
         if (command === "organizerApply") { return bcOrgApply(a.token); }

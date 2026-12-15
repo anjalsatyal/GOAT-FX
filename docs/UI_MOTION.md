@@ -36,10 +36,9 @@ This change does not touch those host engines, commands, timing or project data.
 | Animate / layers | Effect/slide direction, duration/start mode, preview/transport and advanced controls | Scene and conditional settings entries; direct scrub/play/pause behavior preserved |
 | Animate / text | Target mode/editor, preset-specific fields, timing, duplicate/expression protection, typography/color/box controls, exact AE preview/reset | Surface ownership; nested disclosures and setting replacement |
 | Presets / text | Categories, tags, favorites, search, cards/edge actions, selection settings, save-preset form, preview studio | Viewport stagger; quiet typing; setting entry/exit; disclosures |
-| Presets / transitions | Gallery/filter/category, selected settings, strength/direction/color, preview speed and transport, source/handles, inspect/remove/apply | Shared scene, gallery/setting replacement, disclosures, feedback |
+| Presets / transitions | Five illustrated previews, duration in frames and Apply feedback | One preview per hover or selection, static under Reduce Motion |
 | Presets / font pairings | Cards, async exact-font loading/missing/success, creation busy/result state | Viewport entry; state opacity retargeting; feedback |
 | Universal Motion | Mode/category/collection/search, pagination, cards/favorites, conditional parameter controls, preview/scrub and apply | Shared scene/group/replacement lifecycle; input micro feedback |
-| Transition Studio | Selection-driven modes, paired presets, mask/path/warp controls, optional rows and apply state | Same shared lifecycle; no independent animation implementation |
 | Captions | Source/playhead, SRT input and script, dynamic cue rows/original wording, timing/checks/deletion, style, create/export and reset | Surface entry, replacement and state feedback; cue groups remain bounded |
 | Downloader | Fetch results/thumbnail, mode/quality, trim switch/fields, import checkbox, progress/cancel/download, maintenance/dependencies | Reveal/replacement, progress feedback and exit; existing job DOM/state retained |
 | Shared dropdowns | All browser selects, options/checkmarks, pointer/keyboard/type-ahead/Home/End/Enter/Escape/Tab and dismissal | Popup entrance; immediate semantic close with inert visual exit |

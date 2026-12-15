@@ -8,7 +8,7 @@ The primary interface is now **CEP (HTML/CSS)**, with native browser scrolling a
 
 **Quick Actions → Color Corrector** creates a full-duration adjustment layer at the top of the active comp with Lumetri Color. Basic Correction uses **Saturation 104, Contrast 5, Shadows -5**; all other effect settings remain at their defaults. No layer selection is needed. To test in AE, click the button, inspect these three values in Effect Controls, and undo once to remove the layer. The shortcut is added to existing saved dashboards once and can be reordered or removed under Customize shortcuts.
 
-**Presets → Transitions** includes 27 transitions with GOAT FX logo previews, including seven new Light Flashes, full-composition Apply at any valid playhead position, a draggable CUT peak marker, editable clip length and one-step undo. [Usage and AE verification](docs/TRANSITIONS.md).
+**Presets → Transitions** offers five [two-shot transitions](docs/TRANSITIONS.md) with native, editable keys.
 
 ```sh
 npm run build
@@ -151,6 +151,10 @@ Presets → Font Pairings now includes fifteen editable, single-layer recipes. E
 Test: double-click Editorial Classic and each new card with a composition active. Expect one selected text layer at the playhead, two correctly styled lines, and centered placement. Check a portrait comp too. Undo once to remove the created pairing.
 
 Seven expressive pairings expand the gallery: Bubble Trouble (Modak + Kalam), Disco Doodle (Matemasie + Space Grotesk), Sugar Rush (Lobster + Poppins), Comic Voltage (Kalam + Bangers), Storm Signal (Rubik Storm + Montserrat), Pixel Romance (Inter + Redaction 70 Italic), and Future Funk (Sarpanch Black + Satoshi). Each includes playful sample wording, its own colors, and two native character styles on one text layer.
+
+## Universal Motion
+
+Open **Universal Motion** for 80 native-keyframe motions across ten categories. Its Transitions shortcut opens the same five presets.
 
 ## Quick Actions → Auto Save
 

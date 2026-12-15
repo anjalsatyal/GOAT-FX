@@ -1,53 +1,30 @@
-const {chromium}=require('playwright-core'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');const {pathToFileURL}=require('node:url');const {transitionEnvironment}=require('./transition-mock.cjs');const catalog=require('../src/lib/transition-data.js').catalog;
-(async()=>{const browser=await chromium.launch({executablePath:process.env.GOAT_FX_CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true,args:['--disable-gpu']});try{
- const e=transitionEnvironment(),{a,b,c}=e.shots();e.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/GoatFX/host.jsx','utf8'),e.context);const page=await browser.newPage({viewport:{width:480,height:760}}),errors=[];page.on('pageerror',err=>errors.push(err.message));await page.exposeFunction('__host',script=>vm.runInContext(script,e.context));await page.addInitScript(()=>{window.__adobe_cep__={getHostEnvironment:()=>JSON.stringify({appId:'AEFT'}),evalScript:(s,cb)=>window.__host(s).then(cb)};});await page.goto(pathToFileURL(path.resolve('dist/cep/GoatFX/index.html')).href);
- await page.getByRole('button',{name:'Presets',exact:true}).click();assert.equal(await page.locator('.preset-card').count(),23);await page.getByRole('button',{name:'Transitions',exact:true}).click();assert.equal(await page.locator('.transition-card').count(),27);assert.equal(await page.locator('#live').isVisible(),false);assert.equal(await page.locator('[data-transition-key=strength]').inputValue(),'35');const before=e.items.length;
- assert.equal(await page.getByRole('button',{name:'Apply',exact:true}).count(),0);
- await page.waitForFunction(()=>GoatFXTransitions.logoReady());
- await page.locator('.transition-card[data-transition-id=punch] .preset-preview').click();
- assert.equal(await page.getByRole('button',{name:'Apply',exact:true}).count(),1);
- await page.getByRole('button',{name:'Play transition',exact:true}).click();await page.getByRole('button',{name:'Pause transition',exact:true}).click();assert.equal(e.items.length,before);assert.equal(e.begins,0);
- assert.equal(await page.getByLabel('Preview speed',{exact:true}).inputValue(),'0.5');
- for(const [time,corner] of [['0',[23,62,101]],['100',[244,200,121]]]){
-  await page.locator('#transition-progress').fill(time);
-  await page.locator('.transition-main').scrollIntoViewIfNeeded();
-  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-  const pixels=await page.locator('.transition-main').evaluate(canvas=>{const d=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;let lo=255,hi=0,mono=true;for(let i=0;i<d.length;i+=4){lo=Math.min(lo,d[i]);hi=Math.max(hi,d[i]);if(d[i]!==d[i+1]||d[i]!==d[i+2])mono=false;}return {corner:Array.from(d.slice(0,3)),lo,hi,mono};});
-  assert.deepEqual(pixels.corner,corner);assert(!pixels.mono);assert(pixels.hi-pixels.lo>100,'sample scene needs contrasting landmarks');
+const {chromium}=require('playwright-core'),assert=require('node:assert/strict'),path=require('node:path'),{pathToFileURL}=require('node:url'),vm=require('node:vm');
+const {host}=require('./motion-mock.cjs');
+(async()=>{const browser=await chromium.launch({executablePath:process.env.GOAT_FX_CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});try{
+ const e=host(),{a}=e.shots();
+ const page=await browser.newPage({viewport:{width:480,height:800}}),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.exposeFunction('__host',s=>vm.runInContext(s,e.context));
+ await page.addInitScript(()=>{window.__adobe_cep__={getHostEnvironment:()=>JSON.stringify({appId:'AEFT'}),evalScript:(s,cb)=>window.__host(s).then(cb)};});
+ await page.goto(pathToFileURL(path.resolve('dist/cep/GoatFX/index.html')).href);
+ const button=name=>page.getByRole('button',{name,exact:true});
+ await button('Presets').click();await button('Transitions').click();
+ assert.equal(await page.locator('.transition-card').count(),5);
+ for(const name of ['Cross Dissolve','Dip to Black','Push Left','Zoom In','Blur']){
+   await button('Preview '+name).click();
+   assert(await button('Apply '+name).isVisible());
  }
- await page.getByLabel('Preview speed',{exact:true}).selectOption('1');assert.equal(await page.locator('[data-transition-key=duration]').inputValue(),'0.4');
- await page.getByLabel('Preview speed',{exact:true}).selectOption('0.5');
- c.width=1080;c.height=1920;await page.evaluate(()=>GoatFXTransitions.select('punch'));
- await page.waitForFunction(()=>{const r=document.querySelector('.transition-main').getBoundingClientRect();return Math.abs(r.width/r.height-1080/1920)<.01;});
- c.width=1920;c.height=1080;await page.evaluate(()=>GoatFXTransitions.select('punch'));
- await page.waitForFunction(()=>{const r=document.querySelector('.transition-main').getBoundingClientRect();return Math.abs(r.width/r.height-1920/1080)<.01;});
- await page.getByRole('button',{name:'Pause transition',exact:true}).click();await page.locator('#transition-progress').fill('50');
- for(const preset of catalog){await page.locator('.transition-card[data-transition-id="'+preset[0]+'"] .preset-preview').click();await page.getByRole('button',{name:'Pause transition',exact:true}).click();assert.equal(e.items.length,before);await page.locator('#transition-progress').fill('50');}
- await page.getByRole('searchbox',{name:'Search transitions',exact:true}).fill('paper');assert.equal(await page.locator('.transition-card').count(),1);await page.getByRole('searchbox',{name:'Search transitions',exact:true}).fill('nothing matches');assert.equal(await page.locator('.transition-card').count(),0);await page.getByRole('searchbox',{name:'Search transitions',exact:true}).fill('');
- await page.locator('[title="Transition category"]').selectOption('Light Flashes');assert.equal(await page.locator('.transition-card').count(),10);for(const name of ['White Burst','Golden Bloom','Ice Flash','Double Flash','Triple Strobe','Anamorphic Flare','Prism Flash'])assert(await page.getByRole('button',{name:'Preview '+name,exact:true}).count()===1);await page.locator('[title="Transition category"]').selectOption('Light');assert.equal(await page.locator('.transition-card').count(),3);await page.locator('[title="Transition category"]').selectOption('All');
- await page.locator('.transition-card[data-transition-id=whip] .preset-preview').click();await page.getByRole('button',{name:'Pause transition',exact:true}).click();await page.locator('[data-transition-key=duration]').fill('.5');await page.locator('[data-transition-key=direction]').selectOption('up');a.selected=b.selected=false;await page.getByRole('button',{name:'Check source',exact:true}).click();await page.waitForFunction(()=>document.getElementById('transition-status').textContent.includes('Whole composition'));assert.equal(e.items.length,before);
- await page.getByRole('button',{name:'Apply',exact:true}).click();await page.waitForFunction(()=>document.getElementById('status').textContent.startsWith('Applied Whip Pan'));assert.equal(c.numLayers,3);assert.equal(c.layer(1).name,'Transition / Whip Pan');assert.equal(c.layer(1).property('ADBE Marker').keyTime(1),c.time);assert.equal(c.layer(1).property('ADBE Marker').keyValue(1).comment,'CUT');assert.equal(c.layer(1).timeRemapEnabled,true);assert.equal(a.audioEnabled,true);assert.equal(b.audioEnabled,true);
- await page.getByRole('button',{name:'Remove selected transition',exact:true}).click();await page.waitForFunction(()=>document.getElementById('status').textContent.startsWith('Transition removed'));assert.equal(c.numLayers,2);assert.equal(e.items.length,before);
- await page.locator('#global-search').fill('film burn');await page.getByRole('button',{name:'Transition · Film Burn',exact:true}).click();assert(await page.locator('.transition-card[data-transition-id=burn]').evaluate(n=>n.classList.contains('selected')));await page.getByRole('button',{name:'Pause transition',exact:true}).click();await page.locator('#transition-progress').fill('50');
- for(const width of [240,480,900]){await page.setViewportSize({width,height:700});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));const area=await page.locator('#scroll-area').boundingBox();assert(area.height>100);}
- await page.setViewportSize({width:480,height:800});await page.locator('#scroll-area').evaluate(n=>n.scrollTop=0);await page.waitForTimeout(100);await page.screenshot({path:'/tmp/goat-fx-transitions.png'});
- await page.locator('#transition-gallery').scrollIntoViewIfNeeded();await page.waitForTimeout(100);await page.screenshot({path:'/tmp/goat-fx-transition-gallery.png'});
- await page.getByRole('button',{name:'Text animations',exact:true}).click();assert.equal(await page.locator('.preset-card').count(),23);assert.equal(await page.locator('#live').isVisible(),false);await page.getByText('Preview studio',{exact:true}).click();assert(await page.locator('#live').isVisible());await page.getByRole('button',{name:'Quick Actions',exact:true}).click();assert(await page.getByRole('button',{name:'Organize Project',exact:true}).isVisible());
- // Every card uses the matching host treatment, with no native-preview side effects.
- await page.getByRole('button',{name:'Presets',exact:true}).click();await page.getByRole('button',{name:'Transitions',exact:true}).click();for(const preset of catalog){a.selected=b.selected=true;await page.locator('.transition-card[data-transition-id="'+preset[0]+'"] .preset-preview').click();await page.getByRole('button',{name:'Apply',exact:true}).click();await page.waitForFunction(name=>document.getElementById('status').textContent.startsWith('Applied '+name)||document.getElementById('status').classList.contains('caption-error'),preset[1]);assert((await page.locator('#status').textContent()).startsWith('Applied '+preset[1]),preset[0]+': '+await page.locator('#status').textContent());assert.equal(c.layer(1).name,'Transition / '+preset[1]);await page.getByRole('button',{name:'Remove selected transition',exact:true}).click();await page.waitForFunction(()=>document.getElementById('status').textContent.startsWith('Transition removed'));assert.equal(e.items.length,before);}
- // Reproduce the user's layered graphics timeline: the footage/background edit
- // is at 5.1, while the playhead and staggered text changes are at 6.5.
- const graphics=e.project.items.addComp('Layered graphics',1920,1080,1,12,30);graphics.time=6.5;graphics.workAreaDuration=3.2;graphics.openInViewer();
- const original=[];for(const [name,start,end] of [['BG 1',0,3.1],['BG 2',3.1,5.1],['BG 3',5.1,12],['Title 1',0,1.8],['Title 2',3.1,5.1],['Title 3',5.1,6.5],['Title 4',6.5,12]]){
-  const l=name.startsWith('BG')?graphics.layers.addShape():graphics.layers.addText(name);l.name=name;l.inPoint=start;l.outPoint=end;l.selected=false;original.push(l);
+ assert.equal(e.begins,0);
+ const duration=page.getByLabel('Duration (frames)');
+ await duration.fill('1');await button('Apply Blur').click();
+ assert.equal(e.begins,0);
+ await duration.fill('12');await button('Apply Blur').click();
+ await page.locator('.transition-settings [role=status]').getByText('Applied Blur').waitFor({timeout:3000});
+ assert.equal(a.property('ADBE Effect Parade').numProperties,1);
+ for(const width of [240,480,900]){
+   await page.setViewportSize({width,height:800});
+   assert(await page.locator('.transition-grid').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+   if(width===480) await page.screenshot({path:'/private/tmp/goat-transitions.png'});
  }
- await page.locator('.transition-card[data-transition-id=punch] .preset-preview').click();
- assert.equal(await page.locator('[data-transition-key=sourceMode]').inputValue(),'composition');
- assert(await page.locator('[data-transition-key=handles]').isDisabled());
- await page.getByRole('button',{name:'Apply',exact:true}).click();
- await page.waitForFunction(()=>document.getElementById('status').textContent.startsWith('Applied Punch Zoom to the whole composition'));
- assert.equal(graphics.numLayers,8);const applied=graphics.layer(1);assert.equal(applied.property('ADBE Marker').keyTime(1),6.5);
- const snapshot=applied.source.layer('A / outgoing').source.layer(1).source;assert.equal(snapshot.numLayers,7);assert(snapshot.layer('Title 4'));assert(snapshot.layer('BG 3'));
- assert.equal(graphics.time,6.5);assert.equal(graphics.workAreaDuration,3.2);for(const l of original)assert(l.containingComp===graphics);
- assert.equal(e.begins,e.ends);assert.deepEqual(errors,[]);console.log('PASS: all 27 transition cards, distinct A/B scene pixels and preview speed, comp aspect ratios, selection/Apply, playhead/CUT marker, native application/removal, search, 240/480/900px layouts and original workspaces. AE is mocked.');
- }finally{await browser.close();}})().catch(err=>{console.error(err);process.exitCode=1;});
+ assert.deepEqual(errors,[]);console.log('PASS: five previews, duration, native apply and responsive layout');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

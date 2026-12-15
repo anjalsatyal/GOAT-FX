@@ -1,89 +1,91 @@
-/* Distinct sample scenes share native transition motion and geometry. */
-(function(){
+(function () {
   'use strict';
-  var requestFrame=window.GoatFXFrames?GoatFXFrames.request:requestAnimationFrame, cancelFrame=window.GoatFXFrames?GoatFXFrames.cancel:cancelAnimationFrame;
-  var data=GoatFXTransitionData,state={id:'punch',duration:.4,strength:35,direction:'left',color:'FFFFFF',handles:'hold',sourceMode:'composition'},panel=null,frame=null,playing=false,progress=.5,query='',category='All',busy=false,picked=false,swapped=false;
-  var previewContext={width:1920,height:1080,fps:30},previewSpeed=.5;
-  var logo=new Image(),logoData='__GOAT_FX_TRANSITION_LOGO__';logo.onload=function(){scenes={};paint();};logo.src=logoData.charAt(0)==='_'?'assets/goat-fx-logo-v1.png':logoData;
-  function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
-  function button(parent,text,fn,primary){var b=el('button',primary?'primary':'',text);b.type='button';b.addEventListener('click',fn);parent.appendChild(b);return b;}
-  function options(){return Object.assign({},state);}
-  function note(parent,text){parent.appendChild(el('p','muted',text));}
-  function stop(){playing=false;if(frame!==null)cancelFrame(frame);frame=null;}
-  function status(text,error){['transition-status','status'].forEach(function(id){var n=document.getElementById(id);if(n){n.textContent=text;n.className=error?'caption-error':id==='status'?'success':'muted';}});}
-  function source(which,w,h){
-    var c=document.createElement('canvas');c.width=w;c.height=h;var ctx=c.getContext('2d');
-    ctx.fillStyle=which?'#F4C879':'#173E65';ctx.fillRect(0,0,w,h);
-    // Fixed landmarks make zoom, rotation, direction and reveals easy to follow.
-    ctx.strokeStyle=which?'#E2AD55':'#28577D';ctx.lineWidth=Math.max(1,w/400);
-    for(var n=1;n<8;n++){ctx.beginPath();ctx.moveTo(w*n/8,0);ctx.lineTo(w*n/8,h);ctx.stroke();}
-    for(var j=1;j<6;j++){ctx.beginPath();ctx.moveTo(0,h*j/6);ctx.lineTo(w,h*j/6);ctx.stroke();}
-    // The plugin mark is the subject of both scenes, with contrasting treatments.
-    // Tint its alpha mask on a separate canvas so the background stays untouched.
-    if(logo.complete&&logo.naturalWidth){
-      var size=Math.min(w,h)*.92,mark=document.createElement('canvas');
-      mark.width=Math.max(1,Math.round(size));mark.height=Math.max(1,Math.round(size*logo.naturalHeight/logo.naturalWidth));
-      var ink=mark.getContext('2d');ink.drawImage(logo,0,0,mark.width,mark.height);
-      ink.globalCompositeOperation='source-in';ink.fillStyle=which?'#7E351E':'#F0F2F6';ink.fillRect(0,0,mark.width,mark.height);
-      ctx.drawImage(mark,(w-mark.width)/2,(h-mark.height)/2);
-    }
-    return c;
+  var catalog = GoatFXTransitionData.catalog, current = catalog[0], frames = 12, view;
+
+  // A separate illustration per card keeps the five previews identifiable at rest.
+  function scene(index, incoming) {
+    var cool = incoming, x = 60 + index * 47, y = 56 + index % 2 * 18;
+    var sun = cool ? 320 - x : x;
+    return '<svg aria-hidden="true" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" class="shot-' + (cool?'b':'a') + '">' +
+      '<circle cx="'+sun+'" cy="'+y+'" r="42" fill="#fff" opacity=".13"/>' +
+      '<circle cx="'+sun+'" cy="'+y+'" r="29" fill="'+(cool?'#e3f5ff':'#fff2c0')+'"/>' +
+      (cool ? '<path fill="#51769a" d="M0 144L70 72 105 98 188 36 260 110 320 74V180H0Z"/>' +
+        '<path fill="#cae2ed" d="M136 75L188 36 222 71 191 57 177 71 174 62Z"/>' +
+        '<path fill="#223b62" d="M0 92L135 151 250 94 320 123V180H0Z"/>' +
+        '<path fill="#101e38" d="M0 144L75 122 194 174 320 119V180H0Z"/>' :
+        '<path fill="#c86557" d="M0 105Q65 69 145 108T320 88V180H0Z"/>' +
+        '<path fill="#853e53" d="M0 150Q77 133 172 98T320 129V180H0Z"/>' +
+        '<path fill="#432a43" d="M0 109Q90 113 161 148T320 132V180H0Z"/>') + '</svg>';
   }
-  var scenes={};
-  function draw(canvas,p,settings,measured){var rect=measured||canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;var ratio=Math.min(2,window.devicePixelRatio||1),w=Math.round(rect.width*ratio),h=Math.round(rect.height*ratio);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}if(Object.keys(scenes).length>12)scenes={};var ctx=canvas.getContext('2d');ctx.clearRect(0,0,w,h);var key=w+'x'+h;if(!scenes[key])scenes[key]=[source(0,w,h),source(1,w,h)];var images=swapped?[scenes[key][1],scenes[key][0]]:scenes[key],s=settings.strength/100,id=settings.id,m=data.motion(id,p,s,settings.direction,w/h),u=Math.max(0,Math.min(1,(p*p*(3-2*p)-.5)*2+.5)),pulse=Math.sin(Math.PI*p);
-    function shape(kind,offset){var pts=data.geometry(kind,p,w,h,s,settings.direction,offset);ctx.beginPath();pts.forEach(function(pt,i){if(i)ctx.lineTo(pt[0],pt[1]);else ctx.moveTo(pt[0],pt[1]);});ctx.closePath();}
-    function shot(i,alpha,dx,dy,scale,rotation,blur){ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,alpha));ctx.translate(w*(.5+dx),h*(.5+dy));ctx.rotate(rotation*Math.PI/180);ctx.scale(scale,scale);if(blur>0)ctx.filter='blur('+blur*w/1920+'px)';ctx.drawImage(images[i],-w/2,-h/2,w,h);ctx.restore();}
-    ctx.fillStyle='#000000';ctx.fillRect(0,0,w,h);shot(0,m.ao,m.ax,m.ay,m.as,m.ar,id==='lens'?0:m.blur);
-    if(/^(paper|burn)$/.test(id)){for(var edge=0;edge<2;edge++){ctx.save();shape(id,(edge?8:16)*w/1920);ctx.fillStyle=edge?'#'+settings.color:id==='paper'?'#1F1A14':'#D91F04';if(id==='burn'){ctx.globalCompositeOperation='screen';ctx.filter='blur('+(edge?50:130)*w/1920*pulse+'px)';}ctx.fill();ctx.restore();}}
-    ctx.save();if(/^(circle|ripple|ink|paper|burn)$/.test(id)){shape(id,0);ctx.clip();}
-    if(id==='luma'){// Canvas approximates native Gradient Wipe using the outgoing scene's luminance.
-      var pixels=images[0].getContext('2d').getImageData(0,0,w,h),mask=document.createElement('canvas');mask.width=w;mask.height=h;var mc=mask.getContext('2d'),out=mc.createImageData(w,h),threshold=1-u,soft=.08+s*.6;
-      for(var q=0;q<pixels.data.length;q+=4){var lum=(pixels.data[q]*.2126+pixels.data[q+1]*.7152+pixels.data[q+2]*.0722)/255,alpha=p<=0?0:p>=1?1:Math.max(0,Math.min(1,(lum-threshold)/soft+.5));out.data[q]=out.data[q+1]=out.data[q+2]=255;out.data[q+3]=alpha*255;}mc.putImageData(out,0,0);mc.globalCompositeOperation='source-in';mc.drawImage(images[1],0,0);ctx.drawImage(mask,0,0);
-    }else if(id==='pixel'){var blocks=Math.max(1,Math.round(previewContext.width/(1+pulse*60*s))),small=document.createElement('canvas');small.width=blocks;small.height=Math.max(1,Math.round(h*blocks/w));var sc=small.getContext('2d');sc.drawImage(images[0],0,0,small.width,small.height);sc.globalAlpha=u;sc.drawImage(images[1],0,0,small.width,small.height);ctx.imageSmoothingEnabled=false;ctx.drawImage(small,0,0,w,h);
-    }else{shot(1,m.bo,m.bx,m.by,m.bs,m.br,id==='lens'?0:m.blur);}ctx.restore();
-    if(id==='split'){for(var i=0;i<2;i++){var vertical=settings.direction==='up'||settings.direction==='down',x=vertical?0:i*w/2,y=vertical?i*h/2:0,sw=vertical?w:w/2,sh=vertical?h/2:h/2*2;ctx.drawImage(images[0],x,y,sw,sh,x+(vertical?0:(i?1:-1)*u*w/2),y+(vertical?(i?1:-1)*u*h/2:0),sw,sh);}}
-    if(id==='glitch'){for(var j=0;j<8;j++){ctx.save();ctx.globalAlpha=Math.min(1,pulse*pulse*1.6*s);ctx.drawImage(images[j%2],0,j*h/8,w,h/8,Math.sin(Math.floor(p*18)*17+j)*pulse*.13*s*w,j*h/8,w,h/8);ctx.restore();}}
-    if(id==='rgb'){for(var k=0;k<2;k++){var echo=document.createElement('canvas');echo.width=w;echo.height=h;var ec=echo.getContext('2d');ec.drawImage(images[k],0,0);ec.globalCompositeOperation='multiply';ec.fillStyle=k?'#00FFFF':'#FF0000';ec.fillRect(0,0,w,h);ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=Math.min(1,pulse*.9*s);ctx.drawImage(echo,(k?-1:1)*pulse*.036*s*w,0);ctx.restore();}}
-    if(id==='leak'){for(var light=0;light<2;light++){
-      ctx.save();ctx.globalCompositeOperation='screen';var cx=(-.4+1.8*u)*w,cy=h*(light?.35:.7),r=w*(light?.4:.28),feather=w*.18;
-      var glow=ctx.createRadialGradient(cx,cy,Math.max(0,r-feather/2),cx,cy,r+feather/2);glow.addColorStop(0,light?'#'+settings.color:'#FF4014');glow.addColorStop(1,'#000000');ctx.fillStyle=glow;ctx.globalAlpha=Math.min(1,pulse*(.2+.55*s)*2);ctx.fillRect(0,0,w,h);ctx.restore();
-    }}else if(id==='flash'){ctx.save();ctx.fillStyle='#'+settings.color;ctx.globalAlpha=m.flash;ctx.fillRect(0,0,w,h);ctx.restore();}
-    if(data.isLightFlash(id))data.lightProfile(id,p,s,settings.color).forEach(function(part){
-      ctx.save();ctx.globalCompositeOperation='screen';ctx.globalAlpha=part.alpha;
-      if(part.kind==='full'){ctx.fillStyle='#'+part.color;ctx.fillRect(0,0,w,h);}
-      else{
-        var rx=Math.max(1,part.rx*w),ry=Math.max(1,part.ry*h);ctx.translate(part.cx*w,part.cy*h);ctx.scale(rx,ry);
-        var glow=ctx.createRadialGradient(0,0,0,0,0,1+part.feather/Math.max(.035,Math.min(part.rx,part.ry)));
-        glow.addColorStop(0,'#'+part.color);glow.addColorStop(.5,'#'+part.color);glow.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=glow;ctx.fillRect(-4,-4,8,8);
-      }ctx.restore();
+
+  function preview(card) {
+    var area = card.querySelector('.preset-preview');
+    area.classList.remove('playing');
+    void area.offsetWidth;
+    area.classList.add('playing');
+  }
+
+  function select(id) {
+    var preset = catalog.find(function (p) { return p.id === id; });
+    if (!preset || !view) return;
+    current = preset;
+    view.querySelectorAll('.transition-card').forEach(function (card) {
+      var active = card.dataset.id === id;
+      card.setAttribute('aria-pressed', String(active));
+      card.classList.toggle('selected', active);
+      if (active) preview(card);
+    });
+    view.querySelector('.transition-hint').textContent = preset.overlap ?
+      'Overlap both shots by at least the chosen duration. The transition is centered in the overlap.' :
+      'Place the shots edge to edge. The transition is centered on the cut.';
+    view.querySelector('.transition-settings button').textContent = 'Apply ' + preset.name;
+    view.querySelector('[role=status]').textContent = '';
+  }
+
+  function build(body) {
+    view = body;
+    body.innerHTML = '<div class="preset-grid transition-grid"></div>' +
+      '<form class="surface transition-settings" novalidate>' +
+      '<label>Duration (frames)<input type="number" min="4" max="120" step="1" required></label>' +
+      '<p class="muted transition-hint"></p><button type="submit" class="primary"></button>' +
+      '<p class="muted" role="status"></p></form>';
+    var grid = body.querySelector('.transition-grid'), form = body.querySelector('form');
+    var input = form.querySelector('input'), status = form.querySelector('[role=status]');
+    input.value = frames;
+    catalog.forEach(function (preset, i) {
+      var card = document.createElement('button');
+      card.className = 'preset-card transition-card';
+      card.dataset.id = preset.id;
+      card.setAttribute('aria-label', 'Preview ' + preset.name);
+      card.innerHTML = '<span class="preset-preview">' + scene(i,false) + scene(i,true) + '</span>' +
+        '<span class="transition-title">' + preset.name + '</span>';
+      card.addEventListener('click', function () { select(preset.id); });
+      card.addEventListener('mouseenter', function () { preview(card); });
+      grid.appendChild(card);
+    });
+    select(current.id);
+    input.addEventListener('input', function () {
+      status.textContent = '';
+      if (input.validity.valid) frames = input.valueAsNumber;
+    });
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      var apply = form.querySelector('button');
+      if (apply.disabled) return;
+      try {
+        var options = {id:current.id, frames:input.valueAsNumber};
+        GoatFXTransitionData.validate(options);
+        apply.disabled = true;
+        status.textContent = 'Applying…';
+        var result = await GoatFXBridge.call('transitionApply', {options:options});
+        if (!result.ok) throw new Error(result.error || (result.notices || []).join(' ') || 'Could not apply transition.');
+        status.textContent = result.value.message;
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        apply.disabled = false;
+      }
     });
   }
-  function paint(){if(!panel||!panel.isConnected)return;var busy=window.GoatFXMotion&&GoatFXMotion.busy(),incoming=panel.querySelectorAll('canvas[data-transition]');if(busy&&!Array.prototype.some.call(incoming,function(c){return !c._goatFxWarm;})){if(repaint===null)repaint=requestFrame(function(){repaint=null;paint();});return;}var area=document.getElementById('scroll-area').getBoundingClientRect(),settings=options(),signature=JSON.stringify(settings)+':'+progress+':'+swapped+':'+logo.complete+':'+logo.naturalWidth+':'+devicePixelRatio;var cards=Array.prototype.map.call(panel.querySelectorAll('canvas[data-transition]'),function(c){return {canvas:c,rect:c.getBoundingClientRect()};});cards.forEach(function(card){var c=card.canvas,rect=card.rect;c._goatFxWarm=true;if(busy&&c._goatFxPainted)return;if(rect.bottom<area.top||rect.top>area.bottom)return;var key=signature+':'+c.dataset.transition+':'+rect.width+':'+rect.height;if(c._goatFxFrame===key)return;c._goatFxFrame=key;var o=Object.assign({},settings,{id:c.dataset.transition});draw(c,progress,o,rect);c._goatFxPainted=true;});var range=document.getElementById('transition-progress');if(range)range.value=Math.round(progress*100);}
-  function play(){stop();playing=true;var start=performance.now(),last=start;
-    function tick(now){if(!panel||!panel.isConnected||document.hidden){stop();return;}var delta=now-last;last=now;if(window.GoatFXMotion&&GoatFXMotion.busy()){start+=delta;frame=requestFrame(tick);return;}
-      var frames=Math.max(3,Math.round((Number(state.duration)||.4)*previewContext.fps)),duration=frames/previewContext.fps*1000/previewSpeed,hold=650,cycle=duration+hold*2,elapsed=(now-start)%cycle;
-      progress=data.progressAt(elapsed-hold,0,Math.floor(frames/2)/previewContext.fps*1000/previewSpeed,(frames-1)/previewContext.fps*1000/previewSpeed);swapped=false;
-      paint();frame=requestFrame(tick);
-    }frame=requestFrame(tick);
-  }
-  function select(id){if(busy||!data.find(id))return;picked=true;state.id=id;swapped=false;if(id==='split')state.direction=/^(up|down)$/.test(state.direction)?'up':'left';progress=0;if(panel&&panel.isConnected){build(panel);var card=panel.querySelector('.transition-card.selected');if(card)card.scrollIntoView({block:'nearest'});}}
-  async function action(command){if(busy)return;stop();var o;try{o=command==='transitionRemove'?null:data.validate(options());}catch(e){status(e.message,true);return;}busy=true;panel.querySelectorAll('[data-transition-action]').forEach(function(b){b.disabled=true;});
-    try{var r=await GoatFXBridge.call(command,{options:o});if(!r.ok)throw new Error(r.error||(r.notices||[])[0]||'Transition could not finish.');status(r.value.message);}
-    catch(e){status(e.message,true);}finally{busy=false;if(panel&&panel.isConnected)panel.querySelectorAll('[data-transition-action]').forEach(function(b){b.disabled=false;});GoatFXBridge.call('status').then(function(r){var connection=document.getElementById('connection');if(r.ok&&connection)connection.textContent=r.value.status;}).catch(function(){});}
-  }
-  function field(parent,key,label,choices){var wrap=el('label','field');wrap.appendChild(el('span','',label));var input=el(choices?'select':'input');input.dataset.transitionKey=key;input.title=label;if(choices){choices.forEach(function(v){var opt=el('option','',v[1]);opt.value=v[0];input.appendChild(opt);});}else{input.type=key==='color'?'color':'number';input.step=key==='duration'?'.05':'1';if(key==='duration'){input.min='.08';input.max='10';}else if(key==='strength'){input.min='1';input.max='100';}}input.value=key==='color'?'#'+state[key]:state[key];input.addEventListener(choices?'change':'input',function(){state[key]=key==='color'?input.value.slice(1):choices?input.value:Number(input.value);progress=.5;swapped=false;stop();paint();});wrap.appendChild(input);parent.appendChild(wrap);return input;}
-  function build(parent, embedded){stop();panel=parent;if(window.GoatFXMotion)GoatFXMotion.beforeUpdate(parent);parent.textContent='';
-    GoatFXBridge.call('transitionContext').then(function(r){if(r.ok&&r.value.width>0&&r.value.height>0){previewContext=r.value;if(panel&&panel.isConnected){panel.style.setProperty('--transition-ratio',String(previewContext.width/previewContext.height));paint();}}}).catch(function(){});
-    if(!embedded){parent.appendChild(el('h1','','Transitions'));note(parent,'Place the playhead where you want the peak. Click a preview, then Apply. Works with the full scene: text, shapes, backgrounds and footage.');}
-    var feedback=el('p','muted','GOAT FX logo · blue → amber. Place the playhead where you want the peak. Choose a preview, then Apply.');feedback.id='transition-status';feedback.setAttribute('role','status');parent.appendChild(feedback);
-    var tools=el('div','library-tools');parent.appendChild(tools);var search=el('input');search.type='search';search.placeholder='Search transitions…';search.setAttribute('aria-label','Search transitions');search.value=query;tools.appendChild(search);var categories=el('select');categories.title='Transition category';['All','Clean','Motion','Digital','Light','Light Flashes','Organic'].forEach(function(v){categories.appendChild(el('option','',v));});categories.value=category;tools.appendChild(categories);
-    var settings=el('section','surface transition-settings');settings.hidden=!picked;parent.appendChild(settings);var selected=data.find(state.id);settings.appendChild(el('h3','',selected[1]));note(settings,selected[3]);var controls=el('div','fields');settings.appendChild(controls);field(controls,'duration','Duration (seconds)');if(!/^(circle|split|dissolve)$/.test(state.id))field(controls,'strength','Strength (%)');if(state.id==='whip')field(controls,'direction','Direction',[['left','Left'],['right','Right'],['up','Up'],['down','Down']]);
-    var sample=el('canvas','transition-main');sample.dataset.transition=state.id;sample.setAttribute('aria-label',selected[1]+' preview: GOAT FX logo, blue to amber');settings.appendChild(sample);var legend=el('div','transition-legend');legend.appendChild(el('span','transition-scene-a','A · Before'));legend.appendChild(el('span','','→'));legend.appendChild(el('span','transition-scene-b','B · After'));settings.appendChild(legend);var transport=el('div','transport');settings.appendChild(transport);button(transport,'Play transition',play);button(transport,'Pause transition',stop);var range=el('input');range.type='range';range.id='transition-progress';range.min=0;range.max=100;range.value=progress*100;range.setAttribute('aria-label','Transition preview time');range.addEventListener('input',function(){stop();swapped=false;progress=Number(range.value)/100;paint();});transport.appendChild(range);var speed=el('select','transition-speed');speed.setAttribute('aria-label','Preview speed');speed.title='Preview speed only; applied duration stays unchanged';[[.5,'0.5× preview'],[1,'1× preview']].forEach(function(v){var option=el('option','',v[1]);option.value=v[0];speed.appendChild(option);});speed.value=previewSpeed;speed.addEventListener('change',function(){previewSpeed=Number(speed.value);play();});transport.appendChild(speed);note(settings,'Sample scenes · preview speed does not change the applied duration. Drag the slider to inspect any moment. Final blur and feathering are rendered by After Effects.');
-    var advanced=el('details');settings.appendChild(advanced);advanced.appendChild(el('summary','','More options & clip timing'));var advancedFields=el('div','fields');advanced.appendChild(advancedFields);if(/^(paper|burn|split)$/.test(state.id))field(advancedFields,'direction',state.id==='split'?'Split axis':'Direction',state.id==='split'?[['left','Horizontal'],['up','Vertical']]:[['left','Left'],['right','Right'],['up','Up'],['down','Down']]);if(/^(flash|leak|burn|paper)$/.test(state.id)||(data.isLightFlash(state.id)&&state.id!=='lightPrism'))field(advancedFields,'color','Accent color');var sourceMode=field(advanced,'sourceMode','Transition source',[['composition','Whole composition'],['shots','Selected shot pair']]);var handles=field(advanced,'handles','Extra footage (shot-pair mode)',[['hold','Hold edge frames when needed'],['strict','Require extra footage']]);handles.disabled=state.sourceMode!=='shots';sourceMode.addEventListener('change',function(){handles.disabled=state.sourceMode!=='shots';});note(advanced,'CUT is placed exactly at the playhead. Drag CUT on the precomp layer to move the peak. Trim either layer edge to resize the transition. The generated footage and effects retime together. Edge holds are reported. Whole composition captures your complete scene and does not require a cut or selection. Selected shot pair is an optional isolated-footage mode requiring ordinary 2D clips. Transparency is flattened to the composition background during the transition. Audio stays on the original clips. Later source-layer edits require removing and reapplying the transition.');
-    var row=el('div','actions');settings.appendChild(row);[['Check source','transitionInspect',false],['Remove selected transition','transitionRemove',false]].forEach(function(v){var b=button(row,v[0],function(){action(v[1]);},v[2]);b.dataset.transitionAction=v[1];b.disabled=busy;});note(settings,'After Apply: drag the native CUT marker to move the peak, and drag the precomp edges to change its length. Cmd+Z undoes the application.');
-    var grid=el('div','preset-grid transition-grid');parent.appendChild(grid);grid.id='transition-gallery';
-    function gallery(){GoatFXMotion.beforeUpdate(grid);grid.textContent='';data.catalog.filter(function(p){return(category==='All'||p[2]===category||(category==='Light Flashes'&&p[2]==='Light'))&&(p[1]+' '+p[2]+' '+p[3]).toLowerCase().indexOf(query.toLowerCase())>=0;}).forEach(function(p){var card=el('article','preset-card transition-card');card.dataset.transitionId=p[0];card.classList.toggle('selected',picked&&p[0]===state.id);var b=button(card,'',function(){select(p[0]);});b.className='preset-preview';b.title='Preview '+p[1];b.setAttribute('aria-label',b.title);var canvas=el('canvas');canvas.dataset.transition=p[0];b.appendChild(canvas);var title=el('div','preset-title');card.appendChild(title);var name=button(title,p[1],function(){select(p[0]);});name.className='preset-name';name.title=p[1];card.appendChild(el('div','preset-category',p[2]));if(picked&&p[0]===state.id){var apply=button(card,'Apply',function(){action('transitionApply');},true);apply.classList.add('transition-apply');apply.dataset.transitionAction='transitionApply';apply.disabled=busy;}grid.appendChild(card);});if(!grid.children.length)note(grid,'No transitions match these filters.');paint();}
-    search.addEventListener('input',function(){query=search.value;gallery();});categories.addEventListener('change',function(){category=categories.value;gallery();});gallery();play();
-  }
-  window.GoatFXTransitions={build:build,pause:stop,select:select,refresh:paint,logoReady:function(){return logo.complete&&logo.naturalWidth>0;}};window.addEventListener('resize',paint);var repaint=null;document.addEventListener('scroll',function(){if(panel&&panel.isConnected&&repaint===null){repaint=requestFrame(function(){repaint=null;paint();});}},true);document.addEventListener('visibilitychange',function(){if(document.hidden)stop();});window.addEventListener('beforeunload',stop);
+  window.GoatFXTransitions = {build:build, select:select};
 }());
