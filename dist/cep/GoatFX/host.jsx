@@ -3002,10 +3002,47 @@ var GoatFXTransitionData = (function () {
         {id:"flashSlide", name:"Flash Slide", source:"sequence"},
         {id:"shutterBlur", name:"Shutter Blur", source:"sequence", frames:20, cue:"vinyl", amount:100},
         {id:"filmBurn", name:"Film Burn", source:"sequence", frames:6, cue:"burn", amount:30},
+        {id:"gridReveal", name:"Grid Reveal", source:"sequence", frames:24, cue:"grid", amount:85, control:"Flash", audio:"Tile clicks"},
         {id:"flashBlock", name:"Flash Block", source:"sequence", frames:5, steps:true, cue:"blocks", amount:75, control:"Gain", audio:"Relay clicks", hint:"Five bright vertical blocks jump across the frame."},
         {id:"invertStrobe", name:"Invert Blur Strobe", source:"sequence", frames:4, steps:true, cue:"strobe", amount:100, control:"Intensity", audio:"Static burst", hint:"Flashing imagery. Four fast cuts combine inversion, directional blur and a monochrome frame."},
         {id:"punchCut", name:"Multi-Frame Punch Cut", source:"sequence", frames:6, steps:true, cue:"punch", amount:75, control:"Punch", audio:"Impact hits", hint:"Three punch-ins on each side of CUT with changing crops, blur and inversion."}
     ];
+    // Shared ordering keeps gallery previews and native mask timing consistent.
+    var gridStyles = ["Scatter","Diagonal","Center Ripple","Spiral","Snake"];
+    function gridLayout(width,height,aspect,density,style) {
+        var ratio = width*(aspect || 1)/height, cols = density, rows = density;
+        if (ratio >= 1) { cols = Math.min(24,Math.round(rows*ratio)); }
+        else { rows = Math.min(24,Math.round(cols/ratio)); }
+        cols = Math.min(width,cols); rows = Math.min(height,rows);
+        var cells = [], x, y, id, score, dx, dy, ring, w, h, a, b;
+        for (y=0; y<rows; y++) {
+            for (x=0; x<cols; x++) {
+                id = y*cols+x;
+                dx = x-(cols-1)/2; dy = y-(rows-1)/2;
+                if (style === "Diagonal") { score = x+y; }
+                else if (style === "Center Ripple") { score = dx*dx+dy*dy; }
+                else if (style === "Snake") { score = y*cols+(y%2 ? cols-1-x : x); }
+                else if (style === "Spiral") {
+                    ring = Math.min(x,y,cols-1-x,rows-1-y);
+                    a=x-ring; b=y-ring; w=cols-1-2*ring; h=rows-1-2*ring;
+                    score = ring*100;
+                    if (b===0) { score += a; }
+                    else if (a===w) { score += w+b; }
+                    else if (b===h) { score += w+h+w-a; }
+                    else { score += 2*w+2*h-b; }
+                } else {
+                    score = Math.sin((id+1)*78.233)*43758.5453;
+                    score -= Math.floor(score);
+                }
+                cells.push({x:x,y:y,id:id,score:score});
+            }
+        }
+        cells.sort(function (l,r) { return l.score-r.score || l.id-r.id; });
+        for (id=0; id<cells.length; id++) {
+            cells[id].phase = id/Math.max(1,cells.length-1);
+        }
+        return {cols:cols,rows:rows,cells:cells};
+    }
     // Positive axes point right and down in both AE and CSS.
     function pushVector(direction) {
         if (direction === undefined || direction === "left") { return [-1,0]; }
@@ -3043,6 +3080,16 @@ var GoatFXTransitionData = (function () {
                 amount > (preset.id === "shutterBlur" ? 200 : 100) || typeof sound !== "boolean") {
             throw new Error("Check the transition strength and sound settings.");
         }
+        if (preset.id === "gridReveal") {
+            var style = options.style === undefined ? gridStyles[0] : options.style;
+            var density = options.density === undefined ? 4 : options.density;
+            var lines = options.lines === undefined ? true : options.lines;
+            var i;
+            for (i=0; i<gridStyles.length; i++) { if (gridStyles[i] === style) { break; } }
+            if (i === gridStyles.length || typeof density !== "number" || density !== Math.round(density) ||
+                    density < 2 || density > 8 || typeof lines !== "boolean") { throw new Error("Check the grid style and density."); }
+            return {amount:amount,sound:sound,style:style,density:density,lines:lines};
+        }
         return {amount:amount, sound:sound};
     }
     function validate(options) {
@@ -3067,7 +3114,7 @@ var GoatFXTransitionData = (function () {
         }
         throw new Error("Choose a transition from the gallery.");
     }
-    return {catalog:catalog, validate:validate, pushVector:pushVector, sequenceSettings:sequenceSettings};
+    return {gridLayout:gridLayout, gridStyles:gridStyles, catalog:catalog, validate:validate, pushVector:pushVector, sequenceSettings:sequenceSettings};
 }());
 
 
@@ -3186,18 +3233,93 @@ function buildFlashSlide(sequence, scene, start, settings, imports, skipped) {
 }
 
 
+// Source: src/core/gridReveal.jsx
+// All tiles share two scene samples. No footage copies per tile.
+function gridSurface(sequence,name) {
+    var layer = sequence.layers.addShape();
+    layer.name = name;
+    layer.startTime = 0;
+    layer.inPoint = 0;
+    layer.outPoint = sequence.duration;
+    bcMotionProperty(layer,"ADBE Anchor Point").setValue([0,0]);
+    bcMotionProperty(layer,"ADBE Position").setValue([0,0]);
+    return layer;
+}
+
+function gridRectangle(layer,x,y,w,h,color) {
+    var group = layer.property("ADBE Root Vectors Group").addProperty("ADBE Vector Group");
+    var contents = group.property("ADBE Vectors Group");
+    var rect = contents.addProperty("ADBE Vector Shape - Rect");
+    rect.property("ADBE Vector Rect Size").setValue([w,h]);
+    rect.property("ADBE Vector Rect Position").setValue([x+w/2,y+h/2]);
+    var fill = contents.addProperty("ADBE Vector Graphic - Fill");
+    fill.property("ADBE Vector Fill Color").setValue(color);
+    return fill.property("ADBE Vector Fill Opacity");
+}
+
+function buildGridReveal(c,overlay,seq,scene,o,cut) {
+    var w=seq.width, h=seq.height, f=seq.frameDuration, frames=Math.round(seq.duration/f);
+    var layout=GoatFXTransitionData.gridLayout(w,h,c.pixelAspect,o.density,o.style);
+    var i, cell, x, y, right, bottom, start, mask, shape, opacity, lines;
+    var black=[0.02,0.025,0.035,1], thickness=Math.max(1,Math.round(Math.min(w,h)/540));
+    // Hold the opposite shot at the original edit while CUT moves the reveal midpoint.
+    filmImage(seq,scene,filmSourceClock(c,overlay,"Math.min(sampleTime,"+Math.max(0,cut-f)+")"),"Grid / Outgoing");
+    var incoming=filmImage(seq,scene,filmSourceClock(c,overlay,"Math.max(sampleTime,"+cut+")"),"Grid / Incoming");
+    var flashes=o.amount ? gridSurface(seq,"Grid / Flashes") : null;
+    for (i=0; i<layout.cells.length; i++) {
+        cell=layout.cells[i];
+        x=Math.round(w*cell.x/layout.cols); right=Math.round(w*(cell.x+1)/layout.cols);
+        y=Math.round(h*cell.y/layout.rows); bottom=Math.round(h*(cell.y+1)/layout.rows);
+        start=(1+Math.round(cell.phase*(frames-3)))*f;
+        mask=incoming.property("ADBE Mask Parade").addProperty("ADBE Mask Atom");
+        mask.name="Tile "+(cell.id+1);
+        mask.maskMode=MaskMode.ADD;
+        shape=new Shape();
+        shape.vertices=[[x,y],[right,y],[right,bottom],[x,bottom]];
+        shape.closed=true;
+        shape.inTangents=[[0,0],[0,0],[0,0],[0,0]];
+        shape.outTangents=shape.inTangents;
+        mask.property("ADBE Mask Shape").setValue(shape);
+        opacity=mask.property("ADBE Mask Opacity");
+        filmHold(opacity,0,0);
+        filmHold(opacity,start,100);
+        if (flashes) {
+            opacity=gridRectangle(flashes,x,y,right-x,bottom-y,[1,1,1,1]);
+            filmHold(opacity,0,0);
+            opacity.setValueAtTime(start,o.amount);
+            opacity.setValueAtTime(Math.min(seq.duration-f,start+Math.max(1,Math.round(frames/10))*f),0);
+        }
+    }
+    if (o.lines) {
+        lines=gridSurface(seq,"Grid / Lines");
+        for (i=1; i<layout.cols; i++) {
+            gridRectangle(lines,Math.round(w*i/layout.cols)-thickness/2,0,thickness,h,black);
+        }
+        for (i=1; i<layout.rows; i++) {
+            gridRectangle(lines,0,Math.round(h*i/layout.rows)-thickness/2,w,thickness,black);
+        }
+        opacity=bcMotionProperty(lines,"ADBE Opacity");
+        opacity.setValueAtTime(0,0);
+        opacity.setValueAtTime(f,52);
+        opacity.setValueAtTime(seq.duration-2*f,52);
+        opacity.setValueAtTime(seq.duration-f,0);
+    }
+}
+
+
 // Source: src/core/filmTransitions.jsx
 // The compact precomp plays the effect and its cue on the shared CUT clock.
 // Invert that clock for the image layers so scene frames stay in sync with
 // the underlying timeline, even after a trim or an off-center CUT.
-function filmSourceClock(comp, overlay) {
+function filmSourceClock(comp, overlay, limit) {
     var owner = "comp(" + JSON.stringify(comp.name) + ").layer(" + JSON.stringify(overlay.name) + ")";
     return transitionClock(owner) +
         "var phase = Math.max(0, Math.min(1, time / thisComp.duration));\n" +
         "var left = phase < 0.5, d = Math.abs(phase - 0.5);\n" +
         "var side = left ? cut-first : last-cut, r = side/(last-first);\n" +
         "var u = 2*d/(r+Math.sqrt(Math.max(0,r*r+4*(0.5-r)*d)));\n" +
-        "Math.max(0, Math.min(thisLayer.source.duration-thisComp.frameDuration, cut+(left ? -side : side)*u));";
+        "var sampleTime = Math.max(0, Math.min(thisLayer.source.duration-thisComp.frameDuration, cut+(left ? -side : side)*u));\n" +
+        (limit || "sampleTime") + ";";
 }
 
 function filmImage(sequence, scene, clock, name) {
@@ -3296,12 +3418,16 @@ function buildFilmBurn(sequence, scene, clock, noise) {
     opacity.setValueAtTime(sequence.duration, 0);
 }
 
-function buildFilmTransition(c, overlay, sequence, scene, preset, settings, imports, skipped) {
+function buildFilmTransition(c, overlay, sequence, scene, preset, settings, imports, skipped, cut) {
     var clock = filmSourceClock(c, overlay);
-    filmImage(sequence, scene, clock, "Scene");
-    if (preset.steps) { buildFrameCuts(sequence,scene,clock,preset,settings.amount); }
-    else if (preset.id === "shutterBlur") { buildShutterBlur(sequence, scene, clock, settings.amount); }
-    else { buildFilmBurn(sequence, scene, clock, settings.amount); }
+    if (preset.id === "gridReveal") {
+        buildGridReveal(c,overlay,sequence,scene,settings,cut);
+    } else {
+        filmImage(sequence, scene, clock, "Scene");
+        if (preset.steps) { buildFrameCuts(sequence,scene,clock,preset,settings.amount); }
+        else if (preset.id === "shutterBlur") { buildShutterBlur(sequence, scene, clock, settings.amount); }
+        else { buildFilmBurn(sequence, scene, clock, settings.amount); }
+    }
     if (settings.sound) {
         var cue = flashCue(preset.cue, settings.extensionRoot, imports, skipped);
         if (cue) {
@@ -3571,7 +3697,7 @@ function directTransitionSound(c, preset, options, start, end, cut) {
 function planPlayheadPreset(preset, options, layer, windowTimes, plans, effects, wrapper) {
     var start = windowTimes[0], end = windowTimes[2], plan, shots;
     // Frame cuts are timed entirely by the sequence remap.
-    if (preset.steps) { return; }
+    if (preset.steps || preset.id === "gridReveal") { return; }
     if (preset.id === "push") {
         shots = wrapper;
         planPushFrame(shots, shots.layer(2), shots.layer(1), preset, options, start, end, plans, effects);
@@ -3661,7 +3787,7 @@ function applyPlayheadTransition(c, preset, options) {
         if (sequence && !settings && !layer.adjustmentLayer) {
             filmImage(sequence,wrapper || source,filmSourceClock(c,layer),"Scene");
         }
-        if (preset.cue) { buildFilmTransition(c, layer, sequence, source, preset, settings, imports, skipped); }
+        if (preset.cue) { buildFilmTransition(c, layer, sequence, source, preset, settings, imports, skipped, cut); }
         if (layer.hasAudio) {
             layer.audioEnabled = !!(sequence && (!settings || (settings.sound && skipped.length < (preset.cue ? 1 : 2))));
         }
@@ -4373,6 +4499,10 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         if (command === "youtubeImport") { return bcYoutubeImport(a); }
         if (command === "fontPairingContext") { return bcPairContext(); }
         if (command === "fontPairingCreate") { return bcPairCreate(a.id); }
+        if (command === "gridInfo") {
+            var activeGridComp = tasActiveComp();
+            return activeGridComp ? {width:activeGridComp.width,height:activeGridComp.height,aspect:activeGridComp.pixelAspect,fps:activeGridComp.frameRate} : {};
+        }
         if (command === "transitionApply") { return applyBasicTransition(a.options); }
         if (command === "pixelScanApply") { return applyPixelScan(a.options); }
         if (command === "organizerContext") { return bcOrgContext(); }
@@ -4439,7 +4569,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "659857dd88f28571",
+        version: "ecd113785ab73be7",
         dispatch: function (encoded) {
             notices = [];
             try {

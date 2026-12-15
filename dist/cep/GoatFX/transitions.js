@@ -94,7 +94,65 @@
     refresh();
   }
 
+  var gridSettings={style:'Scatter',density:4,lines:true}, gridInfo={};
+  function gridPreview(card,play) {
+    var area=card.querySelector('.preset-preview'), detail=card.classList.contains('film-settings');
+    var info=detail?gridInfo:{}, w=info.width||1920, h=info.height||1080, aspect=info.aspect||1;
+    var layout=GoatFXTransitionData.gridLayout(w,h,aspect,gridSettings.density,gridSettings.style);
+    var settings=film.gridReveal || {amount:85,frames:24};
+    var duration=settings.frames*1000/(info.fps||30);
+    var animate=play && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var stage=document.createElement('span');
+    stage.className='grid-stage';
+    if (detail) {
+      stage.style.aspectRatio=w*aspect/h;
+      stage.style.maxWidth=(200*w*aspect/h)+'px';
+      card.querySelector('.grid-info').textContent=layout.cols+' × '+layout.rows+' tiles · '+(info.width?w+' × '+h:'Auto fit');
+    }
+    stage.innerHTML=scene(0,false);
+    layout.cells.forEach(function (cell) {
+      var tile=document.createElement('span');
+      tile.className='grid-cell';
+      tile.style.cssText='left:'+100*cell.x/layout.cols+'%;top:'+100*cell.y/layout.rows+'%;width:'+(100/layout.cols)+'%;height:'+(100/layout.rows)+'%';
+      tile.innerHTML=scene(3,true)+'<i></i>';
+      var shot=tile.firstChild;
+      shot.style.cssText='height:'+100*layout.rows+'%;width:'+100*layout.cols+'%;left:'+(-100*cell.x)+'%;top:'+(-100*cell.y)+'%;opacity:1';
+      var flash=tile.lastChild;
+      var step=1+Math.round(cell.phase*(settings.frames-3));
+      var progress=step/settings.frames;
+      var still=Math.abs(progress-.5)<.055;
+      shot.style.opacity=progress<=.5?'1':'0';
+      flash.style.opacity=still?settings.amount/100:0;
+      if(gridSettings.lines)tile.style.boxShadow='inset 0 0 0 .5px #0009';
+      stage.appendChild(tile);
+      if(animate) {
+        var delay=progress*duration;
+        shot.animate([{opacity:1},{opacity:1}],{delay:delay,duration:duration-delay,fill:'forwards'});
+        shot.style.opacity=0;
+        flash.style.opacity=0;
+        flash.animate([{opacity:settings.amount/100},{opacity:0}],{delay:delay,duration:Math.min(duration-delay,duration*.1)});
+      }
+    });
+    area.replaceChildren(stage);
+  }
+  function buildGridControls(box) {
+    var panel=document.createElement('div');
+    panel.className='grid-controls';
+    panel.innerHTML='<label class="field">Grid style<select name="gridStyle"></select></label>'+
+      '<label class="field">Grid density<select name="gridDensity"></select></label>'+
+      '<label class="check"><input type="checkbox" name="gridLines">Grid lines</label><span class="muted grid-info"></span>';
+    var style=panel.querySelector('[name=gridStyle]'),density=panel.querySelector('[name=gridDensity]'),lines=panel.querySelector('[name=gridLines]');
+    GoatFXTransitionData.gridStyles.forEach(function (s) {style.add(new Option(s,s));});
+    for(var i=2;i<=8;i++)density.add(new Option(String(i),String(i)));
+    style.value=gridSettings.style;density.value=gridSettings.density;lines.checked=gridSettings.lines;
+    panel.addEventListener('change',function () {
+      gridSettings={style:style.value,density:Number(density.value),lines:lines.checked};
+      gridPreview(box,true);
+    });
+    box.querySelector('.push-replay').after(panel);
+  }
   function preview(card) {
+    if (card.dataset.id==='gridReveal') { gridPreview(card,true); return; }
     if (card.dataset.id === 'flashSlide') { playFlash(card); return; }
     var area = card.querySelector('.preset-preview');
     var controls = film[card.dataset.id];
@@ -175,6 +233,7 @@
     box.innerHTML = '<button type="button" class="push-replay"><span class="preset-preview">' + filmArt() + '</span></button>' +
       '<label class="flash-range"><span class="film-label"></span><input name="amount" type="range" min="0"><span aria-hidden="true"></span></label>' +
       '<label class="check flash-sound"><input name="sound" type="checkbox"><span class="film-cue"></span></label>';
+    buildGridControls(box);
     var range = box.querySelector('[name=amount]'), sound = box.querySelector('[name=sound]');
     box.querySelector('.push-replay').addEventListener('click', function () { preview(box); });
     range.addEventListener('input', function () {
@@ -200,6 +259,17 @@
     var shutter = preset.id === 'shutterBlur', range = box.querySelector('[name=amount]');
     var settings = film[preset.id] || (film[preset.id] = {frames:preset.frames, amount:preset.amount, sound:true});
     box.dataset.id = preset.id;
+    var isGrid=preset.id==='gridReveal';
+    box.querySelector('.grid-controls').hidden=!isGrid;
+    if (isGrid) {
+      GoatFXBridge.call('gridInfo',{}).then(function (reply) {
+        if (!reply.ok || !box.isConnected || box.hidden || box.dataset.id!=='gridReveal') return;
+        gridInfo=reply.value || {};
+        gridPreview(box,false);
+      }).catch(function () { gridInfo={}; });
+    } else if(box.querySelector('.grid-stage')) {
+      box.querySelector('.preset-preview').innerHTML=filmArt();
+    }
     duration.value = settings.frames;
     range.max = shutter ? 200 : 100;
     range.value = settings.amount;
@@ -245,7 +315,9 @@
 
   function updateHint() {
     var hint = view.querySelector('.transition-hint');
-    if (current.steps) {
+    if (current.id==='gridReveal') {
+      hint.textContent='Place the playhead at a cut. Density sets the tile count on the short side. Drag CUT to shift the reveal.';
+    } else if (current.steps) {
       hint.textContent = current.hint + ' Replay to preview. Trim to change speed.';
     } else if (current.cue) {
       hint.textContent = current.id === 'shutterBlur' ?
@@ -298,6 +370,7 @@
       });
       if (preset.source !== 'sequence') card.addEventListener('mouseenter', function () { preview(card); });
       grid.appendChild(card);
+      if (preset.id==='gridReveal') gridPreview(card,false);
     });
     select(current.id);
     input.addEventListener('input', function () {
@@ -318,6 +391,7 @@
           if (options.sound) options.extensionRoot = flashExtensionRoot();
         }
         if (current.id === 'push') Object.assign(options, push);
+        if (current.id==='gridReveal') Object.assign(options,gridSettings);
         if (current.cue) {
           options.target = 'playhead';
           options.amount = film[current.id].amount;

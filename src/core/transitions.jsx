@@ -209,7 +209,7 @@ function directTransitionSound(c, preset, options, start, end, cut) {
 function planPlayheadPreset(preset, options, layer, windowTimes, plans, effects, wrapper) {
     var start = windowTimes[0], end = windowTimes[2], plan, shots;
     // Frame cuts are timed entirely by the sequence remap.
-    if (preset.steps) { return; }
+    if (preset.steps || preset.id === "gridReveal") { return; }
     if (preset.id === "push") {
         shots = wrapper;
         planPushFrame(shots, shots.layer(2), shots.layer(1), preset, options, start, end, plans, effects);
@@ -299,7 +299,7 @@ function applyPlayheadTransition(c, preset, options) {
         if (sequence && !settings && !layer.adjustmentLayer) {
             filmImage(sequence,wrapper || source,filmSourceClock(c,layer),"Scene");
         }
-        if (preset.cue) { buildFilmTransition(c, layer, sequence, source, preset, settings, imports, skipped); }
+        if (preset.cue) { buildFilmTransition(c, layer, sequence, source, preset, settings, imports, skipped, cut); }
         if (layer.hasAudio) {
             layer.audioEnabled = !!(sequence && (!settings || (settings.sound && skipped.length < (preset.cue ? 1 : 2))));
         }

@@ -1,14 +1,15 @@
 // The compact precomp plays the effect and its cue on the shared CUT clock.
 // Invert that clock for the image layers so scene frames stay in sync with
 // the underlying timeline, even after a trim or an off-center CUT.
-function filmSourceClock(comp, overlay) {
+function filmSourceClock(comp, overlay, limit) {
     var owner = "comp(" + JSON.stringify(comp.name) + ").layer(" + JSON.stringify(overlay.name) + ")";
     return transitionClock(owner) +
         "var phase = Math.max(0, Math.min(1, time / thisComp.duration));\n" +
         "var left = phase < 0.5, d = Math.abs(phase - 0.5);\n" +
         "var side = left ? cut-first : last-cut, r = side/(last-first);\n" +
         "var u = 2*d/(r+Math.sqrt(Math.max(0,r*r+4*(0.5-r)*d)));\n" +
-        "Math.max(0, Math.min(thisLayer.source.duration-thisComp.frameDuration, cut+(left ? -side : side)*u));";
+        "var sampleTime = Math.max(0, Math.min(thisLayer.source.duration-thisComp.frameDuration, cut+(left ? -side : side)*u));\n" +
+        (limit || "sampleTime") + ";";
 }
 
 function filmImage(sequence, scene, clock, name) {
@@ -107,12 +108,16 @@ function buildFilmBurn(sequence, scene, clock, noise) {
     opacity.setValueAtTime(sequence.duration, 0);
 }
 
-function buildFilmTransition(c, overlay, sequence, scene, preset, settings, imports, skipped) {
+function buildFilmTransition(c, overlay, sequence, scene, preset, settings, imports, skipped, cut) {
     var clock = filmSourceClock(c, overlay);
-    filmImage(sequence, scene, clock, "Scene");
-    if (preset.steps) { buildFrameCuts(sequence,scene,clock,preset,settings.amount); }
-    else if (preset.id === "shutterBlur") { buildShutterBlur(sequence, scene, clock, settings.amount); }
-    else { buildFilmBurn(sequence, scene, clock, settings.amount); }
+    if (preset.id === "gridReveal") {
+        buildGridReveal(c,overlay,sequence,scene,settings,cut);
+    } else {
+        filmImage(sequence, scene, clock, "Scene");
+        if (preset.steps) { buildFrameCuts(sequence,scene,clock,preset,settings.amount); }
+        else if (preset.id === "shutterBlur") { buildShutterBlur(sequence, scene, clock, settings.amount); }
+        else { buildFilmBurn(sequence, scene, clock, settings.amount); }
+    }
     if (settings.sound) {
         var cue = flashCue(preset.cue, settings.extensionRoot, imports, skipped);
         if (cue) {

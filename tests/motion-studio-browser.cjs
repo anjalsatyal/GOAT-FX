@@ -53,7 +53,7 @@ const {host}=require('./motion-mock.cjs');
  await search.press('Escape');assert(await search.isHidden());assert(await searchToggle.evaluate(n=>n===document.activeElement));
  assert.equal(await searchToggle.getAttribute('aria-expanded'),'false');assert.equal(await page.locator('.ms-card').count(),8);
 
- await page.locator('.ms-transitions').click();assert.equal(await page.locator('.transition-card').count(),11);
+ await page.locator('.ms-transitions').click();assert.equal(await page.locator('.transition-card').count(),12);
  await page.locator('#navigation').getByRole('button',{name:'Universal Motion',exact:true}).click();
  for(const width of [240,480,900]){await page.setViewportSize({width,height:850});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert(await page.locator('.ms-card').count()<=8);const spill=await page.locator('.motion-studio').evaluate(n=>n.scrollWidth>n.clientWidth+1);assert.equal(spill,false,'studio overflow at '+width);
   const shape=await searchToggle.evaluate(n=>{const r=n.getBoundingClientRect(),heading=n.parentElement.getBoundingClientRect();return {width:r.width,height:r.height,offset:Math.abs(heading.right-r.right),radius:getComputedStyle(n).borderTopRightRadius};});

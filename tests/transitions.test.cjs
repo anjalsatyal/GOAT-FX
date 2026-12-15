@@ -257,7 +257,7 @@ for(const {id,name,source,steps} of catalog) {
         animated.push({layer,prop});
       }
     }
-    if(steps)assert(top.property('ADBE Time Remapping').expressionEnabled);
+    if(steps||id==='gridReveal')assert(top.property('ADBE Time Remapping').expressionEnabled);
     else assert(animated.length>0, 'Expected native animation on '+name);
     const sample=(side,t)=>expressionAt(side.property('ADBE Time Remapping'),side,c,t);
     function checkTiming(){
@@ -464,3 +464,42 @@ for(const preset of catalog.filter(p=>p.steps)){
     }
   });
 }
+for(const [style,w,h,cols,rows] of [['Scatter',1920,1080,7,4],['Diagonal',1080,1920,4,7],['Center Ripple',1080,1080,4,4],['Spiral',2560,1080,9,4],['Snake',853,1281,4,6]]){
+ test('Grid Reveal '+style+' fits '+w+'x'+h,()=>{
+  const e=host(),{c}=e.shots(30,w,h);
+  const r=e.call('transitionApply',{options:{id:'gridReveal',style,frames:24}});
+  assert.ok(r.ok,JSON.stringify(r));
+  const top=c.layer(1),seq=top.source, incoming=seq.layer('Grid / Incoming'),outgoing=seq.layer('Grid / Outgoing');
+  const masks=incoming.property('ADBE Mask Parade');
+  assert.equal(masks.numProperties,cols*rows);
+  let area=0;
+  for(const m of masks.children){
+    const v=m.property('ADBE Mask Shape').value.vertices;
+    area+=(v[2][0]-v[0][0])*(v[2][1]-v[0][1]);
+    const opacity=m.property('ADBE Mask Opacity');
+    assert.equal(opacity.keyValue(1),0);assert.equal(opacity.keyValue(2),100);
+  }
+  assert.equal(area,w*h);
+  assert.equal(seq.layer('Grid / Lines').property('ADBE Root Vectors Group').numProperties,cols+rows-2);
+  assert.equal(seq.layer(1).source.file.name,'flash-grid.wav');
+  close(expressionAt(incoming.property('ADBE Time Remapping'),incoming,c,0),4);
+  close(expressionAt(outgoing.property('ADBE Time Remapping'),outgoing,c,seq.duration*.9),4-c.frameDuration);
+ });
+}
+test('Grid styles produce five distinct orders and account for anamorphic pixels',()=>{
+  const data=require('node:vm').runInNewContext(require('node:fs').readFileSync('src/lib/transition-data.js','utf8')+';GoatFXTransitionData');
+  const orders=data.gridStyles.map(style=>data.gridLayout(1440,1080,4/3,4,style).cells.map(cell=>cell.id).join(','));
+  assert.equal(new Set(orders).size,5);
+  assert.equal(orders[0].split(',').length,28);
+});
+test('Grid Reveal rejects invalid settings and cleans up failed masks',()=>{
+  const {e,c}=setup(), count=e.items.length;
+  const apply=opts=>e.call('transitionApply',{options:{id:'gridReveal',frames:24,...opts}});
+  for(const opts of [{density:9},{style:'Other'},{lines:0},{target:'layers'}])assert(!apply(opts).ok);
+  e.failOn='ADBE Mask Atom';
+  assert(!apply({}).ok);
+  assert.equal(c.numLayers,2);assert.equal(e.items.length,count);
+  e.failOn=null;
+  assert.ok(apply({lines:false,amount:0,sound:false}).ok);
+  assert.equal(c.layer(1).source.numLayers,2);
+});

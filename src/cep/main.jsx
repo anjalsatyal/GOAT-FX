@@ -19,6 +19,7 @@
     #include "../core/organizer.jsx"
     #include "../lib/transition-data.js"
     #include "../core/flashSlide.jsx"
+    #include "../core/gridReveal.jsx"
     #include "../core/filmTransitions.jsx"
     #include "../core/transitions.jsx"
     #include "../core/pixelScan.jsx"
@@ -54,6 +55,10 @@
         if (command === "youtubeImport") { return bcYoutubeImport(a); }
         if (command === "fontPairingContext") { return bcPairContext(); }
         if (command === "fontPairingCreate") { return bcPairCreate(a.id); }
+        if (command === "gridInfo") {
+            var activeGridComp = tasActiveComp();
+            return activeGridComp ? {width:activeGridComp.width,height:activeGridComp.height,aspect:activeGridComp.pixelAspect,fps:activeGridComp.frameRate} : {};
+        }
         if (command === "transitionApply") { return applyBasicTransition(a.options); }
         if (command === "pixelScanApply") { return applyPixelScan(a.options); }
         if (command === "organizerContext") { return bcOrgContext(); }
