@@ -20,6 +20,7 @@
     #include "../lib/transition-data.js"
     #include "../core/flashSlide.jsx"
     #include "../core/gridReveal.jsx"
+    #include "../core/uiSlicer.jsx"
     #include "../core/filmTransitions.jsx"
     #include "../core/transitions.jsx"
     #include "../core/pixelScan.jsx"
@@ -60,6 +61,8 @@
             return activeGridComp ? {width:activeGridComp.width,height:activeGridComp.height,aspect:activeGridComp.pixelAspect,fps:activeGridComp.frameRate} : {};
         }
         if (command === "transitionApply") { return applyBasicTransition(a.options); }
+        if (command === "uiSliceSource") { return runAction("Scan screenshot",uiSliceSource,{undo:false}); }
+        if (command === "uiSliceApply") { return applyUiSlices(a); }
         if (command === "gridEffectApply") { return applyGridEffect(a.options); }
         if (command === "pixelScanApply") { return applyPixelScan(a.options); }
         if (command === "organizerContext") { return bcOrgContext(); }

@@ -1075,3 +1075,11 @@ input[type=range]:focus-visible::-webkit-slider-thumb{
 .grid-effect-tabs{display:flex;gap:8px;margin:0 0 12px}
 .grid-effect-tabs button{flex:1;min-width:0;padding:6px;font-size:11px}
 .grid-effect-tabs button[aria-pressed=true]{background:var(--selected);color:var(--accent)}
+.grid-effect-tabs{flex-wrap:wrap}
+.grid-effect-tabs button{flex:1 1 78px}
+.ui-slicer button{width:100%}
+.slice-review:not([hidden]){display:grid;gap:12px;min-width:0}
+.slice-review canvas{display:block;width:100%;background:#15171d;cursor:crosshair;touch-action:none}
+.slice-actions{display:flex;gap:6px}
+.slice-actions button{padding-inline:3px;font-size:11px}
+.slice-count{color:var(--accent);overflow-wrap:anywhere}
