@@ -2998,7 +2998,8 @@ var GoatFXTransitionData = (function () {
         {id:"dip", name:"Dip to Black", source:"adjustment"},
         {id:"push", name:"Push Frame", source:"shots"},
         {id:"zoom", name:"Zoom In", source:"scene"},
-        {id:"blur", name:"Blur", source:"adjustment"}
+        {id:"blur", name:"Blur", source:"adjustment"},
+        {id:"flashSlide", name:"Flash Slide", source:"sequence"}
     ];
     // Positive axes point right and down in both AE and CSS.
     function pushVector(direction) {
@@ -3013,6 +3014,21 @@ var GoatFXTransitionData = (function () {
             throw new Error("Choose blur and fade amounts between 0 and 100.");
         }
     }
+    function flashSettings(options) {
+        var stills = options.stills === undefined ? 3 : options.stills;
+        var crop = options.crop === undefined ? 145 : options.crop;
+        var noise = options.noise === undefined ? 40 : options.noise;
+        var sound = options.sound === undefined ? true : options.sound;
+        if (options.target === "layers") { throw new Error("Use Flash Slide at the playhead."); }
+        if ((stills !== 2 && stills !== 3) || options.frames < 4 * stills || options.frames % stills !== 0) {
+            throw new Error("Choose two or three stills with at least four whole frames each.");
+        }
+        if (typeof crop !== "number" || !isFinite(crop) || crop < 120 || crop > 200 ||
+                typeof noise !== "number" || !isFinite(noise) || noise < 0 || noise > 100 || typeof sound !== "boolean") {
+            throw new Error("Check the detail zoom, noise and sound settings.");
+        }
+        return {stills:stills, crop:crop, noise:noise, sound:sound};
+    }
     function validate(options) {
         var i, frames = options && options.frames;
         if (typeof frames !== "number" || frames !== Math.floor(frames) || frames < 4 || frames > 120) {
@@ -3021,6 +3037,7 @@ var GoatFXTransitionData = (function () {
         if (options.target !== undefined && options.target !== "playhead" && options.target !== "layers") {
             throw new Error("Choose the playhead or two selected layers.");
         }
+        if (options.id === "flashSlide") { flashSettings(options); }
         if (options.id === "push") {
             pushVector(options.direction);
             checkAmount(options.blur);
@@ -3031,8 +3048,114 @@ var GoatFXTransitionData = (function () {
         }
         throw new Error("Choose a transition from the gallery.");
     }
-    return {catalog:catalog, validate:validate, pushVector:pushVector};
+    return {catalog:catalog, validate:validate, pushVector:pushVector, flashSettings:flashSettings};
 }());
+
+
+// Source: src/core/flashSlide.jsx
+// Resolve bundled sounds when the host file loads, before CEP dispatch.
+var flashAssetFolder = typeof File !== "undefined" && $.fileName ? new File($.fileName).parent.fsName + "/assets/" : "";
+
+function flashSound(name, imports) {
+    var file = new File(flashAssetFolder + name + ".wav"), i, item;
+    if (!file.exists) { throw new Error("Missing " + name + ".wav. Reinstall GOAT FX or switch off sound."); }
+    for (i = 1; i <= app.project.numItems; i++) {
+        item = app.project.item(i);
+        if (item instanceof FootageItem && item.file && item.file.fsName === file.fsName) { return item; }
+    }
+    item = app.project.importFile(new ImportOptions(file));
+    imports.push(item);
+    return item;
+}
+
+// Sample the same quick cubic ease-out for motion, exposure and highlights.
+function flashRamp(prop, start, duration, from, to, steps) {
+    var i, t, mix, value, key;
+    if (!prop || !prop.canVaryOverTime) { throw new Error("Flash Slide needs editable Lumetri and Transform controls."); }
+    for (i = 0; i <= steps; i++) {
+        t = i / steps;
+        mix = 1 - Math.pow(1 - t, 3);
+        if (typeof from === "number") {
+            value = from + (to - from) * mix;
+        } else {
+            value = [from[0] + (to[0] - from[0]) * mix, from[1] + (to[1] - from[1]) * mix];
+        }
+        key = start + t * duration;
+        prop.setValueAtTime(key, value);
+        prop.setInterpolationTypeAtKey(prop.nearestKeyIndex(key), KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.LINEAR);
+    }
+}
+
+function flashStill(sequence, scene, index, capture, start, end, settings) {
+    var still = sequence.layers.add(scene), frame = sequence.frameDuration;
+    var w = sequence.width, h = sequence.height, sign = index % 2 ? -1 : 1;
+    var scale = settings.crop, room = (scale / 100 - 1) / 2;
+    var x = w * (0.5 + room * [0.48,-0.51,0.06][index]);
+    var y = h * (0.5 + room * [-0.22,0.34,-0.53][index]);
+    var group, fx, amount, remap, k, count = Math.round((end - start) / frame);
+    var steps = Math.min(7, count - 2, Math.round(count * 0.7));
+    still.name = "Detail " + (index + 1);
+    if (still.hasAudio) { still.audioEnabled = false; }
+    still.timeRemapEnabled = true;
+    remap = still.property("ADBE Time Remapping");
+    // One time-remap key freezes the frame and stays editable in the precomp.
+    while (remap.numKeys > 1) { remap.removeKey(remap.numKeys); }
+    remap.setValueAtTime(remap.keyTime(1), capture);
+    still.startTime = start;
+    still.inPoint = start;
+    still.outPoint = end;
+    still.motionBlur = true;
+    var size = bcMotionProperty(still, "ADBE Scale");
+    size.setValue(size.value.length === 3 ? [scale,scale,100] : [scale,scale]);
+    flashRamp(bcMotionProperty(still, "ADBE Position"), start, steps * frame,
+        [x - sign * w * Math.min(room * 0.55, 0.085),y], [x,y], steps);
+    group = still.property("ADBE Effect Parade");
+    if (!group || !group.canAddProperty("ADBE Lumetri") || !group.canAddProperty("ADBE Noise")) {
+        throw new Error("Flash Slide requires Lumetri Color and Noise.");
+    }
+    fx = group.addProperty("ADBE Lumetri");
+    flashRamp(fx.property("ADBE Lumetri-0011"), start, steps * frame, 3.5, 0, steps);
+    flashRamp(fx.property("ADBE Lumetri-0013"), start, steps * frame, 95, 0, steps);
+    if (index === settings.stills - 1) {
+        // A final white flash dissolves into the live composition.
+        k = Math.max(start + steps * frame, end - 3 * frame);
+        fx.property("ADBE Lumetri-0011").setValueAtTime(k, 0);
+        fx.property("ADBE Lumetri-0011").setValueAtTime(end - frame, 4.5);
+        fx.property("ADBE Lumetri-0013").setValueAtTime(k, 0);
+        fx.property("ADBE Lumetri-0013").setValueAtTime(end - frame, 100);
+    }
+    amount = group.addProperty("ADBE Noise").property("ADBE Noise-0001");
+    if (!amount) { throw new Error("Noise amount is unavailable."); }
+    amount.setValue(settings.noise);
+}
+
+function buildFlashSlide(sequence, scene, start, settings, imports) {
+    var frame = sequence.frameDuration, i, first, last, capture, audio, shutter, printer;
+    var length = Math.round(sequence.duration / frame);
+    sequence.motionBlur = true;
+    sequence.shutterAngle = 360;
+    sequence.shutterPhase = -180;
+    if (settings.sound) {
+        shutter = flashSound("flash-shutter", imports);
+        printer = flashSound("flash-printer", imports);
+    }
+    for (i = 0; i < settings.stills; i++) {
+        first = Math.round(i * length / settings.stills);
+        last = Math.round((i + 1) * length / settings.stills);
+        capture = Math.min(scene.duration - frame, start + Math.floor((first + last) / 2) * frame);
+        flashStill(sequence, scene, i, capture, first * frame, last * frame, settings);
+        if (settings.sound) {
+            audio = sequence.layers.add(shutter);
+            audio.startTime = first * frame;
+            audio.audioEnabled = true;
+        }
+    }
+    if (settings.sound) {
+        audio = sequence.layers.add(printer);
+        audio.startTime = Math.max(0, sequence.duration - printer.duration);
+        audio.audioEnabled = true;
+    }
+}
 
 
 // Source: src/core/transitions.jsx
@@ -3126,7 +3249,7 @@ function transitionClock(owner) {
         "try { var mark = shot.marker.key('CUT').time; if (mark > first && mark < last) cut = mark; } catch (missing) {}\n";
 }
 
-function linkTransitionTiming(c, layer, wrapper, plans, effects, sourceCut) {
+function linkTransitionTiming(c, layer, wrapper, plans, effects, sourceCut, sequence) {
     var owner = "thisLayer", i, j, fx, param, remap;
     if (wrapper) {
         // AE updates literal layer references on rename. Give each instance a
@@ -3136,16 +3259,21 @@ function linkTransitionTiming(c, layer, wrapper, plans, effects, sourceCut) {
     // Map the layer's edges to 0 and 1 and CUT to 0.5. The quadratic
     // correction has zero slope at CUT, so both sides cross at the same
     // speed (one cycle per layer duration) even after an asymmetric trim.
-    var curve = transitionClock(owner) +
+    var timing = transitionClock(owner) +
         "var span = last - first, before = time < cut;\n" +
         "var side = before ? cut - first : last - cut;\n" +
         "var u = Math.min(1, Math.abs(time - cut) / side);\n" +
         "var ratio = side / span;\n" +
-        "var distance = u * (ratio + (0.5 - ratio) * u);\n" +
+        "var distance = u * (ratio + (0.5 - ratio) * u);\n";
+    var curve = timing +
         "var a = key(1).time, b = key(numKeys).time;\n" +
         "var pivot = numKeys === 3 ? key(2).time : (a + b) / 2;\n" +
         "valueAtTime(pivot + 2 * distance * ((before ? a : b) - pivot));";
-    if (!layer.adjustmentLayer) {
+    if (sequence) {
+        // Retime the entire strip, including its sound cues, from the same CUT curve.
+        transitionExpression(layer.property("ADBE Time Remapping"), timing +
+            "thisLayer.source.duration * (0.5 + (before ? -distance : distance));");
+    } else if (!layer.adjustmentLayer) {
         // Dragging the entire overlay must also keep the scene in sync.
         transitionExpression(layer.property("ADBE Time Remapping"), "time;");
     }
@@ -3183,6 +3311,9 @@ function planPlayheadPreset(preset, options, layer, windowTimes, plans, effects)
     if (preset.id === "push") {
         shots = layer.source;
         planPushFrame(shots, shots.layer(2), shots.layer(1), preset, options, start, end, plans, effects);
+    } else if (preset.id === "flashSlide") {
+        var tail = Math.min(2 * layer.source.frameDuration, (end - start) / 4);
+        plans.push({layer:layer, name:"ADBE Opacity", times:[start,start + tail,end - tail,end], values:[100,100,100,0]});
     } else if (preset.id === "dissolve") {
         plans.push(transitionTransform(layer.source.layer(1), "ADBE Opacity", [start,end], true));
     } else if (preset.id === "zoom") {
@@ -3207,6 +3338,11 @@ function applyPlayheadTransition(c, preset, options) {
     var middle = Math.max(first + 1, Math.min(first + size - 1, at)) * frame;
     var original = c.selectedLayers, solo = false, i, source, wrapper, layer;
     var name = "GOAT FX / " + preset.name, plans = [], effects = [];
+    var sequence, imports = [], settings;
+    if (preset.source === "sequence") {
+        settings = GoatFXTransitionData.flashSettings(options);
+        if (size < options.frames) { throw new Error("Shorten the stills to fit the composition."); }
+    }
     if (preset.source === "shots") {
         var suffix = 2;
         while (c.layers.byName(name)) { name = "GOAT FX / " + preset.name + " " + suffix++; }
@@ -3220,7 +3356,7 @@ function applyPlayheadTransition(c, preset, options) {
             layer = c.layers.addSolid([1,1,1], name, c.width, c.height, c.pixelAspect, c.duration);
             source = layer.source;
             layer.adjustmentLayer = true;
-        } else if (preset.source === "scene" || preset.source === "shots") {
+        } else if (preset.source === "scene" || preset.source === "shots" || settings) {
             // Duplicate before adding the overlay so the scene never references itself.
             source = c.duplicate();
             source.name = name + " / Scene";
@@ -3230,22 +3366,27 @@ function applyPlayheadTransition(c, preset, options) {
                 transitionSide(wrapper, source, false, cut, frame);
                 transitionSide(wrapper, source, true, cut, frame);
             }
-            layer = c.layers.add(wrapper || source);
+            if (settings) {
+                sequence = app.project.items.addComp(name, c.width, c.height, c.pixelAspect, size * frame, c.frameRate);
+                sequence.parentFolder = c.parentFolder;
+                buildFlashSlide(sequence, source, start, settings, imports);
+            }
+            layer = c.layers.add(sequence || wrapper || source);
             layer.timeRemapEnabled = true;
         } else {
             throw new Error("Unknown transition source for " + preset.name + ".");
         }
         layer.name = name;
-        layer.startTime = 0;
+        layer.startTime = sequence ? start : 0;
         layer.inPoint = start;
         layer.outPoint = end;
         layer.moveToBeginning();
-        if (layer.hasAudio) { layer.audioEnabled = false; }
+        if (layer.hasAudio) { layer.audioEnabled = !!(settings && settings.sound); }
         if (solo) { layer.solo = true; }
         layer.property("ADBE Marker").setValueAtTime(cut, new MarkerValue("CUT"));
         planPlayheadPreset(preset, options, layer, [start,middle,end], plans, effects);
         bcMotionCommit(plans, effects, [], wrapper || c, false);
-        linkTransitionTiming(c, layer, wrapper, plans, effects, cut);
+        linkTransitionTiming(c, layer, wrapper, plans, effects, cut, sequence);
         for (i = 0; i < original.length; i++) { original[i].selected = false; }
         layer.selected = true;
         return {message:"Applied " + preset.name + " at the playhead · " + size + " frames. Undo once to restore."};
@@ -3253,7 +3394,11 @@ function applyPlayheadTransition(c, preset, options) {
         // Only resources created in this invocation can be removed.
         try { if (layer) { layer.remove(); } } catch (layerError) {}
         try { if (wrapper) { wrapper.remove(); } } catch (wrapperError) {}
+        try { if (sequence) { sequence.remove(); } } catch (sequenceError) {}
         try { if (source) { source.remove(); } } catch (sourceError) {}
+        for (i = imports.length - 1; i >= 0; i--) {
+            try { if (!imports[i].usedIn.length) { imports[i].remove(); } } catch (audioError) {}
+        }
         for (i = 0; i < original.length; i++) {
             try { original[i].selected = true; } catch (selectionError) {}
         }
@@ -3712,7 +3857,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "35ac4b61715211f5",
+        version: "0f48a94a929eaa60",
         dispatch: function (encoded) {
             notices = [];
             try {

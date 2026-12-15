@@ -8,7 +8,7 @@ The primary interface is now **CEP (HTML/CSS)**, with native browser scrolling a
 
 **Quick Actions → Color Corrector** creates a full-duration adjustment layer at the top of the active comp with Lumetri Color. Basic Correction uses **Saturation 104, Contrast 5, Shadows -5**; all other effect settings remain at their defaults. No layer selection is needed. To test in AE, click the button, inspect these three values in Effect Controls, and undo once to remove the layer. The shortcut is added to existing saved dashboards once and can be reordered or removed under Customize shortcuts.
 
-**Presets → Transitions** offers five [transitions](docs/TRANSITIONS.md) at the playhead, with optional direct editing of two selected layers.
+**Presets → Transitions** offers six [transitions](docs/TRANSITIONS.md) at the playhead. Flash Slide captures two or three stills with optional shutter and printer sounds.
 
 ```sh
 npm run build
@@ -154,7 +154,7 @@ Seven expressive pairings expand the gallery: Bubble Trouble (Modak + Kalam), Di
 
 ## Universal Motion
 
-Open **Universal Motion** for 80 native-keyframe motions across ten categories. Its Transitions shortcut opens the same five presets.
+Open **Universal Motion** for 80 native-keyframe motions across ten categories. Its Transitions shortcut opens the same six presets.
 
 ## Quick Actions → Auto Save
 

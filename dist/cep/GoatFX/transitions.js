@@ -4,7 +4,7 @@
 
   var push = {direction:'left', blur:0, fadeIn:0};
 
-  // A separate illustration per card keeps the five previews identifiable at rest.
+  // A separate illustration per card keeps the previews identifiable at rest.
   function scene(index, incoming) {
     var cool = incoming, x = 60 + index * 47, y = 56 + index % 2 * 18;
     var sun = cool ? 320 - x : x;
@@ -20,7 +20,72 @@
         '<path fill="#432a43" d="M0 109Q90 113 161 148T320 132V180H0Z"/>') + '</svg>';
   }
 
+  var flash = {stills:3, hold:10, crop:145, noise:40, sound:true};
+
+  function flashArt() {
+    return '<span class="flash-art">' + [0,1,2].map(function (i) {
+      return '<span class="flash-print">' + scene([1,3,2][i],i===1) + '</span>';
+    }).join('') + '</span>';
+  }
+
+  function playFlash(card) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var prints = card.querySelectorAll('.flash-print'), duration = 720 * flash.stills;
+    prints.forEach(function (print, i) {
+      print.getAnimations().forEach(function (animation) { animation.cancel(); });
+      if (i >= flash.stills) return;
+      var from = i % 2 ? '10%' : '-10%', zoom = flash.crop / 100;
+      var position = 'translateX(0) scale(' + zoom + ')';
+      print.animate([
+        {opacity:0,offset:0},
+        {opacity:1,transform:'translateX('+from+') scale('+zoom+')',filter:'brightness(2) blur(2px)',offset:i/flash.stills,easing:'cubic-bezier(.12,.8,.2,1)'},
+        {opacity:1,transform:position,filter:'none',offset:(i+.65)/flash.stills},
+        {opacity:1,transform:position,filter:'none',offset:(i+.98)/flash.stills},
+        {opacity:0,offset:(i+1)/flash.stills},
+        {opacity:0,offset:1}
+      ], {duration:duration});
+    });
+  }
+
+  function buildFlash(body) {
+    var box = body.querySelector('.flash-settings');
+    box.innerHTML = '<button type="button" class="push-replay" aria-label="Replay Flash Slide" title="Replay Flash Slide"><span class="preset-preview">' + flashArt() + '</span></button>' +
+      '<div class="flash-count" role="group" aria-label="Still count"><button type="button" data-count="2">2 stills</button><button type="button" data-count="3">3 stills</button></div>' +
+      '<label>Frames per still<input name="hold" type="number" min="4" max="40" step="1" required></label>' +
+      '<label class="flash-range">Detail zoom<input name="crop" type="range" min="120" max="200" aria-label="Detail zoom"><span aria-hidden="true"></span></label>' +
+      '<label class="flash-range">Noise<input name="noise" type="range" min="0" max="100" aria-label="Noise"><span aria-hidden="true"></span></label>' +
+      '<label class="check flash-sound"><input type="checkbox" name="sound">Shutter + printer sounds</label>';
+    function refresh() {
+      box.querySelectorAll('[data-count]').forEach(function (button) {
+        button.setAttribute('aria-pressed',String(Number(button.dataset.count) === flash.stills));
+      });
+      box.querySelectorAll('input[type=range]').forEach(function (range) {
+        range.nextElementSibling.textContent = flash[range.name] + (range.name === 'crop' ? '%' : '');
+      });
+      body.querySelector('[role=status]').textContent = '';
+      if (current.id === 'flashSlide') updateHint();
+    }
+    box.querySelector('.push-replay').addEventListener('click',function () { playFlash(box); });
+    box.querySelectorAll('[data-count]').forEach(function (button) {
+      button.addEventListener('click',function () {
+        flash.stills = Number(button.dataset.count);
+        refresh();playFlash(box);
+      });
+    });
+    box.querySelectorAll('input').forEach(function (input) {
+      if (input.type === 'checkbox') input.checked = flash.sound;
+      else input.value = flash[input.name];
+      input.addEventListener('input',function () {
+        if (input.validity.valid) flash[input.name] = input.type === 'checkbox' ? input.checked : input.valueAsNumber;
+        refresh();
+      });
+      if (input.name === 'crop') input.addEventListener('change',function () { playFlash(box); });
+    });
+    refresh();
+  }
+
   function preview(card) {
+    if (card.dataset.id === 'flashSlide') { playFlash(card); return; }
     var area = card.querySelector('.preset-preview');
     area.classList.remove('playing');
     void area.offsetWidth;
@@ -93,6 +158,12 @@
       card.classList.toggle('selected', active);
       if (active) preview(card);
     });
+    var sequence = preset.source === 'sequence';
+    var strip = view.querySelector('.flash-settings');
+    strip.hidden = !sequence;
+    view.querySelector('.transition-duration').hidden = sequence;
+    view.querySelector('.transition-target').hidden = sequence;
+    if (sequence) playFlash(strip);
     var panel = view.querySelector('.push-settings');
     panel.hidden = id !== 'push';
     if (!panel.hidden) preview(panel);
@@ -103,7 +174,10 @@
 
   function updateHint() {
     var hint = view.querySelector('.transition-hint');
-    if (view.querySelector('.transition-direct').checked) {
+    if (current.source === 'sequence') {
+      var hold = view.querySelector('[name=hold]');
+      hint.textContent = hold.validity.valid ? (flash.stills * flash.hold) + ' frames · Samples the timeline around the playhead. Drag CUT to shift the midpoint.' : 'Use 4–40 whole frames per still.';
+    } else if (view.querySelector('.transition-direct').checked) {
       hint.textContent = current.source === 'shots' ? 'Select two shots overlapping by at least the chosen duration.' :
         'Select two shots that meet at a cut.';
     } else {
@@ -116,7 +190,8 @@
     view = body;
     body.innerHTML = '<div class="preset-grid transition-grid"></div>' +
       '<form class="surface transition-settings" novalidate>' +
-      '<label>Duration (frames)<input type="number" min="4" max="120" step="1" required></label>' +
+      '<label class="transition-duration">Duration (frames)<input type="number" min="4" max="120" step="1" required></label>' +
+      '<div class="flash-settings" hidden></div>' +
       '<div class="push-settings" data-id="push" hidden></div>' +
       '<label class="check transition-target"><input class="transition-direct" type="checkbox">Edit two selected layers directly</label>' +
       '<p class="muted transition-hint"></p><button type="submit" class="primary"></button>' +
@@ -127,18 +202,19 @@
     direct.addEventListener('change', function () { updateHint(); status.textContent = ''; });
     input.value = frames;
     buildPush(body);
+    buildFlash(body);
     catalog.forEach(function (preset, i) {
       var card = document.createElement('button');
       card.className = 'preset-card transition-card';
       card.dataset.id = preset.id;
       card.setAttribute('aria-label', 'Preview ' + preset.name);
-      card.innerHTML = '<span class="preset-preview">' + scene(i,false) + scene(i,true) + '</span>' +
+      card.innerHTML = '<span class="preset-preview">' + (preset.source === 'sequence' ? flashArt() : scene(i,false) + scene(i,true)) + '</span>' +
         '<span class="transition-title">' + preset.name + '</span>';
       card.addEventListener('click', function () {
         select(preset.id);
-        if (preset.id === 'push') form.scrollIntoView({block:'nearest'});
+        if (preset.id === 'push' || preset.source === 'sequence') form.scrollIntoView({block:'nearest'});
       });
-      card.addEventListener('mouseenter', function () { preview(card); });
+      if (preset.source !== 'sequence') card.addEventListener('mouseenter', function () { preview(card); });
       grid.appendChild(card);
     });
     select(current.id);
@@ -153,6 +229,11 @@
       try {
         var options = {id:current.id, frames:input.valueAsNumber, target:direct.checked ? 'layers' : 'playhead'};
         if (current.id === 'push') Object.assign(options, push);
+        if (current.source === 'sequence') {
+          var hold = form.querySelector('[name=hold]');
+          if (!hold.validity.valid) throw new Error('Use 4–40 whole frames per still.');
+          Object.assign(options, flash, {target:'playhead',frames:flash.stills * hold.valueAsNumber});
+        }
         GoatFXTransitionData.validate(options);
         apply.disabled = true;
         status.textContent = 'Applying…';

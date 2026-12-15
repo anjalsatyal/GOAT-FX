@@ -88,7 +88,7 @@ function transitionClock(owner) {
         "try { var mark = shot.marker.key('CUT').time; if (mark > first && mark < last) cut = mark; } catch (missing) {}\n";
 }
 
-function linkTransitionTiming(c, layer, wrapper, plans, effects, sourceCut) {
+function linkTransitionTiming(c, layer, wrapper, plans, effects, sourceCut, sequence) {
     var owner = "thisLayer", i, j, fx, param, remap;
     if (wrapper) {
         // AE updates literal layer references on rename. Give each instance a
@@ -98,16 +98,21 @@ function linkTransitionTiming(c, layer, wrapper, plans, effects, sourceCut) {
     // Map the layer's edges to 0 and 1 and CUT to 0.5. The quadratic
     // correction has zero slope at CUT, so both sides cross at the same
     // speed (one cycle per layer duration) even after an asymmetric trim.
-    var curve = transitionClock(owner) +
+    var timing = transitionClock(owner) +
         "var span = last - first, before = time < cut;\n" +
         "var side = before ? cut - first : last - cut;\n" +
         "var u = Math.min(1, Math.abs(time - cut) / side);\n" +
         "var ratio = side / span;\n" +
-        "var distance = u * (ratio + (0.5 - ratio) * u);\n" +
+        "var distance = u * (ratio + (0.5 - ratio) * u);\n";
+    var curve = timing +
         "var a = key(1).time, b = key(numKeys).time;\n" +
         "var pivot = numKeys === 3 ? key(2).time : (a + b) / 2;\n" +
         "valueAtTime(pivot + 2 * distance * ((before ? a : b) - pivot));";
-    if (!layer.adjustmentLayer) {
+    if (sequence) {
+        // Retime the entire strip, including its sound cues, from the same CUT curve.
+        transitionExpression(layer.property("ADBE Time Remapping"), timing +
+            "thisLayer.source.duration * (0.5 + (before ? -distance : distance));");
+    } else if (!layer.adjustmentLayer) {
         // Dragging the entire overlay must also keep the scene in sync.
         transitionExpression(layer.property("ADBE Time Remapping"), "time;");
     }
@@ -145,6 +150,9 @@ function planPlayheadPreset(preset, options, layer, windowTimes, plans, effects)
     if (preset.id === "push") {
         shots = layer.source;
         planPushFrame(shots, shots.layer(2), shots.layer(1), preset, options, start, end, plans, effects);
+    } else if (preset.id === "flashSlide") {
+        var tail = Math.min(2 * layer.source.frameDuration, (end - start) / 4);
+        plans.push({layer:layer, name:"ADBE Opacity", times:[start,start + tail,end - tail,end], values:[100,100,100,0]});
     } else if (preset.id === "dissolve") {
         plans.push(transitionTransform(layer.source.layer(1), "ADBE Opacity", [start,end], true));
     } else if (preset.id === "zoom") {
@@ -169,6 +177,11 @@ function applyPlayheadTransition(c, preset, options) {
     var middle = Math.max(first + 1, Math.min(first + size - 1, at)) * frame;
     var original = c.selectedLayers, solo = false, i, source, wrapper, layer;
     var name = "GOAT FX / " + preset.name, plans = [], effects = [];
+    var sequence, imports = [], settings;
+    if (preset.source === "sequence") {
+        settings = GoatFXTransitionData.flashSettings(options);
+        if (size < options.frames) { throw new Error("Shorten the stills to fit the composition."); }
+    }
     if (preset.source === "shots") {
         var suffix = 2;
         while (c.layers.byName(name)) { name = "GOAT FX / " + preset.name + " " + suffix++; }
@@ -182,7 +195,7 @@ function applyPlayheadTransition(c, preset, options) {
             layer = c.layers.addSolid([1,1,1], name, c.width, c.height, c.pixelAspect, c.duration);
             source = layer.source;
             layer.adjustmentLayer = true;
-        } else if (preset.source === "scene" || preset.source === "shots") {
+        } else if (preset.source === "scene" || preset.source === "shots" || settings) {
             // Duplicate before adding the overlay so the scene never references itself.
             source = c.duplicate();
             source.name = name + " / Scene";
@@ -192,22 +205,27 @@ function applyPlayheadTransition(c, preset, options) {
                 transitionSide(wrapper, source, false, cut, frame);
                 transitionSide(wrapper, source, true, cut, frame);
             }
-            layer = c.layers.add(wrapper || source);
+            if (settings) {
+                sequence = app.project.items.addComp(name, c.width, c.height, c.pixelAspect, size * frame, c.frameRate);
+                sequence.parentFolder = c.parentFolder;
+                buildFlashSlide(sequence, source, start, settings, imports);
+            }
+            layer = c.layers.add(sequence || wrapper || source);
             layer.timeRemapEnabled = true;
         } else {
             throw new Error("Unknown transition source for " + preset.name + ".");
         }
         layer.name = name;
-        layer.startTime = 0;
+        layer.startTime = sequence ? start : 0;
         layer.inPoint = start;
         layer.outPoint = end;
         layer.moveToBeginning();
-        if (layer.hasAudio) { layer.audioEnabled = false; }
+        if (layer.hasAudio) { layer.audioEnabled = !!(settings && settings.sound); }
         if (solo) { layer.solo = true; }
         layer.property("ADBE Marker").setValueAtTime(cut, new MarkerValue("CUT"));
         planPlayheadPreset(preset, options, layer, [start,middle,end], plans, effects);
         bcMotionCommit(plans, effects, [], wrapper || c, false);
-        linkTransitionTiming(c, layer, wrapper, plans, effects, cut);
+        linkTransitionTiming(c, layer, wrapper, plans, effects, cut, sequence);
         for (i = 0; i < original.length; i++) { original[i].selected = false; }
         layer.selected = true;
         return {message:"Applied " + preset.name + " at the playhead · " + size + " frames. Undo once to restore."};
@@ -215,7 +233,11 @@ function applyPlayheadTransition(c, preset, options) {
         // Only resources created in this invocation can be removed.
         try { if (layer) { layer.remove(); } } catch (layerError) {}
         try { if (wrapper) { wrapper.remove(); } } catch (wrapperError) {}
+        try { if (sequence) { sequence.remove(); } } catch (sequenceError) {}
         try { if (source) { source.remove(); } } catch (sourceError) {}
+        for (i = imports.length - 1; i >= 0; i--) {
+            try { if (!imports[i].usedIn.length) { imports[i].remove(); } } catch (audioError) {}
+        }
         for (i = 0; i < original.length; i++) {
             try { original[i].selected = true; } catch (selectionError) {}
         }

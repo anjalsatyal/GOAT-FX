@@ -5,7 +5,8 @@ var GoatFXTransitionData = (function () {
         {id:"dip", name:"Dip to Black", source:"adjustment"},
         {id:"push", name:"Push Frame", source:"shots"},
         {id:"zoom", name:"Zoom In", source:"scene"},
-        {id:"blur", name:"Blur", source:"adjustment"}
+        {id:"blur", name:"Blur", source:"adjustment"},
+        {id:"flashSlide", name:"Flash Slide", source:"sequence"}
     ];
     // Positive axes point right and down in both AE and CSS.
     function pushVector(direction) {
@@ -20,6 +21,21 @@ var GoatFXTransitionData = (function () {
             throw new Error("Choose blur and fade amounts between 0 and 100.");
         }
     }
+    function flashSettings(options) {
+        var stills = options.stills === undefined ? 3 : options.stills;
+        var crop = options.crop === undefined ? 145 : options.crop;
+        var noise = options.noise === undefined ? 40 : options.noise;
+        var sound = options.sound === undefined ? true : options.sound;
+        if (options.target === "layers") { throw new Error("Use Flash Slide at the playhead."); }
+        if ((stills !== 2 && stills !== 3) || options.frames < 4 * stills || options.frames % stills !== 0) {
+            throw new Error("Choose two or three stills with at least four whole frames each.");
+        }
+        if (typeof crop !== "number" || !isFinite(crop) || crop < 120 || crop > 200 ||
+                typeof noise !== "number" || !isFinite(noise) || noise < 0 || noise > 100 || typeof sound !== "boolean") {
+            throw new Error("Check the detail zoom, noise and sound settings.");
+        }
+        return {stills:stills, crop:crop, noise:noise, sound:sound};
+    }
     function validate(options) {
         var i, frames = options && options.frames;
         if (typeof frames !== "number" || frames !== Math.floor(frames) || frames < 4 || frames > 120) {
@@ -28,6 +44,7 @@ var GoatFXTransitionData = (function () {
         if (options.target !== undefined && options.target !== "playhead" && options.target !== "layers") {
             throw new Error("Choose the playhead or two selected layers.");
         }
+        if (options.id === "flashSlide") { flashSettings(options); }
         if (options.id === "push") {
             pushVector(options.direction);
             checkAmount(options.blur);
@@ -38,5 +55,5 @@ var GoatFXTransitionData = (function () {
         }
         throw new Error("Choose a transition from the gallery.");
     }
-    return {catalog:catalog, validate:validate, pushVector:pushVector};
+    return {catalog:catalog, validate:validate, pushVector:pushVector, flashSettings:flashSettings};
 }());

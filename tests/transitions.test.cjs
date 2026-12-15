@@ -153,7 +153,7 @@ function expressionAt(prop, layer, comp, time, sample=t=>prop.valueAtTime(t)){
   const vm=require('node:vm');
   assert(prop.expressionEnabled,prop.matchName);
   function owner(l){
-    return {startTime:l.startTime,inPoint:l.inPoint,outPoint:l.outPoint,marker:{key(name){
+    return {source:l.source,startTime:l.startTime,inPoint:l.inPoint,outPoint:l.outPoint,marker:{key(name){
       const key=l.property('ADBE Marker').keys.find(k=>k.value.comment===name);
       if(!key)throw Error('Missing marker');
       return key;
@@ -262,12 +262,17 @@ for(const {id,name,source} of catalog) {
     function checkTiming(){
       for(let i=Math.round(top.inPoint/frame);i<Math.round(top.outPoint/frame);i++){
         const t=i*frame;
-        if(source!=='adjustment')close(sample(top,t),t);
+        if(source==='sequence'){
+          const local=sample(top,t);
+          assert(local>=0&&local<top.source.duration);
+          if(i>Math.round(top.inPoint/frame))assert(local>sample(top,t-frame));
+        }else if(source!=='adjustment')close(sample(top,t),t);
         if(source==='shots'){
           close(sample(layers[2],t),Math.min(t,edit-frame));
           close(sample(layers[1],t),Math.max(t,edit));
         }
       }
+      if(source==='sequence')close(sample(top,marker.time),top.source.duration/2);
       for(const {layer,prop} of animated){
         const clock=t=>expressionAt(prop,layer,c,t,x=>x);
         const start=prop.keyTime(1),end=prop.keyTime(prop.numKeys);
@@ -293,3 +298,36 @@ for(const {id,name,source} of catalog) {
     }
   });
 }
+test('Flash Slide builds three frozen details, matched curves and editable sound cues',()=>{
+  const {e,c,a,b}=setup(),before=e.items.length;
+  const apply=()=>e.call('transitionApply',{options:{id:'flashSlide',frames:30}});
+  const result=apply();assert(result.ok,JSON.stringify(result));
+  const top=c.layer(1),seq=top.source;
+  assert(top.audioEnabled&&seq.motionBlur);assert.equal(seq.shutterAngle,360);assert.equal(c.motionBlur,false);
+  assert.equal(seq.numLayers,7);assert.equal(e.items.length,before+4);
+  assert(a.audioEnabled&&b.audioEnabled);
+  for(let i=0;i<3;i++){
+    const l=seq.layer('Detail '+(i+1));
+    assert(l.motionBlur&&!l.audioEnabled);
+    close(l.inPoint,i/3);close(l.outPoint,(i+1)/3);
+    const remap=l.property('ADBE Time Remapping');
+    assert.equal(remap.numKeys,1);close(remap.keyValue(1),3.5+(i*10+5)/30);
+    const lum=fx(l).property('ADBE Lumetri');
+    const exposure=lum.property('ADBE Lumetri-0011'),lights=lum.property('ADBE Lumetri-0013');
+    const pos=transform(l,'Position');
+    assert.equal(fx(l).property('ADBE Noise').property('ADBE Noise-0001').value,40);
+    for(let k=1;k<=pos.numKeys;k++){
+      close(exposure.keyValue(k)/3.5,lights.keyValue(k)/95);
+      close((pos.keyValue(k)[0]-pos.keyValue(pos.numKeys)[0])/(pos.keyValue(1)[0]-pos.keyValue(pos.numKeys)[0]),exposure.keyValue(k)/3.5);
+    }
+    if(i===2)assert(exposure.keyValue(exposure.numKeys)>4);
+  }
+  assert(apply().ok);assert.equal(e.items.length,before+6);
+});
+test('Flash Slide rejects bad settings and cleans up on native effect failure',()=>{
+  const {e,c}=setup(),n=e.items.length;
+  const apply=opts=>e.call('transitionApply',{options:{id:'flashSlide',frames:30,...opts}});
+  for(const opts of [{target:'layers'},{stills:4},{frames:11},{noise:120},{crop:95},{sound:0}])assert(!apply(opts).ok);
+  e.failOn='ADBE Noise';assert(!apply({}).ok);
+  assert.equal(c.numLayers,2);assert.equal(e.items.length,n);assert.equal(e.begins,e.ends);
+});

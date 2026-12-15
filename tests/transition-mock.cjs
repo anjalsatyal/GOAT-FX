@@ -2,11 +2,22 @@
 const {organizerEnvironment}=require('./organizer-mock.cjs');
 const {Group,Prop}=require('./ae-mock.cjs');
 let next=200000;
-const fx={'ADBE Gaussian Blur 2':[0,1,false],'ADBE Motion Blur':[0,0],'ADBE Tint':[[0,0,0,1],[1,1,1,1],100],'ADBE Mosaic':[100,100,true]};
+const fx={'ADBE Noise':[0,true,true],'ADBE Lumetri':Array(20).fill(0),'ADBE Gaussian Blur 2':[0,1,false],'ADBE Motion Blur':[0,0],'ADBE Tint':[[0,0,0,1],[1,1,1,1],100],'ADBE Mosaic':[100,100,true]};
 const can=Group.prototype.canAddProperty,add=Group.prototype.addProperty;
 Group.prototype.canAddProperty=function(name){return this.env.transitionTest&&name in fx?!this.env.unavailable.has(name):can.call(this,name);};
 Group.prototype.addProperty=function(name){if(!this.env.transitionTest||!(name in fx))return add.call(this,name);if(!this.canAddProperty(name)||this.env.failOn===name)throw Error('Injected unavailable effect '+name);const g=this.append(new Group(name,this.env));fx[name].forEach((v,i)=>{const p=g.append(new Prop(name+'-'+String(i+1).padStart(4,'0'),v));});return g;};
 function transitionEnvironment(){const e=organizerEnvironment();e.transitionTest=true;
+ e.context.$.fileName=require('node:path').resolve('dist/cep/GoatFX/host.jsx');
+ e.context.File=function(path){
+   this.fsName=path;this.name=require('node:path').basename(path);
+   this.parent={fsName:require('node:path').dirname(path)};this.exists=require('node:fs').existsSync(path);
+ };
+ e.context.ImportOptions=function(file){this.file=file;};
+ e.project.importFile=({file})=>{
+   const item=e.footage(file.name,{file,hasAudio:true,hasVideo:false,duration:file.name.includes('printer')?.49:.18});
+   Object.defineProperty(item,'usedIn',{get:()=>e.items.filter(c=>c._layers?.some(l=>l.source===item))});
+   return item;
+ };
  e.context.MarkerValue=function(comment){this.comment=comment;};
  function prepare(l){if(l._transitionPrepared)return l;l._transitionPrepared=true;l.groups.owner=l;l.id=next++;l.enabled=true;l.hasVideo=true;l.startTime=0;l.stretch=100;
   l.hasAudio=true;l.audioEnabled=true;
