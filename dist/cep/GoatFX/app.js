@@ -408,15 +408,15 @@
     canvas.width = 720; canvas.height = 288;
     canvas.setAttribute('aria-label','Illustration of the scan');
     card.appendChild(canvas);
-    var cue = new Audio();
+    var cue = new Audio('assets/pixel-scan-readout.wav');
     cue.preservesPitch = false;
     var play = button(card,'Preview scan',function () {
       cue.pause();
       if (scan.sound) {
         var seconds = Math.max(1,Number(scan.frames)||1)/fps;
-        var take = seconds<.71 ? .5 : seconds<1.42 ? 1 : seconds<2.83 ? 2 : 4;
-        cue.src = 'assets/pixel-scan-steel-'+(take===.5?'05':take)+'.wav';
-        cue.playbackRate = Math.max(.25,Math.min(4,take/seconds));
+        cue.currentTime = 0;
+        var duration = Number.isFinite(cue.duration) ? cue.duration : 3.984898;
+        cue.playbackRate = Math.max(.25,Math.min(4,duration/seconds));
         cue.play().catch(function () { feedback('Sound preview unavailable.',true); });
       }
       cancelAnimationFrame(frame);
@@ -449,7 +449,7 @@
     number('glow','Glow (%)',0,500);
     field(group,'out',scan,null,'Scan out',refresh);
     field(group,'playhead',scan,null,'Start at playhead');
-    field(group,'sound',scan,null,'Metallic scan sound',refresh);
+    field(group,'sound',scan,null,'Glitchy readout sound',refresh);
     var custom = field(card,'customColors',scan,null,'Custom scan colors',refresh);
     var colors = fields(card);
     [['low','Shadows'],['mid','Midtones'],['high','Highlights']].forEach(function (entry) {

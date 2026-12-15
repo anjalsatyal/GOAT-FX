@@ -115,13 +115,13 @@ test('Scan sound is shared at simultaneous starts and stretched to the sweep',()
   const {a,b,c,e,apply}=setup();
   a.inPoint=b.inPoint=1;c.time=2;
   const load=e.project.importFile;
-  e.project.importFile=opts=>Object.assign(load(opts),{duration:2});
+  e.project.importFile=opts=>Object.assign(load(opts),{duration:3.984898});
   const result=apply({sound:true,frames:60,playhead:true});
   assert.ok(result.ok,JSON.stringify(result));
   const cues=c._layers.filter(l=>l.name==='Pixel Scan / Sound');
   assert.equal(cues.length,1);
-  assert.equal(cues[0].source.file.name,'pixel-scan-steel-2.wav');
-  assert.equal(cues[0].stretch,100);
+  assert.equal(cues[0].source.file.name,'pixel-scan-readout.wav');
+  assert.equal(cues[0].stretch,200/3.984898);
   assert.equal(cues[0].startTime,2);
   assert.equal(cues[0].outPoint,4);
   assert.ok(cues[0].audioEnabled);

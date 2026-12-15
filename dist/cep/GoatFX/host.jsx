@@ -3760,7 +3760,9 @@ function pixelScanFinish(light, glow, palette) {
 // One independent sound layer per start time, even when multiple images scan together.
 function pixelScanAudio(comp, windows, raw) {
     var imports = [], sound, cue, starts = {}, i, start, duration, key, missed = false;
-    var variant;
+    try { sound = flashSound("pixel-scan-readout",raw.extensionRoot,imports); }
+    catch (error) { return false; }
+    if (!sound) { return false; }
     for (i = 0; i < windows.length; i++) {
         start = windows[i].start;
         duration = windows[i].duration;
@@ -3768,10 +3770,6 @@ function pixelScanAudio(comp, windows, raw) {
         if (starts[key]) { continue; }
         cue = null;
         try {
-            // Select the nearest recording before stretching to avoid large pitch shifts.
-            variant = duration < 0.71 ? "05" : duration < 1.42 ? "1" : duration < 2.83 ? "2" : "4";
-            sound = flashSound("pixel-scan-steel-" + variant,raw.extensionRoot,imports);
-            if (!sound) { missed = true; continue; }
             cue = comp.layers.add(sound);
             cue.name = "Pixel Scan / Sound";
             cue.stretch = Math.max(1, Math.min(9900,100*duration/sound.duration));
@@ -4272,7 +4270,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "0994d01b3a04f7a1",
+        version: "5d849237fd398270",
         dispatch: function (encoded) {
             notices = [];
             try {
