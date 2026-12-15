@@ -1071,3 +1071,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{
 .film-settings .grid-stage{position:relative;width:100%;max-height:200px}
 .transition-settings .grid-controls .check{justify-content:flex-start;flex-wrap:nowrap}
 .grid-controls .field select{width:100%;min-width:0}
+
+.grid-effect-tabs{display:flex;gap:8px;margin:0 0 12px}
+.grid-effect-tabs button{flex:1;min-width:0;padding:6px;font-size:11px}
+.grid-effect-tabs button[aria-pressed=true]{background:var(--selected);color:var(--accent)}

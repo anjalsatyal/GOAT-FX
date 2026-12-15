@@ -3306,6 +3306,87 @@ function buildGridReveal(c,overlay,seq,scene,o,cut) {
     }
 }
 
+// Layer effect: the matte follows the source transform, including text and shape offsets.
+function gridFadeTile(prop, start, length, phase, softness, outgoing, frame) {
+    var fade = Math.max(frame,Math.min(length,length*softness/100));
+    var at = start + phase*(length-fade);
+    prop.setValueAtTime(at,outgoing ? 100 : 0);
+    prop.setValueAtTime(at+fade,outgoing ? 0 : 100);
+}
+
+function applyGridEffect(raw) {
+    return runAction("Apply Grid Reveal",function () {
+        var comp=getActiveComp(), layers=getSelectedLayers(comp), frame=comp.frameDuration;
+        var o=GoatFXTransitionData.sequenceSettings({id:"gridReveal",amount:0}, {density:Number(raw.density),style:raw.style});
+        var frames=Number(raw.frames), softness=Number(raw.softness);
+        var both=raw.mode==="Show + Hide", hide=raw.mode==="Hide";
+        if (!both && !hide && raw.mode!=="Show") { throw new Error("Choose Show, Hide or Show + Hide."); }
+        if (!isFinite(frames) || frames!==Math.floor(frames) || frames<2 || frames>600 ||
+                !isFinite(softness) || softness<0 || softness>100 || raw.softness==="") {
+            throw new Error("Use 2–600 frames and 0–100% softness.");
+        }
+        var i,j,src,first,last,length,r,layout,cell,matte,origin,tr,opacity,x,y,w,h,phase;
+        var created=[],linked=[],skipped=0;
+        try {
+            for (i=0;i<layers.length;i++) {
+                src=layers[i];
+                if (!src.hasVideo || !src.enabled || src.nullLayer || src.adjustmentLayer || src.hasTrackMatte || src.isTrackMatte) {
+                    skipped++; continue;
+                }
+                if (!src.setTrackMatte) { throw new Error("Grid Reveal needs After Effects 23 or newer."); }
+                first=Math.max(0,src.inPoint);
+                last=Math.min(comp.duration,src.outPoint);
+                if (raw.playhead) {
+                    if (comp.time<first || comp.time>=last) { skipped++; continue; }
+                    first=comp.time;
+                }
+                // The final key must land on a visible frame, before the exclusive out-point.
+                last-=frame;
+                if (last-first < (both ? 2 : 1)*frame-0.000001) { skipped++; continue; }
+                length=Math.min((frames-1)*frame,(last-first)/(both ? 2 : 1));
+                if (hide && !raw.playhead) { first=last-length; }
+                r=bcMotionBounds(src,first);
+                layout=GoatFXTransitionData.gridLayout(Math.ceil(r.width),Math.ceil(r.height),
+                    (src.source && src.source.pixelAspect) || comp.pixelAspect,o.density,o.style);
+                matte=comp.layers.addShape();
+                created.push(matte);
+                matte.name="Grid Reveal / "+o.style+" · "+src.name;
+                matte.moveBefore(src);
+                matte.threeDLayer=src.threeDLayer;
+                matte.setParentWithJump(src);
+                origin=src.threeDLayer ? [0,0,0] : [0,0];
+                tr=matte.property("ADBE Transform Group");
+                tr.property("ADBE Anchor Point").setValue(origin);
+                tr.property("ADBE Position").setValue(origin);
+                matte.startTime=src.inPoint;
+                matte.inPoint=src.inPoint;
+                matte.outPoint=src.outPoint;
+                w=r.width/layout.cols; h=r.height/layout.rows;
+                for (j=0;j<layout.cells.length;j++) {
+                    cell=layout.cells[j];
+                    phase=raw.reverse ? 1-cell.phase : cell.phase;
+                    x=r.left+cell.x*w; y=r.top+cell.y*h;
+                    // Overlap by one source pixel so anti-aliasing cannot leave a visible seam.
+                    opacity=gridRectangle(matte,x-0.5,y-0.5,w+1,h+1,[1,1,1,1]);
+                    gridFadeTile(opacity,first,length,phase,softness,hide,frame);
+                    if (both) { gridFadeTile(opacity,last-length,length,1-phase,softness,true,frame); }
+                }
+                src.setTrackMatte(matte,TrackMatteType.ALPHA);
+                linked.push(src);
+                matte.enabled=false;
+                matte.selected=false;
+            }
+            if (!linked.length) { throw new Error("Select visible layers with enough frames and no existing track matte. Pre-compose matted layers first."); }
+            for (i=0;i<linked.length;i++) { linked[i].selected=true; }
+        } catch (error) {
+            for (i=linked.length-1;i>=0;i--) { try { linked[i].removeTrackMatte(); } catch (unlinkError) {} }
+            for (i=created.length-1;i>=0;i--) { try { created[i].remove(); } catch (removeError) {} }
+            throw error;
+        }
+        return {message:"Grid Reveal applied to "+linked.length+" layer(s)."+(skipped ? " Skipped "+skipped+" incompatible layer(s)." : "")};
+    });
+}
+
 
 // Source: src/core/filmTransitions.jsx
 // The compact precomp plays the effect and its cue on the shared CUT clock.
@@ -4504,6 +4585,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
             return activeGridComp ? {width:activeGridComp.width,height:activeGridComp.height,aspect:activeGridComp.pixelAspect,fps:activeGridComp.frameRate} : {};
         }
         if (command === "transitionApply") { return applyBasicTransition(a.options); }
+        if (command === "gridEffectApply") { return applyGridEffect(a.options); }
         if (command === "pixelScanApply") { return applyPixelScan(a.options); }
         if (command === "organizerContext") { return bcOrgContext(); }
         if (command === "organizerPreview") { return bcOrgPreview(a.options); }
@@ -4569,7 +4651,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "ecd113785ab73be7",
+        version: "86b06f334ea0fe0a",
         dispatch: function (encoded) {
             notices = [];
             try {

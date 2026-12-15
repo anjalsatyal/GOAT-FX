@@ -399,6 +399,80 @@
     sizeSlider.addEventListener('change', function () { try { localStorage.setItem('goat-fx.presetPreviewSize', String(presetPreviewSize)); } catch (error) { /* The chosen size remains available for this session. */ } });
     resizePreviews();
   }
+  var effectTab='pixel', gridEffect={mode:'Show',style:'Scatter',frames:24,density:4,softness:24,reverse:false,playhead:false};
+  function buildEffects(parent) {
+    var tabs=el('div','grid-effect-tabs'), body=el('div');
+    parent.appendChild(tabs);parent.appendChild(body);
+    function display(id) {
+      effectTab=id;
+      tabs.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed',String(b.dataset.effect===id)); });
+      body.textContent='';
+      if(id==='grid') buildGridEffect(body); else buildPixelScan(body);
+    }
+    [['pixel','Pixel Scan'],['grid','Grid Reveal']].forEach(function (item) {
+      var b=button(tabs,item[1],function () { display(item[0]); });
+      b.dataset.effect=item[0];
+    });
+    display(effectTab);
+  }
+  function buildGridEffect(parent) {
+    var card=surface(parent,'Grid Reveal'), o=gridEffect, frame;
+    card.classList.add('pixel-scan','grid-effect');
+    var canvas=el('canvas'), ctx=canvas.getContext('2d'), art=el('canvas'), g=art.getContext('2d');
+    canvas.width=art.width=720;canvas.height=art.height=252;
+    canvas.setAttribute('aria-label','Grid fade preview on sample graphics');
+    card.appendChild(canvas);
+    var gradient=g.createLinearGradient(0,0,720,180);
+    gradient.addColorStop(0,'#b3eee0');gradient.addColorStop(.5,'#a2bbff');gradient.addColorStop(1,'#ba9def');
+    g.fillStyle=gradient;g.fillRect(0,0,720,252);
+    g.fillStyle='#151929';g.font='900 126px "Inter Tight",sans-serif';g.textAlign='center';g.textBaseline='middle';
+    g.fillText('GOAT FX',360,132,630);
+    function draw(progress,hide) {
+      var layout=GoatFXTransitionData.gridLayout(720,252,1,Math.max(2,Math.min(8,Math.round(+o.density||4))),o.style);
+      var soft=Math.min(1,Math.max(1/Math.max(1,+o.frames-1),+o.softness/100||0));
+      ctx.fillStyle='#15171e';ctx.fillRect(0,0,720,252);
+      ctx.fillStyle='#30343e';
+      for(var x=8;x<720;x+=16)for(var y=8;y<252;y+=16)ctx.fillRect(x,y,2,2);
+      layout.cells.forEach(function (cell) {
+        var phase=o.reverse?1-cell.phase:cell.phase;
+        if(hide && o.mode==='Show + Hide')phase=1-phase;
+        var opacity=Math.min(1,Math.max(0,(progress-phase*(1-soft))/soft));
+        var l=Math.round(cell.x*720/layout.cols),t=Math.round(cell.y*252/layout.rows);
+        var w=Math.round((cell.x+1)*720/layout.cols)-l,h=Math.round((cell.y+1)*252/layout.rows)-t;
+        ctx.globalAlpha=hide?1-opacity:opacity;
+        ctx.drawImage(art,l,t,w,h,l,t,w,h);
+      });
+      ctx.globalAlpha=1;
+    }
+    function refresh(){cancelAnimationFrame(frame);draw(.55,o.mode==='Hide');}
+    button(card,'Preview grid',function () {
+      cancelAnimationFrame(frame);
+      var start=performance.now(),duration=1000*Math.min(600,Math.max(2,+o.frames||2))/(data.fps||30);
+      function tick(now) {
+        if(!canvas.isConnected)return;
+        var elapsed=now-start,both=o.mode==='Show + Hide',exit=both&&elapsed>duration+400;
+        var progress=(exit?elapsed-duration-400:elapsed)/duration;
+        draw(Math.min(progress,1),exit||o.mode==='Hide');
+        if(progress<1||(both&&!exit))frame=requestAnimationFrame(tick);
+        else frame=requestAnimationFrame(function hold(t){
+          if(t-now>500)refresh();else if(canvas.isConnected)frame=requestAnimationFrame(hold);
+        });
+      }
+      tick(start);
+    });
+    var group=fields(card);
+    field(group,'mode',o,['Show','Hide','Show + Hide'],'Animation',refresh);
+    field(group,'style',o,GoatFXTransitionData.gridStyles,'Grid style',refresh);
+    [['frames','Frames per fade',2,600],['density','Grid density',2,8],['softness','Tile softness (%)',0,100]].forEach(function (spec) {
+      var input=field(group,spec[0],o,null,spec[1],refresh);
+      input.type='number';input.min=spec[2];input.max=spec[3];input.step=1;
+    });
+    field(group,'reverse',o,null,'Reverse order',refresh);
+    field(group,'playhead',o,null,'Start at playhead');
+    note(card,'Show starts at the layer’s in point. Hide finishes at its out point. Start at playhead moves the first fade to the playhead.');
+    button(card,'Apply Grid Reveal',function () {run('gridEffectApply',{options:o});},true);
+    refresh();
+  }
   var scan = {direction:'Right',frames:null,columns:100,rows:50,amount:200,glow:100,sound:true,volume:100,fadeIn:3,fadeOut:6,customColors:false,low:"#6534ce",mid:"#34eaff",high:"#dcff82",out:false,playhead:false};
   function buildPixelScan(parent) {
     var card = surface(parent,'Pixel Scan'), canvas = el('canvas'), ctx = canvas.getContext('2d'), frame;
@@ -657,7 +731,7 @@
     var intro = {
       text:['Text presets','Browse text animations, preview a style, then apply it to your selected layers.'],
       transitions:['Transitions','Place the playhead where you want the transition. No selection needed.'],
-      effects:['Effects','Select image or video layers to apply a customizable effect.'],
+      effects:['Effects','Select a layer and choose an effect.'],
       fonts:['Font Pairings','Browse font pairings. Double-click a card or press Enter to create editable text layers.']
     }[presetSection];
     var old = parent.querySelector('.preset-collection'), body = el('div', 'preset-collection');
@@ -671,7 +745,7 @@
     }
     if (presetSection === 'fonts') { GoatFXFontPairings.build(body, true); }
     else if (presetSection === 'transitions') { GoatFXTransitions.build(body); }
-    else if (presetSection === "effects") { buildPixelScan(body); }
+    else if (presetSection === "effects") { buildEffects(body); }
     else { buildTextPresets(body); }
     header.querySelector('h1').textContent = intro[0];
     header.querySelector('.muted').textContent = intro[1];
@@ -807,7 +881,11 @@
     if ('type nepali type roman unicode preeti pretti'.indexOf(q) >= 0) { result('Tool · Type Nepali', function () { navigate('Type Nepali'); }); }
     data.actions.filter(function (id) { return id.toLowerCase().indexOf(q) >= 0; }).forEach(function (id) { result('Action · ' + id, function () { if (/^(Fade|Slide|Pop)/.test(id)) { config.animateMode = 'layers'; config.motion = id; } navigate(actionTab(id)); }); });
     ['Typography','Timing','Advanced','Style'].filter(function (s) { return s.toLowerCase().indexOf(q) >= 0; }).forEach(function (s) { result('Tool · ' + s, function () { config.animateMode = 'text'; navigate('Animate'); var d = $(s.toLowerCase()); $('text-options').open = true; d.open = true; d.scrollIntoView({block:'start'}); }); });
-    if ('pixel scan effect reveal'.indexOf(q) >= 0) { result('Effect · Pixel Scan', function () { openPresetSection('effects'); }); }
+    [['pixel','Pixel Scan'],['grid','Grid Reveal']].forEach(function(item) {
+      if ((item[1]+' effect'+(item[0]==='grid'?' fade in out show hide':'')).toLowerCase().indexOf(q)>=0) {
+        result('Effect · '+item[1],function () { effectTab=item[0];openPresetSection('effects',true); });
+      }
+    });
     GoatFXTransitionData.catalog.filter(function (p) { return (p.name+' transition').toLowerCase().indexOf(q) >= 0; }).forEach(function (p) { result('Transition · ' + p.name, function () { openPresetSection('transitions'); GoatFXTransitions.select(p.id); }); });
     GoatFXMotionData.catalog.filter(function(p){return (p.name+' '+p.category).toLowerCase().indexOf(q)>=0;}).slice(0,12).forEach(function(p){result('Universal Motion · '+p.name,function(){navigate('Universal Motion');GoatFXMotionStudio.select(p.id);});});
     data.library.filter(function (p) { return (p.name+' '+p.tags).toLowerCase().indexOf(q) >= 0; }).slice(0,20).forEach(function (p) { result('Preset · ' + p.name, function () { query = ''; category = 'All'; filter = 'All'; openPresetSection('text', true); selectPreset(p,true); }); });
