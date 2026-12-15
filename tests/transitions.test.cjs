@@ -142,3 +142,68 @@ test('failed playhead builds remove generated comps, effects and solids',()=>{
     assert(a.selected&&b.selected);assert.equal(e.begins,e.ends);
   }
 });
+
+// Execute generated expressions after edits, without invoking the host again.
+// Sample at the curve's original time to verify timing independently of AE easing.
+function expressionAt(prop, layer, comp, time, sample=t=>prop.valueAtTime(t)){
+  const vm=require('node:vm');
+  assert(prop.expressionEnabled,prop.matchName);
+  function owner(l){
+    return {inPoint:l.inPoint,outPoint:l.outPoint,marker:{key(name){
+      const key=l.property('ADBE Marker').keys.find(k=>k.value.comment===name);
+      if(!key)throw Error('Missing marker');
+      return key;
+    }}};
+  }
+  return vm.runInNewContext(prop.expression,{
+    time, thisLayer:owner(layer),thisComp:layer.containingComp,
+    comp(name){assert.equal(name,comp.name);return {layer:n=>owner(comp.layer(n))};},
+    key:i=>prop.keys[i-1],numKeys:prop.numKeys,valueAtTime:sample,
+    linear(t,a,b,x,y){return x+(y-x)*Math.min(1,Math.max(0,(t-a)/(b-a)));}
+  });
+}
+function close(actual,expected){assert(Math.abs(actual-expected)<1e-6,actual+' vs '+expected);}
+for(const id of ['push','dissolve','zoom','dip','blur']){
+  test(id+' follows independently edited layer edges and CUT with no reapply',()=>{
+    const {e,c}=setup();
+    c.name='Main "shot" \\ v1';
+    const r=e.call('transitionApply',{options:{id,frames:12,blur:40,fadeIn:100}});
+    assert(r.ok,JSON.stringify(r));
+    const top=c.layer(1), marker=top.property('ADBE Marker');
+    const nested=id==='push'||id==='dissolve';
+    const layer=nested?top.source.layer(1):top;
+    const prop=nested?transform(layer,'Opacity'):id==='zoom'?transform(layer,'Scale'):fx(layer).property(1).property(id==='dip'?3:1);
+    const clock=t=>expressionAt(prop,layer,c,t,s=>s);
+    top.inPoint=2;top.outPoint=7;
+    close(clock(3),3.9);close(clock(5.5),4.1);
+    marker.keys[0].time=5;
+    close(clock(2),3.8);close(clock(3.5),3.9);close(clock(5),4);close(clock(6),4.1);close(clock(7),4.2);
+    if(!top.adjustmentLayer)close(expressionAt(top.property('ADBE Time Remapping'),top,c,3.5),3.5);
+    if(nested){
+      const other=top.source.layer(2);
+      close(expressionAt(layer.property('ADBE Time Remapping'),layer,c,3.5),5);
+      close(expressionAt(other.property('ADBE Time Remapping'),other,c,5.8),5-c.frameDuration);
+      close(expressionAt(other.property('ADBE Time Remapping'),other,c,3.5),3.5);
+      close(expressionAt(prop,layer,c,5),50);
+      if(id==='push')for(const side of [layer,other]){
+        close(expressionAt(transform(side,'Position'),side,c,5,t=>t),4);
+        close(expressionAt(fx(side).property(1).property(1),side,c,5),40);
+      }
+    }
+    marker.keys[0].time=8;close(clock(4.5),4);
+    marker.removeKey(1);close(clock(4.5),4);
+    assert.equal(e.begins,1);
+  });
+}
+test('successive pushes keep independent timing',()=>{
+  const {e,c}=setup();
+  const apply=()=>e.call('transitionApply',{options:{id:'push',frames:12}});
+  assert(apply().ok);const first=c.layer(1);
+  c.time=6;assert(apply().ok);const second=c.layer(1);
+  assert.notEqual(first.name,second.name);
+  first.property('ADBE Marker').keys[0].time=4.1;
+  for(const [top,expected] of [[first,4.1],[second,6]]){
+    const incoming=top.source.layer(1);
+    close(expressionAt(incoming.property('ADBE Time Remapping'),incoming,c,3),expected);
+  }
+});

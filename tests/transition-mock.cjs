@@ -21,6 +21,7 @@ function transitionEnvironment(){const e=organizerEnvironment();e.transitionTest
   Object.defineProperty(l,'numProperties',{get:()=>l.groups.numProperties});return l;
  }
  function comp(c){
+  c.layers.byName=name=>c.layer(name);
   c.duplicate=()=>{
     const copy=e.project.items.addComp(c.name,c.width,c.height,c.pixelAspect,c.duration,c.frameRate);
     for(const l of c._layers.slice().reverse())l.copyToComp(copy);

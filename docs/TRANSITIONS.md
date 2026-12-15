@@ -4,6 +4,12 @@ Open **Presets → Transitions** or the **Transitions** shortcut in Universal Mo
 
 A new top layer carries a **CUT** marker at the playhead. Its interval shifts inward near the composition edges and shortens if the composition is shorter than the requested duration. Original audio and clip timing stay in place. Undo once to remove the application and its generated resources.
 
+## Adjust timing in the timeline
+
+On the new layer in the **main composition**, drag the left edge to change the lead-in or the right edge to change the finish. Drag the **CUT** layer marker between them to move the handoff or effect peak. Drag the whole layer to reposition it. The expressions follow the visible layer interval and keep source playback at normal speed. If CUT is deleted or outside the trimmed interval, the midpoint is used.
+
+Changing a nested composition’s duration alone does not trim its layer in the main timeline. Apply a fresh transition to get linked timing on projects using older fixed-keyframe transitions. Make each Push Frame or Cross Dissolve with Apply so its nested expressions reference its own layer. Keep composition names unique.
+
 | Transition | Playhead result |
 | --- | --- |
 | Cross Dissolve | The incoming scene fades over the outgoing scene. |
@@ -22,4 +28,4 @@ Check **Edit two selected layers directly** to write keys to two visible, unlock
 
 ## After Effects check
 
-Deselect everything, put the playhead at a hard cut and apply Push Frame. Check the CUT marker, scrub both sides, and verify the original clips and audio timing. Undo once. Repeat inside one clip with Blur, then try an application near the start or end of the composition.
+Deselect everything, put the playhead at a hard cut and apply Push Frame. Drag CUT two frames later, extend each edge, scrub both sides, and verify the original clips and audio timing. Undo once. Repeat inside one clip with Blur, then try an application near the start or end of the composition.

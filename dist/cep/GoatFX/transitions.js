@@ -107,9 +107,8 @@
       hint.textContent = current.overlap ? 'Select two shots overlapping by at least the chosen duration.' :
         'Select two shots that meet at a cut.';
     } else {
-      hint.textContent = current.id === 'dip' || current.id === 'blur' ?
-        'Adds an adjustment layer at the playhead.' :
-        'Adds a scene copy at the playhead. The CUT marker shows the transition point.';
+      var kind = current.id === 'dip' || current.id === 'blur' ? 'an adjustment layer' : 'a scene copy';
+      hint.textContent = 'Adds ' + kind + ' at the playhead. Drag CUT to move the handoff. Trim either edge to change duration.';
     }
   }
 

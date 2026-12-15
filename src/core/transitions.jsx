@@ -75,6 +75,59 @@ function transitionSide(wrapper, source, incoming, cut, frame) {
     return layer;
 }
 
+// Keep the editable keyframes as a curve. Sample its two halves against the
+// current trim and CUT marker instead of stretching the source footage.
+function transitionExpression(prop, text) {
+    if (!prop || !prop.canSetExpression) { throw new Error("This layer cannot link transition timing."); }
+    prop.expression = text;
+    prop.expressionEnabled = true;
+    if (prop.expressionError) { throw new Error("Could not link transition timing: " + prop.expressionError); }
+}
+
+function transitionClock(owner) {
+    return "var shot = " + owner + ";\n" +
+        "var first = shot.inPoint, last = shot.outPoint, cut = (first + last) / 2;\n" +
+        "try { var mark = shot.marker.key('CUT').time; if (mark > first && mark < last) cut = mark; } catch (missing) {}\n";
+}
+
+function linkTransitionTiming(c, layer, wrapper, plans, effects) {
+    var owner = "thisLayer", i, j, fx, param, remap;
+    if (wrapper) {
+        // AE updates literal layer references on rename. Give each instance a
+        // distinct name so successive pushes have independent controllers.
+        owner = "comp(" + JSON.stringify(c.name) + ").layer(" + JSON.stringify(layer.name) + ")";
+    }
+    var clock = transitionClock(owner);
+    var curve = clock +
+        "var a = key(1).time, b = key(numKeys).time;\n" +
+        "var pivot = numKeys === 3 ? key(2).time : (a + b) / 2;\n" +
+        "valueAtTime(time < cut ? linear(time, first, cut, a, pivot) : linear(time, cut, last, pivot, b));";
+    if (!layer.adjustmentLayer) {
+        // Dragging the entire overlay must also keep the scene in sync.
+        transitionExpression(layer.property("ADBE Time Remapping"), "time;");
+    }
+    if (wrapper) {
+        for (i = 1; i <= 2; i++) {
+            remap = wrapper.layer(i).property("ADBE Time Remapping");
+            transitionExpression(remap, clock + (i === 1 ?
+                "Math.max(time, cut);" :
+                "Math.max(0, Math.min(time, cut - thisComp.frameDuration));"));
+        }
+    }
+    for (i = 0; i < plans.length; i++) {
+        transitionExpression(bcMotionProperty(plans[i].layer, plans[i].name), curve);
+    }
+    for (i = 0; i < effects.length; i++) {
+        fx = effects[i];
+        for (j = 0; j < fx.params.length; j++) {
+            param = fx.params[j];
+            if (param.times) {
+                transitionExpression(fx.layer.property("ADBE Effect Parade").property(fx.index).property(param.key), curve);
+            }
+        }
+    }
+}
+
 function applyPlayheadTransition(c, preset, options) {
     var frame = c.frameDuration, count = Math.round(c.duration / frame);
     var at = Math.max(0, Math.min(count - 1, Math.round(c.time / frame)));
@@ -84,6 +137,10 @@ function applyPlayheadTransition(c, preset, options) {
     var middle = Math.max(first + 1, Math.min(first + size - 1, at)) * frame;
     var original = c.selectedLayers, solo = false, i, source, wrapper, layer, a, b, zoom, fx;
     var name = "GOAT FX / " + preset.name, plans = [], effects = [];
+    if (preset.overlap) {
+        var suffix = 2;
+        while (c.layers.byName(name)) { name = "GOAT FX / " + preset.name + " " + suffix++; }
+    }
     if (size < 2) { throw new Error("Use a composition at least two frames long."); }
     for (i = 1; i <= c.numLayers; i++) {
         if (c.layer(i).solo) { solo = true; break; }
@@ -113,6 +170,7 @@ function applyPlayheadTransition(c, preset, options) {
                 }
             }
             layer = c.layers.add(wrapper || source);
+            layer.timeRemapEnabled = true;
             if (preset.id === "zoom") {
                 zoom = transitionTransform(layer, "ADBE Scale", [start,middle,end], false);
                 zoom.values.push(zoom.values[0]);
@@ -128,6 +186,7 @@ function applyPlayheadTransition(c, preset, options) {
         if (solo) { layer.solo = true; }
         layer.property("ADBE Marker").setValueAtTime(cut, new MarkerValue("CUT"));
         bcMotionCommit(plans, effects, [], wrapper || c, false);
+        linkTransitionTiming(c, layer, wrapper, plans, effects);
         for (i = 0; i < original.length; i++) { original[i].selected = false; }
         layer.selected = true;
         return {message:"Applied " + preset.name + " at the playhead · " + size + " frames. Undo once to restore."};
