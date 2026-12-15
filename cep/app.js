@@ -399,19 +399,21 @@
     sizeSlider.addEventListener('change', function () { try { localStorage.setItem('goat-fx.presetPreviewSize', String(presetPreviewSize)); } catch (error) { /* The chosen size remains available for this session. */ } });
     resizePreviews();
   }
-  var scan = {direction:'Right',frames:24,size:32,scatter:4,glow:130,edge:'#acff43',trail:'#64dbff',out:false,playhead:false};
+  var scan = {direction:'Right',frames:null,columns:100,rows:50,amount:200,glow:100,out:false,playhead:false};
   function buildPixelScan(parent) {
     var card = surface(parent,'Pixel Scan'), canvas = el('canvas'), ctx = canvas.getContext('2d'), frame;
+    var fps = Number(data.fps) || 30;
+    if (scan.frames === null) scan.frames = Math.round(fps*4);
     card.classList.add('pixel-scan');
     canvas.width = 720; canvas.height = 288;
-    canvas.setAttribute('aria-label','Illustration of the scan at 30 fps');
+    canvas.setAttribute('aria-label','Illustration of the scan');
     card.appendChild(canvas);
     var play = button(card,'Preview scan',function () {
       cancelAnimationFrame(frame);
       var start = performance.now();
       function tick(now) {
         if (!canvas.isConnected) return;
-        var p = Math.min(1,(now-start)*.03/Math.max(1,Math.min(600,Number(scan.frames)||24)));
+        var p = Math.min(1,(now-start)*fps/1000/Math.max(1,Math.min(600,Number(scan.frames)||24)));
         draw(p);
         if (p < 1) frame = requestAnimationFrame(tick);
         else frame = requestAnimationFrame(function hold(t) {
@@ -421,7 +423,7 @@
       }
       tick(start);
     });
-    play.title = 'Preview on a sample at 30 fps';
+    play.title = 'Preview on a sample';
     var group = fields(card);
     function refresh() { cancelAnimationFrame(frame); draw(.54); }
     function number(key,label,min,max) {
@@ -430,14 +432,13 @@
     }
     field(group,'direction',scan,['Right','Left','Down','Up'],'Direction',refresh);
     number('frames','Duration (frames)',1,600);
-    number('size','Pixel size (px)',1,1024);
-    number('scatter','Scatter',0,10);
+    number('columns','Horizontal blocks',1,1000);
+    number('rows','Vertical blocks',1,1000);
+    number('amount','Turbulence',0,1000);
     number('glow','Glow (%)',0,500);
-    field(group,'edge',scan,null,'Spark color',refresh).type='color';
-    field(group,'trail',scan,null,'Trail color',refresh).type='color';
     field(group,'out',scan,null,'Scan out',refresh);
     field(group,'playhead',scan,null,'Start at playhead');
-    note(card,'Starts at each layer’s in point by default. Adjust the Controls layer after applying. Direction 1–4 corresponds to Right, Left, Down, Up.');
+    note(card,'Edit the Sweep position in Logo 1 and the glass, color and glow effects on Logo 2. The original stays underneath with its video switched off.');
     button(card,'Apply Pixel Scan',function () { run('pixelScanApply',{options:scan}); },true);
     refresh();
 
@@ -445,23 +446,24 @@
     function draw(progress) {
       var vertical = /Up|Down/.test(scan.direction), reverse = /Left|Up/.test(scan.direction);
       var length=vertical?288:720, span=vertical?720:288, p=scan.out?1-progress:progress;
-      var size=Math.max(4,Math.min(144,Math.round(scan.size*.375)||4)), front=p*length/size;
+      var size=length/Math.max(1,Math.min(1000,(vertical?scan.rows:scan.columns)||1)), front=p*length/size;
+      var step=span/Math.max(1,Math.min(1000,(vertical?scan.columns:scan.rows)||1));
       function hash(n) { var k=Math.sin(n*12.9898+78.233)*43758.5453;return k-Math.floor(k); }
       function rect(x,y,w,h) { if(reverse)x=length-x-w; if(vertical)ctx.rect(y,x,h,w);else ctx.rect(x,y,w,h); }
       ctx.fillStyle='#11151d';ctx.fillRect(0,0,720,288);
       ctx.save();ctx.beginPath();
       var lights=[];
-      for(var i=0;i*size<span;i++) {
-        var n=i+Math.floor(front)*251, y=i*size;
-        var x=Math.max(0,Math.min(length,Math.round(front+(hash(n)-.5)*Math.min(10,scan.scatter)*4*p*(1-p))*size));
+      for(var i=0;i*step<span;i++) {
+        var n=i+Math.floor(front)*251, y=i*step;
+        var x=Math.max(0,Math.min(length,Math.round(front+(hash(n)-.5)*Math.min(20,scan.amount/50)*4*p*(1-p))*size));
         if(p===1)x=length;
-        rect(0,y,x,size);
+        rect(0,y,x,step);
         if(p>0&&p<1&&x>=size) {
           lights.push([x-size,y,'#abffdb',.68,'outline']);
-          if(hash(n+711)<.28) lights.push([x-size,y,scan.edge,.72,'spark']);
+          if(hash(n+711)<.28) lights.push([x-size,y,'#acff43',.72,'spark']);
           if(hash(n+991)<.68) lights.push([x-size*1.15,y,'#8552ff',.63,'fringe']);
           var tail=x-(2+Math.floor(hash(n+123)*3))*size;
-          if(tail>=0&&hash(n+4321)<.66) lights.push([tail,y,scan.trail,.57,'outline']);
+          if(tail>=0&&hash(n+4321)<.66) lights.push([tail,y,'#64dbff',.57,'outline']);
         }
       }
       ctx.clip();
@@ -478,7 +480,7 @@
       lights.forEach(function(a) {
         ctx.fillStyle=ctx.strokeStyle=ctx.shadowColor=a[2];ctx.shadowBlur=glow*size*.55;
         ctx.globalAlpha=a[3];ctx.lineWidth=Math.max(1,size*.075);
-        ctx.beginPath();rect(a[0],a[1],a[4]==='fringe'?size*.15:size,size);
+        ctx.beginPath();rect(a[0],a[1],a[4]==='fringe'?size*.15:size,step);
         if(a[4]==='outline') ctx.stroke(); else ctx.fill();
       });
       ctx.restore();

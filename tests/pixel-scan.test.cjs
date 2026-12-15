@@ -1,80 +1,75 @@
-const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm');
+const {test}=require('node:test'),assert=require('node:assert/strict');
 const {host}=require('./motion-mock.cjs'),{Group,Prop}=require('./ae-mock.cjs');
-const add=Group.prototype.addProperty;
-Group.prototype.addProperty=function(name){
-  if(['ADBE Vector Shape - Group','ADBE Color Control','ADBE Checkbox Control'].includes(name)){
-    const g=this.append(new Group(name,this.env));
-    g.append(new Prop(name==='ADBE Vector Shape - Group'?'ADBE Vector Shape':name+'-0001'));
-    return g;
+const specs={'ADBE Turbulent Displace':6,'ADBE Mosaic':3,'ADBE Fill':2,'ADBE Minimax':5,
+  'CC Glass':6,'ADBE Displacement Map':8,'APC Colorama':9};
+const add=Group.prototype.addProperty,can=Group.prototype.canAddProperty;
+Group.prototype.canAddProperty=function(id){return specs[id]?!this.env.unavailable.has(id):can.call(this,id);};
+Group.prototype.addProperty=function(id){
+  if(!specs[id])return add.call(this,id);
+  const fx=this.append(new Group(id,this.env));
+  for(let i=1;i<=specs[id];i++){
+    const p=fx.append(new Prop(id+i,1));
+    p.propertyValueType=id==='APC Colorama'?[0,0,1,2,0,1,1,1,0,2][i]:id==='CC Glass'&&i===2?2:1;
   }
-  return add.call(this,name);
+  return fx;
 };
 function setup(){
   const e=host(),{a,b,c}=e.shots();
-  e.context.TrackMatteType={ALPHA:1};
-  function prepare(layer){
-    layer.setParentWithJump=p=>layer.parent=p;
-    layer.setTrackMatte=(m,t)=>{assert.equal(t,1);layer.hasTrackMatte=true;layer.matte=m;m.enabled=false;};
-    layer.removeTrackMatte=()=>{layer.hasTrackMatte=false;layer.matte=null;};
-    layer.effect=name=>()=>layer.property('ADBE Effect Parade').property(name).property(1);
-    return layer;
-  }
-  prepare(a);prepare(b);
-  const shape=c.layers.addShape;c.layers.addShape=()=>prepare(shape());
-  const apply=opts=>e.call('pixelScanApply',{options:{frames:24,size:32,scatter:4,glow:130,edge:'#acff43',trail:'#23efff',direction:'Right',...opts}});
+  e.context.TrackMatteType={ALPHA:1,ALPHA_INVERTED:2};
+  Object.assign(e.context.PropertyValueType,{LAYER_INDEX:2,OneD:1,NO_VALUE:0});
+  function matte(layer,type){this.matte=layer;this.type=type;}
+  a.setTrackMatte=b.setTrackMatte=matte;
+  const create=e.project.items.addComp;
+  e.project.items.addComp=(...args)=>{
+    const comp=create(...args),insert=comp.layers.add;
+    comp.layers.add=s=>{const l=insert(s);l.setTrackMatte=matte;return l;};
+    return comp;
+  };
+  c.layers.precompose=([index],name,move)=>{
+    assert.ok(move);assert.equal(index,1);
+    c.layer(index).remove();
+    const logo=e.project.items.addComp(name,c.width,c.height,1,c.duration,c.frameRate);
+    logo.layers.add(a.source);c.layers.add(logo);
+    return logo;
+  };
+  const apply=opts=>e.call('pixelScanApply',{options:{frames:120,columns:100,rows:50,amount:200,glow:100,direction:'Right',...opts}});
   return {a,b,c,e,apply};
 }
-function points(layer,frame,index=1){
-  const path=layer.property('ADBE Root Vectors Group').property(index).property('ADBE Vectors Group').property(1).property(1);
-  const p=vm.runInNewContext(path.expression,{thisLayer:layer,thisComp:layer.containingComp,time:layer.inPoint+frame/30,
-    clamp:(v,l,h)=>Math.min(h,Math.max(v,l)),createPath:v=>v});
-  return Array.from(p,v=>Array.from(v));
-}
-test('Pixel Scan creates independently editable matte chains and evaluates the actual paths',()=>{
+const fx=l=>l.property('ADBE Effect Parade').children;
+const values=g=>g.children.map(p=>p.value);
+test('Native sweep, inverted maximum matte, self maps and dual glow',()=>{
   const {a,b,c,apply}=setup();
-  a.threeDLayer=true;
+  b.selected=false;
   const result=apply();
   assert.ok(result.ok,JSON.stringify(result));
-  for(const src of [a,b]){
-    const rig=src.matte,light=c._layers.find(l=>l.parent===rig);
-    assert.equal(rig.parent,src);assert.equal(light.matte,src);assert.equal(src.enabled,true);
-    assert.equal(rig.threeDLayer,src.threeDLayer);
-    assert.deepEqual(points(rig,0),[[0,0],[0,0],[0,0]]);
-    assert.deepEqual(points(rig,24),[[0,0],[1920,0],[1920,1080],[0,1080]]);
-    for(const index of [1,2,3,4]){
-      const path=points(light,12,index);
-      assert.ok(path.length>5);
-      if(index<=2){
-        // Inner contour cancels most of the outer square, preserving source detail.
-        const area=loop=>loop.slice(1).reduce((sum,[x,y],i)=>sum+loop[i][0]*y-loop[i][1]*x,0)/2;
-        const outer=area(path.slice(0,5)),inner=area(path.slice(5,10));
-        assert.ok(outer*inner<0 && Math.abs(inner/outer)>.7);
-      }
-      assert.ok(points(light,24,index).every(([x,y])=>x===0&&y===0));
-    }
-    const middle=points(rig,12);
-    rig.effect('Duration (frames)')().value=48;
-    assert.deepEqual(points(rig,24),middle);
-    assert.ok(points(rig,24).length>4);
-  }
+  assert.equal(a.enabled,false);
+  const light=c.layer(1),base=c.layer(2),source=base.source.layer(2),sweep=source.matte;
+  assert.equal(source.type,1);
+  assert.deepEqual(values(fx(sweep)[0]).slice(1,3),[200,25]);
+  assert.equal(values(fx(sweep)[0])[4],10);
+  assert.deepEqual(values(fx(sweep)[1]),[100,50,0]);
+  const bottom=light.source.layer(2);
+  assert.equal(bottom.type,2);
+  assert.deepEqual(values(fx(bottom.matte)[1]).slice(0,4),[2,1,6,1]);
+  const stack=fx(light);
+  assert.deepEqual(stack.map(f=>f.matchName),['CC Glass','ADBE Displacement Map','ADBE Displacement Map','APC Colorama','ADBE Glo2','ADBE Glo2']);
+  assert.deepEqual(values(stack[0]).slice(1),[light.index,4,1,-50,200]);
+  assert.deepEqual(stack.slice(1,3).map(f=>values(f)[2]),[100,-200]);
+  assert.deepEqual(values(stack[3]).slice(5,7),[0,0]);
+  assert.deepEqual(stack.slice(4).map(f=>values(f).slice(1,4)),[[60,80,1],[60,200,1]]);
 });
 for(const direction of ['Right','Left','Up','Down'])test('Delayed scan out '+direction,()=>{
-  const {a,b,c,apply}=setup();
-  c.time=5;
-  assert.ok(apply({playhead:true,out:true,direction,scatter:0}).ok);
-  assert.equal(a.matte,undefined);
-  assert.equal(points(b.matte,29).length,4);
-  const edge=points(b.matte,42)[1];
-  assert.equal(edge[['Right','Left'].includes(direction)?0:1],{Right:960,Left:960,Up:536,Down:544}[direction]);
-  assert.equal(points(b.matte,55).length,3);
+  const {a,b,c,apply}=setup();c.time=5;
+  assert.ok(apply({playhead:true,out:true,direction}).ok);
+  assert.ok(a.enabled&&!b.enabled);
+  const keys=c.layer(2).source.layer(1).property('ADBE Transform Group').property('ADBE Position').keys;
+  assert.deepEqual(keys.map(k=>k.time),[5,9]);
+  assert.deepEqual(Array.from(keys[1].value),{Right:[2880,540],Left:[-960,540],Up:[960,-540],Down:[960,1620]}[direction]);
 });
-test('Pixel Scan protects existing mattes and rolls back a failed second layer',()=>{
-  const {a,b,c,apply}=setup();
+test('Reject bad settings and remove partial precomps when a required effect is missing',()=>{
+  const {a,b,c,e,apply}=setup(),count=e.items.length;
   assert.equal(apply({frames:-1}).ok,false);
-  a.hasTrackMatte=b.hasTrackMatte=true;
+  e.unavailable.add('CC Glass');
   assert.equal(apply().ok,false);
-  a.hasTrackMatte=b.hasTrackMatte=false;
-  b.setTrackMatte=()=>{throw Error('test failure');};
-  assert.equal(apply().ok,false);
-  assert.equal(c._layers.length,2);assert.ok(!a.hasTrackMatte&&a.enabled&&b.enabled);
+  assert.equal(c.numLayers,2);assert.ok(a.enabled&&b.enabled);assert.equal(e.items.length,count);
 });
