@@ -36,7 +36,7 @@ function pixelScanVector(fx, value) {
     throw new Error("Missing " + (value.length === 4 ? "color" : "point") + " control in " + fx.matchName);
 }
 
-function pixelScanMatte(comp, source, o) {
+function pixelScanMatte(comp, source, o, offset, duration) {
     var matte = comp.layers.addShape(), w = comp.width, h = comp.height;
     matte.startTime = 0;
     matte.inPoint = 0;
@@ -51,8 +51,8 @@ function pixelScanMatte(comp, source, o) {
     var center = [w/2,h/2], off = [w/2,h/2];
     if (o.direction === "Left" || o.direction === "Right") { off[0] += o.direction === "Right" ? -w : w; }
     else { off[1] += o.direction === "Down" ? -h : h; }
-    pos.setValueAtTime(0, o.out ? center : off);
-    pos.setValueAtTime(comp.duration, o.out ? [w-off[0],h-off[1]] : center);
+    pos.setValueAtTime(offset, o.out ? center : off);
+    pos.setValueAtTime(offset+duration, o.out ? [w-off[0],h-off[1]] : center);
     // Leave Turbulent, Pin All and Low at their native defaults.
     pixelScanVector(pixelScanEffect(matte,"ADBE Turbulent Displace",[2,o.amount,3,25,5,10]),center);
     pixelScanEffect(matte,"ADBE Mosaic",[1,o.columns,2,o.rows,3,0]);
@@ -60,10 +60,12 @@ function pixelScanMatte(comp, source, o) {
     matte.enabled = false;
 }
 
-function pixelScanRim(comp, logo) {
+function pixelScanRim(comp, logo, offset) {
     var bottom = comp.layers.add(logo), top = comp.layers.add(logo);
-    bottom.startTime = 0;
-    top.startTime = 0;
+    bottom.startTime = -offset;
+    top.startTime = -offset;
+    bottom.inPoint = top.inPoint = 0;
+    bottom.outPoint = top.outPoint = comp.duration;
     bottom.name = "White silhouette";
     top.name = "Alpha maximum";
     pixelScanVector(pixelScanEffect(bottom,"ADBE Fill",[]),[1,1,1,1]);
@@ -129,10 +131,8 @@ function pixelScanFinish(light, glow, palette) {
 
 // One independent sound layer per start time, even when multiple images scan together.
 function pixelScanAudio(comp, windows, raw) {
-    var imports = [], sound, cue, starts = {}, i, start, duration, key, count = 0, missed = false;
-    try { sound = flashSound("pixel-scan",raw.extensionRoot,imports); }
-    catch (error) { return false; }
-    if (!sound) { return false; }
+    var imports = [], sound, cue, starts = {}, i, start, duration, key, missed = false;
+    var variant;
     for (i = 0; i < windows.length; i++) {
         start = windows[i].start;
         duration = windows[i].duration;
@@ -140,6 +140,10 @@ function pixelScanAudio(comp, windows, raw) {
         if (starts[key]) { continue; }
         cue = null;
         try {
+            // Select the nearest recording before stretching to avoid large pitch shifts.
+            variant = duration < 0.71 ? "05" : duration < 1.42 ? "1" : duration < 2.83 ? "2" : "4";
+            sound = flashSound("pixel-scan-steel-" + variant,raw.extensionRoot,imports);
+            if (!sound) { missed = true; continue; }
             cue = comp.layers.add(sound);
             cue.name = "Pixel Scan / Sound";
             cue.stretch = Math.max(1, Math.min(9900,100*duration/sound.duration));
@@ -149,13 +153,14 @@ function pixelScanAudio(comp, windows, raw) {
             cue.audioEnabled = true;
             cue.selected = false;
             starts[key] = true;
-            count++;
         } catch (error) {
             missed = true;
             if (cue) { try { cue.remove(); } catch (ignored) {} }
         }
     }
-    if (!count && imports.length) { try { sound.remove(); } catch (ignoredImport) {} }
+    for (i = imports.length-1; i >= 0; i--) {
+        try { if (!imports[i].usedIn.length) { imports[i].remove(); } } catch (ignoredImport) {}
+    }
     return !missed;
 }
 
@@ -175,7 +180,7 @@ function applyPixelScan(raw) {
             rows:pixelScanNumber(raw.rows,1,1000,"Vertical blocks"),
             glow:pixelScanNumber(raw.glow,0,500,"Glow"), out:raw.out, direction:raw.direction
         };
-        var i, src, start, end, copy, index, logo, rim, base, light, inside, rest, windows = [];
+        var i, src, start, end, copy, index, logo, rim, base, light, inside, offset, windows = [];
         if (!/^(Right|Left|Down|Up)$/.test(o.direction)) { throw new Error("Choose a scan direction."); }
         for (i = 0; i < layers.length; i++) {
             src = layers[i];
@@ -193,15 +198,7 @@ function applyPixelScan(raw) {
                 src = targets[i];
                 start = windows[i].start;
                 end = windows[i].end;
-                // Keep the visible, unprocessed portion outside the scan without trimming source audio.
-                if (o.out ? start > src.inPoint+0.000001 : end < src.outPoint-0.000001) {
-                    rest = src.duplicate();
-                    made.push(rest);
-                    if (rest.hasAudio) { rest.audioEnabled = false; }
-                    if (o.out) { rest.outPoint = start; }
-                    else { rest.inPoint = end; }
-                    rest.selected = false;
-                }
+                offset = start - src.inPoint;
                 copy = src.duplicate();
                 made.push(copy);
                 if (copy.hasAudio) { copy.audioEnabled = false; }
@@ -211,21 +208,21 @@ function applyPixelScan(raw) {
                 made.push(logo);
                 base = comp.layer(index);
                 made.push(base);
-                // Move the copied footage and its keys into local time, preserving the source frame.
+                // The reveal holds its end state across the full clip. Only the rim is short.
                 inside = logo.layer(1);
-                inside.startTime = inside.startTime - start;
+                inside.startTime = inside.startTime - src.inPoint;
                 inside.inPoint = 0;
-                inside.outPoint = windows[i].duration;
+                inside.outPoint = src.outPoint - src.inPoint;
                 logo.workAreaStart = 0;
-                logo.workAreaDuration = windows[i].duration;
-                logo.duration = windows[i].duration;
-                base.startTime = start;
-                base.inPoint = start;
-                base.outPoint = end;
-                pixelScanMatte(logo,inside,o);
-                rim = app.project.items.addComp("Logo 2 · " + src.name,comp.width,comp.height,comp.pixelAspect,logo.duration,comp.frameRate);
+                logo.workAreaDuration = src.outPoint - src.inPoint;
+                logo.duration = src.outPoint - src.inPoint;
+                base.startTime = src.inPoint;
+                base.inPoint = src.inPoint;
+                base.outPoint = src.outPoint;
+                pixelScanMatte(logo,inside,o,offset,windows[i].duration);
+                rim = app.project.items.addComp("Logo 2 · " + src.name,comp.width,comp.height,comp.pixelAspect,windows[i].duration,comp.frameRate);
                 made.push(rim);
-                pixelScanRim(rim,logo);
+                pixelScanRim(rim,logo,offset);
                 light = comp.layers.add(rim);
                 made.push(light);
                 light.moveBefore(base);

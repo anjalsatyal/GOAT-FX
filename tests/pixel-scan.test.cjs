@@ -81,13 +81,13 @@ for(const direction of ['Right','Left','Up','Down'])test('Delayed scan out '+dir
   const {a,b,c,apply}=setup();c.time=5;
   assert.ok(apply({playhead:true,out:true,direction}).ok);
   assert.ok(a.enabled&&!b.enabled);
-  assert.equal(c.layer(3).outPoint,5);
-  for(const layer of [c.layer(1),c.layer(2)]){
+  assert.deepEqual([c.layer(2).inPoint,c.layer(2).outPoint],[4,9]);
+  for(const layer of [c.layer(1)]){
     assert.equal(layer.source.duration,4);
     assert.deepEqual([layer.startTime,layer.inPoint,layer.outPoint],[5,5,9]);
   }
   const keys=c.layer(2).source.layer(1).property('ADBE Transform Group').property('ADBE Position').keys;
-  assert.deepEqual(keys.map(k=>k.time),[0,4]);
+  assert.deepEqual(keys.map(k=>k.time),[1,5]);
   assert.deepEqual(Array.from(keys[1].value),{Right:[2880,540],Left:[-960,540],Up:[960,-540],Down:[960,1620]}[direction]);
 });
 test('Reject bad settings and remove partial precomps when a required effect is missing',()=>{
@@ -115,12 +115,13 @@ test('Scan sound is shared at simultaneous starts and stretched to the sweep',()
   const {a,b,c,e,apply}=setup();
   a.inPoint=b.inPoint=1;c.time=2;
   const load=e.project.importFile;
-  e.project.importFile=opts=>Object.assign(load(opts),{duration:4});
+  e.project.importFile=opts=>Object.assign(load(opts),{duration:2});
   const result=apply({sound:true,frames:60,playhead:true});
   assert.ok(result.ok,JSON.stringify(result));
   const cues=c._layers.filter(l=>l.name==='Pixel Scan / Sound');
   assert.equal(cues.length,1);
-  assert.equal(cues[0].stretch,50);
+  assert.equal(cues[0].source.file.name,'pixel-scan-steel-2.wav');
+  assert.equal(cues[0].stretch,100);
   assert.equal(cues[0].startTime,2);
   assert.equal(cues[0].outPoint,4);
   assert.ok(cues[0].audioEnabled);
@@ -134,16 +135,19 @@ test('Missing scan sound keeps visual results intact',()=>{
   assert.ok(!a.enabled&&!b.enabled);
 });
 
-test('Short scan precomps use local time and reveal the remaining clip',()=>{
+test('Only the rim is trimmed and the applied footage stays continuous',()=>{
   const {a,b,c,apply}=setup();
   a.selected=false;c.time=6;
   assert.ok(apply({frames:30,playhead:true}).ok);
-  for(const layer of [c.layer(1),c.layer(2)]){
+  for(const layer of [c.layer(1)]){
     assert.equal(layer.source.duration,1);
     assert.deepEqual([layer.startTime,layer.inPoint,layer.outPoint],[6,6,7]);
   }
-  assert.equal(c.layer(2).source.layer(2).startTime,-6);
-  assert.equal(c.layer(3).inPoint,7);
+  assert.equal(c.layer(2).source.layer(2).startTime,-4);
+  assert.equal(c.layer(1).source.layer(2).startTime,-2);
+  assert.deepEqual([c.layer(2).inPoint,c.layer(2).outPoint],[4,9]);
+  assert.equal(c.layer(2).source.duration,5);
+  assert.equal(c.numLayers,4);
   assert.equal(b.outPoint,9);
   assert.equal(c.duration,10);
 });
@@ -153,5 +157,5 @@ test('Short footage limits the precomps and sound together',()=>{
   assert.ok(apply({playhead:true,sound:true}).ok);
   assert.equal(c.layer(1).outPoint,9);
   assert.equal(c.layer(2).source.duration,1);
-  assert.equal(c.layer(3).source.duration,1);
+  assert.equal(c.layer(3).source.duration,5);
 });
