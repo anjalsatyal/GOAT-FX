@@ -21,6 +21,7 @@
     #include "../core/flashSlide.jsx"
     #include "../core/filmTransitions.jsx"
     #include "../core/transitions.jsx"
+    #include "../core/pixelScan.jsx"
     #include "../lib/font-pairing-data.js"
     #include "../core/fontPairings.jsx"
     #include "../core/youtube.jsx"
@@ -54,6 +55,7 @@
         if (command === "fontPairingContext") { return bcPairContext(); }
         if (command === "fontPairingCreate") { return bcPairCreate(a.id); }
         if (command === "transitionApply") { return applyBasicTransition(a.options); }
+        if (command === "pixelScanApply") { return applyPixelScan(a.options); }
         if (command === "organizerContext") { return bcOrgContext(); }
         if (command === "organizerPreview") { return bcOrgPreview(a.options); }
         if (command === "organizerApply") { return bcOrgApply(a.token); }

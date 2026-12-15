@@ -1016,3 +1016,16 @@ input[type=range]:focus-visible::-webkit-slider-thumb{
 @keyframes film-negative{0%,60%{filter:none}27%{filter:invert(1) grayscale(1) sepia(1) saturate(6) hue-rotate(-33deg) brightness(.88)}}
 @keyframes film-glow{0%,24%,68%,100%{opacity:0}39%{opacity:.6}50%{opacity:1;filter:brightness(1.45)}}
 @keyframes film-change{0%,100%{opacity:0}50%{opacity:1}}
+
+.pixel-scan canvas{display:block;width:100%;max-width:540px;margin:0 auto 8px;border-radius:var(--radius-control)}
+.pixel-scan>button{width:100%}
+.pixel-scan .fields{margin:14px 0;grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));align-items:center}
+.pixel-scan input[type=color]{width:100%;padding:4px;cursor:pointer}
+.pixel-scan input::-webkit-color-swatch{border:none;border-radius:var(--radius-control)}
+@media(max-width:390px){
+  .preset-sections{gap:1px}
+  .preset-sections button{padding-inline:1px}
+  .preset-sections button[data-compact]{font-size:0}
+  .preset-sections button[data-compact]::after{content:attr(data-compact);font-size:10px}
+  .preset-sections button[data-section=transitions]{flex-grow:1.55}
+}

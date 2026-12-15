@@ -399,14 +399,100 @@
     sizeSlider.addEventListener('change', function () { try { localStorage.setItem('goat-fx.presetPreviewSize', String(presetPreviewSize)); } catch (error) { /* The chosen size remains available for this session. */ } });
     resizePreviews();
   }
+  var scan = {direction:'Right',frames:24,size:32,scatter:4,glow:130,edge:'#acff43',trail:'#23efff',out:false,playhead:false};
+  function buildPixelScan(parent) {
+    var card = surface(parent,'Pixel Scan'), canvas = el('canvas'), ctx = canvas.getContext('2d'), frame;
+    card.classList.add('pixel-scan');
+    canvas.width = 720; canvas.height = 288;
+    canvas.setAttribute('aria-label','Illustration of the scan at 30 fps');
+    card.appendChild(canvas);
+    var play = button(card,'Preview scan',function () {
+      cancelAnimationFrame(frame);
+      var start = performance.now();
+      function tick(now) {
+        if (!canvas.isConnected) return;
+        var p = Math.min(1,(now-start)*.03/Math.max(1,Math.min(600,Number(scan.frames)||24)));
+        draw(p);
+        if (p < 1) frame = requestAnimationFrame(tick);
+        else frame = requestAnimationFrame(function hold(t) {
+          if (t-now>450) draw(.54);
+          else if (canvas.isConnected) frame=requestAnimationFrame(hold);
+        });
+      }
+      tick(start);
+    });
+    play.title = 'Preview on a sample at 30 fps';
+    var group = fields(card);
+    function refresh() { cancelAnimationFrame(frame); draw(.54); }
+    function number(key,label,min,max) {
+      var input=field(group,key,scan,null,label,refresh);
+      input.type='number'; input.min=min; input.max=max; input.step=1;
+    }
+    field(group,'direction',scan,['Right','Left','Down','Up'],'Direction',refresh);
+    number('frames','Duration (frames)',1,600);
+    number('size','Pixel size (px)',1,1024);
+    number('scatter','Scatter',0,10);
+    number('glow','Glow (%)',0,500);
+    field(group,'edge',scan,null,'Edge color',refresh).type='color';
+    field(group,'trail',scan,null,'Trail color',refresh).type='color';
+    field(group,'out',scan,null,'Scan out',refresh);
+    field(group,'playhead',scan,null,'Start at playhead');
+    note(card,'Starts at each layer’s in point by default. Adjust the Controls layer after applying. Direction 1–4 corresponds to Right, Left, Down, Up.');
+    button(card,'Apply Pixel Scan',function () { run('pixelScanApply',{options:scan}); },true);
+    refresh();
+
+    // Sample artwork only. The host builds the reveal against the selected footage.
+    function draw(progress) {
+      var vertical = /Up|Down/.test(scan.direction), reverse = /Left|Up/.test(scan.direction);
+      var length=vertical?288:720, span=vertical?720:288, p=scan.out?1-progress:progress;
+      var size=Math.max(4,Math.min(144,Math.round(scan.size*.375)||4)), front=p*length/size;
+      function hash(n) { var k=Math.sin(n*12.9898+78.233)*43758.5453;return k-Math.floor(k); }
+      function rect(x,y,w,h) { if(reverse)x=length-x-w; if(vertical)ctx.rect(y,x,h,w);else ctx.rect(x,y,w,h); }
+      ctx.fillStyle='#11151d';ctx.fillRect(0,0,720,288);
+      ctx.save();ctx.beginPath();
+      var lights=[];
+      for(var i=0;i*size<span;i++) {
+        var n=i+Math.floor(front)*251, y=i*size;
+        var x=Math.max(0,Math.min(length,Math.round(front+(hash(n)-.5)*Math.min(10,scan.scatter)*4*p*(1-p))*size));
+        if(p===1)x=length;
+        rect(0,y,x,size);
+        if(p>0&&p<1&&x>=size) {
+          if(hash(n+4321)<.68) lights.push([x-size,y,scan.edge]);
+          var tail=x-(2+Math.floor(hash(n+123)*3))*size;
+          if(tail>=0&&hash(n+4321)<.34) lights.push([tail,y,scan.trail]);
+        }
+      }
+      ctx.clip();
+      var sky=ctx.createLinearGradient(0,0,0,288);
+      sky.addColorStop(0,'#4358a0');sky.addColorStop(.56,'#ffa891');sky.addColorStop(1,'#38265b');
+      ctx.fillStyle=sky;ctx.fillRect(0,0,720,288);
+      ctx.fillStyle='#fff1c8';ctx.beginPath();ctx.arc(320,130,77,0,2*Math.PI);ctx.fill();
+      ['#875582','#473967','#161f43'].forEach(function(color,j) {
+        ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(0,288);
+        for(var k=0;k<=720;k+=8)ctx.lineTo(k,156+42*j+26*Math.sin(k/70+j*2)+12*Math.cos(k/29+j)+hash(k+j)*8);
+        ctx.lineTo(720,288);ctx.fill();
+      });
+      var glow=Math.min(5,Math.max(0,scan.glow/100));
+      lights.forEach(function(a) {
+        ctx.fillStyle=ctx.shadowColor=a[2];ctx.shadowBlur=glow*size;
+        ctx.globalAlpha=a[2]===scan.edge ? .86 : .48;
+        ctx.beginPath();rect(a[0],a[1],size,size);ctx.fill();
+      });
+      ctx.restore();
+    }
+  }
   function buildPresets(parent) {
     var header = el('div', 'workspace-heading preset-heading');
     header.appendChild(el('h1')); note(header, ''); parent.appendChild(header);
     var sections = el('div', 'preset-sections');
     sections.setAttribute('role','group'); sections.setAttribute('aria-label','Preset collection'); parent.appendChild(sections);
-    [['text','Text animations'],['transitions','Transitions'],['fonts','Font Pairings']].forEach(function (v) {
+    [['text','Text animations'],['transitions','Transitions'],['effects','Effects'],['fonts','Font Pairings']].forEach(function (v) {
       var tab = button(sections, v[1], function () { openPresetSection(v[0]); });
       tab.dataset.section = v[0];
+      if (v[0] === 'text' || v[0] === 'fonts') {
+        tab.setAttribute('aria-label',v[1]);
+        tab.dataset.compact = v[0] === 'text' ? 'Text' : 'Fonts';
+      }
     });
     buildPresetSizing(parent);
     buildPresetCollection(parent, false);
@@ -423,6 +509,7 @@
     var intro = {
       text:['Text presets','Browse text animations, preview a style, then apply it to your selected layers.'],
       transitions:['Transitions','Place the playhead where you want the transition. No selection needed.'],
+      effects:['Effects','Select image or video layers to apply a customizable effect.'],
       fonts:['Font Pairings','Browse font pairings. Double-click a card or press Enter to create editable text layers.']
     }[presetSection];
     var old = parent.querySelector('.preset-collection'), body = el('div', 'preset-collection');
@@ -436,6 +523,7 @@
     }
     if (presetSection === 'fonts') { GoatFXFontPairings.build(body, true); }
     else if (presetSection === 'transitions') { GoatFXTransitions.build(body); }
+    else if (presetSection === "effects") { buildPixelScan(body); }
     else { buildTextPresets(body); }
     header.querySelector('h1').textContent = intro[0];
     header.querySelector('.muted').textContent = intro[1];
@@ -494,7 +582,7 @@
     updateCapabilities();
   }
   function placePreview(quiet) {
-    var parent = currentView, live = $('live'), sizeFooter = $('preset-size-footer'), showSize = workspace === 'Presets';
+    var parent = currentView, live = $('live'), sizeFooter = $('preset-size-footer'), showSize = workspace === 'Presets' && presetSection !== 'effects';
     if (sizeFooter) { sizeFooter.hidden = !showSize; }
     document.querySelector('footer').classList.toggle('has-preview-size', showSize);
     if (workspace === 'Presets' && presetSection === 'text') { parent.querySelector('.gallery-preview').appendChild(live); }
@@ -571,6 +659,7 @@
     if ('type nepali type roman unicode preeti pretti'.indexOf(q) >= 0) { result('Tool · Type Nepali', function () { navigate('Type Nepali'); }); }
     data.actions.filter(function (id) { return id.toLowerCase().indexOf(q) >= 0; }).forEach(function (id) { result('Action · ' + id, function () { if (/^(Fade|Slide|Pop)/.test(id)) { config.animateMode = 'layers'; config.motion = id; } navigate(actionTab(id)); }); });
     ['Typography','Timing','Advanced','Style'].filter(function (s) { return s.toLowerCase().indexOf(q) >= 0; }).forEach(function (s) { result('Tool · ' + s, function () { config.animateMode = 'text'; navigate('Animate'); var d = $(s.toLowerCase()); $('text-options').open = true; d.open = true; d.scrollIntoView({block:'start'}); }); });
+    if ('pixel scan effect reveal'.indexOf(q) >= 0) { result('Effect · Pixel Scan', function () { openPresetSection('effects'); }); }
     GoatFXTransitionData.catalog.filter(function (p) { return (p.name+' transition').toLowerCase().indexOf(q) >= 0; }).forEach(function (p) { result('Transition · ' + p.name, function () { openPresetSection('transitions'); GoatFXTransitions.select(p.id); }); });
     GoatFXMotionData.catalog.filter(function(p){return (p.name+' '+p.category).toLowerCase().indexOf(q)>=0;}).slice(0,12).forEach(function(p){result('Universal Motion · '+p.name,function(){navigate('Universal Motion');GoatFXMotionStudio.select(p.id);});});
     data.library.filter(function (p) { return (p.name+' '+p.tags).toLowerCase().indexOf(q) >= 0; }).slice(0,20).forEach(function (p) { result('Preset · ' + p.name, function () { query = ''; category = 'All'; filter = 'All'; openPresetSection('text', true); selectPreset(p,true); }); });
