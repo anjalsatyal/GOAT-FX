@@ -6,7 +6,9 @@ var GoatFXTransitionData = (function () {
         {id:"push", name:"Push Frame", source:"shots"},
         {id:"zoom", name:"Zoom In", source:"scene"},
         {id:"blur", name:"Blur", source:"adjustment"},
-        {id:"flashSlide", name:"Flash Slide", source:"sequence"}
+        {id:"flashSlide", name:"Flash Slide", source:"sequence"},
+        {id:"shutterBlur", name:"Shutter Blur", source:"sequence", frames:20, cue:"vinyl", amount:100},
+        {id:"filmBurn", name:"Film Burn", source:"sequence", frames:6, cue:"burn", amount:30}
     ];
     // Positive axes point right and down in both AE and CSS.
     function pushVector(direction) {
@@ -36,6 +38,17 @@ var GoatFXTransitionData = (function () {
         }
         return {stills:stills, crop:crop, noise:noise, sound:sound};
     }
+    function sequenceSettings(preset, options) {
+        if (preset.id === "flashSlide") { return flashSettings(options); }
+        var amount = options.amount === undefined ? preset.amount : options.amount;
+        var sound = options.sound === undefined ? true : options.sound;
+        if (options.target === "layers") { throw new Error("Use " + preset.name + " at the playhead."); }
+        if (typeof amount !== "number" || !isFinite(amount) || amount < 0 ||
+                amount > (preset.id === "shutterBlur" ? 200 : 100) || typeof sound !== "boolean") {
+            throw new Error("Check the transition strength and sound settings.");
+        }
+        return {amount:amount, sound:sound};
+    }
     function validate(options) {
         var i, frames = options && options.frames;
         if (typeof frames !== "number" || frames !== Math.floor(frames) || frames < 4 || frames > 120) {
@@ -44,16 +57,18 @@ var GoatFXTransitionData = (function () {
         if (options.target !== undefined && options.target !== "playhead" && options.target !== "layers") {
             throw new Error("Choose the playhead or two selected layers.");
         }
-        if (options.id === "flashSlide") { flashSettings(options); }
         if (options.id === "push") {
             pushVector(options.direction);
             checkAmount(options.blur);
             checkAmount(options.fadeIn);
         }
         for (i = 0; i < catalog.length; i++) {
-            if (catalog[i].id === options.id) { return catalog[i]; }
+            if (catalog[i].id === options.id) {
+                if (catalog[i].source === "sequence") { sequenceSettings(catalog[i], options); }
+                return catalog[i];
+            }
         }
         throw new Error("Choose a transition from the gallery.");
     }
-    return {catalog:catalog, validate:validate, pushVector:pushVector, flashSettings:flashSettings};
+    return {catalog:catalog, validate:validate, pushVector:pushVector, sequenceSettings:sequenceSettings};
 }());

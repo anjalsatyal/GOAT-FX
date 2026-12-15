@@ -347,3 +347,50 @@ test('Flash Slide tolerates missing files and failed optional audio imports',()=
     assert.equal(e.begins,e.ends);
   }
 });
+for(const [id,frames] of [['shutterBlur',20],['filmBurn',6]]){
+  test(id+' uses the recorded frame pattern, original sound and synchronized source',()=>{
+    const {e,c}=setup();
+    const result=e.call('transitionApply',{options:{id,frames}});
+    assert(result.ok,JSON.stringify(result));
+    const overlay=c.layer(1),seq=overlay.source;
+    close(seq.duration,frames*c.frameDuration);
+    const audio=seq.layer(1);
+    assert(audio.audioEnabled&&overlay.audioEnabled);
+    close(audio.startTime+audio.source.duration/2,seq.duration/2);
+    const scene=seq.layer('Scene');
+    assert(!scene.audioEnabled);
+    const prop=l=>l.property('ADBE Time Remapping');
+    for(const cut of [4,3.97,4.03]){
+      overlay.inPoint=3.25;overlay.outPoint=4.22;
+      overlay.property('ADBE Marker').keys[0].time=cut;
+      for(const t of [3.25,3.3,cut,4.1,4.2]){
+        const local=expressionAt(prop(overlay),overlay,c,t);
+        close(expressionAt(prop(scene),scene,c,local),t);
+      }
+    }
+    if(id==='shutterBlur'){
+      const l=seq.layer('Shutter / Highlights'),length=fx(l).property('ADBE Motion Blur').property(2);
+      assert(fx(l).property('ADBE Luma Key'));assert(fx(l).property('ADBE Channel Blur'));
+      const red=transform(seq.layer('Red fringe'),'Position'),blue=transform(seq.layer('Blue fringe'),'Position');
+      assert(red.keyValue(6)[0]<blue.keyValue(6)[0]);close(red.keyValue(1)[0],blue.keyValue(1)[0]);
+      assert.equal(length.numKeys,11);assert.equal(length.keyValue(6),100);
+      for(let i=0;i<=10;i++){
+        close(length.keyTime(i+1),2*i/30);assert.deepEqual(length.keys[i].interpolation,[3,3]);
+      }
+    }else{
+      const l=seq.layer('Film / Negative'),leak=seq.layer('Film / Light leak');
+      close(l.outPoint,3*c.frameDuration);assert.equal(fx(l).property('ADBE Noise').property(1).value,30);
+      assert(fx(l).property('ADBE Tritone'));assert.equal(leak.blendingMode,'screen');
+      close(transform(leak,'Opacity').valueAtTime(seq.duration/2),100);
+    }
+  });
+  test(id+' respects silent mode, rejects invalid values and cleans up on failed writes',()=>{
+    const {e,c}=setup(),before=e.items.length;
+    const apply=opts=>e.call('transitionApply',{options:{id,frames,...opts}});
+    for(const opts of [{target:'layers'},{amount:300},{sound:'false'}])assert(!apply(opts).ok);
+    e.failOn=id==='shutterBlur'?'ADBE Motion Blur':'ADBE Ramp';
+    assert(!apply({}).ok);assert.equal(e.items.length,before);assert.equal(c.numLayers,2);
+    e.failOn=null;assert(apply({sound:false}).ok);assert(!c.layer(1).audioEnabled);
+    assert.equal(e.items.length,before+2);
+  });
+}

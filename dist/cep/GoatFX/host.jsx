@@ -2999,7 +2999,9 @@ var GoatFXTransitionData = (function () {
         {id:"push", name:"Push Frame", source:"shots"},
         {id:"zoom", name:"Zoom In", source:"scene"},
         {id:"blur", name:"Blur", source:"adjustment"},
-        {id:"flashSlide", name:"Flash Slide", source:"sequence"}
+        {id:"flashSlide", name:"Flash Slide", source:"sequence"},
+        {id:"shutterBlur", name:"Shutter Blur", source:"sequence", frames:20, cue:"vinyl", amount:100},
+        {id:"filmBurn", name:"Film Burn", source:"sequence", frames:6, cue:"burn", amount:30}
     ];
     // Positive axes point right and down in both AE and CSS.
     function pushVector(direction) {
@@ -3029,6 +3031,17 @@ var GoatFXTransitionData = (function () {
         }
         return {stills:stills, crop:crop, noise:noise, sound:sound};
     }
+    function sequenceSettings(preset, options) {
+        if (preset.id === "flashSlide") { return flashSettings(options); }
+        var amount = options.amount === undefined ? preset.amount : options.amount;
+        var sound = options.sound === undefined ? true : options.sound;
+        if (options.target === "layers") { throw new Error("Use " + preset.name + " at the playhead."); }
+        if (typeof amount !== "number" || !isFinite(amount) || amount < 0 ||
+                amount > (preset.id === "shutterBlur" ? 200 : 100) || typeof sound !== "boolean") {
+            throw new Error("Check the transition strength and sound settings.");
+        }
+        return {amount:amount, sound:sound};
+    }
     function validate(options) {
         var i, frames = options && options.frames;
         if (typeof frames !== "number" || frames !== Math.floor(frames) || frames < 4 || frames > 120) {
@@ -3037,18 +3050,20 @@ var GoatFXTransitionData = (function () {
         if (options.target !== undefined && options.target !== "playhead" && options.target !== "layers") {
             throw new Error("Choose the playhead or two selected layers.");
         }
-        if (options.id === "flashSlide") { flashSettings(options); }
         if (options.id === "push") {
             pushVector(options.direction);
             checkAmount(options.blur);
             checkAmount(options.fadeIn);
         }
         for (i = 0; i < catalog.length; i++) {
-            if (catalog[i].id === options.id) { return catalog[i]; }
+            if (catalog[i].id === options.id) {
+                if (catalog[i].source === "sequence") { sequenceSettings(catalog[i], options); }
+                return catalog[i];
+            }
         }
         throw new Error("Choose a transition from the gallery.");
     }
-    return {catalog:catalog, validate:validate, pushVector:pushVector, flashSettings:flashSettings};
+    return {catalog:catalog, validate:validate, pushVector:pushVector, sequenceSettings:sequenceSettings};
 }());
 
 
@@ -3167,6 +3182,132 @@ function buildFlashSlide(sequence, scene, start, settings, imports, skipped) {
         audio = sequence.layers.add(printer);
         audio.startTime = Math.max(0, sequence.duration - printer.duration);
         audio.audioEnabled = true;
+    }
+}
+
+
+// Source: src/core/filmTransitions.jsx
+// The compact precomp plays the effect and its cue on the shared CUT clock.
+// Invert that clock for the image layers so scene frames stay in sync with
+// the underlying timeline, even after a trim or an off-center CUT.
+function filmSourceClock(comp, overlay) {
+    var owner = "comp(" + JSON.stringify(comp.name) + ").layer(" + JSON.stringify(overlay.name) + ")";
+    return transitionClock(owner) +
+        "var phase = Math.max(0, Math.min(1, time / thisComp.duration));\n" +
+        "var left = phase < 0.5, d = Math.abs(phase - 0.5);\n" +
+        "var side = left ? cut-first : last-cut, r = side/(last-first);\n" +
+        "var u = 2*d/(r+Math.sqrt(Math.max(0,r*r+4*(0.5-r)*d)));\n" +
+        "Math.max(0, Math.min(thisLayer.source.duration-thisComp.frameDuration, cut+(left ? -side : side)*u));";
+}
+
+function filmImage(sequence, scene, clock, name) {
+    var image = sequence.layers.add(scene);
+    image.name = name;
+    if (image.hasAudio) { image.audioEnabled = false; }
+    image.timeRemapEnabled = true;
+    image.startTime = 0;
+    image.inPoint = 0;
+    image.outPoint = sequence.duration;
+    transitionExpression(image.property("ADBE Time Remapping"), clock);
+    return image;
+}
+
+function filmEffect(layer, id, label) {
+    var group = layer.property("ADBE Effect Parade");
+    if (!group.canAddProperty(id)) { throw new Error(label + " is unavailable in this version of After Effects."); }
+    var effect = group.addProperty(id);
+    effect.name = label;
+    return effect;
+}
+
+function filmHold(prop, time, value) {
+    prop.setValueAtTime(time, value);
+    prop.setInterpolationTypeAtKey(prop.nearestKeyIndex(time), KeyframeInterpolationType.HOLD, KeyframeInterpolationType.HOLD);
+}
+
+// A small lateral separation of the red and blue highlights at the cut.
+function filmFringe(sequence, scene, clock, sign, steps) {
+    var layer = filmImage(sequence, scene, clock, sign < 0 ? "Red fringe" : "Blue fringe");
+    var tint = filmEffect(layer, "ADBE Tint", "Highlight tint");
+    var rgb = sign < 0 ? [1,0,0,1] : [0,0.32,1,1];
+    tint.property("ADBE Tint-0002").setValue(rgb);
+    layer.blendingMode = BlendingMode.SCREEN;
+    var position = bcMotionProperty(layer, "ADBE Position"), center = position.value;
+    var i, t;
+    for (i = 0; i < steps.length; i++) {
+        t = sequence.duration * i / 10;
+        filmHold(position, t, [center[0]+sign*sequence.width*0.004*steps[i],center[1]]);
+        filmHold(bcMotionProperty(layer, "ADBE Opacity"), t, 27 * steps[i]);
+    }
+}
+
+function buildShutterBlur(sequence, scene, clock, peak) {
+    var highlights = filmImage(sequence, scene, clock, "Shutter / Highlights");
+    var group = highlights.property("ADBE Effect Parade"), fx, i, t;
+    // Screen keeps dark areas clear even on hosts without the legacy keyer.
+    highlights.blendingMode = BlendingMode.SCREEN;
+    if (group.canAddProperty("ADBE Luma Key")) {
+        fx = filmEffect(highlights, "ADBE Luma Key", "Luma Key");
+        fx.property("ADBE Luma Key-0001").setValue(1);
+        fx.property("ADBE Luma Key-0002").setValue(55);
+    }
+    fx = filmEffect(highlights, "ADBE Motion Blur", "Directional Blur");
+    fx.property("ADBE Motion Blur-0001").setValue(0);
+    var steps = [0,0.12,0.24,0.45,0.72,1,0.68,0.38,0.18,0.06,0];
+    for (i = 0; i < steps.length; i++) {
+        t = sequence.duration * i / 10;
+        filmHold(fx.property("ADBE Motion Blur-0002"), t, peak * steps[i]);
+        filmHold(bcMotionProperty(highlights,"ADBE Opacity"), t, 93 * Math.sqrt(steps[i]));
+    }
+    fx = filmEffect(highlights, "ADBE Channel Blur", "Chromatic fringe");
+    fx.property("ADBE Channel Blur-0001").setValue(12);
+    fx.property("ADBE Channel Blur-0003").setValue(3);
+    fx = filmEffect(highlights, "ADBE Brightness & Contrast 2", "Highlight contrast");
+    fx.property("ADBE Brightness & Contrast 2-0001").setValue(18);
+    fx.property("ADBE Brightness & Contrast 2-0002").setValue(44);
+    filmFringe(sequence, scene, clock, -1, steps);
+    filmFringe(sequence, scene, clock, 1, steps);
+}
+
+function buildFilmBurn(sequence, scene, clock, noise) {
+    var burn = filmImage(sequence, scene, clock, "Film / Negative");
+    var mid = sequence.duration / 2, w = sequence.width, h = sequence.height;
+    // Reverse the tonal palette: black becomes amber, highlights become deep red.
+    var fx = filmEffect(burn, "ADBE Tritone", "Amber negative");
+    fx.property("ADBE Tritone-0001").setValue([0.16,0.018,0.04,1]);
+    fx.property("ADBE Tritone-0002").setValue([0.84,0.12,0.032,1]);
+    fx.property("ADBE Tritone-0003").setValue([1,0.56,0.055,1]);
+    filmEffect(burn, "ADBE Noise", "Film grain").property("ADBE Noise-0001").setValue(noise);
+    burn.outPoint = mid;
+    var leak = filmImage(sequence, scene, clock, "Film / Light leak");
+    leak.blendingMode = BlendingMode.SCREEN;
+    fx = filmEffect(leak, "ADBE Ramp", "Warm flare");
+    fx.property("ADBE Ramp-0001").setValueAtTime(0, [w * 1.2,h * 0.06]);
+    fx.property("ADBE Ramp-0001").setValueAtTime(mid, [w * 0.72,h * 0.22]);
+    fx.property("ADBE Ramp-0002").setValue([1,0.86,0.49,1]);
+    fx.property("ADBE Ramp-0003").setValue([w * 0.03,h * 0.96]);
+    fx.property("ADBE Ramp-0004").setValue([0,0,0,1]);
+    fx.property("ADBE Ramp-0005").setValue(2);
+    var opacity = bcMotionProperty(leak,"ADBE Opacity");
+    opacity.setValueAtTime(0, 3);
+    opacity.setValueAtTime(mid * 2 / 3, 36);
+    opacity.setValueAtTime(mid, 100);
+    opacity.setValueAtTime(mid * 4 / 3, 8);
+    opacity.setValueAtTime(sequence.duration, 0);
+}
+
+function buildFilmTransition(c, overlay, sequence, scene, preset, settings, imports, skipped) {
+    var clock = filmSourceClock(c, overlay);
+    filmImage(sequence, scene, clock, "Scene");
+    if (preset.id === "shutterBlur") { buildShutterBlur(sequence, scene, clock, settings.amount); }
+    else { buildFilmBurn(sequence, scene, clock, settings.amount); }
+    if (settings.sound) {
+        var cue = flashCue(preset.cue, settings.extensionRoot, imports, skipped);
+        if (cue) {
+            var audio = sequence.layers.add(cue);
+            audio.startTime = (sequence.duration - cue.duration) / 2;
+            audio.audioEnabled = true;
+        }
     }
 }
 
@@ -3324,6 +3465,11 @@ function planPlayheadPreset(preset, options, layer, windowTimes, plans, effects)
     if (preset.id === "push") {
         shots = layer.source;
         planPushFrame(shots, shots.layer(2), shots.layer(1), preset, options, start, end, plans, effects);
+    } else if (preset.cue) {
+        var mid = (start + end) / 2, width = (end - start) / preset.frames;
+        effects.push({layer:layer,id:"ADBE Brightness & Contrast 2",name:"GOAT FX / Cut flash",index:0,
+            params:[{key:"ADBE Brightness & Contrast 2-0001",times:[start,mid-width,mid,mid+width,end],
+                values:[0,0,preset.id === "filmBurn" ? 88 : 40,0,0]}]});
     } else if (preset.id === "flashSlide") {
         var tail = Math.min(2 * layer.source.frameDuration, (end - start) / 4);
         plans.push({layer:layer, name:"ADBE Opacity", times:[start,start + tail,end - tail,end], values:[100,100,100,0]});
@@ -3353,11 +3499,11 @@ function applyPlayheadTransition(c, preset, options) {
     var name = "GOAT FX / " + preset.name, plans = [], effects = [];
     var sequence, imports = [], skipped = [], settings;
     if (preset.source === "sequence") {
-        settings = GoatFXTransitionData.flashSettings(options);
+        settings = GoatFXTransitionData.sequenceSettings(preset, options);
         settings.extensionRoot = options.extensionRoot;
-        if (size < options.frames) { throw new Error("Shorten the stills to fit the composition."); }
+        if (size < options.frames) { throw new Error("Shorten the transition to fit the composition."); }
     }
-    if (preset.source === "shots") {
+    if (preset.source === "shots" || preset.cue) {
         var suffix = 2;
         while (c.layers.byName(name)) { name = "GOAT FX / " + preset.name + " " + suffix++; }
     }
@@ -3383,7 +3529,7 @@ function applyPlayheadTransition(c, preset, options) {
             if (settings) {
                 sequence = app.project.items.addComp(name, c.width, c.height, c.pixelAspect, size * frame, c.frameRate);
                 sequence.parentFolder = c.parentFolder;
-                buildFlashSlide(sequence, source, start, settings, imports, skipped);
+                if (preset.id === "flashSlide") { buildFlashSlide(sequence, source, start, settings, imports, skipped); }
             }
             layer = c.layers.add(sequence || wrapper || source);
             layer.timeRemapEnabled = true;
@@ -3395,7 +3541,10 @@ function applyPlayheadTransition(c, preset, options) {
         layer.inPoint = start;
         layer.outPoint = end;
         layer.moveToBeginning();
-        if (layer.hasAudio) { layer.audioEnabled = !!(settings && settings.sound && skipped.length < 2); }
+        if (preset.cue) { buildFilmTransition(c, layer, sequence, source, preset, settings, imports, skipped); }
+        if (layer.hasAudio) {
+            layer.audioEnabled = !!(settings && settings.sound && skipped.length < (preset.cue ? 1 : 2));
+        }
         if (solo) { layer.solo = true; }
         layer.property("ADBE Marker").setValueAtTime(cut, new MarkerValue("CUT"));
         planPlayheadPreset(preset, options, layer, [start,middle,end], plans, effects);
@@ -3872,7 +4021,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "a2e04b1ff165b794",
+        version: "20eb2f951b7ef83b",
         dispatch: function (encoded) {
             notices = [];
             try {

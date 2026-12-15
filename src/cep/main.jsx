@@ -19,6 +19,7 @@
     #include "../core/organizer.jsx"
     #include "../lib/transition-data.js"
     #include "../core/flashSlide.jsx"
+    #include "../core/filmTransitions.jsx"
     #include "../core/transitions.jsx"
     #include "../lib/font-pairing-data.js"
     #include "../core/fontPairings.jsx"

@@ -150,6 +150,11 @@ function planPlayheadPreset(preset, options, layer, windowTimes, plans, effects)
     if (preset.id === "push") {
         shots = layer.source;
         planPushFrame(shots, shots.layer(2), shots.layer(1), preset, options, start, end, plans, effects);
+    } else if (preset.cue) {
+        var mid = (start + end) / 2, width = (end - start) / preset.frames;
+        effects.push({layer:layer,id:"ADBE Brightness & Contrast 2",name:"GOAT FX / Cut flash",index:0,
+            params:[{key:"ADBE Brightness & Contrast 2-0001",times:[start,mid-width,mid,mid+width,end],
+                values:[0,0,preset.id === "filmBurn" ? 88 : 40,0,0]}]});
     } else if (preset.id === "flashSlide") {
         var tail = Math.min(2 * layer.source.frameDuration, (end - start) / 4);
         plans.push({layer:layer, name:"ADBE Opacity", times:[start,start + tail,end - tail,end], values:[100,100,100,0]});
@@ -179,11 +184,11 @@ function applyPlayheadTransition(c, preset, options) {
     var name = "GOAT FX / " + preset.name, plans = [], effects = [];
     var sequence, imports = [], skipped = [], settings;
     if (preset.source === "sequence") {
-        settings = GoatFXTransitionData.flashSettings(options);
+        settings = GoatFXTransitionData.sequenceSettings(preset, options);
         settings.extensionRoot = options.extensionRoot;
-        if (size < options.frames) { throw new Error("Shorten the stills to fit the composition."); }
+        if (size < options.frames) { throw new Error("Shorten the transition to fit the composition."); }
     }
-    if (preset.source === "shots") {
+    if (preset.source === "shots" || preset.cue) {
         var suffix = 2;
         while (c.layers.byName(name)) { name = "GOAT FX / " + preset.name + " " + suffix++; }
     }
@@ -209,7 +214,7 @@ function applyPlayheadTransition(c, preset, options) {
             if (settings) {
                 sequence = app.project.items.addComp(name, c.width, c.height, c.pixelAspect, size * frame, c.frameRate);
                 sequence.parentFolder = c.parentFolder;
-                buildFlashSlide(sequence, source, start, settings, imports, skipped);
+                if (preset.id === "flashSlide") { buildFlashSlide(sequence, source, start, settings, imports, skipped); }
             }
             layer = c.layers.add(sequence || wrapper || source);
             layer.timeRemapEnabled = true;
@@ -221,7 +226,10 @@ function applyPlayheadTransition(c, preset, options) {
         layer.inPoint = start;
         layer.outPoint = end;
         layer.moveToBeginning();
-        if (layer.hasAudio) { layer.audioEnabled = !!(settings && settings.sound && skipped.length < 2); }
+        if (preset.cue) { buildFilmTransition(c, layer, sequence, source, preset, settings, imports, skipped); }
+        if (layer.hasAudio) {
+            layer.audioEnabled = !!(settings && settings.sound && skipped.length < (preset.cue ? 1 : 2));
+        }
         if (solo) { layer.solo = true; }
         layer.property("ADBE Marker").setValueAtTime(cut, new MarkerValue("CUT"));
         planPlayheadPreset(preset, options, layer, [start,middle,end], plans, effects);

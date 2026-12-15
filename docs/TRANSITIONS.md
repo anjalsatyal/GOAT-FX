@@ -20,8 +20,10 @@ Changing a nested composition’s duration alone does not trim its layer in the 
 | Zoom In | A scene copy scales to 135% and settles. |
 | Blur | An adjustment layer applies Gaussian Blur, peaking at 45. |
 | Flash Slide | Two or three frozen close-ups slide into place with a flash and grain. |
+| Shutter Blur | Vertical streaks in the highlights jump in steps with color separation and a brief flash. |
+| Film Burn | A grainy amber negative flares into the incoming clip. |
 
-Blur and Dip to Black follow edits below them. The other four copy the composition’s layer stack at application time. Reapply after changing the original edit. Push Frame and Cross Dissolve put two instances of that copy inside a transition precomp. One holds the last outgoing frame after the cut, the other holds the first incoming frame before it. Double-click the transition layer to edit their keys. Use full-frame footage because transparent regions can reveal the original timeline underneath.
+Blur and Dip to Black follow edits below them. The other six copy the composition’s layer stack at application time. Reapply after changing the original edit. Push Frame and Cross Dissolve put two instances of that copy inside a transition precomp. One holds the last outgoing frame after the cut, the other holds the first incoming frame before it. Double-click the transition layer to edit their keys. Use full-frame footage because transparent regions can reveal the original timeline underneath.
 
 Select **Push Frame** to reveal its controls. The arrows point in the direction both shots travel. Left is the default, so the incoming shot enters from the right. **Blur** adds Gaussian Blur to both layers, peaking near the midpoint and returning to zero. **Fade in** sets how much of the incoming opacity to remove at the start. At 100% it starts transparent and fades to its original opacity. Both sliders default to Off. Click the illustration above the arrows to replay.
 
@@ -35,9 +37,19 @@ The new precomp has its own 360° shutter and motion blur. Each detail uses Posi
 
 To check in AE, apply over moving footage. Verify the three different details and a shutter at each change, then check the printer sound and final flash. Move CUT, extend both edges, and undo once. Repeat with two stills and sounds off.
 
+## Shutter Blur and Film Burn
+
+Select a preset to see the silent preview. Position the playhead at the first incoming frame and apply. Both effects use a single editable precomp. Double-click it to adjust individual effects. The CUT marker moves the effect peak and sound together. Source playback follows the main timeline while the effect stretches with the layer.
+
+- **Shutter Blur** defaults to 20 frames with 10 on either side of CUT. Directional Blur uses Hold keys every two frames and peaks at 100. Adjust Blur length up to 200. The glow is screened over the scene, with Luma Key when available, separated red and blue highlights, and a short brightness flash.
+- **Film Burn** defaults to six frames. Three outgoing frames use a reversed Tritone palette and Noise at 30. A moving radial gradient on Screen peaks at CUT and clears over the incoming frames. Adjust Grain from 0 to 100.
+- Disable **Vinyl whoosh** or **Film burn sound** to skip the bundled sound effect. The recording was silent. These are original synthesized cues, independent of the source audio. Keep the WAV files with the project when collecting footage.
+
+Check the default frame patterns in After Effects by stepping across a cut, then extend the edges and drag CUT off center. Confirm the transition stays over the same footage. Undo once after each test.
+
 ## Optional direct editing
 
-Flash Slide uses the playhead only. For the other five presets, check **Edit two selected layers directly** to write keys to two visible, unlocked, unparented 2D shots instead. The earlier in-point goes first. If tied, the lower layer goes first. Push Frame and Cross Dissolve center within the overlap and require at least the chosen duration of shared footage. The other effects require the shots to meet at a cut. Existing keys or expressions on the affected transforms block direct edits.
+Flash Slide, Shutter Blur and Film Burn use the playhead only. For the other five presets, check **Edit two selected layers directly** to write keys to two visible, unlocked, unparented 2D shots instead. The earlier in-point goes first. If tied, the lower layer goes first. Push Frame and Cross Dissolve center within the overlap and require at least the chosen duration of shared footage. The other effects require the shots to meet at a cut. Existing keys or expressions on the affected transforms block direct edits.
 
 ## After Effects check
 
@@ -45,6 +57,6 @@ Deselect everything, put the playhead at a hard cut and apply Push Frame. Extend
 
 ## Adding a preset
 
-Register the preset in `src/lib/transition-data.js` with its source type. Use `adjustment` for effects on the live composition, `scene` for one composition copy, `shots` for a held outgoing and incoming pair, or `sequence` for the retimed Flash Slide precomp. Add the animated properties in `planPlayheadPreset` using the supplied time window. The shared application code creates the layers, links all planned keys to CUT and the layer edges, and handles cleanup on failure. Keep source sampling independent of the animation curve.
+Register the preset in `src/lib/transition-data.js` with its source type. Use `adjustment` for effects on the live composition, `scene` for one composition copy, `shots` for a held outgoing and incoming pair, or `sequence` for retimed precomps. Add the animated properties in `planPlayheadPreset` using the supplied time window. The shared application code creates the layers, links all planned keys to CUT and the layer edges, and handles cleanup on failure. Keep source sampling independent of the animation curve.
 
 After building, run `node --test tests/transitions.test.cjs`. The recording-based check automatically exercises every catalog entry in both drag directions. Check the rendered result in After Effects as well.

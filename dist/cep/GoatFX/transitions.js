@@ -96,6 +96,12 @@
   function preview(card) {
     if (card.dataset.id === 'flashSlide') { playFlash(card); return; }
     var area = card.querySelector('.preset-preview');
+    var controls = film[card.dataset.id];
+    if (controls) {
+      area.style.setProperty('--streak', controls.amount / 18 + 'px');
+      area.style.setProperty('--grain', controls.amount / 180);
+      area.style.setProperty('--play-time', Math.min(4,1.3 + controls.frames/30) + 's');
+    }
     area.classList.remove('playing');
     void area.offsetWidth;
     area.classList.add('playing');
@@ -157,6 +163,49 @@
     updatePush(body, false);
   }
 
+  var film = {};
+  function filmArt() {
+    return scene(1,false) + scene(3,true) + '<span class="film-light"></span>';
+  }
+
+  function buildFilm(body) {
+    var box = body.querySelector('.film-settings');
+    box.innerHTML = '<button type="button" class="push-replay"><span class="preset-preview">' + filmArt() + '</span></button>' +
+      '<label class="flash-range"><span class="film-label"></span><input name="amount" type="range" min="0"><span aria-hidden="true"></span></label>' +
+      '<label class="check flash-sound"><input name="sound" type="checkbox"><span class="film-cue"></span></label>';
+    var range = box.querySelector('[name=amount]'), sound = box.querySelector('[name=sound]');
+    box.querySelector('.push-replay').addEventListener('click', function () { preview(box); });
+    range.addEventListener('input', function () {
+      film[current.id].amount = range.valueAsNumber;
+      range.nextElementSibling.textContent = range.value;
+      body.querySelector('[role=status]').textContent = '';
+    });
+    range.addEventListener('change', function () { preview(box); });
+    sound.addEventListener('change', function () {
+      film[current.id].sound = sound.checked;
+      body.querySelector('[role=status]').textContent = '';
+    });
+  }
+
+  function showFilm(preset) {
+    var box = view.querySelector('.film-settings');
+    box.hidden = !preset.cue;
+    var duration = view.querySelector('.transition-duration input');
+    if (box.hidden) { duration.value = frames; return; }
+    var shutter = preset.id === 'shutterBlur', range = box.querySelector('[name=amount]');
+    var settings = film[preset.id] || (film[preset.id] = {frames:preset.frames, amount:preset.amount, sound:true});
+    box.dataset.id = preset.id;
+    duration.value = settings.frames;
+    range.max = shutter ? 200 : 100;
+    range.value = settings.amount;
+    range.nextElementSibling.textContent = range.value;
+    box.querySelector('.film-label').textContent = shutter ? 'Blur length' : 'Grain';
+    box.querySelector('.film-cue').textContent = shutter ? 'Vinyl whoosh' : 'Film burn sound';
+    box.querySelector('[name=sound]').checked = settings.sound;
+    box.querySelector('.push-replay').setAttribute('aria-label','Replay ' + preset.name);
+    preview(box);
+  }
+
   function select(id) {
     var preset = catalog.find(function (p) { return p.id === id; });
     if (!preset || !view) return;
@@ -167,11 +216,12 @@
       card.classList.toggle('selected', active);
       if (active) preview(card);
     });
-    var sequence = preset.source === 'sequence';
+    showFilm(preset);
+    var sequence = preset.id === 'flashSlide';
     var strip = view.querySelector('.flash-settings');
     strip.hidden = !sequence;
     view.querySelector('.transition-duration').hidden = sequence;
-    view.querySelector('.transition-target').hidden = sequence;
+    view.querySelector('.transition-target').hidden = preset.source === 'sequence';
     if (sequence) playFlash(strip);
     var panel = view.querySelector('.push-settings');
     panel.hidden = id !== 'push';
@@ -183,7 +233,11 @@
 
   function updateHint() {
     var hint = view.querySelector('.transition-hint');
-    if (current.source === 'sequence') {
+    if (current.cue) {
+      hint.textContent = current.id === 'shutterBlur' ?
+        'Stepped highlights and a flash at CUT. At 20 frames the blur jumps every two frames.' :
+        'Amber negative and grain before CUT, then a warm flare. Use 6 frames for a 3-frame burn.';
+    } else if (current.id === 'flashSlide') {
       var hold = view.querySelector('[name=hold]');
       hint.textContent = hold.validity.valid ? (flash.stills * flash.hold) + ' frames · Samples the timeline around the playhead. Drag CUT to shift the midpoint.' : 'Use 4–40 whole frames per still.';
     } else if (view.querySelector('.transition-direct').checked) {
@@ -201,6 +255,7 @@
       '<form class="surface transition-settings" novalidate>' +
       '<label class="transition-duration">Duration (frames)<input type="number" min="4" max="120" step="1" required></label>' +
       '<div class="flash-settings" hidden></div>' +
+      '<div class="film-settings" hidden></div>' +
       '<div class="push-settings" data-id="push" hidden></div>' +
       '<label class="check transition-target"><input class="transition-direct" type="checkbox">Edit two selected layers directly</label>' +
       '<p class="muted transition-hint"></p><button type="submit" class="primary"></button>' +
@@ -212,12 +267,14 @@
     input.value = frames;
     buildPush(body);
     buildFlash(body);
+    buildFilm(body);
     catalog.forEach(function (preset, i) {
       var card = document.createElement('button');
       card.className = 'preset-card transition-card';
       card.dataset.id = preset.id;
       card.setAttribute('aria-label', 'Preview ' + preset.name);
-      card.innerHTML = '<span class="preset-preview">' + (preset.source === 'sequence' ? flashArt() : scene(i,false) + scene(i,true)) + '</span>' +
+      var art = preset.cue ? filmArt() : (preset.id === 'flashSlide' ? flashArt() : scene(i,false) + scene(i,true));
+      card.innerHTML = '<span class="preset-preview">' + art + '</span>' +
         '<span class="transition-title">' + preset.name + '</span>';
       card.addEventListener('click', function () {
         select(preset.id);
@@ -229,7 +286,10 @@
     select(current.id);
     input.addEventListener('input', function () {
       status.textContent = '';
-      if (input.validity.valid) frames = input.valueAsNumber;
+      if (input.validity.valid) {
+        if (current.cue) film[current.id].frames = input.valueAsNumber;
+        else frames = input.valueAsNumber;
+      }
     });
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
@@ -238,7 +298,13 @@
       try {
         var options = {id:current.id, frames:input.valueAsNumber, target:direct.checked ? 'layers' : 'playhead'};
         if (current.id === 'push') Object.assign(options, push);
-        if (current.source === 'sequence') {
+        if (current.cue) {
+          options.target = 'playhead';
+          options.amount = film[current.id].amount;
+          options.sound = film[current.id].sound;
+          if (options.sound) options.extensionRoot = flashExtensionRoot();
+        }
+        if (current.id === 'flashSlide') {
           var hold = form.querySelector('[name=hold]');
           if (!hold.validity.valid) throw new Error('Use 4–40 whole frames per still.');
           Object.assign(options, flash, {target:'playhead',frames:flash.stills * hold.valueAsNumber});

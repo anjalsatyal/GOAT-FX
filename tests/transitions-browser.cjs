@@ -9,7 +9,7 @@ const {host}=require('./motion-mock.cjs');
  await page.goto(pathToFileURL(path.resolve('dist/cep/GoatFX/index.html')).href);
  const button=name=>page.getByRole('button',{name,exact:true});
  await button('Presets').click();await button('Transitions').click();
- assert.equal(await page.locator('.transition-card').count(),6);
+ assert.equal(await page.locator('.transition-card').count(),8);
  for(const name of ['Cross Dissolve','Dip to Black','Push Frame','Zoom In','Blur']){
    await button('Preview '+name).click();
    assert(await button('Apply '+name).isVisible());
@@ -76,5 +76,26 @@ const {host}=require('./motion-mock.cjs');
    if(width===240) await page.screenshot({path:'/private/tmp/goat-push-small.png'});
    if(width===480) await page.screenshot({path:'/private/tmp/goat-transitions.png'});
  }
- assert.deepEqual(errors,[]);console.log('PASS: six previews, duration, native apply and responsive layout');
+ for (const [name,frames,label,cue] of [['Shutter Blur',20,'Blur length','Vinyl whoosh'],['Film Burn',6,'Grain','Film burn sound']]){
+   await button('Preview '+name).click();
+   assert.equal(await duration.inputValue(),String(frames));
+   assert(await page.getByLabel('Edit two selected layers directly').isHidden());
+   await page.getByRole('slider',{name:label,exact:true}).fill('42');
+   await page.getByLabel(cue).uncheck();
+   await button('Replay '+name).click();
+   for(const width of [240,480]){
+     await page.setViewportSize({width,height:820});
+     await button('Apply '+name).scrollIntoViewIfNeeded();
+     assert(await page.locator('.transition-settings').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+     await page.screenshot({path:'/private/tmp/goat-'+frames+'-'+width+'.png'});
+   }
+   await button('Apply '+name).click();
+   await page.locator('.transition-settings [role=status]').getByText('Applied '+name).waitFor({timeout:3000});
+   const seq=c.layer(1).source;
+   assert(!c.layer(1).audioEnabled);
+   const fx=l=>seq.layer(l).property('ADBE Effect Parade');
+   if(frames===6)assert.equal(fx('Film / Negative').property('ADBE Noise').property(1).value,42);
+   else assert.equal(fx('Shutter / Highlights').property('ADBE Motion Blur').property(2).keyValue(6),42);
+ }
+ assert.deepEqual(errors,[]);console.log('PASS: eight previews, duration, native apply and responsive layout');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
