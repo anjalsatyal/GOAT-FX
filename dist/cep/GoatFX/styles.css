@@ -1083,3 +1083,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{
 .slice-actions{display:flex;gap:6px}
 .slice-actions button{padding-inline:3px;font-size:11px}
 .slice-count{color:var(--accent);overflow-wrap:anywhere}
+
+.scan-print{position:absolute;inset:0;pointer-events:none;opacity:var(--strength,1);container-type:size}
+.scan-print span{position:absolute;background:#f4fdff;box-shadow:0 0 12px #5693ff}
+.scan-print b{position:absolute;transform:translate(-50%,-50%);font:bold 22px monospace;font-size:25cqmin;color:#142965;filter:blur(1px)}

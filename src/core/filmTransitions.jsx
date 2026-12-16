@@ -114,7 +114,8 @@ function buildFilmTransition(c, overlay, sequence, scene, preset, settings, impo
         buildGridReveal(c,overlay,sequence,scene,settings,cut);
     } else {
         filmImage(sequence, scene, clock, "Scene");
-        if (preset.steps) { buildFrameCuts(sequence,scene,clock,preset,settings.amount); }
+        if (preset.scan) { buildFilmScan(sequence,preset,settings.amount); }
+        else if (preset.steps) { buildFrameCuts(sequence,scene,clock,preset,settings.amount); }
         else if (preset.id === "shutterBlur") { buildShutterBlur(sequence, scene, clock, settings.amount); }
         else { buildFilmBurn(sequence, scene, clock, settings.amount); }
     }
@@ -171,5 +172,48 @@ function buildFrameCuts(sequence, scene, clock, preset, amount) {
             fx.property("ADBE Motion Blur-0002").setValue(Math.min(1000,Math.min(w,h)*blur*strength));
         }
         if (invert) { filmEffect(image,"ADBE Invert","Negative").property("ADBE Invert-0002").setValue(100-amount); }
+    }
+}
+
+// Use native shapes for hard film-gate edges and a soft blue halo beneath.
+function buildFilmScan(seq,preset,amount) {
+    var frames=GoatFXTransitionData.scanFrames(preset.scan), w=seq.width, h=seq.height;
+    var f=seq.frameDuration, size=Math.min(w,h), i,j,layer,band,halo,code;
+    function expose(item) {
+        item.inPoint=i*f;
+        item.outPoint=(i+1)*f;
+        item.blendingMode=BlendingMode.SCREEN;
+        bcMotionProperty(item,"ADBE Opacity").setValue(amount);
+    }
+    for (i=0;i<frames.length;i++) {
+        if (!frames[i].bands.length) { continue; }
+        halo=gridSurface(seq,"Blue spill / "+(i+1));
+        layer=gridSurface(seq,"Film gate / "+(i+1));
+        expose(halo);
+        expose(layer);
+        for (j=0;j<frames[i].bands.length;j++) {
+            band=frames[i].bands[j];
+            gridRectangle(halo,w*band[0],h*band[1],w*band[2],h*band[3],[.18,.39,1,1]).setValue(90*band[4]);
+            gridRectangle(layer,w*band[0],h*band[1],w*band[2],h*band[3],[.95,.99,1,1]).setValue(100*band[4]);
+        }
+        filmEffect(halo,"ADBE Gaussian Blur 2","Blue bloom").property("ADBE Gaussian Blur 2-0001").setValue(Math.min(400,size*.065));
+        code=frames[i].code;
+        if (code) {
+            layer=seq.layers.addText("00A");
+            layer.name="Film number / "+(i+1);
+            expose(layer);
+            layer.blendingMode=BlendingMode.NORMAL;
+            var text=layer.property("ADBE Text Properties").property("ADBE Text Document"), doc=text.value;
+            doc.fontSize=Math.max(1,Math.min(1296,size*.25));
+            doc.applyFill=true;
+            doc.applyStroke=false;
+            doc.fillColor=[.08,.16,.42];
+            text.setValue(doc);
+            var bounds=layer.sourceRectAtTime(i*f,false);
+            bcMotionProperty(layer,"ADBE Anchor Point").setValue([bounds.left+bounds.width/2,bounds.top+bounds.height/2]);
+            bcMotionProperty(layer,"ADBE Position").setValue([w*code[0],h*code[1]]);
+            bcMotionProperty(layer,"ADBE Opacity").setValue(amount*code[2]);
+            filmEffect(layer,"ADBE Gaussian Blur 2","Soft print").property("ADBE Gaussian Blur 2-0001").setValue(Math.min(200,size*.023));
+        }
     }
 }

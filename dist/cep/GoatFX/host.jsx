@@ -3005,8 +3005,42 @@ var GoatFXTransitionData = (function () {
         {id:"gridReveal", name:"Grid Reveal", source:"sequence", frames:24, cue:"grid", amount:85, control:"Flash", audio:"Tile clicks"},
         {id:"flashBlock", name:"Flash Block", source:"sequence", frames:5, steps:true, cue:"blocks", amount:75, control:"Gain", audio:"Relay clicks", hint:"Five bright vertical blocks jump across the frame."},
         {id:"invertStrobe", name:"Invert Blur Strobe", source:"sequence", frames:4, steps:true, cue:"strobe", amount:100, control:"Intensity", audio:"Static burst", hint:"Flashing imagery. Four fast cuts combine inversion, directional blur and a monochrome frame."},
-        {id:"punchCut", name:"Multi-Frame Punch Cut", source:"sequence", frames:6, steps:true, cue:"punch", amount:75, control:"Punch", audio:"Impact hits", hint:"Three punch-ins on each side of CUT with changing crops, blur and inversion."}
+        {id:"punchCut", name:"Multi-Frame Punch Cut", source:"sequence", frames:6, steps:true, cue:"punch", amount:75, control:"Punch", audio:"Impact hits", hint:"Three punch-ins on each side of CUT with changing crops, blur and inversion."},
+        {id:"filmScan", name:"Film Scan", scan:"down", source:"sequence", frames:16, steps:true, cue:"strobe", amount:100, control:"Flash", audio:"Static burst", hint:"Flashing imagery. Blue-white blocks, film numbers and horizontal scan lines."},
+        {id:"filmRise", name:"Film Rise", scan:"up", source:"sequence", frames:16, steps:true, cue:"strobe", amount:100, control:"Flash", audio:"Static burst", hint:"Flashing imagery. The film flash runs from bottom to top."},
+        {id:"filmSweep", name:"Film Sweep", scan:"side", source:"sequence", frames:16, steps:true, cue:"strobe", amount:100, control:"Flash", audio:"Static burst", hint:"Flashing imagery. Vertical strips flash across the cut."},
+        {id:"filmSplit", name:"Film Split", scan:"split", source:"sequence", frames:16, steps:true, cue:"strobe", amount:100, control:"Flash", audio:"Static burst", hint:"Flashing imagery. Mirrored bands meet in the center."}
     ];
+    // Reference sampled at 30 fps. Rectangles use fractions of the frame.
+    function scanFrames(mode) {
+        var frames = [], i, frame;
+        function band(x,y,w,h,alpha) {
+            if (mode === "up") { frame.bands.push([x,1-y-h,w,h,alpha]); }
+            else if (mode === "side") { frame.bands.push([y,x,h,w,alpha]); }
+            else if (mode === "split") {
+                frame.bands.push([x,y/2,w,h/2,alpha],[x,1-(y+h)/2,w,h/2,alpha]);
+            } else { frame.bands.push([x,y,w,h,alpha]); }
+        }
+        for (i=0; i<16; i++) {
+            frame={bands:[]};
+            frames.push(frame);
+            if (i===0) { band(0,0,1,.26,.32); band(0,.12,1,.045,.88); }
+            if (i===1) { band(0,0,1,.26,1); frame.code=[.51,.025,.22]; }
+            if (i===2) { band(0,.345,1,.655,.79); band(.77,0,.23,.26,.47); }
+            if (i===3 || i===4) { band(0,.27,1,.012,.95); }
+            if (i===5) { band(0,.32,1,.009,.95); band(.64,.27,.36,.006,.86); }
+            if (i===6) { band(0,0,.2,1,.57); band(0,.735,1,.265,.98); band(.78,0,.22,.36,.45); }
+            if (i===7 || i===12) { band(0,0,1,1,1); }
+            if (i===8) { band(0,0,1,.92,1); frame.code=[.32,.67,.13]; }
+            if (i===9 || i===10) { band(0,0,1,.56,1); band(.22,.56,.78,.03,.64); frame.code=[.5,.30,.13]; }
+            if (i===11) { band(0,0,1,1,.61); band(0,0,1,.79,1); frame.code=[.47,.94,.69]; }
+            if (i===13) { band(.4,.49,.6,.51,.78); band(0,.56,.81,.009,.94); }
+            if (i===14) { band(0,.89,1,.007,.93); band(0,.96,.94,.009,.89); }
+            if (frame.code && mode==="up") { frame.code[1]=1-frame.code[1]; }
+            if (frame.code && mode==="side") { frame.code=[frame.code[1],frame.code[0],frame.code[2]]; }
+        }
+        return frames;
+    }
     // Shared ordering keeps gallery previews and native mask timing consistent.
     var gridStyles = ["Scatter","Diagonal","Center Ripple","Spiral","Snake"];
     function gridLayout(width,height,aspect,density,style) {
@@ -3114,7 +3148,7 @@ var GoatFXTransitionData = (function () {
         }
         throw new Error("Choose a transition from the gallery.");
     }
-    return {gridLayout:gridLayout, gridStyles:gridStyles, catalog:catalog, validate:validate, pushVector:pushVector, sequenceSettings:sequenceSettings};
+    return {scanFrames:scanFrames, gridLayout:gridLayout, gridStyles:gridStyles, catalog:catalog, validate:validate, pushVector:pushVector, sequenceSettings:sequenceSettings};
 }());
 
 
@@ -3605,7 +3639,8 @@ function buildFilmTransition(c, overlay, sequence, scene, preset, settings, impo
         buildGridReveal(c,overlay,sequence,scene,settings,cut);
     } else {
         filmImage(sequence, scene, clock, "Scene");
-        if (preset.steps) { buildFrameCuts(sequence,scene,clock,preset,settings.amount); }
+        if (preset.scan) { buildFilmScan(sequence,preset,settings.amount); }
+        else if (preset.steps) { buildFrameCuts(sequence,scene,clock,preset,settings.amount); }
         else if (preset.id === "shutterBlur") { buildShutterBlur(sequence, scene, clock, settings.amount); }
         else { buildFilmBurn(sequence, scene, clock, settings.amount); }
     }
@@ -3662,6 +3697,49 @@ function buildFrameCuts(sequence, scene, clock, preset, amount) {
             fx.property("ADBE Motion Blur-0002").setValue(Math.min(1000,Math.min(w,h)*blur*strength));
         }
         if (invert) { filmEffect(image,"ADBE Invert","Negative").property("ADBE Invert-0002").setValue(100-amount); }
+    }
+}
+
+// Use native shapes for hard film-gate edges and a soft blue halo beneath.
+function buildFilmScan(seq,preset,amount) {
+    var frames=GoatFXTransitionData.scanFrames(preset.scan), w=seq.width, h=seq.height;
+    var f=seq.frameDuration, size=Math.min(w,h), i,j,layer,band,halo,code;
+    function expose(item) {
+        item.inPoint=i*f;
+        item.outPoint=(i+1)*f;
+        item.blendingMode=BlendingMode.SCREEN;
+        bcMotionProperty(item,"ADBE Opacity").setValue(amount);
+    }
+    for (i=0;i<frames.length;i++) {
+        if (!frames[i].bands.length) { continue; }
+        halo=gridSurface(seq,"Blue spill / "+(i+1));
+        layer=gridSurface(seq,"Film gate / "+(i+1));
+        expose(halo);
+        expose(layer);
+        for (j=0;j<frames[i].bands.length;j++) {
+            band=frames[i].bands[j];
+            gridRectangle(halo,w*band[0],h*band[1],w*band[2],h*band[3],[.18,.39,1,1]).setValue(90*band[4]);
+            gridRectangle(layer,w*band[0],h*band[1],w*band[2],h*band[3],[.95,.99,1,1]).setValue(100*band[4]);
+        }
+        filmEffect(halo,"ADBE Gaussian Blur 2","Blue bloom").property("ADBE Gaussian Blur 2-0001").setValue(Math.min(400,size*.065));
+        code=frames[i].code;
+        if (code) {
+            layer=seq.layers.addText("00A");
+            layer.name="Film number / "+(i+1);
+            expose(layer);
+            layer.blendingMode=BlendingMode.NORMAL;
+            var text=layer.property("ADBE Text Properties").property("ADBE Text Document"), doc=text.value;
+            doc.fontSize=Math.max(1,Math.min(1296,size*.25));
+            doc.applyFill=true;
+            doc.applyStroke=false;
+            doc.fillColor=[.08,.16,.42];
+            text.setValue(doc);
+            var bounds=layer.sourceRectAtTime(i*f,false);
+            bcMotionProperty(layer,"ADBE Anchor Point").setValue([bounds.left+bounds.width/2,bounds.top+bounds.height/2]);
+            bcMotionProperty(layer,"ADBE Position").setValue([w*code[0],h*code[1]]);
+            bcMotionProperty(layer,"ADBE Opacity").setValue(amount*code[2]);
+            filmEffect(layer,"ADBE Gaussian Blur 2","Soft print").property("ADBE Gaussian Blur 2-0001").setValue(Math.min(200,size*.023));
+        }
     }
 }
 
@@ -4753,7 +4831,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "d9c81cd366a4120f",
+        version: "fad4b5786c527855",
         dispatch: function (encoded) {
             notices = [];
             try {

@@ -440,7 +440,7 @@ test('Push Frame matches stereo travel and degrades to silent visuals when the a
   assert.ok(result.ok);assert.match(result.value.message,/Audio unavailable/);
   assert.equal(c.layer(1).audioEnabled,false);
 });
-for(const preset of catalog.filter(p=>p.steps)){
+for(const preset of catalog.filter(p=>p.steps&&!p.scan)){
   test(preset.name+' uses editable single-frame slices with synced sound',()=>{
     const {e,c}=setup();
     const r=e.call('transitionApply',{options:{id:preset.id,frames:preset.frames}});
@@ -503,3 +503,18 @@ test('Grid Reveal rejects invalid settings and cleans up failed masks',()=>{
   assert.ok(apply({lines:false,amount:0,sound:false}).ok);
   assert.equal(c.layer(1).source.numLayers,2);
 });
+
+for(const preset of catalog.filter(p=>p.scan)){
+ test(preset.name+' flashes across CUT with editable gates and soft print',()=>{
+   const {e,c}=setup();
+   const r=e.call('transitionApply',{options:{id:preset.id,frames:16,amount:72,sound:false}});
+   assert.ok(r.ok,JSON.stringify(r));
+   const seq=c.layer(1).source;
+   close(seq.duration,16*c.frameDuration);
+   close(seq.layer('Film gate / 8').outPoint,8*c.frameDuration);
+   close(seq.layer('Film gate / 9').inPoint,8*c.frameDuration);
+   assert.equal(transform(seq.layer('Film gate / 8'),'Opacity').value,72);
+   assert.equal(seq.layer('Film number / 12').property('ADBE Text Properties').property('ADBE Text Document').value.text,'00A');
+   assert.ok(!seq.layer('Film gate / 16'));
+ });
+}

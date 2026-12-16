@@ -9,10 +9,16 @@ const {host}=require('./motion-mock.cjs');
  await page.goto(pathToFileURL(path.resolve('dist/cep/GoatFX/index.html')).href);
  const button=name=>page.getByRole('button',{name,exact:true});
  await button('Presets').click();await button('Transitions').click();
- assert.equal(await page.locator('.transition-card').count(),12);
+ assert.equal(await page.locator('.transition-card').count(),16);
  for(const name of ['Cross Dissolve','Dip to Black','Push Frame','Zoom In','Blur']){
    await button('Preview '+name).click();
    assert(await button('Apply '+name).isVisible());
+ }
+ for(const name of ['Film Scan','Film Rise','Film Sweep','Film Split']){
+   await button('Preview '+name).click();
+   await button('Replay '+name).click();
+   assert.equal(await page.locator('.film-settings .scan-print').count(),16);
+   assert.equal(await page.locator('.transition-duration input').inputValue(),'16');
  }
  assert.equal(e.begins,0);
  await button('Preview Flash Slide').click();
@@ -128,5 +134,5 @@ const {host}=require('./motion-mock.cjs');
  await page.locator('.transition-settings [role=status]').getByText('Applied Grid Reveal').waitFor({timeout:3000});
  assert.equal(c.layer(1).source.layer('Grid / Incoming').property('ADBE Mask Parade').numProperties,45);
  assert(!c.layer(1).source.layer('Grid / Lines'));
- assert.deepEqual(errors,[]);console.log('PASS: twelve previews, duration, native apply and responsive layout');
+ assert.deepEqual(errors,[]);console.log('PASS: sixteen previews, duration, native apply and responsive layout');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

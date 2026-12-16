@@ -12,8 +12,42 @@ var GoatFXTransitionData = (function () {
         {id:"gridReveal", name:"Grid Reveal", source:"sequence", frames:24, cue:"grid", amount:85, control:"Flash", audio:"Tile clicks"},
         {id:"flashBlock", name:"Flash Block", source:"sequence", frames:5, steps:true, cue:"blocks", amount:75, control:"Gain", audio:"Relay clicks", hint:"Five bright vertical blocks jump across the frame."},
         {id:"invertStrobe", name:"Invert Blur Strobe", source:"sequence", frames:4, steps:true, cue:"strobe", amount:100, control:"Intensity", audio:"Static burst", hint:"Flashing imagery. Four fast cuts combine inversion, directional blur and a monochrome frame."},
-        {id:"punchCut", name:"Multi-Frame Punch Cut", source:"sequence", frames:6, steps:true, cue:"punch", amount:75, control:"Punch", audio:"Impact hits", hint:"Three punch-ins on each side of CUT with changing crops, blur and inversion."}
+        {id:"punchCut", name:"Multi-Frame Punch Cut", source:"sequence", frames:6, steps:true, cue:"punch", amount:75, control:"Punch", audio:"Impact hits", hint:"Three punch-ins on each side of CUT with changing crops, blur and inversion."},
+        {id:"filmScan", name:"Film Scan", scan:"down", source:"sequence", frames:16, steps:true, cue:"strobe", amount:100, control:"Flash", audio:"Static burst", hint:"Flashing imagery. Blue-white blocks, film numbers and horizontal scan lines."},
+        {id:"filmRise", name:"Film Rise", scan:"up", source:"sequence", frames:16, steps:true, cue:"strobe", amount:100, control:"Flash", audio:"Static burst", hint:"Flashing imagery. The film flash runs from bottom to top."},
+        {id:"filmSweep", name:"Film Sweep", scan:"side", source:"sequence", frames:16, steps:true, cue:"strobe", amount:100, control:"Flash", audio:"Static burst", hint:"Flashing imagery. Vertical strips flash across the cut."},
+        {id:"filmSplit", name:"Film Split", scan:"split", source:"sequence", frames:16, steps:true, cue:"strobe", amount:100, control:"Flash", audio:"Static burst", hint:"Flashing imagery. Mirrored bands meet in the center."}
     ];
+    // Reference sampled at 30 fps. Rectangles use fractions of the frame.
+    function scanFrames(mode) {
+        var frames = [], i, frame;
+        function band(x,y,w,h,alpha) {
+            if (mode === "up") { frame.bands.push([x,1-y-h,w,h,alpha]); }
+            else if (mode === "side") { frame.bands.push([y,x,h,w,alpha]); }
+            else if (mode === "split") {
+                frame.bands.push([x,y/2,w,h/2,alpha],[x,1-(y+h)/2,w,h/2,alpha]);
+            } else { frame.bands.push([x,y,w,h,alpha]); }
+        }
+        for (i=0; i<16; i++) {
+            frame={bands:[]};
+            frames.push(frame);
+            if (i===0) { band(0,0,1,.26,.32); band(0,.12,1,.045,.88); }
+            if (i===1) { band(0,0,1,.26,1); frame.code=[.51,.025,.22]; }
+            if (i===2) { band(0,.345,1,.655,.79); band(.77,0,.23,.26,.47); }
+            if (i===3 || i===4) { band(0,.27,1,.012,.95); }
+            if (i===5) { band(0,.32,1,.009,.95); band(.64,.27,.36,.006,.86); }
+            if (i===6) { band(0,0,.2,1,.57); band(0,.735,1,.265,.98); band(.78,0,.22,.36,.45); }
+            if (i===7 || i===12) { band(0,0,1,1,1); }
+            if (i===8) { band(0,0,1,.92,1); frame.code=[.32,.67,.13]; }
+            if (i===9 || i===10) { band(0,0,1,.56,1); band(.22,.56,.78,.03,.64); frame.code=[.5,.30,.13]; }
+            if (i===11) { band(0,0,1,1,.61); band(0,0,1,.79,1); frame.code=[.47,.94,.69]; }
+            if (i===13) { band(.4,.49,.6,.51,.78); band(0,.56,.81,.009,.94); }
+            if (i===14) { band(0,.89,1,.007,.93); band(0,.96,.94,.009,.89); }
+            if (frame.code && mode==="up") { frame.code[1]=1-frame.code[1]; }
+            if (frame.code && mode==="side") { frame.code=[frame.code[1],frame.code[0],frame.code[2]]; }
+        }
+        return frames;
+    }
     // Shared ordering keeps gallery previews and native mask timing consistent.
     var gridStyles = ["Scatter","Diagonal","Center Ripple","Spiral","Snake"];
     function gridLayout(width,height,aspect,density,style) {
@@ -121,5 +155,5 @@ var GoatFXTransitionData = (function () {
         }
         throw new Error("Choose a transition from the gallery.");
     }
-    return {gridLayout:gridLayout, gridStyles:gridStyles, catalog:catalog, validate:validate, pushVector:pushVector, sequenceSettings:sequenceSettings};
+    return {scanFrames:scanFrames, gridLayout:gridLayout, gridStyles:gridStyles, catalog:catalog, validate:validate, pushVector:pushVector, sequenceSettings:sequenceSettings};
 }());
