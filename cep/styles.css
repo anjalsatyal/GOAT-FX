@@ -1098,3 +1098,9 @@ input[type=range]:focus-visible::-webkit-slider-thumb{
 .glass-color{justify-content:space-between}
 .glass-color input{padding:2px;width:44px;height:26px;cursor:pointer}
 .liquid-glass p{font-size:12px;line-height:1.5;color:var(--muted)}
+
+.glow-play{display:flex;align-items:center;gap:12px;margin:8px 0 12px}
+.glow-play input{flex:1;min-width:0;accent-color:var(--mint)}
+.text-glow .glass-sliders{margin-top:12px}
+.text-glow .glass-sliders output{width:44px}
+.text-glow p{font-size:12px;line-height:1.5;color:var(--muted)}

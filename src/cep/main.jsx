@@ -21,6 +21,7 @@
     #include "../core/flashSlide.jsx"
     #include "../core/gridReveal.jsx"
     #include "../core/liquidGlass.jsx"
+    #include "../core/textGlow.jsx"
     #include "../core/uiSlicer.jsx"
     #include "../core/filmTransitions.jsx"
     #include "../core/transitions.jsx"
@@ -64,6 +65,7 @@
         if (command === "transitionApply") { return applyBasicTransition(a.options); }
         if (command === "uiSliceSource") { return runAction("Scan screenshot",uiSliceSource,{undo:false}); }
         if (command === "uiSliceApply") { return applyUiSlices(a); }
+        if (command === "textGlowApply") { return applyTextGlow(a.options); }
         if (command === "glassApply") { return applyLiquidGlass(a.options); }
         if (command === "gridEffectApply") { return applyGridEffect(a.options); }
         if (command === "pixelScanApply") { return applyPixelScan(a.options); }

@@ -407,9 +407,9 @@
       effectTab=id;
       tabs.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed',String(b.dataset.effect===id)); });
       body.textContent='';
-      if(id==='glass') GoatFXGlass.build(body,run); else if(id==='slice') GoatFXSlicer.build(body,run); else if(id==='grid') buildGridEffect(body); else buildPixelScan(body);
+      if(id==='textGlow') GoatFXTextGlow.build(body,run); else if(id==='glass') GoatFXGlass.build(body,run); else if(id==='slice') GoatFXSlicer.build(body,run); else if(id==='grid') buildGridEffect(body); else buildPixelScan(body);
     }
-    [['pixel','Pixel Scan'],['grid','Grid Reveal'],['slice','UI Slicer'],['glass','Liquid Glass']].forEach(function (item) {
+    [['pixel','Pixel Scan'],['grid','Grid Reveal'],['slice','UI Slicer'],['glass','Liquid Glass'],['textGlow','Text Glow']].forEach(function (item) {
       var b=button(tabs,item[1],function () { display(item[0]); });
       b.dataset.effect=item[0];
     });
@@ -881,7 +881,7 @@
     if ('type nepali type roman unicode preeti pretti'.indexOf(q) >= 0) { result('Tool · Type Nepali', function () { navigate('Type Nepali'); }); }
     data.actions.filter(function (id) { return id.toLowerCase().indexOf(q) >= 0; }).forEach(function (id) { result('Action · ' + id, function () { if (/^(Fade|Slide|Pop)/.test(id)) { config.animateMode = 'layers'; config.motion = id; } navigate(actionTab(id)); }); });
     ['Typography','Timing','Advanced','Style'].filter(function (s) { return s.toLowerCase().indexOf(q) >= 0; }).forEach(function (s) { result('Tool · ' + s, function () { config.animateMode = 'text'; navigate('Animate'); var d = $(s.toLowerCase()); $('text-options').open = true; d.open = true; d.scrollIntoView({block:'start'}); }); });
-    [['pixel','Pixel Scan'],['grid','Grid Reveal'],['slice','UI Slicer'],['glass','Liquid Glass']].forEach(function(item) {
+    [['pixel','Pixel Scan'],['grid','Grid Reveal'],['slice','UI Slicer'],['glass','Liquid Glass'],['textGlow','Text Glow']].forEach(function(item) {
       if ((item[1]+' effect'+(item[0]==='grid'?' fade in out show hide':item[0]==='slice'?' mask screenshot split layers':'')).toLowerCase().indexOf(q)>=0) {
         result('Effect · '+item[1],function () { effectTab=item[0];openPresetSection('effects',true); });
       }
