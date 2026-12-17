@@ -1087,3 +1087,14 @@ input[type=range]:focus-visible::-webkit-slider-thumb{
 .scan-print{position:absolute;inset:0;pointer-events:none;opacity:var(--strength,1);container-type:size}
 .scan-print span{position:absolute;background:#f4fdff;box-shadow:0 0 12px #5693ff}
 .scan-print b{position:absolute;transform:translate(-50%,-50%);font:bold 22px monospace;font-size:25cqmin;color:#142965;filter:blur(1px)}
+
+.glass-shapes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,75px),1fr));gap:5px;margin:12px 0}
+.glass-shapes button{padding:5px 2px;font-size:11px}
+.glass-shapes [aria-pressed=true]{background:var(--selected);color:var(--accent)}
+.glass-sliders label:not([hidden]),.glass-color{display:flex;align-items:center;gap:9px;font-size:12px;min-height:31px}
+.glass-sliders span{flex:0 0 64px}
+.glass-sliders input{min-width:0;flex:1;padding:0;accent-color:var(--mint)}
+.glass-sliders output{width:38px;text-align:right;font-variant-numeric:tabular-nums}
+.glass-color{justify-content:space-between}
+.glass-color input{padding:2px;width:44px;height:26px;cursor:pointer}
+.liquid-glass p{font-size:12px;line-height:1.5;color:var(--muted)}

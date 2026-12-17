@@ -27,20 +27,22 @@ class Group extends Prop {
   get numProperties(){return this.children.length;}
   property(name){return typeof name==='number'?this.children[name-1]||null:this.children.find(p=>p.name===name||p.matchName===name)||null;}
   append(p){p.parent=this;this.children.push(p);return p;}
-  canAddProperty(name){return !this.env.unavailable.has(name)&&(['ADBE Vector Group','ADBE Vector Shape - Rect','ADBE Vector Graphic - Fill','ADBE Vector Graphic - Stroke','ADBE Slider Control','ADBE Glo2','ADBE Spherize','ADBE 4ColorGradient','ADBE Text Animator','ADBE Text Selector','ADBE Text Expressible Selector','ADBE Mask Atom'].includes(name)||name in animatorValues);}
+  canAddProperty(name){return !this.env.unavailable.has(name)&&(['ADBE Color Control','ADBE Vector Shape - Group','ADBE Vector Group','ADBE Vector Shape - Rect','ADBE Vector Graphic - Fill','ADBE Vector Graphic - Stroke','ADBE Slider Control','ADBE Glo2','ADBE Spherize','ADBE 4ColorGradient','ADBE Text Animator','ADBE Text Selector','ADBE Text Expressible Selector','ADBE Mask Atom'].includes(name)||name in animatorValues);}
   addProperty(name){
     if(!this.canAddProperty(name))throw Error('Unsupported '+name);
     if(this.env.failOn===name)throw Error('Injected creation failure: '+name);
     if(name in animatorValues)return this.append(new Prop(name,animatorValues[name]));
     const g=this.append(new Group(name,this.env));
-    if(name==='ADBE Vector Group'){g.append(new Group('ADBE Vectors Group',this.env));}
+    if(name==='ADBE Color Control')g.append(new Prop('ADBE Color Control-0001',[1,1,1,1]));
+    else if(name==='ADBE Vector Shape - Group')g.append(new Prop('ADBE Vector Shape',new Shape()));
+    else if(name==='ADBE Vector Group'){g.append(new Group('ADBE Vectors Group',this.env));}
     else if(name==='ADBE Vector Shape - Rect'){g.append(new Prop('ADBE Vector Rect Size',[100,100]));g.append(new Prop('ADBE Vector Rect Position',[0,0]));g.append(new Prop('ADBE Vector Rect Roundness',0));}
     else if(name==='ADBE Vector Graphic - Fill'){g.append(new Prop('ADBE Vector Fill Color',[1,1,1,1]));g.append(new Prop('ADBE Vector Fill Opacity',100));}
-    else if(name==='ADBE Vector Graphic - Stroke'){g.append(new Prop('ADBE Vector Stroke Color',[1,1,1,1]));g.append(new Prop('ADBE Vector Stroke Width',2));}
+    else if(name==='ADBE Vector Graphic - Stroke'){g.append(new Prop('ADBE Vector Stroke Color',[1,1,1,1]));g.append(new Prop('ADBE Vector Stroke Width',2));g.append(new Prop('ADBE Vector Stroke Opacity',100));}
     else if(name==='ADBE Text Animator'){g.append(new Group('ADBE Text Animator Properties',this.env));g.append(new Group('ADBE Text Selectors',this.env));}
     else if(name==='ADBE Text Expressible Selector'){g.append(new Prop('ADBE Text Range Type2',1));g.append(new Prop('ADBE Text Expressible Amount',100));}
     else if(name==='ADBE Text Selector'){g.append(new Prop('ADBE Text Percent Start',0));g.append(new Prop('ADBE Text Percent End',100));g.append(new Prop('ADBE Text Percent Offset',0));const a=g.append(new Group('ADBE Text Range Advanced',this.env));a.append(new Prop('ADBE Text Range Type2',1));a.append(new Prop('ADBE Text Selector Smoothness',100));a.append(new Prop('ADBE Text Selector Max Amount',100));a.append(new Prop('ADBE Text Range Units',1));a.append(new Prop('ADBE Text Range Shape',1));a.append(new Prop('ADBE Text Levels Max Ease',0));a.append(new Prop('ADBE Text Levels Min Ease',0));}
-    else if(name==='ADBE Mask Atom'){g.append(new Prop('ADBE Mask Shape',new Shape()));g.append(new Prop('ADBE Mask Feather',[0,0]));g.append(new Prop('ADBE Mask Opacity',100));}
+    else if(name==='ADBE Mask Atom'){g.append(new Prop('ADBE Mask Shape',new Shape()));g.append(new Prop('ADBE Mask Feather',[0,0]));g.append(new Prop('ADBE Mask Opacity',100));g.append(new Prop('ADBE Mask Offset',0));}
     else if(name==='ADBE Slider Control')g.append(new Prop(name+'-0001',0));
     else if(name==='ADBE Glo2'){for(let i=1;i<=4;i++)g.append(new Prop(name+'-000'+i,1));}
     else if(name==='ADBE Spherize'){g.append(new Prop(name+'-0001',0));g.append(new Prop(name+'-0002',[0,0]));}
@@ -76,7 +78,7 @@ class CompItem {
   remove(){this.env.items.splice(this.env.items.indexOf(this),1);if(this.env.project.activeItem===this)this.env.project.activeItem=null;}
 }
 function makeEnvironment(){const env={alerts:[],settings:{},items:[],unavailable:new Set(),begins:0,ends:0};env.project={activeItem:null,items:{addComp(...args){const comp=new CompItem(env,...args);env.items.push(comp);return comp;}}};const comp=env.project.items.addComp('Working');env.project.activeItem=comp;
-  env.context=vm.createContext({console,CompItem,Shape,TextDocument,KeyframeEase:function(speed,influence){this.speed=speed;this.influence=influence;},KeyframeInterpolationType:{LINEAR:1,BEZIER:2},PropertyValueType:{TwoD_SPATIAL:20,ThreeD_SPATIAL:30},MaskMode:{ADD:1,INTERSECT:2},ParagraphJustification:{LEFT_JUSTIFY:1,CENTER_JUSTIFY:2,RIGHT_JUSTIFY:3},alert:m=>env.alerts.push(m),$:{colorPicker:()=>-1},app:{project:env.project,beginUndoGroup(){env.begins++;},endUndoGroup(){env.ends++;},settings:{haveSetting:(s,k)=>s+'.'+k in env.settings,getSetting:(s,k)=>env.settings[s+'.'+k],saveSetting:(s,k,v)=>{env.settings[s+'.'+k]=v;}}}});
+  env.context=vm.createContext({console,CompItem,Shape,TextDocument,KeyframeEase:function(speed,influence){this.speed=speed;this.influence=influence;},KeyframeInterpolationType:{LINEAR:1,BEZIER:2},PropertyValueType:{TwoD_SPATIAL:20,ThreeD_SPATIAL:30},MaskMode:{ADD:1,INTERSECT:2,SUBTRACT:3},ParagraphJustification:{LEFT_JUSTIFY:1,CENTER_JUSTIFY:2,RIGHT_JUSTIFY:3},alert:m=>env.alerts.push(m),$:{colorPicker:()=>-1},app:{project:env.project,beginUndoGroup(){env.begins++;},endUndoGroup(){env.ends++;},settings:{haveSetting:(s,k)=>s+'.'+k in env.settings,getSetting:(s,k)=>env.settings[s+'.'+k],saveSetting:(s,k,v)=>{env.settings[s+'.'+k]=v;}}}});
   return env;
 }
 function properties(group){return group.children?group.children.flatMap(p=>[p,...properties(p)]):[];}
