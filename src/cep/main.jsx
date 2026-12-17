@@ -81,6 +81,8 @@
             runAction("Initialize Auto Save", function () { bcAutoSaveController(); }, {undo: false});
             return state();
         }
+        if (command === "nepaliSelection") { return bcNepaliLive(a, false); }
+        if (command === "nepaliEdit") { return bcNepaliLive(a, true); }
         if (command === "nepaliRead") { return bcNepaliRead(); }
         if (command === "nepaliApply") { return bcNepaliApply(a); }
         if (command === "captionContext") { return bcCaptionContext(); }

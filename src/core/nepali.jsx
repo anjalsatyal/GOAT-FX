@@ -79,3 +79,40 @@ function bcNepaliApply(a) {
         return {count:a.rows.length, font:font};
     });
 }
+
+// Poll quietly. Re-read the actual selection inside every undoable edit.
+function bcNepaliLive(a, write) {
+    return runAction("Type Nepali Live", function () {
+        var comp = app.project && app.project.activeItem, layers, layer, group, source, doc, text, legacy;
+        if (!(comp instanceof CompItem)) { return {}; }
+        layers = comp.selectedLayers;
+        if (layers.length !== 1) { return {}; }
+        layer = layers[0];
+        group = layer.property("ADBE Text Properties");
+        source = group && group.property("ADBE Text Document");
+        if (!source) { return {}; }
+        if (layer.locked || source.numKeys || source.expressionEnabled || typeof layer.id !== "number") {
+            return {warning:"Live editing needs an unlocked text layer with no Source Text keys or expression."};
+        }
+        doc = source.value;
+        if (write) {
+            if (a.compId !== comp.id || a.id !== layer.id || a.original !== doc.text || a.font !== doc.font) {
+                return {changed:true};
+            }
+            if (typeof a.text !== "string" || (a.mode !== "unicode" && a.mode !== "preeti")) {
+                throw new Error("Invalid Nepali edit.");
+            }
+            text = a.text.replace(/\r\n?|\n/g, "\r");
+            legacy = /^(preeti|ganess)/i.test(doc.font);
+            // Keep the existing face when it already supports this encoding.
+            if (text && (legacy !== (a.mode === "preeti") ||
+                    (!legacy && /[ऀ-ॿ]/.test(text) && !/[ऀ-ॿ]/.test(doc.text) && !/devanagari|mangal/i.test(doc.font)))) {
+                doc.font = bcNepaliFont(a.mode);
+            }
+            doc.text = text;
+            source.setValue(doc);
+            doc = source.value;
+        }
+        return {compId:comp.id, id:layer.id, name:layer.name, original:doc.text, font:doc.font};
+    }, {undo:write});
+}

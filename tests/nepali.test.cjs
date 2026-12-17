@@ -1,7 +1,7 @@
 const test=require('node:test'), assert=require('node:assert/strict');
 const fs=require('node:fs'), vm=require('node:vm');
 const {makeEnvironment}=require('./ae-mock.cjs');
-const {convert,encode}=require('../cep/nepali-data.js').GoatFXNepaliData;
+const {convert,encode,decode}=require('../cep/nepali-data.js').GoatFXNepaliData;
 
 test('Roman drafts preserve line breaks and existing Nepali',()=>{
   assert.equal(convert('Namaste\nmero naam anjal ho\nmalai nepal man parchha\ntimi k gardai chau?\nma timilai maya garchu'),
@@ -12,6 +12,8 @@ test('Roman drafts preserve line breaks and existing Nepali',()=>{
 });
 test('Preeti handles clusters, short i, reph and digits',()=>{
   assert.equal(encode('नमस्ते नेपाल स्थिति कर्म धर्मी श्री क्षेत्र ज्ञ रु रू ०१२३४५६७८९।'),"gd:t] g]kfn l:ylt sd{ wdL{ >L If]q 1 ? ¿ )!@#$%^&*(.");
+  const sample='नमस्ते नेपाल स्थिति कर्म धर्मी श्री क्षेत्र ज्ञ रु रू ०१२३४५६७८९।';
+  assert.equal(decode(encode(sample)),sample);
   assert.throws(()=>encode('English'), /Unicode/);
   assert.throws(()=>encode('😊'), /Unicode/);
 });

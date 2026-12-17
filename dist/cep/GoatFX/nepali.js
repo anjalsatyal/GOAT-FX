@@ -105,10 +105,12 @@
   function build(parent) {
     node(parent,'h1','','Type Nepali');
     const panel = node(parent,'section','surface nepali-type');
+    const live = node(panel,'p','muted');
+    live.hidden = true;
     const editors = node(panel,'div','nepali-editors');
     const input = field(editors,'Roman Nepali or Devanagari','textarea');
     input.classList.add('roman-text');
-    attachPreview(input);
+    const syncInput = attachPreview(input);
     input.placeholder = 'mero naam anjal ho';
     input.rows = 3;
     const preview = field(editors,'Edit Nepali spelling','textarea');
@@ -216,10 +218,10 @@
         catch (error) { raw.parentNode.hidden = true; hint.textContent = error.message; create.disabled = copy.disabled = true; }
       }
     }
-    function refresh() {
+    function refresh(edit = true) {
       choices.textContent = '';
       const picked = Object.create(null);
-      function render(show) {
+      function render(show,changed = edit) {
         preview.value = convert(input.value,(word,variants,index) => {
           if (show && variants.length>1) {
             if (!choices.firstChild) node(choices,'span','muted','Spelling options');
@@ -236,18 +238,95 @@
                 select.classList.add('ganess-choice');
               } catch (error) { /* Keep Unicode options for unsupported spellings. */ }
             });
-            select.onchange = () => { picked[index] = select.value; render(false); };
+            select.onchange = () => { picked[index] = select.value; render(false,true); };
           }
           return picked[index] || variants[0];
         });
         update();
+        if (changed) queueEdit();
       }
       render(true);
     }
-    input.oninput = refresh;
-    preview.oninput = () => { choices.textContent = ''; update(); };
-    mode.onchange = update;
+    let target = null, draft = null, pending = null, running = false, timer;
+    function message(text,error = false) {
+      live.hidden = !text;
+      live.className = error ? 'caption-error' : 'muted';
+      live.textContent = text || '';
+    }
+    function follow(row) {
+      if (target && row.id === target.id && row.compId === target.compId &&
+          row.original === target.original && row.font === target.font) return;
+      pending = null;
+      if (row.id == null) {
+        target = null;
+        message(row.warning);
+        if (!draft) return;
+        input.value = draft.input;
+        preview.value = draft.preview;
+        mode.value = draft.mode;
+        choices.replaceChildren(...draft.options);
+        draft = null;
+        syncInput();
+        update();
+        return;
+      }
+      if (!draft) draft = {input:input.value,preview:preview.value,mode:mode.value,options:Array.from(choices.childNodes)};
+      target = row;
+      const legacy = /^(preeti|ganess)/i.test(row.font);
+      mode.value = legacy ? 'preeti' : /[ऀ-ॿ]/.test(row.original) ? 'unicode' : draft.mode;
+      input.value = legacy ? GoatFXNepaliData.decode(row.original) : row.original;
+      syncInput();
+      refresh(false);
+      message('Live · '+row.name);
+    }
+    function schedule(ms) {
+      clearTimeout(timer);
+      timer = setTimeout(sync,ms);
+    }
+    function queueEdit() {
+      if (!target) return;
+      const queued = !!pending;
+      pending = null;
+      try {
+        const text = mode.value === 'preeti' ? encode(preview.value) : preview.value;
+        pending = {text,mode:mode.value};
+        if (!running && !queued) schedule(100);
+      } catch (error) { message(error.message,true); }
+    }
+    // Serialize reads and writes so typing during a slow host call stays local.
+    async function sync() {
+      if (!pending && (!panel.isConnected || document.hidden || busy || GoatFXBridge.isBusy())) {
+        schedule(350);
+        return;
+      }
+      running = true;
+      const edit = pending;
+      pending = null;
+      try {
+        const reply = await GoatFXBridge.call(edit ? 'nepaliEdit' : 'nepaliSelection',
+          edit ? Object.assign({},target,edit) : {});
+        if (!reply.ok) throw new Error(reply.error || (reply.notices || []).join(' ') || 'Live editing unavailable.');
+        const row = reply.value;
+        if (edit && row.id != null) {
+          target = row;
+          message('Live · '+row.name);
+        } else if (row.changed) {
+          pending = null;
+          target = null;
+          message('Selection or text changed. Refreshing…');
+        } else if (panel.isConnected) follow(row);
+      } catch (error) {
+        message(error.message,true);
+      } finally {
+        running = false;
+        schedule(pending ? 60 : 320);
+      }
+    }
+    input.oninput = () => refresh();
+    preview.oninput = () => { choices.textContent = ''; update(); queueEdit(); };
+    mode.onchange = () => { update(); queueEdit(); };
     update();
+    if (GoatFXBridge.connected) schedule(0);
   }
   window.GoatFXNepali = {build,attachPreview,displayLabel};
 }());

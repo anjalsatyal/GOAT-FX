@@ -313,5 +313,23 @@ krishna कृष्ण
       return (mark==='ि' ? 'l'+result : result+(keys[mark]||'')) + (prefix==='र्' ? '{' : '');
     });
   }
-  root.GoatFXNepaliData = {convert,encode};
+  // Reverse the same glyph table, then restore logical vowel and reph order.
+  const glyphs = Object.create(null);
+  Object.keys(keys).forEach(ch => { glyphs[keys[ch]] = ch; });
+  Object.keys(half).forEach(ch => { glyphs[half[ch]] = ch+'्'; });
+  Array.from(')!@#$%^&*(').forEach((ch,i) => { glyphs[ch] = '०१२३४५६७८९'[i]; });
+  Object.assign(glyphs, {l:'ि','|':'्र','«':'्र','¥':'र्‍',M:'ः'});
+  function decode(text) {
+    let result = '';
+    for (let i=0; i<text.length;) {
+      let size = 3;
+      while (size>1 && !glyphs[text.slice(i,i+size)]) size--;
+      const part = text.slice(i,i+size);
+      result += glyphs[part] || part;
+      i += size;
+    }
+    return result.replace(/ि([क-ह](?:्[क-ह])*)/gu,'$1ि')
+      .replace(/([क-ह](?:्[क-ह])*[ािीुूृेैोौ]?)\{/gu,'र्$1');
+  }
+  root.GoatFXNepaliData = {convert,encode,decode};
 }(typeof window==='undefined' ? module.exports : window));

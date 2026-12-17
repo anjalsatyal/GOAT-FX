@@ -2766,6 +2766,43 @@ function bcNepaliApply(a) {
     });
 }
 
+// Poll quietly. Re-read the actual selection inside every undoable edit.
+function bcNepaliLive(a, write) {
+    return runAction("Type Nepali Live", function () {
+        var comp = app.project && app.project.activeItem, layers, layer, group, source, doc, text, legacy;
+        if (!(comp instanceof CompItem)) { return {}; }
+        layers = comp.selectedLayers;
+        if (layers.length !== 1) { return {}; }
+        layer = layers[0];
+        group = layer.property("ADBE Text Properties");
+        source = group && group.property("ADBE Text Document");
+        if (!source) { return {}; }
+        if (layer.locked || source.numKeys || source.expressionEnabled || typeof layer.id !== "number") {
+            return {warning:"Live editing needs an unlocked text layer with no Source Text keys or expression."};
+        }
+        doc = source.value;
+        if (write) {
+            if (a.compId !== comp.id || a.id !== layer.id || a.original !== doc.text || a.font !== doc.font) {
+                return {changed:true};
+            }
+            if (typeof a.text !== "string" || (a.mode !== "unicode" && a.mode !== "preeti")) {
+                throw new Error("Invalid Nepali edit.");
+            }
+            text = a.text.replace(/\r\n?|\n/g, "\r");
+            legacy = /^(preeti|ganess)/i.test(doc.font);
+            // Keep the existing face when it already supports this encoding.
+            if (text && (legacy !== (a.mode === "preeti") ||
+                    (!legacy && /[ऀ-ॿ]/.test(text) && !/[ऀ-ॿ]/.test(doc.text) && !/devanagari|mangal/i.test(doc.font)))) {
+                doc.font = bcNepaliFont(a.mode);
+            }
+            doc.text = text;
+            source.setValue(doc);
+            doc = source.value;
+        }
+        return {compId:comp.id, id:layer.id, name:layer.name, original:doc.text, font:doc.font};
+    }, {undo:write});
+}
+
 
 // Source: src/core/captions.jsx
 // Caption creation is independent of the animation engines and preserves source media.
@@ -5393,6 +5430,8 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
             runAction("Initialize Auto Save", function () { bcAutoSaveController(); }, {undo: false});
             return state();
         }
+        if (command === "nepaliSelection") { return bcNepaliLive(a, false); }
+        if (command === "nepaliEdit") { return bcNepaliLive(a, true); }
         if (command === "nepaliRead") { return bcNepaliRead(); }
         if (command === "nepaliApply") { return bcNepaliApply(a); }
         if (command === "captionContext") { return bcCaptionContext(); }
@@ -5449,7 +5488,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "5a2d63cc4c165747",
+        version: "920a9b92d1b51c1f",
         dispatch: function (encoded) {
             notices = [];
             try {
