@@ -15,11 +15,20 @@ const {host}=require('./motion-mock.cjs');
    await panel.getByRole('button',{name,exact:true}).click();
    assert.equal(await panel.getByLabel('Roundness').isVisible(),name!=='Lens');
  }
+ await button('Card').click();
+ for(const name of ['Smoked','Frosted','Clear']){
+   await panel.getByRole('button',{name,exact:true}).click();
+   assert.equal(await panel.getByRole('button',{name,exact:true}).getAttribute('aria-pressed'),'true');
+ }
+ await panel.locator('canvas').screenshot({path:'/private/tmp/goat-crystal.png'});
+ await panel.getByLabel('Light angle').fill('157');
+ await panel.getByLabel('Thickness').fill('67');
  await panel.getByLabel('Intensity').fill('63');
  await panel.getByLabel('Glass color').fill('#91beff');
  await panel.getByRole('button',{name:'Create Liquid Glass'}).click();
  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Liquid Glass created'),null,{timeout:4000});
- assert.equal(c.layer(3).property('ADBE Effect Parade').property('Intensity').property(1).value,63);
+ assert.equal(c.layer('Liquid Glass').property('ADBE Effect Parade').property('Light angle').property(1).value,157);
+ assert.equal(c.layer('Liquid Glass').property('ADBE Effect Parade').property('Intensity').property(1).value,63);
  await button('Card').click();
  await panel.screenshot({path:'/private/tmp/goat-glass.png'});
  await page.setViewportSize({width:260,height:740});
