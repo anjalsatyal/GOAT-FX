@@ -1107,3 +1107,5 @@ input[type=range]:focus-visible::-webkit-slider-thumb{
 
 .break-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:8px 0}
 .break-effect .break-mask{margin-bottom:8px}
+.liquid-glass .glass-size{text-align:center;margin:6px auto 10px;font-variant-numeric:tabular-nums}
+.liquid-glass .glass-update{margin-bottom:8px}

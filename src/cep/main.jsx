@@ -70,6 +70,7 @@
         if (command === "breakMask") { return breakStarter(); }
         if (command === "breakApply") { return applyBreak(a.options); }
         if (command === "textGlowApply") { return applyTextGlow(a.options); }
+        if (command === "glassUpdate") { return applyLiquidGlass(a.options,true); }
         if (command === "glassApply") { return applyLiquidGlass(a.options); }
         if (command === "gridEffectApply") { return applyGridEffect(a.options); }
         if (command === "pixelScanApply") { return applyPixelScan(a.options); }

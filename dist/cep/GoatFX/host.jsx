@@ -3463,7 +3463,8 @@ function applyGridEffect(raw) {
 // The first mask is the only editable outline. Both children use its local coordinates.
 function glassOutline(c,o) {
     var w=c.width*o.width/100,h=c.height*o.height/100,x=(c.width-w)/2,y=(c.height-h)/2;
-    var r=Math.min(w,h)*o.roundness/200,k=r*0.55228475,z=[0,0],s=new Shape();
+    var aspect=c.pixelAspect || 1;
+    var r=Math.min(w*aspect,h)*o.roundness/200,rx=r/aspect,k=r*0.55228475,kx=k/aspect,z=[0,0],s=new Shape();
     if (o.shape==="Ellipse") {
         var a=w*.276142375,b=h*.276142375;
         s.vertices=[[x+w/2,y],[x+w,y+h/2],[x+w/2,y+h],[x,y+h/2]];
@@ -3473,9 +3474,9 @@ function glassOutline(c,o) {
         s.vertices=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
         s.inTangents=s.outTangents=[z,z,z,z];
     } else {
-        s.vertices=[[x+r,y],[x+w-r,y],[x+w,y+r],[x+w,y+h-r],[x+w-r,y+h],[x+r,y+h],[x,y+h-r],[x,y+r]];
-        s.inTangents=[[-k,0],z,[0,-k],z,[k,0],z,[0,k],z];
-        s.outTangents=[z,[k,0],z,[0,k],z,[-k,0],z,[0,-k]];
+        s.vertices=[[x+rx,y],[x+w-rx,y],[x+w,y+r],[x+w,y+h-r],[x+w-rx,y+h],[x+rx,y+h],[x,y+h-r],[x,y+r]];
+        s.inTangents=[[-kx,0],z,[0,-k],z,[kx,0],z,[0,k],z];
+        s.outTangents=[z,[kx,0],z,[0,k],z,[-kx,0],z,[0,-k]];
     }
     s.closed=true;
     return s;
@@ -3611,8 +3612,41 @@ function glassFinish(layer,unit) {
     glassLink(fill.property("ADBE Vector Fill Opacity"),"clamp(thisLayer.parent.effect('Tint')(1),0,100);");
 }
 
-function applyLiquidGlass(o) {
-    return runAction("Create Liquid Glass",function () {
+// Only update an identified glass controller. Validate every property before writing.
+function glassUpdate(c,o,names,labels) {
+    var layers=c.selectedLayers,base=layers[0],i;
+    if (layers.length!==1 || !base.adjustmentLayer || base.locked) {
+        throw new Error("Select the unlocked Liquid Glass adjustment layer.");
+    }
+    var mask=base.property("ADBE Mask Parade").property(1),effects=base.property("ADBE Effect Parade");
+    if (!mask || mask.name!=="Glass outline" || !effects.property("Glass magnification")) {
+        throw new Error("Select the main Liquid Glass layer with the Glass outline mask.");
+    }
+    var props=[mask.property("ADBE Mask Shape")],values=[glassOutline(c,o)],old=[],fx;
+    if (mask.locked) { throw new Error("Unlock Glass outline first."); }
+    for (i=0;i<=labels.length;i++) {
+        fx=effects.property(i===labels.length ? "Glass color" : labels[i]);
+        if (!fx || fx.matchName!==(i===labels.length ? "ADBE Color Control" : "ADBE Slider Control")) {
+            throw new Error("This glass has different controls. Create a new Liquid Glass layer.");
+        }
+        props.push(fx.property(1));
+        values.push(i===labels.length ? colorToRGB(parseInt(o.color.substring(1),16)).concat([1]) : o[names[i+3]]);
+    }
+    for (i=0;i<props.length;i++) {
+        if (props[i].numKeys || props[i].expressionEnabled) { throw new Error("This glass has animated controls. Create a new layer to preserve them."); }
+        old.push(props[i].value);
+    }
+    try {
+        for (i=0;i<props.length;i++) { props[i].setValue(values[i]); }
+    } catch (err) {
+        while (i>0) { i--; props[i].setValue(old[i]); }
+        throw err;
+    }
+    return {message:"Updated "+base.name+" mask and finish."};
+}
+
+function applyLiquidGlass(o,update) {
+    return runAction(update ? "Update Liquid Glass" : "Create Liquid Glass",function () {
         var c=getActiveComp(),selected=c.selectedLayers,unit=Math.min(c.width,c.height)/1080;
         var names=["width","height","roundness","intensity","refraction","blur","rim","tint","thickness","reflection","angle","shadow"];
         var labels=["Intensity","Refraction","Blur","Rim","Tint","Thickness","Reflection","Light angle","Shadow"],i,n;
@@ -3627,6 +3661,7 @@ function applyLiquidGlass(o) {
             n=o[names[i]];
             if (typeof n!=="number" || !isFinite(n) || n<(i<2 ? 1 : 0) || n>(names[i]==="angle" ? 360 : 100)) { throw new Error("Check the glass "+names[i]+" setting."); }
         }
+        if (update) { return glassUpdate(c,o,names,labels); }
         var base,edge,finish,source,mask,fx,child,j,map,mapLayer,lights=[];
         var title="Liquid Glass",suffix=1;
         while (c.layers.byName(title)) { title="Liquid Glass "+(++suffix); }
@@ -5419,6 +5454,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         if (command === "breakMask") { return breakStarter(); }
         if (command === "breakApply") { return applyBreak(a.options); }
         if (command === "textGlowApply") { return applyTextGlow(a.options); }
+        if (command === "glassUpdate") { return applyLiquidGlass(a.options,true); }
         if (command === "glassApply") { return applyLiquidGlass(a.options); }
         if (command === "gridEffectApply") { return applyGridEffect(a.options); }
         if (command === "pixelScanApply") { return applyPixelScan(a.options); }
@@ -5488,7 +5524,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "920a9b92d1b51c1f",
+        version: "39730fd2058aa241",
         dispatch: function (encoded) {
             notices = [];
             try {

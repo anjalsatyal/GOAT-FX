@@ -66,3 +66,16 @@ test('Liquid Glass maps follow independent masks with opposing red and green slo
    }
  }
 });
+test('Update selected glass preserves keyed properties and rejects unrelated layers',()=>{
+ const {e,c,apply}=setup();
+ const options={shape:'Ellipse',width:50,height:28.125,roundness:0,intensity:100,blur:2,refraction:78,tint:0,rim:74,color:'#deefff'};
+ const update=()=>e.call('glassUpdate',{options});
+ assert.equal(update().ok,false);
+ assert.ok(apply().ok);
+ const base=c.layer('Liquid Glass'),path=base.property('ADBE Mask Parade').property(1).property(1);
+ const before=path.value.vertices;
+ base.property('ADBE Effect Parade').property('Blur').property(1).setValueAtTime(1,10);
+ assert.equal(update().ok,false);
+ assert.deepEqual(path.value.vertices,before);
+ assert.equal(e.begins,e.ends);
+});
