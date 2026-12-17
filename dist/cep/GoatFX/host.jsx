@@ -3680,6 +3680,261 @@ function applyTextGlow(o) {
 }
 
 
+// Source: src/lib/break-data.js
+// Shared source-space partitions for the sample and the native fragment masks.
+var GoatFXBreakData=(function () {
+    var styles=["Crumble","Glass","Tiles","Strips"];
+    function random(seed) {
+        return function () { seed=seed*16807%2147483647;return seed/2147483647; };
+    }
+    // Clip the convex cell to the side containing its seed.
+    function clip(poly,x,y,dx,dy) {
+        var result=[],i,a=poly[poly.length-1],b,d=(a[0]-x)*dx+(a[1]-y)*dy,e,t;
+        for (i=0;i<poly.length;i++) {
+            b=poly[i];e=(b[0]-x)*dx+(b[1]-y)*dy;
+            if ((d<0)!==(e<0)) {
+                t=d/(d-e);
+                result.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]);
+            }
+            if (e<=0) { result.push(b); }
+            a=b;d=e;
+        }
+        return result;
+    }
+    function layout(box,count,o,seed) {
+        var left=box[0],top=box[1],w=box[2]-left,h=box[3]-top;
+        var rand=random(seed+7949),cells=[],points=[],i,j,x,y,poly,a,b,p,q;
+        var cols=Math.max(1,Math.min(count,Math.round(Math.sqrt(count*w/h))));
+        var rows=Math.max(1,Math.floor(count/cols));
+        function rect(x0,y0,x1,y1) { return [[x0,y0],[x1,y0],[x1,y1],[x0,y1]]; }
+        function piece(vertices) {
+            var cx=0,cy=0,k;
+            for (k=0;k<vertices.length;k++) { cx+=vertices[k][0];cy+=vertices[k][1]; }
+            cx/=vertices.length;cy/=vertices.length;
+            var angle=Math.atan2((cy-top)/h-.5,(cx-left)/w-.5)+(rand()-.5)*1.35;
+            if (o.direction!=="Outward") {
+                angle=({Right:0,Down:1,Left:2,Up:3})[o.direction]*Math.PI/2+(rand()-.5)*1.75;
+            }
+            var speed=(.06+Math.pow(rand(),1.4)*.94)*o.force/100;
+            cells.push({vertices:vertices,x:cx,y:cy,dx:Math.cos(angle)*speed,dy:Math.sin(angle)*speed,
+                delay:rand()*.38,spin:(rand()-.5)*(o.style==="Strips"?95:560),shrink:o.style==="Crumble" ? .22+rand()*.7 : .08+rand()*.4});
+        }
+        if (o.style==="Crumble") {
+            // Cluster small chips among the larger chunks.
+            for (i=0;i<count;i++) {
+                if (i%4===3) {
+                    a=points[i-1];
+                    x=a[0]+(rand()-.5)*w/cols*.55;y=a[1]+(rand()-.5)*h/rows*.55;
+                    if (x<=left || x>=left+w || y<=top || y>=top+h) { x=left+rand()*w;y=top+rand()*h; }
+                } else { x=left+rand()*w;y=top+rand()*h; }
+                points.push([x,y]);
+            }
+            for (i=0;i<count;i++) {
+                a=points[i];poly=rect(left,top,left+w,top+h);
+                for (j=0;j<count;j++) {
+                    if (i===j) { continue; }
+                    b=points[j];
+                    poly=clip(poly,(a[0]+b[0])/2,(a[1]+b[1])/2,b[0]-a[0],b[1]-a[1]);
+                }
+                piece(poly);
+            }
+        } else if (o.style==="Glass") {
+            // Split alternating edges to form long angular shards with no gaps.
+            poly=rect(left,top,left+w,top+h);
+            var triangles=[[poly[0],poly[1],poly[2]],[poly[0],poly[2],poly[3]]];
+            while (triangles.length<count) {
+                p=triangles.shift();
+                var longest=-1,index=0;
+                for (i=0;i<3;i++) {
+                    a=p[i];b=p[(i+1)%3];
+                    var length=Math.pow(a[0]-b[0],2)+Math.pow(a[1]-b[1],2);
+                    if (length>longest) { longest=length;index=i; }
+                }
+                a=p[index];b=p[(index+1)%3];q=p[(index+2)%3];
+                var f=.16+.68*rand(),mid=[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];
+                triangles.push([a,mid,q],[mid,b,q]);
+            }
+            for (i=0;i<triangles.length;i++) { piece(triangles[i]); }
+        } else {
+            if (o.style==="Strips") { cols=1;rows=count; }
+            for (i=0;i<rows;i++) {
+                var across=Math.floor(count/rows)+(i<count%rows ? 1 : 0);
+                for (j=0;j<across;j++) {
+                    piece(rect(left+w*j/across,top+h*i/rows,left+w*(j+1)/across,top+h*(i+1)/rows));
+                }
+            }
+        }
+        return cells;
+    }
+    return {layout:layout,styles:styles};
+}());
+
+
+// Source: src/core/break.jsx
+// Keep the original available for re-editing. Only the duplicate enters the precomp.
+function breakTarget() {
+    var c=getActiveComp(),layers=getSelectedLayers(c),l=layers[0];
+    if (layers.length!==1 || !l.enabled || l.nullLayer || l.adjustmentLayer || !l.property("ADBE Mask Parade") || l.hasVideo===false) {
+        throw new Error("Select one visible image, video, text or shape layer.");
+    }
+    if (l.hasTrackMatte || l.isTrackMatte || l.threeDLayer || l.parent || l.solo) {
+        throw new Error("Pre-compose the object first and select its unparented 2D layer without a matte or solo.");
+    }
+    if (c.time<l.inPoint || c.time>=l.outPoint) { throw new Error("Move the playhead inside the selected layer."); }
+    return l;
+}
+
+function breakStarter() {
+    return runAction("Add Break mask",function () {
+        var l=breakTarget(),r=l.sourceRectAtTime(getActiveComp().time,false),mask,shape;
+        var x=r.left+r.width*.68,y=r.top+r.height*.44,w=r.width*.31,h=r.height*.37;
+        if (!(w>0 && h>0)) { throw new Error("The layer has no visible bounds."); }
+        try {
+            mask=l.property("ADBE Mask Parade").addProperty("ADBE Mask Atom");
+            mask.name="Break Area";
+            mask.maskMode=MaskMode.NONE;
+            shape=new Shape();
+            shape.closed=true;
+            shape.vertices=[[x,y-h],[x+w,y],[x,y+h],[x-w,y]];
+            shape.inTangents=[[-w*.552,0],[0,-h*.552],[w*.552,0],[0,h*.552]];
+            shape.outTangents=[[w*.552,0],[0,h*.552],[-w*.552,0],[0,-h*.552]];
+            mask.property("ADBE Mask Shape").setValue(shape);
+            mask.selected=true;
+            return {message:"Break Area added. Press M, reshape the mask, then click Apply Break."};
+        } catch (err) { if (mask) { mask.remove(); } throw err; }
+    });
+}
+
+function breakRegions(l,time) {
+    var group=l.property("ADBE Mask Parade"),chosen=[],named=[],all=[],i,j,m,s,regions=[];
+    for (i=1;i<=group.numProperties;i++) {
+        m=group.property(i);
+        all.push(i);
+        if (/^Break Area( [0-9]+)?$/.test(m.name)) { named.push(i); }
+        if (m.selected || m.property("ADBE Mask Shape").selected) { chosen.push(i); }
+    }
+    var indices=chosen.length ? chosen : (named.length ? named : all);
+    if (!indices.length) { throw new Error("Draw a closed mask with the Pen tool or click Add Break Mask first."); }
+    if (indices.length>8) { throw new Error("Select up to eight break masks."); }
+    for (i=0;i<indices.length;i++) {
+        m=group.property(indices[i]);
+        s=m.property("ADBE Mask Shape").valueAtTime(time,false);
+        if (!s.closed || s.vertices.length<2) { throw new Error("Close the outline of "+m.name+" before breaking it."); }
+        var box=[Infinity,Infinity,-Infinity,-Infinity],v=s.vertices,ins=s.inTangents,outs=s.outTangents;
+        // The Bezier control hull covers curves that extend past their vertices.
+        for (j=0;j<v.length;j++) {
+            var x=v[j][0],y=v[j][1],a=ins && ins[j] || [0,0],b=outs && outs[j] || [0,0];
+            box[0]=Math.min(box[0],x,x+a[0],x+b[0]);box[1]=Math.min(box[1],y,y+a[1],y+b[1]);
+            box[2]=Math.max(box[2],x,x+a[0],x+b[0]);box[3]=Math.max(box[3],y,y+a[1],y+b[1]);
+        }
+        if (box[2]-box[0]<1 || box[3]-box[1]<1) { throw new Error("Draw a larger break mask."); }
+        regions.push({index:indices[i],shape:s,box:box});
+    }
+    return regions;
+}
+
+function breakMask(layer,shape,mode,name) {
+    var mask=layer.property("ADBE Mask Parade").addProperty("ADBE Mask Atom");
+    mask.maskMode=mode;
+    mask.name=name;
+    mask.property("ADBE Mask Shape").setValue(shape);
+}
+
+function breakFragment(layer,piece,unit,o) {
+    var shape=new Shape(),zeros=[],i;
+    for (i=0;i<piece.vertices.length;i++) { zeros.push([0,0]); }
+    shape.vertices=piece.vertices;shape.closed=true;
+    shape.inTangents=zeros;shape.outTangents=zeros;
+    breakMask(layer,shape,MaskMode.INTERSECT,"Fragment");
+    var tr=layer.property("ADBE Transform Group");
+    var timing='var base=thisComp.layer("Break / Remainder");\n'+
+        'var t=clamp((base.effect("Break progress")(1)/100-'+piece.delay+')/'+(1-piece.delay)+',0,1);\n'+
+        'var u=1-Math.pow(1-t,2);\n';
+    // Compensate for the moving pivot without changing any source keyframes.
+    var move=timing+'var dx=('+piece.x+'-transform.anchorPoint[0])*'+unit.aspect+',dy='+piece.y+'-transform.anchorPoint[1];\n'+
+        'function pivot(tr){var r=degreesToRadians(tr.rotation),x=dx*tr.scale[0]/100,y=dy*tr.scale[1]/100;return [x*Math.cos(r)-y*Math.sin(r),x*Math.sin(r)+y*Math.cos(r)];}\n'+
+        'var a=pivot(base.transform),b=pivot(transform);\n'+
+        '[value[0]+a[0]-b[0]+('+piece.dx+')*u*'+unit.distance+',value[1]+a[1]-b[1]+('+piece.dy+')*u*'+unit.distance+'+t*t*'+unit.gravity+'];';
+    tasExpression(tr.property("ADBE Rotate Z"),timing+'value+('+piece.spin+')*t;');
+    tasExpression(tr.property("ADBE Scale"),timing+'value*(1-u*'+piece.shrink+');');
+    tasExpression(tr.property("ADBE Position"),move);
+    if (o.fade) { tasExpression(tr.property("ADBE Opacity"),timing+'value*(1-ease(t,.52,1,0,1));'); }
+    layer.motionBlur=true;
+}
+
+function applyBreak(o) {
+    return runAction("Apply Break",function () {
+        var src=breakTarget(),c=getActiveComp(),start=c.time,i,j,k,prop;
+        if (!o || typeof o.style!=="string" || typeof o.direction!=="string" || !/^(Crumble|Glass|Tiles|Strips)$/.test(o.style) || !/^(Outward|Up|Down|Left|Right)$/.test(o.direction) ||
+                typeof o.fade!=="boolean") { throw new Error("Choose a break style and direction."); }
+        var limits={amount:[1,100],pieces:[8,240],duration:[.1,10],force:[0,200],gravity:[0,200],seed:[1,9999]};
+        for (k in limits) {
+            if (typeof o[k]!=="number" || !isFinite(o[k]) || o[k]<limits[k][0] || o[k]>limits[k][1] ||
+                    ((k==="pieces" || k==="seed") && Math.floor(o[k])!==o[k])) { throw new Error("Check the break "+k+" setting."); }
+        }
+        var end=start+o.duration;
+        if (end>Math.min(src.outPoint,c.duration)+c.frameDuration/1000) { throw new Error("Move the playhead earlier or shorten the break duration."); }
+        var names=["ADBE Position","ADBE Rotate Z","ADBE Scale","ADBE Opacity"];
+        for (i=0;i<names.length;i++) {
+            prop=bcMotionProperty(src,names[i]);
+            if (!prop || prop.expressionEnabled || (!i && prop.dimensionsSeparated)) { throw new Error("Pre-compose the layer first to preserve its transform expressions or separated dimensions."); }
+        }
+        var regions=breakRegions(src,start),copy,comp,output,base,before,part,maskGroup,fx,template;
+        var size=Math.min(c.width,c.height);
+        var unit={aspect:((src.source && src.source.pixelAspect)||1)/c.pixelAspect,distance:size*.48,gravity:o.gravity*size*.005};
+        if (o.pieces<regions.length*2) { throw new Error("Choose at least two pieces per mask."); }
+        var count=0,oldSelected=src.selected;
+        try {
+            copy=src.duplicate();
+            if (copy.hasAudio) { copy.audioEnabled=false; }
+            maskGroup=copy.property("ADBE Mask Parade");
+            for (i=regions.length-1;i>=0;i--) {
+                var mask=maskGroup.property(regions[i].index);
+                mask.locked=false;mask.remove();
+            }
+            var index=copy.index;
+            comp=c.layers.precompose([index],"Break / "+o.style+" · "+src.name,true);
+            copy=null;
+            output=c.layer(index);
+            output.inPoint=src.inPoint;output.outPoint=src.outPoint;
+            base=comp.layer(1);
+            if (base.inPoint<start) {
+                before=base.duplicate();before.name="Before break";before.outPoint=start;
+            }
+            base.inPoint=start;
+            template=base.duplicate();
+            template.name="Break / Template";
+            base.name="Break / Remainder";
+            fx=tasEffects(base).addProperty("ADBE Slider Control");
+            fx.name="Break progress";
+            tasKeys(fx.property(1),[[start,0],[end,o.amount]],"Linear");
+            for (i=0;i<regions.length;i++) {
+                breakMask(base,regions[i].shape,MaskMode.SUBTRACT,"Break area "+(i+1));
+                var cells=GoatFXBreakData.layout(regions[i].box,Math.max(2,Math.floor(o.pieces/regions.length)+(i<o.pieces%regions.length?1:0)),o,o.seed+i*313);
+                for (j=0;j<cells.length;j++) {
+                    part=template.duplicate();
+                    part.name=o.style+" / "+(++count);
+                    var existing=part.property("ADBE Mask Parade").numProperties;
+                    breakMask(part,regions[i].shape,existing ? MaskMode.INTERSECT : MaskMode.ADD,"Break area");
+                    for (k=0;k<i;k++) { breakMask(part,regions[k].shape,MaskMode.SUBTRACT,"Overlap"); }
+                    breakFragment(part,cells[j],unit,o);
+                }
+            }
+            template.remove();
+            src.selected=false;src.enabled=false;
+            output.selected=true;
+            return {message:"Created "+count+" fragments in one Break precomp. The original layer is disabled. Undo once to revise the mask."};
+        } catch (err) {
+            try { if (output) { output.remove(); } } catch (ignoreOutput) {}
+            try { if (comp) { comp.remove(); } } catch (ignoreComp) {}
+            try { if (copy) { copy.remove(); } } catch (ignoreCopy) {}
+            src.enabled=true;src.selected=oldSelected;
+            throw err;
+        }
+    });
+}
+
+
 // Source: src/core/uiSlicer.jsx
 // Coordinates are always in source pixels. AE applies the source transform after masking.
 function uiSliceSource() {
@@ -5023,6 +5278,8 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         if (command === "transitionApply") { return applyBasicTransition(a.options); }
         if (command === "uiSliceSource") { return runAction("Scan screenshot",uiSliceSource,{undo:false}); }
         if (command === "uiSliceApply") { return applyUiSlices(a); }
+        if (command === "breakMask") { return breakStarter(); }
+        if (command === "breakApply") { return applyBreak(a.options); }
         if (command === "textGlowApply") { return applyTextGlow(a.options); }
         if (command === "glassApply") { return applyLiquidGlass(a.options); }
         if (command === "gridEffectApply") { return applyGridEffect(a.options); }
@@ -5091,7 +5348,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "8b4ecb6a3b4cef5e",
+        version: "b7246e5d48519b4b",
         dispatch: function (encoded) {
             notices = [];
             try {

@@ -1104,3 +1104,6 @@ input[type=range]:focus-visible::-webkit-slider-thumb{
 .text-glow .glass-sliders{margin-top:12px}
 .text-glow .glass-sliders output{width:44px}
 .text-glow p{font-size:12px;line-height:1.5;color:var(--muted)}
+
+.break-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:8px 0}
+.break-effect .break-mask{margin-bottom:8px}

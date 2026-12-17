@@ -22,6 +22,8 @@
     #include "../core/gridReveal.jsx"
     #include "../core/liquidGlass.jsx"
     #include "../core/textGlow.jsx"
+    #include "../lib/break-data.js"
+    #include "../core/break.jsx"
     #include "../core/uiSlicer.jsx"
     #include "../core/filmTransitions.jsx"
     #include "../core/transitions.jsx"
@@ -65,6 +67,8 @@
         if (command === "transitionApply") { return applyBasicTransition(a.options); }
         if (command === "uiSliceSource") { return runAction("Scan screenshot",uiSliceSource,{undo:false}); }
         if (command === "uiSliceApply") { return applyUiSlices(a); }
+        if (command === "breakMask") { return breakStarter(); }
+        if (command === "breakApply") { return applyBreak(a.options); }
         if (command === "textGlowApply") { return applyTextGlow(a.options); }
         if (command === "glassApply") { return applyLiquidGlass(a.options); }
         if (command === "gridEffectApply") { return applyGridEffect(a.options); }

@@ -60,6 +60,7 @@ const html = fs.readFileSync(path.join(cepDir, "index.html"), "utf8").replace(/(
 fs.writeFileSync(path.join(cepDir, "index.html"), html);
 require("acorn").parse(host, { ecmaVersion: 3 });
 fs.writeFileSync(path.join(cepDir, "host.jsx"), host);
+fs.copyFileSync(path.join(root, "src", "lib", "break-data.js"), path.join(cepDir, "break-data.js"));
 fs.copyFileSync(path.join(root, "src", "lib", "transition-data.js"), path.join(cepDir, "transition-data.js"));
 fs.copyFileSync(path.join(root, "src", "lib", "font-pairing-data.js"), path.join(cepDir, "font-pairing-data.js"));
 fs.copyFileSync(path.join(root, "src", "lib", "motion-data.js"), path.join(cepDir, "motion-data.js"));
