@@ -59,6 +59,7 @@ Dockable panel with three tabs: Comps, Layers, Keyframes. Build the tabs and an 
 
 ## How to work
 Always run `npm run build && bash install-cep.sh` after making changes, so the updated CEP panel is installed. This is authorized; do not leave the command for the user to run.
+If `npm` is missing from the shell PATH, the bundled runtime is available: prepend `/Applications/ChatGPT.app/Contents/Resources/cua_node/bin` and `/Applications/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules/corepack/shims` to PATH, set `COREPACK_HOME=/private/tmp/goat-fx-corepack` and `COREPACK_ENABLE_DOWNLOAD_PROMPT=0`, then run the same build/install command. Corepack may need network access to populate its npm cache.
 
 1. First create the whole folder structure and all config files.
 2. Then implement Step 2 and Step 3, run `npm run build` to confirm the build works (check that node is installed, and tell me if it isn't).

@@ -14,7 +14,7 @@ const {pathToFileURL}=require('node:url'),{host}=require('./motion-mock.cjs');
  assert.equal(await page.locator('html').evaluate(n=>n.classList.contains('motion-boot')),false);
  const initial=await page.evaluate(()=>__motion.filter(e=>e.cls==='sidebar'||e.tag==='FOOTER'));
  assert.equal(initial.length,2);assert(initial.every(e=>e.frames[0].opacity==='0'&&e.frames[0].transform.includes('16px')&&e.options.duration===560));
- const nav=page.locator('#navigation'),routes=['Comps','Animate','Presets','Captions','Video Downloader','Universal Motion','Quick Actions'];
+ const nav=page.locator('#navigation'),routes=['Comps','Animate','Presets','Captions','FETCH Anything','Universal Motion','Quick Actions'];
  for(const name of routes){
   await page.evaluate(()=>__motion=[]);await nav.getByRole('button',{name,exact:true}).click();
   await page.waitForFunction(()=>__motion.some(e=>e.options.kind===undefined&&e.options.duration===560&&e.frames[0].opacity!==undefined));

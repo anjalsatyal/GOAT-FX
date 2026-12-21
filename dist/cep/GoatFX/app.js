@@ -822,7 +822,7 @@
     if (!parent) { return; }
     GoatFXMotion.beforeUpdate(parent); $('scroll-area').appendChild(live); parent.textContent = '';
     GoatFXMotionStudio.stop();
-    ({'Quick Actions':buildQuick, Comps:buildComps, Animate:buildAnimate, 'Universal Motion':function(p){GoatFXMotionStudio.build(p,function(){openPresetSection('transitions');});}, Presets:buildPresets, 'Type Nepali':GoatFXNepali.build, Captions:GoatFXCaptions.build, 'Video Downloader':GoatFXYoutube.build})[workspace](parent);
+    ({'Quick Actions':buildQuick, Comps:buildComps, Animate:buildAnimate, 'Universal Motion':function(p){GoatFXMotionStudio.build(p,function(){openPresetSection('transitions');});}, Presets:buildPresets, 'Type Nepali':GoatFXNepali.build, Captions:GoatFXCaptions.build, 'FETCH Anything':GoatFXYoutube.build})[workspace](parent);
     placePreview(); updateCapabilities(); GoatFXPreview.refresh();
   }
   function positionSelection(snap) {
@@ -892,14 +892,19 @@
     if (!results.children.length) { note(results, 'No matches'); }
   }
   async function initialize() {
+    if (initializing) { return; }
+    initializing = true;
+    if (retryConnection) { retryConnection.remove(); retryConnection = null; }
+    $('connection').textContent = 'Connecting to After Effects…';
+    feedback('Connecting to After Effects…');
     try {
       var reply = await GoatFXBridge.call('init'); if (!reply.ok) { throw new Error(reply.error || 'Could not initialize host'); }
       data = reply.value; options = data.options; selectedId = options.preset;
       // Start each panel session with the chosen composition defaults.
       config.duration = data.keyframeDuration;
       $('connection').textContent = data.status;
-      var navIcons = {'Quick Actions':'navQuick','Video Downloader':'navFetch',Presets:'navPresets',Comps:'navComps',Animate:'navAnimate','Universal Motion':'navMotion','Type Nepali':'navNepali',Captions:'navCaptions'};
-      ['Quick Actions','Comps','Animate','Universal Motion','Presets','Captions','Video Downloader','Type Nepali'].forEach(function (name) { var b = button($('navigation'), '', function () { navigate(name); }); b.dataset.tileId = name === 'Type Nepali' ? 'Nepali Type' : name; b.setAttribute('aria-label',name); b.title = name; b.appendChild(icon(navIcons[name])); b.appendChild(el('span','',name)); });
+      var navIcons = {'Quick Actions':'navQuick','FETCH Anything':'navFetch',Presets:'navPresets',Comps:'navComps',Animate:'navAnimate','Universal Motion':'navMotion','Type Nepali':'navNepali',Captions:'navCaptions'};
+      ['Quick Actions','FETCH Anything','Presets','Comps','Animate','Universal Motion','Captions','Type Nepali'].forEach(function (name) { var b = button($('navigation'), '', function () { navigate(name); }); b.dataset.tileId = name === 'Type Nepali' ? 'Nepali Type' : name; b.setAttribute('aria-label',name); b.title = name; b.appendChild(icon(navIcons[name])); b.appendChild(el('span','',name)); });
       var selection = el('span','nav-selection'); selection.setAttribute('aria-hidden','true'); $('navigation').appendChild(selection); GoatFXMotion.scene($('navigation'),true);
       GoatFXReorder.attach($('navigation'), 'navigation', function () { positionSelection(true); });
       GoatFXPreview.bind(function () { return {options:previewOptions(),fps:data.fps,main:$('live-canvas'),sample:$('sample').value,timeline:$('progress'),scrub:scrub,progress:pausedProgress,cardOptions:cardOptions}; });
@@ -916,11 +921,6 @@
   }
   $('global-search').addEventListener('input', searchAll);
   $('global-search').addEventListener('keydown', function (e) { if (e.key === 'Escape') { GoatFXMotion.setVisible($('search-results'),false); } });
-    if (initializing) { return; }
-    initializing = true;
-    if (retryConnection) { retryConnection.remove(); retryConnection = null; }
-    $('connection').textContent = 'Connecting to After Effects…';
-    feedback('Connecting to After Effects…');
   document.addEventListener('keydown', function (e) {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('global-search').focus(); $('global-search').select(); }
   });

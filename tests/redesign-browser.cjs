@@ -61,11 +61,11 @@ const {makeEnvironment}=require('./ae-mock.cjs');
   assert.equal(await page.locator('.workspace-view').evaluate(el=>el.getAnimations().filter(a=>a.playState==='running').length),0);
   assert.equal(await nav.locator('.nav-selection').evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
   await page.emulateMedia({reducedMotion:'no-preference'});
-  await nav.getByRole('button',{name:'Video Downloader',exact:true}).click();
+  await nav.getByRole('button',{name:'FETCH Anything',exact:true}).click();
   assert(await page.locator('.youtube-progress').isHidden(),'Idle progress must be hidden');
   await page.locator('.youtube-downloader input[type=url]').fill('https://youtu.be/retained');
   await nav.getByRole('button',{name:'Quick Actions',exact:true}).click();
-  await nav.getByRole('button',{name:'Video Downloader',exact:true}).click();
+  await nav.getByRole('button',{name:'FETCH Anything',exact:true}).click();
   assert.equal(await page.locator('.youtube-downloader input[type=url]').inputValue(),'https://youtu.be/retained');
   // Deliberately leave a real UI job pending while navigating through other tools.
   await page.evaluate(()=>{
@@ -78,7 +78,7 @@ const {makeEnvironment}=require('./ae-mock.cjs');
   await page.getByRole('button',{name:'Download',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('.youtube-progress').value===42);
   await nav.getByRole('button',{name:'Captions',exact:true}).click();
-  await nav.getByRole('button',{name:'Video Downloader',exact:true}).click();
+  await nav.getByRole('button',{name:'FETCH Anything',exact:true}).click();
   assert.equal(await page.locator('.youtube-progress').evaluate(el=>el.value),42);
   assert(await page.getByRole('button',{name:'Download',exact:true}).isDisabled());
   await page.evaluate(()=>finishDownload('/project/finished.mp4'));

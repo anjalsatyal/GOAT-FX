@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GOAT FX Phone Preview</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+  img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  img[hidden], p[hidden] { display: none; }
+  p { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: max-content;
+      max-width: calc(100% - 2rem); box-sizing: border-box; margin: 0; padding: .65rem 1rem;
+      color: #f0f2f6; font: 500 14px/1.4 system-ui, sans-serif; text-align: center;
+      border: 1px solid #ffffff29; border-radius: 999px;
+      background: linear-gradient(110deg, #23252a, #343741);
+      box-shadow: inset 0 1px 1px #ffffff17, 0 5px 20px #0006; }
+</style>
+<body>
+  <img id="frame" alt="Live After Effects preview" hidden>
+  <p id="status" role="status">Connecting to GOAT FX…</p>
+  <script src="viewer.js" defer></script>
+</body>
+</html>

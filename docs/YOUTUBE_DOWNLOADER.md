@@ -1,4 +1,4 @@
-# Video Downloader
+# FETCH Anything
 
 CEP workspace for YouTube videos, Instagram Reels, and TikTok videos: fetching metadata, downloading MP4 video or MP3 audio, and importing it at the current playhead. Uses the existing encoded bridge and shared undo wrapper. The legacy ScriptUI panel does not expose this feature.
 
@@ -6,7 +6,7 @@ CEP workspace for YouTube videos, Instagram Reels, and TikTok videos: fetching m
 
 Install current yt-dlp and FFmpeg. On macOS with Homebrew: `brew install yt-dlp ffmpeg`. On Windows, install the official executables and add their directories to PATH. Restart After Effects after changing PATH. macOS detection also checks `/opt/homebrew/bin` and `/usr/local/bin`, since GUI applications may not inherit terminal PATH.
 
-Optional bundles go in `cep/bin/<platform>/<arch>/` or `cep/bin/`; see `cep/bin/README.txt`. No executables are shipped in this change. Build with `npm run build`, then install with `bash install-cep.sh` without sudo. Restart After Effects and open Window → Extensions → GOAT FX → Video Downloader. Node integration requires the updated manifest.
+Optional bundles go in `cep/bin/<platform>/<arch>/` or `cep/bin/`; see `cep/bin/README.txt`. No executables are shipped in this change. Build with `npm run build`, then install with `bash install-cep.sh` without sudo. Restart After Effects and open Window → Extensions → GOAT FX → FETCH Anything. Node integration requires the updated manifest.
 
 The Update yt-dlp button runs `yt-dlp -U`. Package-manager installations may reject self-update; use `brew upgrade yt-dlp` or your installation's package manager instead. Current YouTube extraction may also require a supported JavaScript runtime/EJS setup; follow the official yt-dlp guidance if the status reports this requirement.
 
