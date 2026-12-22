@@ -15,6 +15,11 @@ const {makeEnvironment}=require('./ae-mock.cjs');
   await page.getByRole('button',{name:'Organize Project',exact:true}).waitFor();
   await page.evaluate(()=>document.fonts.ready);
   const panel=page.locator('section.surface').filter({has:page.getByRole('heading',{name:'ClipDrop',exact:true})});
+  assert.equal(await panel.count(),0);
+  const tab=page.locator('#navigation').getByRole('button',{name:'ClipDrop',exact:true});
+  await tab.click();
+  await panel.waitFor();
+  assert.equal(await tab.getAttribute('aria-current'),'page');
   assert.equal(await panel.locator('button').filter({hasText:/^(Paste|Replace|Swap|Remove BG|Restore)$/}).count(),5);
   assert.equal(await panel.locator('select').inputValue(),'Auto');
   for(const width of [240,320,420,800]){

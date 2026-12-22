@@ -170,7 +170,7 @@ Click **Auto Save** for an immediate save. **Pause Auto Save** stops the timer. 
 
 Open a saved project and GOAT FX. With no saved Pause preference, verify the tile shows **On · 10 sec** or your saved interval. In Auto Save Settings, choose 3 seconds. Make an edit and verify the same project file updates. Reload the panel and verify the interval is still 3 seconds. Open an untitled project and verify Auto Save asks you to save it first. Press Cmd+S, choose a location, and verify upcoming edits are saved to that file. Pause Auto Save and confirm saves stop.
 
-## Quick Actions → ClipDrop
+## ClipDrop workspace
 
 On macOS, copy text, a bitmap, a Finder image or a direct HTTP(S) image link. Choose **Paste** or press **⌘V** with GOAT FX focused outside a text field. A single web URL is fetched to detect images, including extensionless links. Images become PNGs in `CopyPista` beside the saved project. Keep the hidden `.clipdrop` numbering history with the folder. Undo leaves media on disk.
 

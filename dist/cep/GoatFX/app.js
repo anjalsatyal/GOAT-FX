@@ -19,6 +19,10 @@
     navQuick: {
       front:'M8.7 1h6.2q.85 0 .54.8l-3.2 7.35h5.8q.94 0 .46.8L10 22.7c-.32.5-1.02.23-.91-.35l1.78-8.93H5.86q-.74 0-.57-.72L8.12 1.48Q8.24 1 8.7 1Z'
     },
+    navClipDrop: {
+      back:'M8 4H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2', backWidth:2.3,
+      front:'M9 2h6a1 1 0 0 1 1 1v3H8V3a1 1 0 0 1 1-1ZM12 10v7m-3.5-3.5L12 17l3.5-3.5', frontWidth:2.1
+    },
     navFetch: {
       back:'M3 14v2.5Q3 20 6.5 20h11q3.5 0 3.5-3.5V14', backWidth:2.8,
       front:'M12 3v11.5M7 10l5 5 5-5', frontWidth:2.8
@@ -347,7 +351,6 @@
       decorateShortcut(tile);
     });
     GoatFXAutoSave.attach(parent, grid);
-    buildClipDrop(parent);
     grid.querySelector('.auto-save-card').dataset.tileId = 'Auto Save';
     if (!data.shortcuts.length) { note(grid, 'Add shortcuts below to personalize this page.'); }
     function syncCustomizeOrder(ids) {
@@ -824,7 +827,7 @@
     if (!parent) { return; }
     GoatFXMotion.beforeUpdate(parent); $('scroll-area').appendChild(live); parent.textContent = '';
     GoatFXMotionStudio.stop();
-    ({'Quick Actions':buildQuick, Comps:buildComps, Animate:buildAnimate, 'Universal Motion':function(p){GoatFXMotionStudio.build(p,function(){openPresetSection('transitions');});}, Presets:buildPresets, 'Type Nepali':GoatFXNepali.build, Captions:GoatFXCaptions.build, 'FETCH Anything':GoatFXYoutube.build})[workspace](parent);
+    ({'Quick Actions':buildQuick, ClipDrop:buildClipDrop, Comps:buildComps, Animate:buildAnimate, 'Universal Motion':function(p){GoatFXMotionStudio.build(p,function(){openPresetSection('transitions');});}, Presets:buildPresets, 'Type Nepali':GoatFXNepali.build, Captions:GoatFXCaptions.build, 'FETCH Anything':GoatFXYoutube.build})[workspace](parent);
     placePreview(); updateCapabilities(); GoatFXPreview.refresh();
   }
   function positionSelection(snap) {
@@ -880,6 +883,7 @@
   function searchAll() {
     var q = $('global-search').value.toLowerCase().trim(), results = $('search-results'); if (!q) { GoatFXMotion.setVisible(results,false); } results.textContent = ''; GoatFXMotion.setVisible(results,!!q); if (!q || !data) { return; }
     function result(label, fn) { button(results, label, function () { GoatFXMotion.setVisible(results,false); $('global-search').value = ''; fn(); }); }
+    if ('clipdrop clip drop paste replace swap remove bg restore'.indexOf(q) >= 0) { result('Tool · ClipDrop', function () { navigate('ClipDrop'); }); }
     if ('type nepali type roman unicode preeti pretti'.indexOf(q) >= 0) { result('Tool · Type Nepali', function () { navigate('Type Nepali'); }); }
     data.actions.filter(function (id) { return id.toLowerCase().indexOf(q) >= 0; }).forEach(function (id) { result('Action · ' + id, function () { if (/^(Fade|Slide|Pop)/.test(id)) { config.animateMode = 'layers'; config.motion = id; } navigate(actionTab(id)); }); });
     ['Typography','Timing','Advanced','Style'].filter(function (s) { return s.toLowerCase().indexOf(q) >= 0; }).forEach(function (s) { result('Tool · ' + s, function () { config.animateMode = 'text'; navigate('Animate'); var d = $(s.toLowerCase()); $('text-options').open = true; d.open = true; d.scrollIntoView({block:'start'}); }); });
@@ -905,8 +909,8 @@
       // Start each panel session with the chosen composition defaults.
       config.duration = data.keyframeDuration;
       $('connection').textContent = data.status;
-      var navIcons = {'Quick Actions':'navQuick','FETCH Anything':'navFetch',Presets:'navPresets',Comps:'navComps',Animate:'navAnimate','Universal Motion':'navMotion','Type Nepali':'navNepali',Captions:'navCaptions'};
-      ['Quick Actions','FETCH Anything','Presets','Comps','Animate','Universal Motion','Captions','Type Nepali'].forEach(function (name) { var b = button($('navigation'), '', function () { navigate(name); }); b.dataset.tileId = name === 'Type Nepali' ? 'Nepali Type' : name; b.setAttribute('aria-label',name); b.title = name; b.appendChild(icon(navIcons[name])); b.appendChild(el('span','',name)); });
+      var navIcons = {'Quick Actions':'navQuick',ClipDrop:'navClipDrop','FETCH Anything':'navFetch',Presets:'navPresets',Comps:'navComps',Animate:'navAnimate','Universal Motion':'navMotion','Type Nepali':'navNepali',Captions:'navCaptions'};
+      ['Quick Actions','ClipDrop','FETCH Anything','Presets','Comps','Animate','Universal Motion','Captions','Type Nepali'].forEach(function (name) { var b = button($('navigation'), '', function () { navigate(name); }); b.dataset.tileId = name === 'Type Nepali' ? 'Nepali Type' : name; b.setAttribute('aria-label',name); b.title = name; b.appendChild(icon(navIcons[name])); b.appendChild(el('span','',name)); });
       var selection = el('span','nav-selection'); selection.setAttribute('aria-hidden','true'); $('navigation').appendChild(selection); GoatFXMotion.scene($('navigation'),true);
       GoatFXReorder.attach($('navigation'), 'navigation', function () { positionSelection(true); });
       GoatFXPreview.bind(function () { return {options:previewOptions(),fps:data.fps,main:$('live-canvas'),sample:$('sample').value,timeline:$('progress'),scrub:scrub,progress:pausedProgress,cardOptions:cardOptions}; });
