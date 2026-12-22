@@ -18,7 +18,7 @@ function publish(project, highest, staged) {
     const name = 'CopyPista_' + String(highest).padStart(4,'0') + '.png';
     const output = path.join(folder, name);
     try {
-      fs.writeFileSync(path.join(ledger,name), '', {flag:'wx'});
+      fs.writeFileSync(path.join(ledger,name.slice(0,-4)), '', {flag:'wx'});
       fs.copyFileSync(staged, output, fs.constants.COPYFILE_EXCL);
       return output;
     } catch (error) { if (error.code !== 'EEXIST') throw error; }
@@ -43,7 +43,7 @@ async function prepare(context, save, action) {
       const file = path.join(dir,'download');
       let mime;
       try {
-        const response = await exec('/usr/bin/curl', ['-q','-fsSL','--proto','=http,https',
+        const response = await exec('/usr/bin/curl', ['-q','-gfsSL','--proto','=http,https',
           '--max-time','25','--max-filesize','104857600','-o',file,'-w','%{content_type}','--',url]);
         mime = response.stdout;
       } catch (_) { throw Error('Download failed.'); }

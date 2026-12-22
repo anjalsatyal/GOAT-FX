@@ -20,7 +20,7 @@ function host() {
     sourceRectAtTime:()=>({left:10,top:-30,width:80,height:40}),
     property:()=>({property:key=>({setValue:v=>values[key]=Array.from(v)})})
   };
-  const comp = Object.assign(new CompItem(),{id:1,time:2,duration:10,width:1000,height:800,pixelAspect:1,
+  const comp = Object.assign(new CompItem(),{id:1,time:2,duration:10,frameRate:25,frameDuration:0.04,width:1000,height:800,pixelAspect:1,
     layers:{add:()=>layer,addText:text=>Object.assign(layer,{text})}});
   const project = {activeItem:comp,file:{fsName:'/p.aep',parent:{fsName:''}},numItems:0,importFile:()=>({})};
   const h = vm.createContext({CompItem,FootageItem,app:{project,beginUndoGroup:()=>undo.push(1),endUndoGroup:()=>undo.push(-1)},
@@ -94,4 +94,54 @@ test('Replace letterboxes inside existing source bounds without touching transfo
   assert.equal(env.h.clipStill(env.layer.source),env.masked);
   assert.deepEqual(env.values,{});
   assert.equal(env.layer.outPoint,9);
+});
+test('Swap toggles after reloading the engine, reuses canvas and keeps selection stable',()=>{
+  const env=timeline(), {project,h,masked,layer,original,apply}=env;
+  canvases(env);
+  const prefs=new Map();
+  h.app.settings={haveSetting:(s,k)=>prefs.has(k),getSetting:(s,k)=>prefs.get(k),saveSetting:(s,k,v)=>prefs.set(k,v)};
+  project.selection=[masked];
+  masked.height=800;
+  apply('Swap');
+  const canvas=layer.source;
+  assert.equal(h.clipStill(canvas),masked);
+  vm.runInContext(fs.readFileSync('src/core/clipDrop.jsx','utf8'),h);
+  apply('Swap');
+  assert.equal(layer.source,original);
+  project.selection=[];
+  apply('Swap');
+  assert.equal(layer.source,canvas);
+  assert.equal(project.numItems,3);
+  // Undo to before the canvas existed, then repeat without a new selection.
+  layer.source=original;
+  env.items.pop();
+  project.numItems=2;
+  apply('Swap');
+  assert.equal(h.clipStill(layer.source),masked);
+  assert.equal(layer.source.duration,11.04);
+});
+test('rejects locked layers, stale selection and mismatched project',()=>{
+  const {h,layer,original,project}=timeline();
+  const action='Replace', context=h.clipContext({action});
+  layer.locked=true;
+  assert.throws(()=>h.clipContext({action}),/Unlock/);
+  layer.locked=false;
+  layer.id++;
+  assert.throws(()=>h.clipApply({action,context}),/Selection changed/);
+  project.file.fsName='/other.aep';
+  assert.throws(()=>h.clipApply({action,context}),/Project or comp changed/);
+  assert.equal(layer.source,original);
+});
+test('unsaved project save prompt runs outside undo and counts renamed footage',()=>{
+  const {h,project,original,undo}=timeline();
+  project.file=null;
+  original.file.name='CopyPista_0810.jpeg';
+  original.name='Renamed';
+  project.saveWithDialog=()=>false;
+  assert.equal(h.clipContext({save:true,comp:1}),null);
+  project.saveWithDialog=()=>{project.file={fsName:'/saved.aep'};return true;};
+  const context=h.clipContext({save:true,comp:1});
+  assert.equal(context.highest,810);
+  assert.equal(context.project,'/saved.aep');
+  assert.deepEqual(undo,[]);
 });

@@ -1,6 +1,19 @@
 function clipContext(a) {
     return runAction("ClipDrop", function () {
-        var comp = getActiveComp(), p = app.project, i, item, high = 0;
+        var p = app.project, i, item, high = 0, pick = 0;
+        if (a.action === "Swap") {
+            // Snapshot Project selection before bringing the timeline viewer forward.
+            var selected = p.selection;
+            for (i = 0; i < selected.length; i++) {
+                if (selected[i] instanceof FootageItem) {
+                    if (pick) { throw new Error("Select one Project image."); }
+                    pick = clipStill(selected[i]).id;
+                }
+            }
+            if (!(p.activeItem instanceof CompItem) && app.activeViewer &&
+                app.activeViewer.type === ViewerType.VIEWER_COMPOSITION) { app.activeViewer.setActive(); }
+        }
+        var comp = getActiveComp();
         if (a.save && !p.file) {
             if (comp.id !== a.comp || !p.saveWithDialog() || !p.file) { return null; }
         }
@@ -16,6 +29,11 @@ function clipContext(a) {
         var context = {project:p.file ? p.file.fsName : "", highest:high, comp:comp.id, time:comp.time};
         if (a.action && a.action !== "Paste") {
             var layer = clipLayer(comp), source = clipStill(layer.source);
+            if (a.action === "Swap") {
+                if (!p.file && (!p.saveWithDialog() || !p.file)) { return null; }
+                context.project = p.file.fsName;
+                context.pick = pick;
+            }
             context.layer = layer.id;
             context.source = layer.source.id;
             context.path = source.file.fsName;
@@ -85,12 +103,15 @@ function clipLayer(comp) {
 }
 
 // Keep the existing pixel coordinate system for masks, effects and animated anchors.
-function clipCanvas(old, image, comp) {
+function clipCanvas(old, image, layer) {
     if (old.width === image.width && old.height === image.height && old.pixelAspect === image.pixelAspect) {
         return image;
     }
+    var comp = layer.containingComp;
+    var span = Math.abs(layer.outPoint - layer.startTime) * 100 / Math.abs(layer.stretch || 100);
+    var duration = Math.min(10800, Math.max(comp.duration, span + comp.frameDuration));
     var canvas = app.project.items.addComp("ClipDrop · " + image.name, old.width, old.height,
-        old.pixelAspect, 10800, comp.frameRate);
+        old.pixelAspect, duration, comp.frameRate);
     canvas.comment = "ClipDrop canvas";
     var inner = canvas.layers.add(image);
     inner.startTime = 0;
@@ -113,28 +134,31 @@ function clipStill(item) {
     return item;
 }
 
-function clipItem(id) {
+function clipItem(id, optional) {
     var p = app.project, i;
     for (i = 1; i <= p.numItems; i++) {
         if (p.item(i).id === id) { return p.item(i); }
     }
+    if (optional) { return null; }
     throw new Error("Source missing from project.");
 }
 
 function clipChange(a, layer) {
     var old = layer.source, image = clipStill(old), next, match;
-    if (a.action === "Restore") {
+    if (a.action === "Swap") {
+        next = clipSwap(layer, a.context);
+    } else if (a.action === "Restore") {
         match = /^ClipDrop original (\d+)$/.exec(image.comment);
         if (!match) { throw new Error("No original to restore."); }
         next = clipItem(Number(match[1]));
         clipStill(next);
     } else if (a.action === "Replace") {
-        next = clipCanvas(old, clipImport(a.file), layer.containingComp);
+        next = clipCanvas(old, clipImport(a.file), layer);
     } else if (a.action === "Remove BG") {
         next = clipImport(a.file);
         // Only annotate our newly imported Project item. Leave timeline comments intact.
         next.comment = "ClipDrop original " + old.id;
-        next = clipCanvas(old, next, layer.containingComp);
+        next = clipCanvas(old, next, layer);
     } else { throw new Error("Unknown ClipDrop action."); }
     if (next.width !== old.width || next.height !== old.height || next.pixelAspect !== old.pixelAspect) {
         throw new Error("Image dimensions changed.");
@@ -145,4 +169,30 @@ function clipChange(a, layer) {
     if (layer.outPoint !== last) { layer.outPoint = last; }
     if (layer.inPoint !== first) { layer.inPoint = first; }
     return true;
+}
+
+// Store both endpoints so Undo and reopening derive direction from the actual source.
+function clipSwap(layer, context) {
+    var path = context.project, hash = 0, i, old = layer.source, pick = context.pick;
+    for (i = 0; i < path.length; i++) { hash = (hash * 31 + path.charCodeAt(i)) | 0; }
+    var key = "ClipDrop." + hash + "." + context.comp + "." + layer.id;
+    var pair = JSON.parse(loadSetting(key, "null")), other, target;
+    if (pair && pair.path === path && (old.id === pair.a || old.id === pair.b) &&
+        (!pick || pick === pair.left || pick === pair.right)) {
+        other = clipItem(old.id === pair.a ? pair.b : pair.a, true);
+        if (other) {
+            if (clipStill(other).id !== (old.id === pair.a ? pair.right : pair.left)) {
+                throw new Error("Swap source changed.");
+            }
+            return other;
+        }
+        // Undo can remove a canvas created by the first swap but leave the preferences.
+        if (!pick && old.id === pair.a) { pick = pair.right; }
+    }
+    if (!pick || pick === clipStill(old).id) { throw new Error("Select another Project image."); }
+    target = clipStill(clipItem(pick));
+    other = clipCanvas(old, target, layer);
+    pair = {path:path, a:old.id, b:other.id, left:clipStill(old).id, right:target.id};
+    if (!saveSetting(key, JSON.stringify(pair))) { throw new Error("Can't remember Swap."); }
+    return other;
 }

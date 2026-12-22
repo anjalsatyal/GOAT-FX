@@ -169,3 +169,17 @@ Automatic checks skip an unchanged project, avoiding unnecessary writes and save
 Click **Auto Save** for an immediate save. **Pause Auto Save** stops the timer. Click **Auto Save** or **Resume Auto Save** to turn it back on. GOAT FX remembers this choice across After Effects sessions. Tab changes and panel reloads keep the native AE timer running. It follows the current project after its first manual save or after Save As, waits while AE renders, and retries failed saves at your selected interval. AE may delay saves while busy; work since the last completed save can still be lost in a crash or power cut.
 
 Open a saved project and GOAT FX. With no saved Pause preference, verify the tile shows **On · 10 sec** or your saved interval. In Auto Save Settings, choose 3 seconds. Make an edit and verify the same project file updates. Reload the panel and verify the interval is still 3 seconds. Open an untitled project and verify Auto Save asks you to save it first. Press Cmd+S, choose a location, and verify upcoming edits are saved to that file. Pause Auto Save and confirm saves stop.
+
+## Quick Actions → ClipDrop
+
+On macOS, copy text, a bitmap, a Finder image or a direct HTTP(S) image link. Choose **Paste** or press **⌘V** with GOAT FX focused outside a text field. A single web URL is fetched to detect images, including extensionless links. Images become PNGs in `CopyPista` beside the saved project. Keep the hidden `.clipdrop` numbering history with the folder. Undo leaves media on disk.
+
+### After Effects checks
+
+1. In an unsaved comp, move the playhead, paste a Finder image and cancel the save dialog. Repeat and save. Confirm one top layer from the playhead to the end, then undo once. Paste again and check that numbering advances. Repeat with a screenshot and a direct image link.
+2. Test a small image and a large portrait image. **Center** uses 100% scale. **Auto** contains the image within 90% of the comp. **Fit** contains it within the full comp. Check centering and proportions. Paste text and verify an editable text layer. Try ⌘V in search and in the AE timeline to verify native paste.
+3. On a still layer, keyframe Scale and Position, add a mask, effect, parent, blend mode and comment, then trim both ends. Check each change below at several frames and undo each in one step. For different source dimensions ClipDrop fits the image into a precomp matching the previous source bounds. Different proportions leave transparent margins.
+4. **Remove BG** uses Apple Vision on macOS 14+. Check the full-size PNG and use **Restore** to return to the original. Keep the original Project item and the generated PNG item's Project comment for Restore.
+5. **Replace** uses the copied image. For **Swap**, select a timeline image and one other Project image. Click repeatedly, save, reopen and repeat. The pair is stored in local AE preferences by project path and layer ID. After moving the project or resetting preferences, select the pair again.
+
+The bundled macOS 12+ helper supports Apple silicon and Intel. Rebuild it after Swift edits with `bash native/clipdrop/build.sh cep/bin/clipdrop`, then build and install CEP. Run `node tests/clipdrop-native.cjs` for private pasteboard and local HTTP tests, and `node tests/clipdrop-browser.cjs` for layout and keyboard checks.
