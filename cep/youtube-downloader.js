@@ -39,7 +39,7 @@
     } catch (e) { return false; }
   }
   function initialize() {
-    section=el('section','youtube-downloader');section.id='youtube-downloader';var heading=el('div','workspace-heading');heading.appendChild(el('h3','','FETCH Anything'));heading.appendChild(el('p','muted','Public YouTube, Instagram and TikTok videos'));section.appendChild(heading);
+    section=el('section','youtube-downloader');section.id='youtube-downloader';var heading=el('div','workspace-heading');heading.appendChild(el('h1','','FETCH Anything'));heading.appendChild(el('p','muted','Public YouTube, Instagram and TikTok videos'));section.appendChild(heading);
     url=field('Video URL',el('input'));url.type='url';url.placeholder='https://…';
     var source=el('div','youtube-source');section.appendChild(source);source.appendChild(url.parentNode);
     var row=el('div','youtube-fetch');source.appendChild(row);

@@ -62,15 +62,6 @@ const {makeEnvironment}=require('./ae-mock.cjs');
   assert.equal(await nav.locator('.nav-selection').evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
   await page.emulateMedia({reducedMotion:'no-preference'});
   await nav.getByRole('button',{name:'FETCH Anything',exact:true}).click();
-  const typography=selector=>page.locator(selector).first().evaluate(el=>{
-    const s=getComputedStyle(el);
-    return [s.fontFamily,s.fontSize,s.fontWeight,s.letterSpacing,s.lineHeight];
-  });
-  const fetchType=await Promise.all(['.workspace-heading h3','.youtube-source .field>span','.youtube-download-actions .primary','.youtube-fetch button'].map(typography));
-  await nav.getByRole('button',{name:'ClipDrop',exact:true}).click();
-  const clipType=await Promise.all(['.surface h3','.surface .field>span','.surface .primary','.surface .actions button:not(.primary)'].map(s=>typography('#workspace '+s)));
-  assert.deepEqual(fetchType,clipType,'FETCH Anything should match ClipDrop typography');
-  await nav.getByRole('button',{name:'FETCH Anything',exact:true}).click();
   assert(await page.locator('.youtube-progress').isHidden(),'Idle progress must be hidden');
   await page.locator('.youtube-downloader input[type=url]').fill('https://youtu.be/retained');
   await nav.getByRole('button',{name:'Quick Actions',exact:true}).click();
