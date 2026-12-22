@@ -314,6 +314,7 @@
     note(more, 'Fade out at the layer beginning setting ends at the layer’s end. Applying replaces animation keys within the chosen duration. Undo once to restore.');
   }
   function motionPreviewId() { return {'Fade In':'fadeIn','Fade Out':'fadeOut','Slide In':'slide','Pop Scale':'pop'}[config.motion]; }
+  var buildClipDrop = GoatFXClipDrop({surface:surface, field:field, button:button, feedback:feedback});
   function buildQuick(parent) {
     var sectionTitle = el('div','quick-section-title'); sectionTitle.appendChild(el('h2','','Your shortcuts')); parent.appendChild(sectionTitle);
     var grid = el('div', 'shortcut-grid'); parent.appendChild(grid);
@@ -346,6 +347,7 @@
       decorateShortcut(tile);
     });
     GoatFXAutoSave.attach(parent, grid);
+    buildClipDrop(parent);
     grid.querySelector('.auto-save-card').dataset.tileId = 'Auto Save';
     if (!data.shortcuts.length) { note(grid, 'Add shortcuts below to personalize this page.'); }
     function syncCustomizeOrder(ids) {

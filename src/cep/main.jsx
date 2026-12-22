@@ -31,6 +31,7 @@
     #include "../lib/font-pairing-data.js"
     #include "../core/fontPairings.jsx"
     #include "../core/youtube.jsx"
+    #include "../core/clipDrop.jsx"
     #include "../lib/motion-data.js"
     #include "../core/motion.jsx"
     function state() {
@@ -56,6 +57,8 @@
         if (command === "autoSaveStop") { return bcAutoSaveController().stop(); }
         if (command === "motionContext") { return bcMotionContext(); }
         if (command === "motionApply") { return bcMotionApply(a.options, a.expected); }
+        if (command === "clipContext") { return clipContext(a); }
+        if (command === "clipApply") { return clipApply(a); }
         if (command === "youtubeContext") { return bcYoutubeContext(); }
         if (command === "youtubeImport") { return bcYoutubeImport(a); }
         if (command === "fontPairingContext") { return bcPairContext(); }
