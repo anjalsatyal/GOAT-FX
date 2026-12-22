@@ -216,6 +216,27 @@
     var placement = edge === 'in' ? 'In at layer start' : edge === 'out' ? 'Out at layer end' : 'Both at layer start and end';
     return run('studio', {options:copy(options),kind:'apply',direct:true,edgeTiming:edge}, 'Applied directly: ' + placement + '. Undo once to remove.');
   }
+  // Dismissing the card leaves the chosen animation and playback intact.
+  function showPresetControls(id) {
+    document.querySelectorAll('.preset-library .preset-card').forEach(function (card) {
+      var open = card.dataset.id === id;
+      card.classList.toggle('selected', open);
+      card.querySelector('.preset-preview').setAttribute('aria-expanded', String(open));
+    });
+    var settings = $('preset-settings');
+    if (settings) { settings.hidden = !id; }
+  }
+  function dismissPresetControls(event) {
+    if (workspace !== 'Presets' || presetSection !== 'text' || !$('preset-settings') || $('preset-settings').hidden) return;
+    if (!event.target.closest('.preset-card.selected, #preset-settings, #goat-fx-dropdown')) showPresetControls(null);
+  }
+  document.addEventListener('pointerdown', dismissPresetControls, true);
+  document.addEventListener('focusin', dismissPresetControls);
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape' || event.defaultPrevented || $('goat-fx-dropdown')) return;
+    var preview = document.querySelector('.preset-library .preset-card.selected .preset-preview');
+    if (preview) { showPresetControls(null); preview.focus({preventScroll:true}); }
+  });
   function selectPreset(item, autoplay) {
     var text = options.text;
     if (!item.builtin) { options = Object.assign(copy(data.defaults), copy(item.options)); options.text = text; }
@@ -225,8 +246,7 @@
     if (p.directions.indexOf(options.direction) < 0) { options.direction = p.directions[0]; }
     if (choices('phase').indexOf(options.phase) < 0) { options.phase = choices('phase')[0]; }
     $('preview-name').textContent = item.name;
-    document.querySelectorAll('.preset-card').forEach(function (card) { card.classList.toggle('selected', card.dataset.id === selectedId); });
-    if (workspace === 'Presets') { renderPresetSettings(); }
+    if (workspace === 'Presets') { showPresetControls(item.id); renderPresetSettings(); }
     if (workspace === 'Animate') { config.animateMode = 'text'; renderWorkspace(); }
     scrub = null; if (autoplay) { GoatFXPreview.play(); } else { GoatFXPreview.refresh(); }
   }
@@ -766,17 +786,26 @@
     var categories = ['All','Clean Typography','Bold Motion','Digital Effects','Cinematic','Creative Loops'];
     categories.forEach(function (name) { var b = button(categoryBar, name, function () { category = name; buildGrid(); Array.from(categoryBar.children).forEach(function (child) { child.classList.toggle('selected', child === b); child.setAttribute('aria-pressed', child === b ? 'true' : 'false'); }); }); b.classList.toggle('selected', category === name); b.setAttribute('aria-pressed', category === name ? 'true' : 'false'); });
     function buildGrid() {
+      if (settings) { settings.hidden = true; }
       GoatFXMotion.beforeUpdate(grid); grid.textContent = '';
       var matches = data.library.filter(function (item) { return (category === 'All' || item.category === category) && (filter === 'All' || filter === 'Favorites' && item.favorite || filter !== 'Favorites' && item.tags.indexOf(filter) >= 0) && (item.name+' '+item.description+' '+item.tags).toLowerCase().indexOf(query.toLowerCase()) >= 0; });
       matches.forEach(function (item) {
-        var card = el('article', 'preset-card'); card.dataset.id = item.id; card.classList.toggle('selected', selectedId === item.id);
-        var preview = button(card, '', function () { selectPreset(item, true); }); preview.className = 'preset-preview'; preview.title = 'Preview ' + item.name + '. Double-click to apply at the start of selected text layers.'; preview.setAttribute('aria-label', preview.title);
+        var card = el('article', 'preset-card'); card.dataset.id = item.id;
+        var preview = button(card, '', function () { selectPreset(item, true); }); preview.className = 'preset-preview'; preview.setAttribute('aria-label', 'Preview ' + item.name + '. Double-click to apply at the start of selected text layers.');
+        preview.setAttribute('aria-expanded','false');
         var canvas = el('canvas'); canvas.dataset.id = item.id; preview.appendChild(canvas);
         preview.addEventListener('dblclick', function () { selectPreset(item, true); applyAtLayerEdge('in'); });
         var title = el('div', 'preset-title'); card.appendChild(title);
         var name = button(title, item.name, function () { selectPreset(item, true); }); name.className = 'preset-name'; name.title = item.name; name.addEventListener('dblclick', function () { selectPreset(item, true); applyAtLayerEdge('in'); });
-        var star = button(title, item.favorite ? '★' : '☆', async function () { var result = await run('favorite', {id:item.id}, 'Favorite updated.'); if (result) { await refreshLibrary(); } }); star.className = 'favorite'; star.title = 'Toggle favorite for ' + item.name; star.setAttribute('aria-label', star.title);
-        card.appendChild(el('div', 'preset-category', item.category + (item.builtin ? '' : ' · Saved')));
+        var star = button(title, item.favorite ? '★' : '☆', async function () {
+          if (!await run('favorite', {id:item.id}, 'Favorite updated.')) return;
+          item.favorite = !item.favorite;
+          star.textContent = item.favorite ? '★' : '☆';
+          star.setAttribute('aria-pressed', String(item.favorite));
+          if (filter === 'Favorites' && !item.favorite) buildGrid();
+        });
+        star.className = 'favorite'; star.title = 'Toggle favorite for ' + item.name;
+        star.setAttribute('aria-label', star.title); star.setAttribute('aria-pressed', String(item.favorite));
         var edges = el('div', 'preset-edges'); edges.setAttribute('role','group'); edges.setAttribute('aria-label','Apply ' + item.name + ' to selected text'); card.appendChild(edges);
         [['In','in','layer start'],['Out','out','layer end'],['Both','both','layer start and end']].forEach(function (choice) {
           var b = button(edges, choice[0], function () { if (selectedId !== item.id) { selectPreset(item, false); } applyAtLayerEdge(choice[1]); });
@@ -788,7 +817,7 @@
       if (grid.isConnected) { GoatFXPreview.refresh(); }
     }
     search.addEventListener('input', function () { query = search.value; buildGrid(); }); tag.addEventListener('change', function () { filter = tag.value; buildGrid(); }); buildGrid();
-    var settings = el('section'); settings.id = 'preset-settings'; parent.appendChild(settings); renderPresetSettings(settings);
+    var settings = el('section'); settings.id = 'preset-settings'; settings.hidden = true; parent.appendChild(settings);
   }
   function renderPresetSettings(parent) {
     parent = parent || $('preset-settings'); if (!parent) { return; } GoatFXMotion.beforeUpdate(parent); parent.textContent = ''; parent.dataset.studio = 'true';
@@ -831,6 +860,7 @@
     if (!data || (workspace === name && currentView)) { return; }
     GoatFXReorder.finish();
     if (window.GoatFXSelects) { GoatFXSelects.close(); }
+    if (workspace === 'Presets') showPresetControls(null);
     GoatFXMotion.hideTooltip(); GoatFXMotion.depart($('scroll-area')); GoatFXMotion.prepare($('scroll-area'));
     if (navigationAnimation) { navigationAnimation.cancel(); navigationAnimation = null; }
     $('scroll-area').appendChild($('live'));

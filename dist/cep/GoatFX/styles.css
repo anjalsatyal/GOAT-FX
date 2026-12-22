@@ -420,7 +420,10 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .preset-preview-size input{flex:1;min-width:0;max-width:220px;margin:0;padding:0}
 .preset-preview-size output{min-width:4ch;text-align:right;color:var(--text);font-variant-numeric:tabular-nums}
 .preset-library .preset-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(210px * var(--preset-preview-scale,1))),1fr))}
-.preset-library .preset-preview{aspect-ratio:calc(1.9 / var(--preset-preview-scale,1))}
+.preset-library .preset-preview{
+  aspect-ratio:calc(1.6 - .35 * var(--preset-preview-scale,1));min-height:128px;
+  border:0;border-radius:inherit
+}
 
 /* Keep gallery sizing reachable while scrolling, in place of the idle status. */
 footer.has-preview-size{align-items:center;flex-wrap:wrap;gap:8px 16px}
@@ -432,16 +435,32 @@ footer.has-preview-size>.footer-label{margin-left:auto;order:1}
 footer.has-preview-size>.footer-content{order:2;flex:1 1 100%}
 footer.has-preview-size[data-idle=true]>.footer-content{display:none}
 
-/* Gallery cards show the preview and its name without repeated category subtitles. */
-.preset-card .preset-category,.ms-card .ms-category{display:none}
-.preset-card .preset-title{padding-bottom:12px}
+.ms-card .ms-category{display:none}
 .ms-card .ms-card-title{padding-bottom:10px}
 
-/* Compact text-preset footers by roughly 30%, keeping the preview untouched. */
-.preset-library .preset-card .preset-title{padding:6px 12px 4px}
-.preset-library .preset-name,.preset-library .favorite{min-height:22px}
-.preset-library .preset-edges{padding:0 12px 7px}
-.preset-library .preset-edges button{min-height:22px;padding:1px 8px}
+/* The preview owns the entire tile. Revealing controls never moves the grid. */
+.preset-library .preset-card:not(.selected) :is(.preset-title,.preset-edges){display:none}
+.preset-library .preset-title,.preset-library .preset-edges{
+  position:absolute;inset-inline:0;z-index:2;pointer-events:none
+}
+.preset-library .preset-title{
+  top:0;padding:8px 12px 10px;align-items:flex-start;
+  background:linear-gradient(#171a23ed,transparent)
+}
+.preset-library .preset-name,.preset-library .favorite{
+  min-height:23px;pointer-events:auto;box-shadow:none;text-shadow:0 1px 3px #0008
+}
+.preset-library .preset-name{
+  font-size:11px;line-height:1.25;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2
+}
+.preset-library .favorite{width:22px;font-size:16px}
+.preset-library .favorite[aria-pressed=true]{color:var(--accent)}
+.preset-library .preset-edges{
+  bottom:0;padding:10px 10px 9px;gap:4px;background:linear-gradient(transparent,#151821ed)
+}
+.preset-library .preset-edges button{min-height:24px;min-width:0;padding:2px 4px;pointer-events:auto}
+.preset-library .preset-preview:focus-visible{outline-offset:-3px}
 
 /* The footer size preference applies to each collection in Presets. */
 #view-presets .transition-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(180px * var(--preset-preview-scale,1))),1fr))}

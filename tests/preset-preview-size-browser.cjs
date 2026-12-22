@@ -19,6 +19,14 @@ const {pathToFileURL}=require('node:url'),{makeEnvironment}=require('./ae-mock.c
   for(const width of [1100,420,240]){
    await page.setViewportSize({width,height:850});
    await slider.fill('70');const small=await page.locator('.preset-preview').first().boundingBox();
+   const first=page.locator('.preset-card').first();
+   assert(small.height>=120 && small.height>=(await first.boundingBox()).height-3);
+   await first.locator('.preset-preview').click();
+   assert(Math.abs((await first.boundingBox()).height-small.height-2)<0.1);
+   assert.equal(await page.locator('.preset-card .favorite:visible').count(),1);
+   assert(await first.evaluate(card=>Array.from(card.querySelectorAll('.preset-edges button')).every(b=>b.scrollWidth<=b.clientWidth+1)));
+   if(width===1100)await page.locator('.preset-grid').first().screenshot({path:'/private/tmp/goat-text-grid.png'});
+   await page.keyboard.press('Escape');
    await slider.fill('150');const large=await page.locator('.preset-preview').first().boundingBox();
    assert(large.height>small.height+20,'Slider visibly resizes previews at '+width);
    assert.equal(await page.locator('.preset-card').count(),count);
