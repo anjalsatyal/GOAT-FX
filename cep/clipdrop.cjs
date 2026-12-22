@@ -26,7 +26,7 @@ function publish(project, highest, staged) {
   throw Error('Image number out of range.');
 }
 
-async function prepare(context, save) {
+async function prepare(context, save, action) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'goat-clip-'));
   const staged = path.join(dir,'image.png');
   async function native(mode, ...args) {
@@ -37,7 +37,7 @@ async function prepare(context, save) {
     } catch (error) { throw Error((error.stderr || 'Cannot read image.').slice(0,90)); }
   }
   try {
-    let input = await native('clipboard');
+    let input = action === 'Remove BG' ? await native('mask',context.path) : await native('clipboard');
     const url = (input.text || '').trim();
     if (/^https?:\/\/[^\s]+$/i.test(url)) {
       const file = path.join(dir,'download');
@@ -51,7 +51,13 @@ async function prepare(context, save) {
           /^application\/octet-stream/i.test(mime)) input = await native('decode',file);
     }
     if (input.image) {
-      if (!context.project) context = await save();
+      if (!context.project) {
+        const saved = await save();
+        if (context.layer !== saved.layer || context.source !== saved.source || saved.comp !== context.comp ||
+            saved.path !== context.path) throw Error('Selection changed.');
+        context.project = saved.project;
+        context.highest = saved.highest;
+      }
       return {file:publish(context.project, context.highest, staged), context};
     }
     if (!url) throw Error('Copy an image or text.');

@@ -49,3 +49,26 @@ test('Center, Auto and Fit contain uniformly in either direction',()=>{
   assert.equal(h.clipScale(comp,400,1600,'Auto'),45);
   assert.equal(h.clipScale(comp,400,1600,'Fit'),50);
 });
+function timeline(){
+  const env=host(), {comp,layer,project,FootageItem,h}=env;
+  function still(id,width=400,height=200){
+    return Object.assign(new FootageItem(),{id,width,height,pixelAspect:1,hasVideo:true,
+      file:{name:id+'.png',fsName:'/img/'+id+'.png'},mainSource:{isStill:true}});
+  }
+  const original=still(1), masked=still(2), items=[original,masked];
+  project.item=i=>items[i-1]; project.numItems=2; project.importFile=()=>masked;
+  comp.selectedLayers=[layer];
+  Object.assign(layer,{id:17,source:original,startTime:-2,inPoint:1,outPoint:9,comment:'Keep',
+    replaceSource(item){this.source=item; this.outPoint=0;}});
+  function apply(action){h.clipApply({action,context:h.clipContext({action}),file:'image'});}
+  return {...env,original,masked,items,still,apply};
+}
+test('mask and restore use original item ID without editing the layer comment',()=>{
+  const {apply,layer,masked,original,undo}=timeline();
+  apply('Remove BG');
+  assert.equal(layer.source,masked);
+  apply('Restore');
+  assert.equal(layer.source,original);
+  assert.deepEqual([layer.startTime,layer.inPoint,layer.outPoint,layer.comment],[-2,1,9,'Keep']);
+  assert.deepEqual(undo,[1,-1,1,-1]);
+});

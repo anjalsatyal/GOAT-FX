@@ -1,6 +1,7 @@
 import AppKit
 import ImageIO
 import CoreImage
+import Vision
 
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data(message.utf8))
@@ -23,10 +24,15 @@ func export(_ source: CGImageSource) {
     guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
         fail("Can't read image.")
     }
+    var result = image
+    if args[1] == "mask" {
+        guard #available(macOS 14.0, *) else { fail("Remove BG needs macOS 14+.") }
+        result = foreground(image)
+    }
     let output = URL(fileURLWithPath: args[2])
     guard let dest = CGImageDestinationCreateWithURL(output as CFURL, "public.png" as CFString, 1, nil)
         else { fail("Can't create PNG.") }
-    CGImageDestinationAddImage(dest, image, nil)
+    CGImageDestinationAddImage(dest, result, nil)
     guard CGImageDestinationFinalize(dest) else { fail("Can't save PNG.") }
     reply("image", "png")
 }
@@ -49,6 +55,24 @@ if args[1] == "clipboard" {
     } else if let text = board.string(forType:.string) ?? board.string(forType:.URL) {
         reply("text", text)
     } else { fail("Copy an image or text.") }
-} else if args[1] == "decode", args.count == 4 {
+} else if ["decode","mask"].contains(args[1]), args.count == 4 {
     readFile(URL(fileURLWithPath:args[3]))
 } else { fail("Unknown operation.") }
+
+@available(macOS 14.0, *)
+func foreground(_ image: CGImage) -> CGImage {
+    let request = VNGenerateForegroundInstanceMaskRequest()
+    let handler = VNImageRequestHandler(cgImage:image)
+    do {
+        try handler.perform([request])
+        guard let observation = request.results?.first, !observation.allInstances.isEmpty else {
+            fail("No foreground found.")
+        }
+        let pixels = try observation.generateMaskedImage(ofInstances:observation.allInstances,
+            from:handler, croppedToInstancesExtent:false)
+        let result = CIImage(cvPixelBuffer:pixels)
+        guard let output = CIContext().createCGImage(result, from:result.extent),
+              output.width == image.width, output.height == image.height else { fail("Invalid mask size.") }
+        return output
+    } catch { fail("Vision could not mask this image.") }
+}

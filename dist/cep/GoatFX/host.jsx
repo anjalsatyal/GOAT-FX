@@ -5298,7 +5298,14 @@ function clipContext(a) {
             scan(item.name);
             if (item instanceof FootageItem && item.file) { scan(item.file.name); }
         }
-        return {project:p.file ? p.file.fsName : "", highest:high, comp:comp.id, time:comp.time};
+        var context = {project:p.file ? p.file.fsName : "", highest:high, comp:comp.id, time:comp.time};
+        if (a.action && a.action !== "Paste") {
+            var layer = clipLayer(comp), source = clipStill(layer.source);
+            context.layer = layer.id;
+            context.source = layer.source.id;
+            context.path = source.file.fsName;
+        }
+        return context;
     }, {undo:false});
 }
 
@@ -5317,6 +5324,13 @@ function clipApply(a) {
         var comp = getActiveComp(), c = a.context, layer, bounds, transform;
         if (comp.id !== c.comp || (app.project.file ? app.project.file.fsName : "") !== c.project) {
             throw new Error("Project or comp changed.");
+        }
+        if (a.action !== "Paste") {
+            layer = clipLayer(comp);
+            if (layer.id !== c.layer || layer.source.id !== c.source || clipStill(layer.source).file.fsName !== c.path) {
+                throw new Error("Selection changed.");
+            }
+            return clipChange(a, layer);
         }
         if (c.time < 0 || c.time >= comp.duration) { throw new Error("Move inside the comp."); }
         if (a.file) {
@@ -5346,6 +5360,51 @@ function clipApply(a) {
 function clipScale(comp, width, height, size) {
     if (size === "Center") { return 100; }
     return (size === "Fit" ? 100 : 90) * Math.min(comp.width * comp.pixelAspect / width, comp.height / height);
+}
+
+function clipLayer(comp) {
+    var layers = comp.selectedLayers;
+    if (layers.length !== 1 || !layers[0].source) { throw new Error("Select one image layer."); }
+    if (layers[0].locked) { throw new Error("Unlock the image layer."); }
+    return layers[0];
+}
+
+function clipStill(item) {
+    if (!(item instanceof FootageItem) || !item.file || !item.mainSource.isStill || !item.hasVideo) {
+        throw new Error("Choose a still image.");
+    }
+    return item;
+}
+
+function clipItem(id) {
+    var p = app.project, i;
+    for (i = 1; i <= p.numItems; i++) {
+        if (p.item(i).id === id) { return p.item(i); }
+    }
+    throw new Error("Source missing from project.");
+}
+
+function clipChange(a, layer) {
+    var old = layer.source, image = clipStill(old), next, match;
+    if (a.action === "Restore") {
+        match = /^ClipDrop original (\d+)$/.exec(image.comment);
+        if (!match) { throw new Error("No original to restore."); }
+        next = clipItem(Number(match[1]));
+        clipStill(next);
+    } else if (a.action === "Remove BG") {
+        next = clipImport(a.file);
+        // Only annotate our newly imported Project item. Leave timeline comments intact.
+        next.comment = "ClipDrop original " + old.id;
+    } else { throw new Error("Unknown ClipDrop action."); }
+    if (next.width !== old.width || next.height !== old.height || next.pixelAspect !== old.pixelAspect) {
+        throw new Error("Image dimensions changed.");
+    }
+    var first = layer.inPoint, last = layer.outPoint, start = layer.startTime;
+    layer.replaceSource(next, false);
+    if (layer.startTime !== start) { layer.startTime = start; }
+    if (layer.outPoint !== last) { layer.outPoint = last; }
+    if (layer.inPoint !== first) { layer.inPoint = first; }
+    return true;
 }
 
 
@@ -5593,7 +5652,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "58e63fb02534b667",
+        version: "712c9b57d2f212e2",
         dispatch: function (encoded) {
             notices = [];
             try {

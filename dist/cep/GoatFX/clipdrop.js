@@ -27,9 +27,9 @@
       try {
         var size = settings.clipSize;
         var context = await call('clipContext', {action:action});
-        var input = await media().prepare(context, function () {
+        var input = action === 'Restore' ? {context:context} : await media().prepare(context, function () {
           return call('clipContext', {action:action, comp:context.comp, save:true});
-        });
+        }, action);
         input.action = action;
         input.size = size;
         await call('clipApply', input);
@@ -56,6 +56,8 @@
         ui.button(row, name, function () { run(name); }, name === 'Paste').title = tip;
       }
       add('Paste','Paste an image, image link or text at the playhead (⌘V)');
+      add('Remove BG','Create a foreground PNG with Apple Vision (macOS 14+)');
+      add('Restore','Restore the source from before Remove BG');
     };
   };
 }());
