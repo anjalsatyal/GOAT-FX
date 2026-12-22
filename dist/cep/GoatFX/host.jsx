@@ -2981,7 +2981,9 @@ function acBackup(layer) {
 }
 
 function acWrite(layer, cue, number, style, color, font, comp) {
-    var props = acProperties(layer), doc = new TextDocument(cue.text);
+    // Composer settings require a TextDocument associated with this layer.
+    var props = acProperties(layer), doc = props[0].value;
+    doc.text = cue.text;
     if (typeof ComposerEngine !== "undefined" && doc.composerEngine !== ComposerEngine.UNIVERSAL_TYPE_ENGINE) {
         doc.composerEngine = ComposerEngine.UNIVERSAL_TYPE_ENGINE;
     }
@@ -5947,7 +5949,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "3e609fdfe09e0994",
+        version: "020a48b5d2708b7f",
         dispatch: function (encoded) {
             notices = [];
             try {

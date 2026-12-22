@@ -96,7 +96,9 @@ function acBackup(layer) {
 }
 
 function acWrite(layer, cue, number, style, color, font, comp) {
-    var props = acProperties(layer), doc = new TextDocument(cue.text);
+    // Composer settings require a TextDocument associated with this layer.
+    var props = acProperties(layer), doc = props[0].value;
+    doc.text = cue.text;
     if (typeof ComposerEngine !== "undefined" && doc.composerEngine !== ComposerEngine.UNIVERSAL_TYPE_ENGINE) {
         doc.composerEngine = ComposerEngine.UNIVERSAL_TYPE_ENGINE;
     }

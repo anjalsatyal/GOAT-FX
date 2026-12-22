@@ -9,7 +9,21 @@ function host(){
   e.context.$.global={};
   let id=0;
   const add=comp.layers.addText;
-  comp.layers.addText=text=>Object.assign(add(text),{id:++id});
+  // AE returns an independent, layer-associated document on each Source Text read.
+  const Document=e.context.TextDocument;
+  e.context.TextDocument=class extends Document {
+    set composerEngine(value){throw Error('Unable to set value as it is not associated with a layer.');}
+  };
+  comp.layers.addText=text=>{
+    const layer=Object.assign(add(text),{id:++id});
+    const source=layer.property('ADBE Text Properties').property('ADBE Text Document');
+    let stored=source.value;
+    Object.defineProperty(source,'value',{
+      get(){return Object.assign(new Document(stored.text),stored);},
+      set(value){stored=value;}
+    });
+    return layer;
+  };
   vm.runInContext(fs.readFileSync('dist/cep/GoatFX/host.jsx','utf8'),e.context);
   const call=(command,args)=>JSON.parse(e.context.$.global.GoatFXCEP.dispatch(encodeURIComponent(JSON.stringify({command,args}))));
   const style={wordsPerLine:4,maxLines:2,size:64,position:'Bottom',color:'#ff8000',font:'',origin:'Comp start'};
