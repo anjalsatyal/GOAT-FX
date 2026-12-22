@@ -198,3 +198,14 @@ Paste or import SRT, WebVTT or timed text. Enter one word per row with start and
 2. Change to one word per line and one line per caption. Choose a different color and position and click **Update captions**. Expect three layers total. Undo once to return to the original pair. Captions use 10% safe margins and shrink uniformly only when needed.
 3. Try **Playhead** in a fresh comp. Move the playhead after creation, then update. The original timing start should hold. Check trimming at comp end and expand **Skipped** for invalid, overlapping, out-of-order, subframe or out-of-range entries.
 4. Each comp has one managed set. Update uses the current transcript, reuses matching layers and removes surplus generated layers. Keep the GOAT FX tag in their comments. After panel reload, paste or import the transcript again before updating. The separate Captions workspace remains independent.
+
+### ClipDrop → Auto Captions → Align Words
+
+On this Mac, stable-ts and Whisper turbo run locally in a separate CPU process only when requested. The worker uses the installed ffmpeg and AE's aerender with the AIFF 48kHz output template. Reinstalling the CEP bundle alone does not install Python or the model on another Mac.
+
+1. Open a uniquely named 30-second comp with audible speech. Save the project. Choose **Comp start** and paste the exact plain transcript, including Nepali and English. **Playhead** instead uses audio from the current frame to the end.
+2. Click **Align Words**. Try **Cancel** during progress and confirm the original transcript remains. Run again to completion. Check the editable seconds against the audio at the beginning, middle and end.
+3. **Review words** highlights timings for scores under 60%, ambiguous splits, overlaps or invalid durations. Scores are estimates. Correct the times before clicking **Create captions**. Verify the words and timing, then undo once to remove the generated batch.
+4. The report shows elapsed time including rendering, the largest single process peak RSS among the worker and its children, and system swap before and after. Other apps can change swap. A rise of 512 MiB triggers a warning. If AE stalls, cancel and consider a smaller model.
+
+To uninstall the alignment runtime, close the panel after the job ends. In Finder use Go to Folder and open `~/Library/Application Support/GOAT FX/`. Move only `AlignWords` to Trash and empty it to reclaim space. This removes the isolated Python, packages, caches and weights. The panel controls remain and timed transcript import still works.

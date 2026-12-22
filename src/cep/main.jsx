@@ -58,6 +58,7 @@
         if (command === "autoSaveStop") { return bcAutoSaveController().stop(); }
         if (command === "motionContext") { return bcMotionContext(); }
         if (command === "motionApply") { return bcMotionApply(a.options, a.expected); }
+        if (command === "alignContext") { return acAudioContext(a.origin); }
         if (command === "autoCaptionFonts") { return acFonts(); }
         if (command === "autoCaptions") { return acApply(a); }
         if (command === "clipContext") { return clipContext(a); }

@@ -78,11 +78,82 @@
     node(field,'span','','Transcript');
     const input=node(field,'textarea');
     input.rows=5;
-    input.placeholder='SRT, VTT or start | end | word (seconds)';
+    input.placeholder='Plain text, SRT, VTT or start | end | word (seconds)';
     input.spellcheck=false;
     const file=node(panel,'input');
     file.type='file'; file.accept='.srt,.vtt,.txt,text/plain,text/vtt'; file.hidden=true;
-    const importer=ui.button(panel,'Import transcript',()=>file.click());
+    const tools=node(panel,'div','actions');
+    const importer=ui.button(tools,'Import transcript',()=>file.click());
+    const align=ui.button(tools,'Align Words',alignWords);
+    align.title='Align plain text with saved comp audio locally';
+    const cancel=ui.button(tools,'Cancel',()=>{cancel.disabled=true;if(job)job.cancel();});
+    cancel.hidden=true;
+    const progress=node(panel,'progress');
+    progress.setAttribute('aria-label','Word alignment');
+    progress.max=100;progress.hidden=true;
+    const reportBox=node(panel,'div','alignment-result');
+    let job=null, aligned=null, original='', stopping=false;
+    function resetAlignment() {
+      origin.disabled=false;
+      aligned=null;
+      original='';
+      reportBox.textContent='';
+    }
+    function displayResult(result) {
+      const {rows,seconds,peakMiB,swapBefore,swapAfter}=result;
+      const flagged=[];
+      input.value=rows.map((row,index)=>{
+        if(row.confidence<0.6 || row.end<=row.start || (index && row.start<rows[index-1].end))flagged.push(index);
+        return [row.start.toFixed(3),row.end.toFixed(3),row.word].join(' | ');
+      }).join('\n');
+      reportBox.textContent='';
+      const swap=swapBefore==null||swapAfter==null?'Swap unavailable':'System swap '+Math.round(swapBefore)+' → '+Math.round(swapAfter)+' MiB';
+      node(reportBox,'p','muted',seconds+' s · Peak '+peakMiB+' MiB · '+swap);
+      if(swapAfter-swapBefore>=512)node(reportBox,'p','caption-error','High swap growth. Consider Whisper small.');
+      const restore=ui.button(reportBox,'Restore transcript',()=>{
+        input.value=original;resetAlignment();show('');
+      });
+      restore.title='Discard timings and restore the exact input';
+      if(flagged.length){
+        const list=node(reportBox,'details');
+        node(list,'summary','','Review words · '+flagged.length);
+        const buttons=node(list,'div','actions');
+        flagged.forEach(index=>{
+          const row=rows[index];
+          ui.button(buttons,(index+1)+' · '+row.word+' · '+Math.round(row.confidence*100)+'%',()=>{
+            const lines=input.value.split('\n');
+            if(!lines[index])return;
+            const at=lines.slice(0,index).join('\n').length+(index?1:0);
+            input.focus();
+            input.setSelectionRange(at,at+lines[index].lastIndexOf('|'));
+            input.scrollTop=Math.max(0,(index-1)*parseFloat(getComputedStyle(input).lineHeight));
+          });
+        });
+      }
+      show(rows.length+' words aligned · '+flagged.length+' to review');
+    }
+    async function alignWords() {
+      const text=input.value;
+      if(!text.trim()||text.includes('|')||text.includes('-->')){show('Paste plain transcript text first.',[],true);return;}
+      lock(true);cancel.hidden=false;cancel.disabled=false;progress.hidden=false;progress.value=0;
+      show('Checking saved comp…');
+      try {
+        const context=await call('alignContext',{origin:options.origin});
+        if(cancel.disabled||stopping)throw Error('Alignment canceled.');
+        const load=window.cep_node.require;
+        const path=new CSInterface().getSystemPath(SystemPath.EXTENSION)+'/align-words.cjs';
+        if(load.cache&&load.resolve)delete load.cache[load.resolve(path)];
+        job=load(path).start(context,text,event=>{progress.value=event.percent;show(event.stage+' · '+event.percent+'%');});
+        const result=await job.done;
+        const words=text.trim().split(/\s+/);
+        if(result.rows.length!==words.length||result.rows.some((row,i)=>row.word!==words[i]))throw Error('Word mismatch. Transcript unchanged.');
+        original=text;
+        aligned=context;
+        displayResult(result);
+      } catch(error){show(error.message,[],true);}
+      finally{job=null;lock(false);cancel.hidden=progress.hidden=true;}
+    }
+    window.addEventListener('beforeunload',()=>{stopping=true;if(job)job.cancel();},{once:true});
     importer.title='Import SRT, VTT or UTF-8 timed text';
     const options={wordsPerLine:4,maxLines:2,font:'',size:64,position:'Bottom',origin:'Comp start'};
     const fields=node(panel,'div','fields');
@@ -97,7 +168,7 @@
     const color=node(colorLabel,'input');
     color.type='color'; color.value='#ffffff';
     ui.field(fields,'position',options,['Top','Center','Bottom'],'Position');
-    ui.field(fields,'origin',options,['Comp start','Playhead'],'Timing start');
+    const origin=ui.field(fields,'origin',options,['Comp start','Playhead'],'Timing start');
     const actions=node(panel,'div','actions');
     const create=ui.button(actions,'Create captions',()=>apply(false),true);
     const update=ui.button(actions,'Update captions',()=>apply(true));
@@ -123,7 +194,7 @@
         faces.forEach(face=>font.add(new Option(face.label,face.name)));
       } catch (e) { loaded=false; show(e.message,[],true); }
     });
-    function lock(value) { create.disabled=update.disabled=importer.disabled=input.disabled=value; }
+    function lock(value) { origin.disabled=value||!!aligned; align.disabled=create.disabled=update.disabled=importer.disabled=input.disabled=value; }
     file.addEventListener('change',async()=>{
       const selected=file.files[0];
       if (!selected) return;
@@ -134,14 +205,23 @@
         const encoding=bytes[0]===255 && bytes[1]===254 ? 'utf-16le' :
           bytes[0]===254 && bytes[1]===255 ? 'utf-16be' : 'utf-8';
         const text=new TextDecoder(encoding,{fatal:true}).decode(data);
+        resetAlignment();
         input.value=text;
         show('');
       } catch (_) { show('Use UTF-8 or Unicode text with a byte order mark.',[],true); }
       finally { file.value=''; lock(false); }
     });
-    input.addEventListener('input',()=>show(''));
+    input.addEventListener('input',()=>{if(!input.value.includes('|'))resetAlignment();show('');});
     async function apply(updating) {
+      if(aligned){
+        const rows=input.value.trim().split(/\r?\n/);
+        const source=original.trim().split(/\s+/);
+        if(rows.length!==source.length || rows.some((line,i)=>line.split('|').length!==3||line.split('|')[2].trim()!==source[i])){
+          show('Only edit the times, or restore the transcript.',[],true);return;
+        }
+      }
       const {words,skipped}=parse(input.value);
+      if(aligned && skipped.length){show('Fix the flagged times first.',skipped,true);return;}
       if (!words.length) { show('Enter a valid transcript.',skipped,true); return; }
       if (!size.value || !size.checkValidity()) { show('Use a size from 1 to 1296 px.',skipped,true); return; }
       lock(true);
@@ -149,7 +229,7 @@
       try {
         const style=Object.assign({},options,{font:font.value,color:color.value,size:Number(size.value),
           wordsPerLine:Number(options.wordsPerLine),maxLines:Number(options.maxLines)});
-        const result=await call('autoCaptions',{words,style,update:updating});
+        const result=await call('autoCaptions',{words,style,update:updating,aligned});
         show(result.message,skipped.concat(result.skipped),!result.count);
       } catch (e) { show(e.message,skipped,true); }
       finally { lock(false); }

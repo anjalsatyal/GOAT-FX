@@ -3019,6 +3019,13 @@ function acApply(a) {
         if (a.update && !old.length) { throw new Error("Create Auto Captions first."); }
         if (!a.update && old.length) { throw new Error("Use Update captions for this comp."); }
         var offset = a.update ? existing.offset : style.origin === "Playhead" ? comp.time : 0;
+        if (a.aligned) {
+            if (!app.project.file || a.aligned.project !== app.project.file.fsName || a.aligned.compId !== comp.id ||
+                typeof a.aligned.offset !== "number" || !isFinite(a.aligned.offset) || a.aligned.offset < 0 ||
+                a.aligned.offset >= comp.duration) { throw new Error("Return to the aligned comp."); }
+            if (a.update && Math.abs(offset-a.aligned.offset) > 0.000001) { throw new Error("Align from the original caption start."); }
+            offset = a.aligned.offset;
+        }
         var skipped = [], cues = acPlan(comp,a.words,style,offset,skipped);
         if (!cues.length) { return {count:0, skipped:skipped, message:"No captions fit in the comp."}; }
         var color = tasColor(style.color), font = style.font, face = font ? bcPairFont(font) : null;
@@ -3068,6 +3075,27 @@ function acApply(a) {
         return {count:cues.length, skipped:skipped, message:(a.update ? "Updated " : "Created ") +
             cues.length + (cues.length === 1 ? " caption" : " captions") + (fallback ? " · " + font : "")};
     });
+}
+
+// aerender reads the saved project independently. Never queue or save the user's project here.
+function acAudioContext(origin) {
+    return runAction("Align Words", function () {
+        var comp = getActiveComp(), p = app.project, i, item;
+        if (!p.file || p.dirty) { throw new Error("Save the project before aligning."); }
+        if (!comp.hasAudio) { throw new Error("Enable comp audio first."); }
+        for (i = 1; i <= p.numItems; i++) {
+            item = p.item(i);
+            if (item instanceof CompItem && item.name === comp.name && item.id !== comp.id) {
+                throw new Error("Give this comp a unique name.");
+            }
+        }
+        var offset = origin === "Playhead" ? comp.time : 0;
+        var start = Math.round(offset / comp.frameDuration), count = Math.round(comp.duration / comp.frameDuration);
+        if (start < 0 || start >= count) { throw new Error("Move inside the comp."); }
+        var base = comp.displayStartFrame || 0;
+        return {project:p.file.fsName, compId:comp.id, name:comp.name, offset:offset,
+            renderer:"/Applications/Adobe After Effects 20" + parseInt(app.version,10) + "/aerender", first:base+start, last:base+count-1};
+    }, {undo:false});
 }
 
 
@@ -5830,6 +5858,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         if (command === "autoSaveStop") { return bcAutoSaveController().stop(); }
         if (command === "motionContext") { return bcMotionContext(); }
         if (command === "motionApply") { return bcMotionApply(a.options, a.expected); }
+        if (command === "alignContext") { return acAudioContext(a.origin); }
         if (command === "autoCaptionFonts") { return acFonts(); }
         if (command === "autoCaptions") { return acApply(a); }
         if (command === "clipContext") { return clipContext(a); }
@@ -5918,7 +5947,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "fb9b300d5bd33932",
+        version: "03543f312e1e09d1",
         dispatch: function (encoded) {
             notices = [];
             try {

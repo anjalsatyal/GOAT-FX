@@ -1135,3 +1135,5 @@ input[type=range]:focus-visible::-webkit-slider-thumb{
 .auto-captions input[type=color]{width:100%;min-height:34px;padding:4px}
 .auto-captions [role=status]:empty{display:none}
 .auto-captions details>div{white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;color:var(--muted)}
+.auto-captions progress{width:100%;accent-color:var(--accent);margin-top:10px}
+.auto-captions .alignment-result button{overflow-wrap:anywhere}

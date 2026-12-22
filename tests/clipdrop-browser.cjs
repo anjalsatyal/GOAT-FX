@@ -38,6 +38,36 @@ const {makeEnvironment}=require('./ae-mock.cjs');
   const ac=page.locator('.auto-captions');
   await ac.getByText('Auto Captions',{exact:true}).click();
   const input=ac.locator('textarea');
+  await page.evaluate(()=>{
+    const original=window.GoatFXBridge.call;
+    window.GoatFXBridge.call=(command,...args)=>command==='alignContext'?Promise.resolve({ok:true,value:{compId:1,offset:0}}):original(command,...args);
+    window.CSInterface.prototype.getSystemPath=()=>'/extension';
+    window.cep_node={require:()=>({start:(_,text,progress)=>{
+      progress({percent:45,stage:'Loading'});
+      let stop;
+      const done=new Promise((resolve,reject)=>{
+        stop=()=>reject(Error('Alignment canceled.'));
+        window.finishAlign=()=>resolve({rows:text.split(' ').map((word,i)=>({word,start:i,end:i+1,confidence:i?.4:.98})),seconds:9,peakMiB:3120,swapBefore:150,swapAfter:890});
+      });
+      return {done,cancel:stop};
+    }})};
+  });
+  const align=ac.getByRole('button',{name:'Align Words'});
+  await input.fill('नमस्ते hello');
+  await align.click();
+  await ac.getByText('Loading · 45%').waitFor({timeout:3000});
+  await ac.getByRole('button',{name:'Cancel',exact:true}).click();
+  await ac.getByText('Alignment canceled.').waitFor({timeout:3000});
+  assert.equal(await input.inputValue(),'नमस्ते hello');
+  await align.click();
+  await page.evaluate(()=>window.finishAlign());
+  await ac.getByText(/High swap growth/).waitFor({timeout:3000});
+  assert.equal(await input.inputValue(),'0.000 | 1.000 | नमस्ते\n1.000 | 2.000 | hello');
+  await ac.getByText('Review words · 1').click();
+  await ac.getByText('2 · hello · 40%').click();
+  assert.equal(await input.evaluate(el=>el.selectionStart), '0.000 | 1.000 | नमस्ते\n'.length);
+  await ac.getByText('Restore transcript').click();
+  assert.equal(await input.inputValue(),'नमस्ते hello');
   await input.fill('bad row');
   assert(await input.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'v',metaKey:true,bubbles:true,cancelable:true}))));
   await ac.getByRole('button',{name:'Create captions'}).click();
