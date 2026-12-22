@@ -60,6 +60,7 @@ async function prepare(context, save, action) {
       }
       return {file:publish(context.project, context.highest, staged), context};
     }
+    if (action === 'Replace') throw Error('Copy an image first.');
     if (!url) throw Error('Copy an image or text.');
     return {text:input.text, context};
   } finally { fs.rmSync(dir,{recursive:true,force:true}); }

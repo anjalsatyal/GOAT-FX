@@ -5369,7 +5369,29 @@ function clipLayer(comp) {
     return layers[0];
 }
 
+// Keep the existing pixel coordinate system for masks, effects and animated anchors.
+function clipCanvas(old, image, comp) {
+    if (old.width === image.width && old.height === image.height && old.pixelAspect === image.pixelAspect) {
+        return image;
+    }
+    var canvas = app.project.items.addComp("ClipDrop · " + image.name, old.width, old.height,
+        old.pixelAspect, 10800, comp.frameRate);
+    canvas.comment = "ClipDrop canvas";
+    var inner = canvas.layers.add(image);
+    inner.startTime = 0;
+    inner.inPoint = 0;
+    inner.outPoint = canvas.duration;
+    var transform = inner.property("ADBE Transform Group");
+    var scale = clipScale(canvas, image.width * image.pixelAspect, image.height, "Fit");
+    transform.property("ADBE Scale").setValue([scale, scale]);
+    transform.property("ADBE Position").setValue([canvas.width / 2, canvas.height / 2]);
+    return canvas;
+}
+
 function clipStill(item) {
+    if (item instanceof CompItem && item.comment === "ClipDrop canvas" && item.numLayers === 1) {
+        item = item.layer(1).source;
+    }
     if (!(item instanceof FootageItem) || !item.file || !item.mainSource.isStill || !item.hasVideo) {
         throw new Error("Choose a still image.");
     }
@@ -5391,10 +5413,13 @@ function clipChange(a, layer) {
         if (!match) { throw new Error("No original to restore."); }
         next = clipItem(Number(match[1]));
         clipStill(next);
+    } else if (a.action === "Replace") {
+        next = clipCanvas(old, clipImport(a.file), layer.containingComp);
     } else if (a.action === "Remove BG") {
         next = clipImport(a.file);
         // Only annotate our newly imported Project item. Leave timeline comments intact.
         next.comment = "ClipDrop original " + old.id;
+        next = clipCanvas(old, next, layer.containingComp);
     } else { throw new Error("Unknown ClipDrop action."); }
     if (next.width !== old.width || next.height !== old.height || next.pixelAspect !== old.pixelAspect) {
         throw new Error("Image dimensions changed.");
@@ -5652,7 +5677,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "712c9b57d2f212e2",
+        version: "54f22f7c5d8aacdd",
         dispatch: function (encoded) {
             notices = [];
             try {

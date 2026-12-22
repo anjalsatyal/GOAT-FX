@@ -56,6 +56,7 @@
         ui.button(row, name, function () { run(name); }, name === 'Paste').title = tip;
       }
       add('Paste','Paste an image, image link or text at the playhead (⌘V)');
+      add('Replace','Replace one selected image with a copied image or image link');
       add('Remove BG','Create a foreground PNG with Apple Vision (macOS 14+)');
       add('Restore','Restore the source from before Remove BG');
     };

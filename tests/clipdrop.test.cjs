@@ -72,3 +72,26 @@ test('mask and restore use original item ID without editing the layer comment',(
   assert.deepEqual([layer.startTime,layer.inPoint,layer.outPoint,layer.comment],[-2,1,9,'Keep']);
   assert.deepEqual(undo,[1,-1,1,-1]);
 });
+function canvases(env) {
+  const {project,layer,comp,h,items}=env;
+  layer.containingComp=comp;
+  const values={};
+  project.items={addComp(name,width,height,pixelAspect,duration){
+    const inner={property:()=>({property:key=>({setValue:v=>values[key]=Array.from(v)})})};
+    const canvas=Object.assign(new h.CompItem(),{id:items.length+1,name,width,height,pixelAspect,duration,
+      numLayers:1,layer:()=>inner,layers:{add:source=>Object.assign(inner,{source})}});
+    items.push(canvas);project.numItems=items.length;
+    return canvas;
+  }};
+  return values;
+}
+test('Replace letterboxes inside existing source bounds without touching transforms',()=>{
+  const env=timeline(), inner=canvases(env);
+  env.masked.width=100;
+  env.apply('Replace');
+  assert.deepEqual(inner['ADBE Scale'],[100,100]);
+  assert.deepEqual(inner['ADBE Position'],[200,100]);
+  assert.equal(env.h.clipStill(env.layer.source),env.masked);
+  assert.deepEqual(env.values,{});
+  assert.equal(env.layer.outPoint,9);
+});
