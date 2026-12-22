@@ -64,6 +64,49 @@
     return {words,skipped};
   }
 
+  // Work in milliseconds so the displayed boundaries also pass the parser.
+  function repair(input, duration=Infinity) {
+    const rows=input.trim().split(/\r?\n/).map(line=>{
+      const fields=line.split('|').map(s=>s.trim());
+      if(fields.length!==3 || !/^\S+$/.test(fields[2]))throw Error('Use one word per row.');
+      const ms=s=>seconds.test(s)?Math.round(Number(s)*1000):NaN;
+      return {line,start:ms(fields[0]),end:ms(fields[1]),word:fields[2]};
+    });
+    const limit=Math.floor(duration*1000);
+    let last=0, anchors=0;
+    for(const row of rows){
+      row.valid=row.start>=last && row.end>row.start && row.end<=limit;
+      if(row.valid){last=row.end;anchors++;}
+    }
+    if(!anchors)throw Error('Set at least one valid word time.');
+    for(let i=0;i<rows.length;){
+      if(rows[i].valid){i++;continue;}
+      let j=i+1;
+      while(j<rows.length&&!rows[j].valid)j++;
+      const prev=rows[i-1], next=rows[j], count=j-i;
+      let left=prev?prev.end:Math.max(0,next.start-count*250);
+      let right=next?next.start:Math.min(limit,left+count*250);
+      // For adjacent anchors share the nearest word's span instead of shifting later speech.
+      if(right-left<count*50 && (prev || next)){
+        if(prev && (!next || left-prev.start>=next.end-right)){
+          left=prev.start;i--;
+        }else{
+          right=next.end;j++;
+        }
+      }
+      if(right-left<j-i)throw Error('Too little time. Adjust nearby words.');
+      const edge=k=>left+Math.round((right-left)*(k-i)/(j-i));
+      for(let k=i;k<j;k++){
+        rows[k].start=edge(k);rows[k].end=edge(k+1);
+        rows[k].line=[(edge(k)/1000).toFixed(3),(edge(k+1)/1000).toFixed(3),rows[k].word].join(' | ');
+      }
+      i=j;
+    }
+    const value=rows.map(row=>row.line).join('\n');
+    if(parse(value).skipped.length)throw Error('Check nearby word times.');
+    return value;
+  }
+
   function build(parent,ui,call) {
     function node(parent,name,cls,text) {
       const element=document.createElement(name);
@@ -92,8 +135,25 @@
     progress.setAttribute('aria-label','Word alignment');
     progress.max=100;progress.hidden=true;
     const reportBox=node(panel,'div','alignment-result');
+    let backup='';
+    const fix=ui.button(panel,'Auto Fix',()=>{
+      if(backup){
+        input.value=backup;backup='';refreshFix();show('Restored timings.');return;
+      }
+      try {
+        const value=repair(input.value,aligned?aligned.duration:Infinity);
+        backup=input.value;input.value=value;
+        refreshFix();show('Times estimated. Review before creating captions.');
+      }catch(e){show(e.message,parse(input.value).skipped,true);}
+    });
+    fix.hidden=true;
+    function refreshFix(){
+      fix.textContent=backup?'Undo Auto Fix':'Auto Fix';
+      fix.hidden=!backup && (!input.value.includes('|') || input.value.includes('-->') || !parse(input.value).skipped.length);
+    }
     let job=null, aligned=null, original='', stopping=false;
     function resetAlignment() {
+      backup='';fix.hidden=true;
       origin.disabled=false;
       aligned=null;
       original='';
@@ -130,6 +190,7 @@
           });
         });
       }
+      backup='';refreshFix();
       show(rows.length+' words aligned · '+flagged.length+' to review');
     }
     async function alignWords() {
@@ -194,7 +255,7 @@
         faces.forEach(face=>font.add(new Option(face.label,face.name)));
       } catch (e) { loaded=false; show(e.message,[],true); }
     });
-    function lock(value) { origin.disabled=value||!!aligned; align.disabled=create.disabled=update.disabled=importer.disabled=input.disabled=value; }
+    function lock(value) { origin.disabled=value||!!aligned; fix.disabled=align.disabled=create.disabled=update.disabled=importer.disabled=input.disabled=value; }
     file.addEventListener('change',async()=>{
       const selected=file.files[0];
       if (!selected) return;
@@ -206,12 +267,12 @@
           bytes[0]===254 && bytes[1]===255 ? 'utf-16be' : 'utf-8';
         const text=new TextDecoder(encoding,{fatal:true}).decode(data);
         resetAlignment();
-        input.value=text;
+        input.value=text;refreshFix();
         show('');
       } catch (_) { show('Use UTF-8 or Unicode text with a byte order mark.',[],true); }
       finally { file.value=''; lock(false); }
     });
-    input.addEventListener('input',()=>{if(!input.value.includes('|'))resetAlignment();show('');});
+    input.addEventListener('input',()=>{if(!input.value.includes('|'))resetAlignment();backup='';refreshFix();show('');});
     async function apply(updating) {
       if(aligned){
         const rows=input.value.trim().split(/\r?\n/);
@@ -221,7 +282,7 @@
         }
       }
       const {words,skipped}=parse(input.value);
-      if(aligned && skipped.length){show('Fix the flagged times first.',skipped,true);return;}
+      if(aligned && skipped.length){show('Use Auto Fix or edit the skipped times.',skipped,true);return;}
       if (!words.length) { show('Enter a valid transcript.',skipped,true); return; }
       if (!size.value || !size.checkValidity()) { show('Use a size from 1 to 1296 px.',skipped,true); return; }
       lock(true);
@@ -235,5 +296,5 @@
       finally { lock(false); }
     }
   }
-  root.GoatFXAutoCaptions={parse,build};
+  root.GoatFXAutoCaptions={parse,repair,build};
 }(typeof window==='undefined'?module.exports:window));

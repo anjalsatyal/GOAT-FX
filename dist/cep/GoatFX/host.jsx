@@ -3093,7 +3093,7 @@ function acAudioContext(origin) {
         var start = Math.round(offset / comp.frameDuration), count = Math.round(comp.duration / comp.frameDuration);
         if (start < 0 || start >= count) { throw new Error("Move inside the comp."); }
         var base = comp.displayStartFrame || 0;
-        return {project:p.file.fsName, compId:comp.id, name:comp.name, offset:offset,
+        return {project:p.file.fsName, compId:comp.id, name:comp.name, offset:offset, duration:comp.duration-offset,
             renderer:"/Applications/Adobe After Effects 20" + parseInt(app.version,10) + "/aerender", first:base+start, last:base+count-1};
     }, {undo:false});
 }
@@ -5947,7 +5947,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "03543f312e1e09d1",
+        version: "3e609fdfe09e0994",
         dispatch: function (encoded) {
             notices = [];
             try {

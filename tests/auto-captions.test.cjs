@@ -130,3 +130,14 @@ test('exactly ten words by three lines, sentence punctuation in quotes and fract
   assert.equal(comp.layer('Caption 002').inPoint,90*comp.frameDuration);
   assert.equal(doc(comp.layer('Caption 003')).text,'go');
 });
+
+test('Auto Fix estimates invalid runs, keeps exact words and respects comp end',()=>{
+  const {repair}=require('../cep/auto-captions.js').GoatFXAutoCaptions;
+  const input='0 | 1 | ठीक\n1 | 1 | छ\n? | ? | yes\n2 | 3 | done';
+  assert.equal(repair(input,3),'0 | 1 | ठीक\n1.000 | 1.500 | छ\n1.500 | 2.000 | yes\n2 | 3 | done');
+  const fixed=parse(repair('0|0|a\n0|1|b\n0.5|1|c\n1|2|d\n2|2|e',2));
+  assert.deepEqual(fixed.skipped,[]);
+  assert.deepEqual(fixed.words.map(w=>w.text),['a','b','c','d','e']);
+  assert.equal(fixed.words.at(-1).end,2);
+  assert.throws(()=>repair('0|0|a'),/valid word/);
+});
