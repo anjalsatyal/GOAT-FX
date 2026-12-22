@@ -46,7 +46,8 @@
       if (!e.repeat) run('Paste');
     });
     return function (parent) {
-      var panel = ui.surface(parent,'ClipDrop');
+      ui.heading(parent,'ClipDrop');
+      var panel = ui.surface(parent);
       ui.field(panel,'clipSize',settings,['Center','Auto','Fit'],'Paste size').title =
         'Center · 100% scale   Auto · contain within 90%   Fit · contain within 100%';
       var row = document.createElement('div');

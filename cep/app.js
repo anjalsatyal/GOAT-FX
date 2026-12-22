@@ -131,7 +131,7 @@
   }
   function note(parent, text) { parent.appendChild(el('p', 'muted', text)); }
   function heading(parent, title) { var wrap = el('div','workspace-heading'); wrap.appendChild(el('h1','',title)); parent.appendChild(wrap); }
-  function surface(parent, title) { var section = el('section', 'surface'); section.appendChild(el('h3', '', title)); parent.appendChild(section); return section; }
+  function surface(parent, title) { var section = el('section', 'surface'); if (title) section.appendChild(el('h3', '', title)); parent.appendChild(section); return section; }
   function details(parent, title) { var d = el('details'); d.appendChild(el('summary', '', title)); parent.appendChild(d); return d; }
   function fields(parent) { var f = el('div', 'fields'); parent.appendChild(f); return f; }
   function feedback(text, error, notices) { document.querySelector('footer').dataset.idle = String(text === 'Ready'); $('status').textContent = text; $('status').className = error ? 'error' : 'success'; GoatFXMotion.setVisible($('notice-details'), !!(notices && notices.length)); $('notices').textContent = (notices || []).join('\n\n'); }
@@ -335,7 +335,7 @@
     if (config.motion === 'Fade Out') { note(more, 'Layer beginning places the fade at the layer’s end.'); }
   }
   function motionPreviewId() { return {'Fade In':'fadeIn','Fade Out':'fadeOut','Slide In':'slide','Pop Scale':'pop'}[config.motion]; }
-  var buildClipDrop = GoatFXClipDrop({surface:surface, field:field, button:button, feedback:feedback});
+  var buildClipDrop = GoatFXClipDrop({heading:heading, surface:surface, field:field, button:button, feedback:feedback});
   function buildQuick(parent) {
     var sectionTitle = el('div','quick-section-title'); sectionTitle.appendChild(el('h2','','Your shortcuts')); parent.appendChild(sectionTitle);
     var grid = el('div', 'shortcut-grid'); parent.appendChild(grid);
