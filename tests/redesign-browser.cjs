@@ -74,7 +74,7 @@ const {makeEnvironment}=require('./ae-mock.cjs');
   });
   await page.getByRole('button',{name:'Fetch Info',exact:true}).click();
   await page.getByText('Long <label> stays text',{exact:true}).waitFor();
-  await page.getByLabel('Import to timeline after download',{exact:true}).uncheck();
+  await page.getByLabel('Import to timeline',{exact:true}).uncheck();
   await page.getByRole('button',{name:'Download',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('.youtube-progress').value===42);
   await nav.getByRole('button',{name:'Captions',exact:true}).click();

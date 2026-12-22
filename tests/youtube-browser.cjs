@@ -12,14 +12,17 @@ const assert=require('node:assert/strict'),path=require('node:path'),{pathToFile
  document.getElementById('workspace').textContent='';GoatFXYoutube.build(document.getElementById('workspace'));
  });
  await page.getByLabel('Video URL',{exact:true}).fill('https://www.instagram.com/p/DfpD3plhZcw/');await page.getByRole('button',{name:'Fetch Info',exact:true}).click();
- await page.getByText('A <special> title',{exact:true}).waitFor();assert(await page.getByLabel('Import to timeline after download',{exact:true}).isChecked());
+ await page.getByText('A <special> title',{exact:true}).waitFor();assert(await page.getByLabel('Import to timeline',{exact:true}).isChecked());
+ assert(await page.locator('.youtube-downloader [role=status]').isHidden());
+ assert.equal(await page.locator('.youtube-downloader .workspace-heading').innerText(),'FETCH Anything');
+ assert.equal(await page.locator('.youtube-storage summary').innerText(),'Storage & tools');
  assert.equal(await page.evaluate(()=>moduleWasFresh),true);assert.equal(await page.getByLabel('Quality',{exact:true}).inputValue(),'best');
  const toggle=page.getByRole('switch',{name:'Trim clip'});
  assert.equal(await toggle.getAttribute('aria-checked'),'false');assert(await page.getByLabel('Start time',{exact:true}).isHidden());
  await page.getByRole('button',{name:'Download',exact:true}).click();await page.getByText(/Imported at 4.25/).waitFor();assert.equal(await page.evaluate(()=>downloads[0][4]),null);
  await toggle.click();assert.equal(await page.getByLabel('End time',{exact:true}).inputValue(),'20');
  await page.getByLabel('Start time',{exact:true}).fill('0:05');await page.getByLabel('End time',{exact:true}).fill('12.5');
- await page.getByText('Selected clip · 7.5 seconds',{exact:true}).waitFor();
+ await page.getByText('Clip length · 7.5 s',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Download',exact:true}).click();await page.getByText(/Imported at 4.25/).waitFor();assert.deepEqual(await page.evaluate(()=>downloads[1][4]),{start:5,end:12.5,duration:20});
  await page.getByLabel('End time',{exact:true}).fill('3');await page.getByRole('button',{name:'Download',exact:true}).click();await page.locator('.youtube-downloader [role=status]').getByText('Invalid trim range',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>downloads.length),2);
  await page.getByLabel('End time',{exact:true}).fill('30');await page.getByRole('button',{name:'Download',exact:true}).click();assert.equal(await page.evaluate(()=>downloads.length),2);
@@ -30,7 +33,7 @@ const assert=require('node:assert/strict'),path=require('node:path'),{pathToFile
  for(const width of [240,420,900]){await page.setViewportSize({width,height:650});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No horizontal overflow');}
  await page.getByLabel('Video URL',{exact:true}).fill('https://vm.tiktok.com/ZMabc/');await page.getByRole('button',{name:'Fetch Info',exact:true}).click();await page.getByText('A <special> title',{exact:true}).waitFor();
  assert.equal(await toggle.getAttribute('aria-checked'),'false');await page.getByLabel('Start time',{exact:true}).waitFor({state:'hidden'});await page.evaluate(()=>{window.videoInfo={title:'Unknown length',formats:[{}]};});await page.getByRole('button',{name:'Fetch Info',exact:true}).click();await page.getByText('Unknown length',{exact:true}).waitFor();await toggle.click();
- await page.getByText('Source duration is unavailable. Enter an end time to trim.',{exact:true}).waitFor();
+ await page.getByText('Enter an end time.',{exact:true}).waitFor();
  await page.getByLabel('End time',{exact:true}).fill('4.5');
  await page.getByRole('button',{name:'Download',exact:true}).click();await page.getByText(/Imported at 4.25/).waitFor();
  assert.deepEqual(await page.evaluate(()=>downloads[3][4]),{start:0,end:4.5,duration:null});

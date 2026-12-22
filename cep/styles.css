@@ -366,7 +366,7 @@ progress::-webkit-progress-value{transition:width 180ms var(--motion-ease)}
 /* Downloader follows the reference: a quiet, single-column form on the backdrop. */
 .youtube-downloader{max-width:900px;margin:0 auto;--download-accent:var(--accent)}
 .youtube-downloader .workspace-heading{margin:0 0 28px}
-.youtube-downloader .workspace-heading .muted{margin-top:10px}
+.youtube-downloader [role=status]:empty{display:none}
 .youtube-source{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end}
 .youtube-source .field,.youtube-options .field{font-size:12px;font-weight:450;gap:9px}
 .youtube-source input,.youtube-source button,.youtube-options select{min-height:44px}
@@ -391,9 +391,8 @@ progress::-webkit-progress-value{transition:width 180ms var(--motion-ease)}
 .youtube-downloader [role=status]{font-size:12px;line-height:1.6;margin:14px 0 0;min-height:20px}
 .youtube-downloader .youtube-storage{margin-top:58px;padding-top:20px;border-top:1px solid #ffffff12}
 .youtube-storage summary{font-size:12px;color:#cdd0d7;margin:0}
-.youtube-storage-hint{float:right;color:var(--muted);font-size:11px;font-weight:400}
 .youtube-storage[open] summary{margin-bottom:14px}
-@media(max-width:340px){.youtube-source{gap:8px}.youtube-fetch button{min-width:0;padding:7px 10px}.youtube-options{grid-template-columns:minmax(0,1fr);gap:14px}.youtube-storage-hint{display:none}.youtube-downloader .youtube-storage{margin-top:36px}}
+@media(max-width:340px){.youtube-source{gap:8px}.youtube-fetch button{min-width:0;padding:7px 10px}.youtube-options{grid-template-columns:minmax(0,1fr);gap:14px}.youtube-downloader .youtube-storage{margin-top:36px}}
 
 
 /* Keep paired silhouettes crisp at both dock sizes. */

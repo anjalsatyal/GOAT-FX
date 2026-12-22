@@ -27,8 +27,8 @@
     trimToggle.setAttribute('aria-checked',String(trimEnabled));trimToggle.closest('.youtube-trim').classList.toggle('trim-active',trimEnabled);
     GoatFXMotion.setVisible(trimFields,trimEnabled,{collapse:true,trigger:trimToggle});
     if(!trimEnabled){trimSummary.textContent='';return;}
-    if(!trimEnd.value.trim()&&trimDuration()===null){trimSummary.textContent='Source duration is unavailable. Enter an end time to trim.';trimSummary.className='muted';return;}
-    try{var range=trimRange();trimSummary.textContent='Selected clip · '+Number((range.end-range.start).toFixed(3))+' seconds';trimSummary.className='muted';}
+    if(!trimEnd.value.trim()&&trimDuration()===null){trimSummary.textContent='Enter an end time.';trimSummary.className='muted';return;}
+    try{var range=trimRange();trimSummary.textContent='Clip length · '+Number((range.end-range.start).toFixed(3))+' s';trimSummary.className='muted';}
     catch(e){trimSummary.textContent=e.message;trimSummary.className='caption-error';}
   }
   function resetTrim() { trimEnabled=false;trimStart.value='0';var duration=trimDuration();trimEnd.value=duration===null?'':String(duration);updateTrim(); }
@@ -39,11 +39,11 @@
     } catch (e) { return false; }
   }
   function initialize() {
-    section=el('section','youtube-downloader');section.id='youtube-downloader';var heading=el('div','workspace-heading');heading.appendChild(el('h1','','FETCH Anything'));heading.appendChild(el('p','muted','Public YouTube, Instagram and TikTok videos'));section.appendChild(heading);
-    url=field('Video URL',el('input'));url.type='url';url.placeholder='https://…';
+    section=el('section','youtube-downloader');section.id='youtube-downloader';var heading=el('div','workspace-heading');heading.appendChild(el('h1','','FETCH Anything'));section.appendChild(heading);
+    url=field('Video URL',el('input'));url.type='url';url.placeholder='https://…';url.title='Public YouTube, Instagram or TikTok video';
     var source=el('div','youtube-source');section.appendChild(source);source.appendChild(url.parentNode);
     var row=el('div','youtube-fetch');source.appendChild(row);
-    button(row,'Fetch Info',function(){task(async function(){if(!ready){await detect();}var value=api.validateUrl(url.value);metadata=null;lock(true);status('Fetching video information…');var info=await service.info(value);if(info.entries||info._type==='playlist'||info._type==='multi_video'||!info.formats||!info.formats.length)throw new Error('Use a single video post or Reel, not a photo, playlist, profile, or multi-item post.');metadata=info;fetchedUrl=value;if(window.GoatFXMotion)GoatFXMotion.beforeUpdate(preview);preview.textContent='';preview.appendChild(el('strong','',info.title||'Untitled video'));preview.appendChild(el('p','muted','Duration: '+(info.duration_string||(info.duration?info.duration+' seconds':'unknown'))));if(info.thumbnail&&thumbnailAllowed(info.thumbnail)){var img=el('img','youtube-thumbnail');img.src=info.thumbnail;img.alt='Video thumbnail';preview.appendChild(img);}options();resetTrim();status('Choose a mode and quality.');});});
+    button(row,'Fetch Info',function(){task(async function(){if(!ready){await detect();}var value=api.validateUrl(url.value);metadata=null;lock(true);status('Fetching…');var info=await service.info(value);if(info.entries||info._type==='playlist'||info._type==='multi_video'||!info.formats||!info.formats.length)throw new Error('Choose a single video or Reel.');metadata=info;fetchedUrl=value;if(window.GoatFXMotion)GoatFXMotion.beforeUpdate(preview);preview.textContent='';preview.appendChild(el('strong','',info.title||'Untitled video'));preview.appendChild(el('p','muted','Duration: '+(info.duration_string||(info.duration?info.duration+' seconds':'unknown'))));if(info.thumbnail&&thumbnailAllowed(info.thumbnail)){var img=el('img','youtube-thumbnail');img.src=info.thumbnail;img.alt='Video thumbnail';preview.appendChild(img);}options();resetTrim();status('');});});
     preview=el('div','youtube-info');section.appendChild(preview);
     mode=field('Mode',el('select'));[['merged','Video + Audio'],['video','Video only'],['audio','Audio only']].forEach(function(v){var o=el('option','',v[1]);o.value=v[0];mode.appendChild(o);});mode.addEventListener('change',options);
     quality=field('Quality',el('select'));options();
@@ -52,19 +52,18 @@
     var trimHeader=el('div','youtube-trim-header');trim.appendChild(trimHeader);
     trimToggle=button(trimHeader,'Trim clip',function(){trimEnabled=!trimEnabled;updateTrim();});trimToggle.className='youtube-trim-toggle';trimToggle.setAttribute('role','switch');trimToggle.setAttribute('aria-label','Trim clip');trimToggle.title='Turn on to download a selected time range';
     trimFields=el('div','fields youtube-trim-fields');trimFields.id='youtube-trim-fields';trim.appendChild(trimFields);trimToggle.setAttribute('aria-controls',trimFields.id);
-    [['Start time',function(n){trimStart=n;}],['End time',function(n){trimEnd=n;}]].forEach(function(v){var input=field(v[0],el('input'));input.type='text';input.placeholder='0:00 or seconds';input.addEventListener('input',updateTrim);v[1](input);trimFields.appendChild(input.parentNode);});
-    var hint=el('p','muted','Enter seconds, MM:SS, or HH:MM:SS. Example: 0:10 to 0:25.');trimFields.appendChild(hint);
+    [['Start time',function(n){trimStart=n;}],['End time',function(n){trimEnd=n;}]].forEach(function(v){var input=field(v[0],el('input'));input.type='text';input.placeholder='0:00';input.title='Seconds, MM:SS or HH:MM:SS';input.addEventListener('input',updateTrim);v[1](input);trimFields.appendChild(input.parentNode);});
     trimSummary=el('p','muted');trimSummary.setAttribute('aria-live','polite');trim.appendChild(trimSummary);resetTrim();
-    var check=el('label','check');importCheck=el('input');importCheck.type='checkbox';importCheck.checked=true;importCheck.title='Import to timeline after download';check.appendChild(importCheck);check.appendChild(el('span','','Import to timeline after download'));section.appendChild(check);controls.push(importCheck);
+    var check=el('label','check');importCheck=el('input');importCheck.type='checkbox';importCheck.checked=true;importCheck.title='Import to timeline after download';check.appendChild(importCheck);check.appendChild(el('span','','Import to timeline'));section.appendChild(check);controls.push(importCheck);
     row=el('div','actions youtube-download-actions');section.appendChild(row);
     downloadButton=button(row,'Download',function(){task(async function(){var value=api.validateUrl(url.value);if(value!==fetchedUrl)throw new Error('The URL changed. Click Fetch Info again.');var range=trimRange();var context=await call('youtubeContext');if(cancelRequested)throw new Error('Canceled.');GoatFXMotion.setVisible(progress,true);progress.value=0;status(range?'Downloading source for trim…':'Starting download…');var file=await service.download(value,mode.value,quality.value,context.folder,range);progress.value=100;cancelButton.disabled=true;status('Saved: '+file);if(importCheck.checked){var r=await call('youtubeImport',{path:file,projectPath:context.projectPath});status(r.message+' Saved: '+file);}});},true);
     cancelButton=button(row,'Cancel',function(){if(service){cancelRequested=true;service.cancel();status('Canceling…');cancelButton.disabled=true;}});controls.pop();
     progress=el('progress','youtube-progress');progress.max=100;progress.value=0;progress.hidden=true;progress.setAttribute('aria-label','Download progress');section.appendChild(progress);
-    message=el('p','muted','Checking yt-dlp and ffmpeg…');message.setAttribute('role','status');section.appendChild(message);
-    var maintenance=el('details','youtube-storage');var summary=el('summary');summary.appendChild(el('span','','Storage & tools'));summary.appendChild(el('span','youtube-storage-hint','Folder and dependencies'));maintenance.appendChild(summary);section.appendChild(maintenance);maintenance.appendChild(el('p','muted','Downloads are saved beside your project as H.264 video or MP3 audio. Imported video is centered and scaled to fit the composition. Quality sets the maximum source resolution.'));row=el('div','actions youtube-dependencies');maintenance.appendChild(row);
+    message=el('p','muted','Checking tools…');message.setAttribute('role','status');section.appendChild(message);
+    var maintenance=el('details','youtube-storage');var summary=el('summary');summary.appendChild(el('span','','Storage & tools'));maintenance.appendChild(summary);section.appendChild(maintenance);maintenance.appendChild(el('p','muted','H.264 video and MP3 audio save beside your project.'));row=el('div','actions youtube-dependencies');maintenance.appendChild(row);
     updateButton=button(row,'Update yt-dlp',function(){task(async function(){status('Updating yt-dlp…');var output=await service.update();status(output.trim()||'yt-dlp update completed.');});});
-    button(row,'Check dependencies',function(){task(detect);});
-    url.addEventListener('input',function(){metadata=null;if(window.GoatFXMotion)GoatFXMotion.beforeUpdate(preview);preview.textContent='';options();resetTrim();lock(false);});
+    button(row,'Check dependencies',function(){task(async function(){await detect();status('Tools ready.');});});
+    url.addEventListener('input',function(){if(ready)status('');metadata=null;if(window.GoatFXMotion)GoatFXMotion.beforeUpdate(preview);preview.textContent='';options();resetTrim();lock(false);});
     task(detect);
   }
   async function detect() {
@@ -78,7 +77,7 @@
       api=nodeRequire(modulePath);
       service=api.create(root,function(n,text){progress.value=n;status(text+' '+Math.round(n)+'%');});
     }
-    status('Checking yt-dlp and ffmpeg…');await service.detect();ready=true;status(metadata?'yt-dlp and ffmpeg are ready.':'Fetch a public video to begin.');
+    status('Checking tools…');await service.detect();ready=true;status('');
   }
   window.addEventListener('beforeunload',function(){if(service)service.cancel();});
   window.GoatFXYoutube={build:function(parent){if(!section)initialize();parent.appendChild(section);},isBusy:function(){return busy;},start:function(){if(!section)initialize();}};
