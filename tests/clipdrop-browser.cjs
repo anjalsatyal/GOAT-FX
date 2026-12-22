@@ -7,6 +7,8 @@ const {makeEnvironment}=require('./ae-mock.cjs');
  const browser=await chromium.launch({executablePath:process.env.GOAT_FX_CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
  try{
   const e=makeEnvironment();e.project.file={fsName:'/project/test.aep',parent:{fsName:'/project'}};e.context.$.global={};vm.runInContext(fs.readFileSync('dist/cep/GoatFX/host.jsx','utf8'),e.context);
+  const face={postScriptName:'DevanagariMT',fullName:'Devanagari MT'};
+  e.context.app.fonts={allFonts:[[face]],getFontsByPostScriptName:name=>name===face.postScriptName?[face]:[]};
   const page=await browser.newPage({viewport:{width:1100,height:850},deviceScaleFactor:1}),errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.exposeFunction('__host',script=>vm.runInContext(script,e.context));
@@ -32,6 +34,37 @@ const {makeEnvironment}=require('./ae-mock.cjs');
     await panel.scrollIntoViewIfNeeded();
     assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'overflow at '+width);
     if(width===320)await panel.screenshot({path:'/private/tmp/goat-clip-panel.png'});
+  }
+  const ac=page.locator('.auto-captions');
+  await ac.getByText('Auto Captions',{exact:true}).click();
+  const input=ac.locator('textarea');
+  await input.fill('bad row');
+  assert(await input.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'v',metaKey:true,bubbles:true,cancelable:true}))));
+  await ac.getByRole('button',{name:'Create captions'}).click();
+  await ac.getByText('Enter a valid transcript.').waitFor({timeout:3000});
+  assert.equal(e.project.activeItem.numLayers,0);
+  await ac.locator('input[type=file]').setInputFiles({name:'timed.vtt',mimeType:'text/vtt',buffer:Buffer.from('WEBVTT\n\n00:00.000 --> 00:03.000\nनमस्ते hello world\n\ninvalid')});
+  await page.waitForFunction(()=>document.querySelector('.auto-captions textarea').value.startsWith('WEBVTT'));
+  await ac.locator('select[data-key=font]').selectOption('DevanagariMT');
+  await ac.locator('select[data-key=origin]').selectOption('Playhead');
+  await ac.locator('select[data-key=maxLines]').selectOption('1');
+  await ac.locator('select[data-key=wordsPerLine]').selectOption('1');
+  await ac.getByRole('button',{name:'Create captions'}).click();
+  await ac.getByText('Created 3 captions').waitFor({timeout:3000});
+  await ac.getByText('Skipped · 1').click();
+  await ac.getByText(/Line 6/).waitFor({timeout:3000});
+  assert.equal(e.project.activeItem.numLayers,3);
+  await ac.locator('select[data-key=wordsPerLine]').selectOption('3');
+  await ac.locator('input[type=number]').fill('91');
+  await ac.getByRole('button',{name:'Update captions'}).click();
+  await ac.getByText('Updated 1 caption').waitFor({timeout:3000});
+  assert.equal(e.project.activeItem.numLayers,1);
+  assert.equal(e.project.activeItem.layer(1).inPoint,1);
+  assert.equal(e.project.activeItem.layer(1).property('ADBE Text Properties').property('ADBE Text Document').value.fontSize,91);
+  for(const width of [240,320,420,800]){
+    await page.setViewportSize({width,height:820});
+    assert(await ac.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Auto Captions overflow at '+width);
+    if(width===420)await ac.screenshot({path:'/private/tmp/goat-auto-captions.png'});
   }
   await page.evaluate(()=>{
     window.clipCalls=[];

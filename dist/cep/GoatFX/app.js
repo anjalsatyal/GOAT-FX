@@ -905,6 +905,14 @@
   function searchAll() {
     var q = $('global-search').value.toLowerCase().trim(), results = $('search-results'); if (!q) { GoatFXMotion.setVisible(results,false); } results.textContent = ''; GoatFXMotion.setVisible(results,!!q); if (!q || !data) { return; }
     function result(label, fn) { button(results, label, function () { GoatFXMotion.setVisible(results,false); $('global-search').value = ''; fn(); }); }
+    if ('auto captions transcript srt vtt'.indexOf(q) >= 0) {
+      result('ClipDrop · Auto Captions', function () {
+        navigate('ClipDrop');
+        var captions = currentView.querySelector('.auto-captions');
+        captions.open = true;
+        captions.scrollIntoView({block:'start'});
+      });
+    }
     if ('clipdrop clip drop paste replace swap remove bg restore'.indexOf(q) >= 0) { result('Tool · ClipDrop', function () { navigate('ClipDrop'); }); }
     if ('type nepali type roman unicode preeti pretti'.indexOf(q) >= 0) { result('Tool · Type Nepali', function () { navigate('Type Nepali'); }); }
     data.actions.filter(function (id) { return id.toLowerCase().indexOf(q) >= 0; }).forEach(function (id) { result('Action · ' + id, function () { if (/^(Fade|Slide|Pop)/.test(id)) { config.animateMode = 'layers'; config.motion = id; } navigate(actionTab(id)); }); });

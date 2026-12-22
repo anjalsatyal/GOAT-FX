@@ -61,6 +61,7 @@
       add('Swap','Select one Project image and one timeline image. Click again to toggle.');
       add('Remove BG','Create a foreground PNG with Apple Vision (macOS 14+)');
       add('Restore','Restore the source from before Remove BG');
+      GoatFXAutoCaptions.build(parent,ui,call);
     };
   };
 }());

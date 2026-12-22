@@ -183,3 +183,18 @@ On macOS, copy text, a bitmap, a Finder image or a direct HTTP(S) image link. Ch
 5. **Replace** uses the copied image. For **Swap**, select a timeline image and one other Project image. Click repeatedly, save, reopen and repeat. The pair is stored in local AE preferences by project path and layer ID. After moving the project or resetting preferences, select the pair again.
 
 The bundled macOS 12+ helper supports Apple silicon and Intel. Rebuild it after Swift edits with `bash native/clipdrop/build.sh cep/bin/clipdrop`, then build and install CEP. Run `node tests/clipdrop-native.cjs` for private pasteboard and local HTTP tests, and `node tests/clipdrop-browser.cjs` for layout and keyboard checks.
+
+### ClipDrop → Auto Captions
+
+Paste or import SRT, WebVTT or timed text. Enter one word per row with start and end times in seconds. SRT and VTT use estimated word timing weighted by character clusters. Use timed rows for precise word boundaries.
+
+```text
+0 | 0.4 | नमस्ते
+0.4 | 1 | संसार।
+1.6 | 2 | Hello!
+```
+
+1. Open a comp, expand Auto Captions and try the sample with **Font → Auto** and a Devanagari font installed. Click **Create captions**. Expect two editable layers named **Caption 001** and **Caption 002**. Check conjuncts, vowel signs and punctuation in the comp viewer.
+2. Change to one word per line and one line per caption. Choose a different color and position and click **Update captions**. Expect three layers total. Undo once to return to the original pair. Captions use 10% safe margins and shrink uniformly only when needed.
+3. Try **Playhead** in a fresh comp. Move the playhead after creation, then update. The original timing start should hold. Check trimming at comp end and expand **Skipped** for invalid, overlapping, out-of-order, subframe or out-of-range entries.
+4. Each comp has one managed set. Update uses the current transcript, reuses matching layers and removes surplus generated layers. Keep the GOAT FX tag in their comments. After panel reload, paste or import the transcript again before updating. The separate Captions workspace remains independent.

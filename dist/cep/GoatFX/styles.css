@@ -1127,3 +1127,11 @@ input[type=range]:focus-visible::-webkit-slider-thumb{
 .break-effect .break-mask{margin-bottom:8px}
 .liquid-glass .glass-size{text-align:center;margin:6px auto 10px;font-variant-numeric:tabular-nums}
 .liquid-glass .glass-update{margin-bottom:8px}
+
+.auto-captions>button{margin-top:10px}
+.auto-captions .fields{margin-top:16px;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr))}
+.auto-captions .fields>.field:last-child{grid-column:1/-1}
+.auto-captions textarea{line-height:1.5}
+.auto-captions input[type=color]{width:100%;min-height:34px;padding:4px}
+.auto-captions [role=status]:empty{display:none}
+.auto-captions details>div{white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;color:var(--muted)}

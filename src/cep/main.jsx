@@ -16,6 +16,7 @@
     #include "../core/workspace.jsx"
     #include "../core/nepali.jsx"
     #include "../core/captions.jsx"
+    #include "../core/autoCaptions.jsx"
     #include "../core/organizer.jsx"
     #include "../lib/transition-data.js"
     #include "../core/flashSlide.jsx"
@@ -57,6 +58,8 @@
         if (command === "autoSaveStop") { return bcAutoSaveController().stop(); }
         if (command === "motionContext") { return bcMotionContext(); }
         if (command === "motionApply") { return bcMotionApply(a.options, a.expected); }
+        if (command === "autoCaptionFonts") { return acFonts(); }
+        if (command === "autoCaptions") { return acApply(a); }
         if (command === "clipContext") { return clipContext(a); }
         if (command === "clipApply") { return clipApply(a); }
         if (command === "youtubeContext") { return bcYoutubeContext(); }
