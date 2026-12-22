@@ -79,10 +79,10 @@
   function build(parent,run){
     var card=document.createElement('section');
     card.className='surface ui-slicer';
-    card.innerHTML='<h3>UI Slicer</h3><p class="muted">Select a PNG, JPEG, WebP or BMP screenshot in the timeline. Detection runs locally.</p>'+
-      '<button class="scan-source">Scan screenshot</button><p class="muted slice-count" role="status"></p>'+
+    card.innerHTML='<h3>UI Slicer</h3><p class="muted">Select a screenshot layer.</p>'+
+      '<button class="scan-source" title="PNG, JPEG, WebP or BMP">Scan screenshot</button><p class="muted slice-count" role="status"></p>'+
       '<div class="slice-review" hidden><canvas aria-label="Detected screenshot regions"></canvas>'+
-      '<p class="muted">Click a box to toggle it. Drag to add a box. Rescanning or changing detection resets boxes.</p>'+
+      '<p class="muted">Click to toggle. Drag to add. Detection changes reset boxes.</p>'+
       '<div class="slice-actions"><button>All</button><button>None</button><button>Undo box</button></div>'+
       '<label class="field">Sensitivity<input type="range" min="1" max="60" value="51"></label>'+
       '<label class="check"><input type="checkbox" class="slice-group" checked>Group labels with controls</label>'+

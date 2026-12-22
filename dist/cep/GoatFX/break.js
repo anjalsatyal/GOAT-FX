@@ -47,9 +47,9 @@ window.GoatFXBreak=(function () {
       '<div class="glass-shapes" role="group" aria-label="Break style"></div>'+
       '<label class="field"><span>Direction</span><select aria-label="Break direction"></select></label>'+
       '<div class="glass-sliders"></div><div class="break-actions"><label class="check"><input type="checkbox">Fade pieces</label><button type="button">Shuffle</button></div>'+
-      '<p>Select one 2D layer. Draw a closed mask or add one below and press M to reshape it. Select the masks to break. With none selected, Break uses its starter masks or all masks.</p>'+
-      '<button type="button" class="break-mask">Add Break Mask</button><button type="button" class="primary">Apply Break</button>'+
-      '<p>The break uses the outline at the playhead. Amount controls how far it progresses. Set it to 100% for a complete fade.</p>';
+      '<p>Select closed masks on one 2D layer. Without a selection, Break uses starter masks or all masks.</p>'+
+      '<button type="button" class="break-mask" title="Press M to reshape the mask">Add Break Mask</button><button type="button" class="primary">Apply Break</button>'+
+      '<p>Uses the outline at the playhead. Full fade requires 100% Amount.</p>';
     parent.appendChild(card);
     var canvas=card.querySelector('canvas'),scrub=card.querySelector('.glow-play input'),direction=card.querySelector('select');
     function render(p){progress=p;scrub.value=Math.round(p*1000);draw(canvas,art,cells,p*o.amount/100);}

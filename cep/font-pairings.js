@@ -9,10 +9,10 @@
     var grid=el('div','font-pairing-grid');parent.appendChild(grid);
     var notes={}, fonts={};
     data.catalog.forEach(function(recipe){
-      var card=el('article','font-pairing-card');card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label','Create '+recipe.name);card.title='Double-click to create; Enter also creates this pairing.';card.dataset.pairing=recipe.id;
+      var card=el('article','font-pairing-card');card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label','Create '+recipe.name);card.title='Double-click or press Enter to create.';card.dataset.pairing=recipe.id;
       var canvas=el('canvas','font-pairing-preview');canvas.width=960;canvas.height=540;canvas.setAttribute('aria-label',recipe.lines.map(function(l){return l.label;}).join(' + '));card.appendChild(canvas);
       var footer=el('div','font-pairing-footer');footer.appendChild(el('h3','',recipe.name));footer.appendChild(el('p','muted',recipe.lines.map(function(l){return l.label;}).join(' + ')));
-      var note=el('span','font-pairing-state','Checking exact fonts…');note.setAttribute('data-quiet-feedback','');notes[recipe.id]=note;footer.appendChild(note);card.appendChild(footer);grid.appendChild(card);
+      var note=el('span','font-pairing-state','Checking fonts…');note.setAttribute('data-quiet-feedback','');notes[recipe.id]=note;footer.appendChild(note);card.appendChild(footer);grid.appendChild(card);
       Promise.all(recipe.lines.map(function(line){
         if(!fonts[line.font])fonts[line.font]=document.fonts.load('100px "Pair-'+line.font+'"').catch(function(){return [];});
         return fonts[line.font];

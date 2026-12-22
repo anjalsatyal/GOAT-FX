@@ -148,13 +148,13 @@
       }
       copyFeedback.className = copied ? 'muted' : 'caption-error';
       copyFeedback.textContent = copied ? 'Copied the entire '+(target===raw?'Preeti':'Unicode')+' output.' :
-        'Automatic copy failed. Press ⌘C to copy the selected text.';
+        'Automatic copy failed. Press ⌘C.';
     });
     const copyFeedback = node(outputGroup,'p','muted');
     copyFeedback.setAttribute('role','status');
     const batch = node(parent,'section','surface nepali-type');
     node(batch,'h3','','Selected layers');
-    node(batch,'p','muted','Convert each layer separately. Locked layers, existing Ganess or Preeti and animated Source Text are skipped.');
+    node(batch,'p','muted','Skips locked layers, Ganess, Preeti and animated Source Text.');
     button(batch,'Load selected text',() => run(async () => {
       const data = await host('nepaliRead');
       list.textContent = '';
@@ -171,9 +171,9 @@
         const rows = data.rows.map((row,i) => ({id:row.id, original:row.original, text:output(fields[i].value)}));
         const result = await host('nepaliApply',{compId:data.compId,mode:mode.value,rows});
         list.textContent = '';
-        return 'Updated '+result.count+' layer(s) in '+result.font+'. Undo once to revert.';
+        return 'Updated '+result.count+' layer(s) in '+result.font+'.';
       }),true);
-      return 'Review each spelling before applying.';
+      return 'Check spelling before applying.';
     }));
     const list = node(batch,'div','nepali-layer-list');
     const status = node(parent,'p','muted');
@@ -212,7 +212,7 @@
       create.disabled = copy.disabled = !preview.value.trim();
       raw.value = '';
       raw.parentNode.hidden = !legacy || !preview.value.trim();
-      hint.textContent = legacy ? (preview.value.trim() ? 'After pasting, use Ganess or Preeti.' : 'Enter text to see the Preeti encoding.') : 'Use a Devanagari font for Nepali text.';
+      hint.textContent = legacy ? (preview.value.trim() ? 'Use Ganess or Preeti.' : '') : (preview.value.trim() ? 'Use a Devanagari font.' : '');
       if (legacy && preview.value.trim()) {
         try { raw.value = encode(preview.value); }
         catch (error) { raw.parentNode.hidden = true; hint.textContent = error.message; create.disabled = copy.disabled = true; }

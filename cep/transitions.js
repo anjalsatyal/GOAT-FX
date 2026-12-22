@@ -351,23 +351,26 @@
 
   function updateHint() {
     var hint = view.querySelector('.transition-hint');
+    hint.title = '';
     if (current.id==='gridReveal') {
-      hint.textContent='Place the playhead at a cut. Density sets the tile count on the short side. Drag CUT to shift the reveal.';
+      hint.textContent='Place the playhead at a cut. Density counts tiles on the short side.';
     } else if (current.steps) {
-      hint.textContent = current.hint + ' Replay to preview. Trim to change speed.';
+      hint.title = current.hint + ' Trim to change speed.';
+      hint.textContent = /^Flashing imagery/.test(current.hint) ? 'Flashing imagery at the playhead.' : 'Place the playhead at a cut.';
     } else if (current.cue) {
       hint.textContent = current.id === 'shutterBlur' ?
-        'Stepped highlights and a flash at CUT. At 20 frames the blur jumps every two frames.' :
-        'Amber negative and grain before CUT, then a warm flare. Use 6 frames for a 3-frame burn.';
+        'Flash at CUT. Blur steps every two frames at 20 frames.' :
+        'Use 6 frames for a 3-frame burn at CUT.';
     } else if (current.id === 'flashSlide') {
       var hold = view.querySelector('[name=hold]');
-      hint.textContent = hold.validity.valid ? (flash.stills * flash.hold) + ' frames · Samples the timeline around the playhead. Drag CUT to shift the midpoint.' : 'Use 4–40 whole frames per still.';
+      hint.textContent = hold.validity.valid ? (flash.stills * flash.hold) + ' frames around the playhead' : 'Use 4–40 whole frames per still.';
     } else if (view.querySelector('.transition-direct').checked) {
-      hint.textContent = current.source === 'shots' ? 'Select two shots overlapping by at least the chosen duration.' :
+      hint.textContent = current.source === 'shots' ? 'Select two shots overlapping for the full duration.' :
         'Select two shots that meet at a cut.';
     } else {
+      hint.title = 'Drag CUT to shift the midpoint. Trim to change duration.';
       var kind = current.source === 'adjustment' ? 'an adjustment layer' : 'a scene copy';
-      hint.textContent = 'Adds ' + kind + ' at the playhead. Drag CUT to move the animation midpoint. Trim the edges to change duration.';
+      hint.textContent = 'Adds ' + kind + ' at the playhead.';
     }
   }
 

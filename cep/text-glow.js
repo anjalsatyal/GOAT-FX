@@ -52,7 +52,7 @@ window.GoatFXTextGlow=(function () {
       '<label class="glass-color">Bright core<input type="color" name="core"></label>'+
       '<label class="check"><input type="checkbox" name="reverse">Right to left</label>'+
       '<label class="check"><input type="checkbox" name="playhead">Start at playhead</label></div>'+
-      '<p>Select text layers. The glow starts at each layer’s in point by default and resolves to its original color.</p>'+
+      '<p>Select text layers. Glow fades to the original color.</p>'+
       '<button type="button" class="primary">Apply Text Glow</button>';
     parent.appendChild(card);
     var canvas=card.querySelector('canvas'),scrub=card.querySelector('.glow-play input'),text=card.querySelector('[type=text]');

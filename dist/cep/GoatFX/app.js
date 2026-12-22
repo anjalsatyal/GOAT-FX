@@ -130,7 +130,7 @@
     b.appendChild(el('span','shortcut-name',name)); b.appendChild(el('span','shortcut-arrow','↗'));
   }
   function note(parent, text) { parent.appendChild(el('p', 'muted', text)); }
-  function heading(parent, title, description) { var wrap = el('div','workspace-heading'); wrap.appendChild(el('h1','',title)); if (description) { note(wrap,description); } parent.appendChild(wrap); }
+  function heading(parent, title) { var wrap = el('div','workspace-heading'); wrap.appendChild(el('h1','',title)); parent.appendChild(wrap); }
   function surface(parent, title) { var section = el('section', 'surface'); section.appendChild(el('h3', '', title)); parent.appendChild(section); return section; }
   function details(parent, title) { var d = el('details'); d.appendChild(el('summary', '', title)); parent.appendChild(d); return d; }
   function fields(parent) { var f = el('div', 'fields'); parent.appendChild(f); return f; }
@@ -236,9 +236,8 @@
     button(row, 'Create Text', function () { apply('create'); });
     ['Entrance','Exit'].forEach(function (phase) { var b = button(row, phase === 'Entrance' ? 'Apply In' : 'Apply Out', function () { apply('apply', false, phase); }); b.dataset.phaseAction = phase; });
     var more = details(parent, 'Exact AE preview & reset');
-    note(more, 'Builds an isolated editable composition. Focus its viewer and press Space to play. Close Preview removes it.');
     var extra = el('div', 'actions'); more.appendChild(extra);
-    button(extra, 'AE Preview', function () { apply('preview'); });
+    button(extra, 'AE Preview', function () { apply('preview'); }).title = 'Play the separate preview comp with Space';
     button(extra, 'Close Preview', function () { run('closePreview', {}, 'Preview removed.'); });
     button(extra, 'Reset Studio', function () { invalidateStudioCache(); options = copy(data.defaults); selectedId = options.preset; basic = null; renderWorkspace(); restartPreview(); });
   }
@@ -254,7 +253,7 @@
       var wrap = el('label', 'field'); wrap.appendChild(el('span', '', 'Your text'));
       var text = el('textarea'); text.rows = 3; text.value = options.text; text.title = 'Your text';
       text.addEventListener('input', function () { options.text = text.value; }); wrap.appendChild(text); section.appendChild(wrap);
-    } else { note(section, options.duplicate ? 'Select text in the timeline. Your original stays safe; the animation goes on a copy.' : 'Select text in the timeline. The animation will change those layers.'); }
+    } else { note(section, options.duplicate ? 'Animates a copy.' : 'Edits selected text layers.'); }
     var timing = fields(section);
     field(timing, 'duration', options, null, 'Duration');
     field(timing, 'units', options, ['Seconds','Frames'], 'Measured in');
@@ -269,14 +268,13 @@
     var type = details(more, 'Typography · new text only'); type.id = 'typography'; addOptions(type, ['font','fontSize','bold','fill','stroke','strokeWidth','tracking','leading','alignment','anchor','box','boxWidth','boxHeight']);
     var style = details(more, activePreset().name + ' · style controls'); style.id = 'style'; note(style, activePreset().compatibility); addOptions(style, activePreset().controls);
     var extra = details(more, 'AE preview & reset');
-    note(extra, 'Creates a separate preview composition. Focus its viewer and press Space to play.');
     var actions = el('div', 'actions'); extra.appendChild(actions);
-    button(actions, 'AE Preview', function () { apply('preview'); });
+    button(actions, 'AE Preview', function () { apply('preview'); }).title = 'Play the separate preview comp with Space';
     button(actions, 'Close Preview', function () { run('closePreview', {}, 'Preview removed.'); });
     button(actions, 'Reset text settings', function () { invalidateStudioCache(); options = copy(data.defaults); selectedId = options.preset; basic = null; renderWorkspace(); restartPreview(); });
   }
   function buildComps(parent) {
-    heading(parent, 'Compositions', 'Create, organize and set your work area.');
+    heading(parent, 'Compositions');
     var section = surface(parent, 'New composition'), group = fields(section);
     field(group, 'compName', config, null, 'Name');
     field(group, 'compFormat', config, [{label:'Reel / TikTok (9:16)',value:'vertical'},{label:'YouTube (16:9)',value:'youtube'}], 'Format');
@@ -287,13 +285,12 @@
     button(actions, 'New Composition', function () { action('New Composition'); }, true);
     var selection = surface(parent, 'Selected layers'); field(selection, 'precompName', config, null, 'Pre-composition name');
     var row = el('div', 'actions'); selection.appendChild(row); button(row, 'Pre-compose Selected Layers', function () { action('Pre-compose Selected Layers'); }).title = 'Move all attributes into the new composition and fit its duration to the selected layers'; button(row, 'Set Work Area to Selection', function () { action('Set Work Area to Selection'); });
-    note(selection, 'Pre-compose moves all attributes and fits the new composition to the selected layers’ time span.');
   }
   function buildAnimate(parent) {
     if(config.animateMode === 'universal'){ var back=button(parent,'Basic layer & text tools',function(){config.animateMode='layers';renderWorkspace();});GoatFXMotionStudio.build(parent.appendChild(el('div')),function(){openPresetSection('transitions');});return;}
-    heading(parent, 'Animate', 'Choose what to animate, pick a style, then apply.');
+    heading(parent, 'Animate');
     var modeBar = el('div', 'animate-mode'); parent.appendChild(modeBar);
-    field(modeBar, 'animateMode', config, [{label:'Universal Motion — 80 presets',value:'universal'},{label:'Layers — text, images & shapes',value:'layers'},{label:'Text — animated words & letters',value:'text'}], 'Animation type', function () {
+    field(modeBar, 'animateMode', config, [{label:'Universal Motion',value:'universal'},{label:'Layers',value:'layers'},{label:'Text',value:'text'}], 'Animation type', function () {
       basic = config.animateMode === 'layers' ? motionPreviewId() : null;
       renderWorkspace(); restartPreview();
     });
@@ -309,13 +306,13 @@
     var duration = field(group, 'duration', config, null, 'Duration (seconds)', restartPreview);
     duration.type = 'number'; duration.min = '0.01'; duration.step = '0.1';
     if (config.motion === 'Slide In') { field(group, 'direction', config, [{label:'Left',value:'left'},{label:'Right',value:'right'},{label:'Top',value:'top'},{label:'Bottom',value:'bottom'}], 'Slide from', restartPreview); }
-    note(section, 'Select layers in the timeline, then click Apply.');
+    note(section, 'Replaces keyframes in the animation range.');
     var row = el('div', 'actions'); section.appendChild(row);
-    button(row, 'Apply to selected layers', function () { action(config.motion); }, true);
+    button(row, 'Apply', function () { action(config.motion); }, true).setAttribute('aria-label','Apply to selected layers');
     button(row, 'Preview effect', function () { $('preview-name').textContent = config.motion; scrub = null; GoatFXPreview.play(); $('live').scrollIntoView({block:'nearest'}); });
     var more = details(section, 'More layer options');
     field(more, 'startAt', config, [{label:'Layer beginning',value:'inPoint'},{label:'Playhead (current time)',value:'current'}], 'Start animation at');
-    note(more, 'Fade out at the layer beginning setting ends at the layer’s end. Applying replaces animation keys within the chosen duration. Undo once to restore.');
+    if (config.motion === 'Fade Out') { note(more, 'Layer beginning places the fade at the layer’s end.'); }
   }
   function motionPreviewId() { return {'Fade In':'fadeIn','Fade Out':'fadeOut','Slide In':'slide','Pop Scale':'pop'}[config.motion]; }
   var buildClipDrop = GoatFXClipDrop({surface:surface, field:field, button:button, feedback:feedback});
@@ -341,7 +338,7 @@
       var input = field(zoomFields, entry[0], zoomConfig, null, entry[1]);
       input.type = 'number'; input.min = '0.001'; input.step = 'any';
     });
-    note(zoomPanel, 'Selected layers: start → end → start, one interval per direction, until the composition ends. Uses absolute Scale percentages and constant-speed zoom. Replaces Scale keys from the playhead onward; earlier keys stay.');
+    note(zoomPanel, 'Each interval is one direction. Replaces Scale keys from the playhead onward.');
     button(zoomPanel, 'Apply Zoom Loop', function () {
       run('action', {id:'Zoom Loop', from:zoomConfig.zoomFrom, to:zoomConfig.zoomTo, interval:zoomConfig.zoomInterval});
     }, true).title = 'Add repeating zoom keyframes from the current playhead. Undo once to restore.';
@@ -352,7 +349,7 @@
     });
     GoatFXAutoSave.attach(parent, grid);
     grid.querySelector('.auto-save-card').dataset.tileId = 'Auto Save';
-    if (!data.shortcuts.length) { note(grid, 'Add shortcuts below to personalize this page.'); }
+    if (!data.shortcuts.length) { note(grid, 'No shortcuts yet.'); }
     function syncCustomizeOrder(ids) {
       var shortcuts = data.shortcuts;
       data.shortcuts = ids.filter(function (id) { return shortcuts.includes(id); });
@@ -474,7 +471,7 @@
     });
     field(group,'reverse',o,null,'Reverse order',refresh);
     field(group,'playhead',o,null,'Start at playhead');
-    note(card,'Show starts at the layer’s in point. Hide finishes at its out point. Start at playhead moves the first fade to the playhead.');
+    note(card,'Show starts at the in point. Hide ends at the out point.');
     button(card,'Apply Grid Reveal',function () {run('gridEffectApply',{options:o});},true);
     refresh();
   }
@@ -590,7 +587,7 @@
       hex.addEventListener('blur',function () { hex.value=scan[key]; });
       hex.addEventListener('keydown',function (e) { if (e.key==='Enter') hex.blur(); });
     });
-    note(card,'Click a swatch or enter a six-digit hex color. Uncheck to restore Colorama. After applying, edit Pixel Scan Colors on Logo 2 and Sweep in Logo 1.');
+    note(card,'Turn off custom colors to restore Colorama.');
     button(card,'Apply Pixel Scan',function () {
       cue.pause();
       var options=Object.assign({},scan);
@@ -710,7 +707,7 @@
   }
   function buildPresets(parent) {
     var header = el('div', 'workspace-heading preset-heading');
-    header.appendChild(el('h1')); note(header, ''); parent.appendChild(header);
+    header.appendChild(el('h1')); parent.appendChild(header);
     var sections = el('div', 'preset-sections');
     sections.setAttribute('role','group'); sections.setAttribute('aria-label','Preset collection'); parent.appendChild(sections);
     [['text','Text animations'],['transitions','Transitions'],['effects','Effects'],['fonts','Font Pairings']].forEach(function (v) {
@@ -733,12 +730,7 @@
     placePreview(true); updateCapabilities(); GoatFXPreview.refresh();
   }
   function buildPresetCollection(parent, animate) {
-    var intro = {
-      text:['Text presets','Browse text animations, preview a style, then apply it to your selected layers.'],
-      transitions:['Transitions','Place the playhead where you want the transition. No selection needed.'],
-      effects:['Effects','Select a layer and choose an effect.'],
-      fonts:['Font Pairings','Browse font pairings. Double-click a card or press Enter to create editable text layers.']
-    }[presetSection];
+    var title = {text:'Text presets', transitions:'Transitions', effects:'Effects', fonts:'Font Pairings'}[presetSection];
     var old = parent.querySelector('.preset-collection'), body = el('div', 'preset-collection');
     var header = parent.querySelector('.preset-heading'), sections = parent.querySelector('.preset-sections');
     var scrollArea = $('scroll-area'), scrollTop = scrollArea.scrollTop;
@@ -752,8 +744,7 @@
     else if (presetSection === 'transitions') { GoatFXTransitions.build(body); }
     else if (presetSection === "effects") { buildEffects(body); }
     else { buildTextPresets(body); }
-    header.querySelector('h1').textContent = intro[0];
-    header.querySelector('.muted').textContent = intro[1];
+    header.querySelector('h1').textContent = title;
     sections.querySelectorAll('button').forEach(function (tab) {
       tab.setAttribute('aria-pressed', String(tab.dataset.section === presetSection));
     });
@@ -802,7 +793,8 @@
   function renderPresetSettings(parent) {
     parent = parent || $('preset-settings'); if (!parent) { return; } GoatFXMotion.beforeUpdate(parent); parent.textContent = ''; parent.dataset.studio = 'true';
     var item = libraryItem(selectedId) || activePreset(), section = surface(parent, item.name);
-    note(section, item.description); var compatibility = details(section, 'Compatibility & settings'); note(compatibility, item.compatibility); addOptions(compatibility, activePreset().controls);
+    section.querySelector('h3').title = item.description || '';
+    var compatibility = details(section, 'Compatibility & settings'); note(compatibility, item.compatibility); addOptions(compatibility, activePreset().controls);
     button(section, 'Edit text, timing & typography →', function () { config.animateMode = 'text'; navigate('Animate'); }); studioActions(section);
     var save = details(section, 'Save this setup as a preset'), name = el('input'); name.value = 'My text preset'; name.maxLength = 60; name.setAttribute('aria-label','Saved preset name'); save.appendChild(name);
     button(save, 'Save as Preset', async function () { if (await run('savePreset', {name:name.value, options:copy(options)}, 'Preset saved.')) { await refreshLibrary(); } });

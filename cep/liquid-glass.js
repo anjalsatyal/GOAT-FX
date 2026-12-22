@@ -97,7 +97,7 @@ window.GoatFXGlass=(function () {
     card.innerHTML='<h3>Liquid Glass</h3><canvas width="720" height="300" aria-label="Glass preview on sample artwork"></canvas><p class="glass-size"></p><label class="check"><input type="checkbox" class="glass-detail" checked>Zoom to glass</label>'+
       '<div class="glass-shapes" role="group" aria-label="Starting shape"></div><div class="glass-shapes glass-looks" role="group" aria-label="Glass finish"></div><div class="glass-sliders"></div>'+
       '<label class="glass-color">Glass color<input aria-label="Glass color" type="color"></label>'+
-      '<p>Update replaces the selected glass outline and settings. Keep text and icons above the glass. Press M to edit the mask.</p>'+
+      '<p>Update replaces the selected outline and settings. Keep text and icons above the glass.</p>'+
       '<button type="button" class="glass-update" title="Replace the selected Liquid Glass mask and settings">Update Selected Glass</button><button type="button" class="primary">Create Liquid Glass</button>';
     parent.appendChild(card);
     var canvas=card.querySelector('canvas'),color=card.querySelector('[type=color]'), controls=[];

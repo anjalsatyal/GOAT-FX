@@ -181,7 +181,7 @@ footer{background:#18191de6;border-color:#a5acba1c;color:var(--sage)}.footer-lab
 .ms-search-toggle::after{width:6px;height:1.5px;background:currentColor;border-radius:1px;transform:translate(5px,5px) rotate(45deg)}
 .ms-search-toggle[aria-expanded=true]{background:var(--selected);border-color:var(--accent)}
 .motion-studio .ms-search-field{position:absolute;top:0;right:42px;width:min(280px,calc(100% - 42px));min-height:34px;background:var(--forest);border-color:var(--glass-edge);box-shadow:0 8px 24px #0006}
-.motion-studio .ms-status:empty{display:none}
+.motion-studio .ms-status:empty,#caption-status:empty,#organizer [role=status]:empty,.nepali-type .muted:empty{display:none}
 .motion-studio .library-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0}
 .motion-studio .library-tools>*{min-width:0;font-size:11px}
 .ms-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:10px}
