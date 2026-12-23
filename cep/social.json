@@ -1,0 +1,6 @@
+[
+ {"name":"Instagram Reels","margins":[14,12,35,6],"seconds":900,"minimum":3,"mbps":10,"checked":"2026-12-23","source":"https://www.facebook.com/business/ads-guide/video/instagram-reels","specs":["https://www.postman.com/meta/instagram/documentation/6yqw8pt/instagram-api?entity=request-23987686-894be833-d0b6-4877-859e-c61ae6474d64"],"note":"Meta publishing API reference · 3 s to 15 min, 25 Mbps maximum. Margins and bitrate target estimated."},
+ {"name":"Instagram Stories","margins":[14,6,20,6],"seconds":60,"mbps":10,"checked":"2026-12-23","source":"https://www.facebook.com/business/ads-guide/video/instagram-story","note":"Estimates only. Meta guidance inaccessible. 60 s per story target."},
+ {"name":"TikTok","margins":[12,18,25,8],"seconds":600,"mbps":10,"checked":"2026-12-23","source":"https://ads.tiktok.com/resources/help/article/tiktok-auction-in-feed-ads?lang=en","note":"Non-Spark ads only. 10 min, 500 MB, minimum 516 kbps. UI varies with captions. Encoding target estimated."},
+ {"name":"YouTube Shorts","margins":[12,18,23,7],"seconds":180,"mbps":8,"highMbps":12,"checked":"2026-12-23","source":"https://support.google.com/google-ads/answer/13547298","specs":["https://support.google.com/youtube/answer/15424877","https://support.google.com/youtube/answer/1722171"],"note":"Shorts up to 3 min. SDR 1080p upload recommendations."}
+]

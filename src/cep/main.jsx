@@ -16,6 +16,7 @@
     #include "../core/workspace.jsx"
     #include "../core/nepali.jsx"
     #include "../core/spell.jsx"
+    #include "../core/social.jsx"
     #include "../core/captions.jsx"
     #include "../core/autoCaptions.jsx"
     #include "../core/organizer.jsx"
@@ -91,6 +92,10 @@
             return state();
         }
         if (command === "spellDictionary") { return runAction("Spell dictionary",function () { return spellDictionary(a.word); },{undo:false}); }
+        if (command === "socialToggle") { return runAction("Safe Zones",function(){return socialToggle(a);}); }
+        if (command === "socialCheck") { return runAction("Check text",function(){return socialCheck(a);},{undo:false}); }
+        if (command === "socialJump") { return runAction("Locate text",function(){return socialJump(a);},{undo:false}); }
+        if (command === "socialExport") { return runAction("Social Export",socialExport,{undo:false}); }
         if (command === "spellRead") { return runAction("Scan spelling",function () { return spellRead(a); },{undo:false}); }
         if (command === "spellJump") { return runAction("Locate spelling",function () { return spellJump(a); },{undo:false}); }
         if (command === "spellFix") { return runAction("Fix spelling",function () { return spellFix(a); }); }

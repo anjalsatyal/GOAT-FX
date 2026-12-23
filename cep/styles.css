@@ -1148,3 +1148,6 @@ input[type=range]:focus-visible::-webkit-slider-thumb{
 .spell-buttons button { flex:auto;padding:5px 8px;font-size:11px }
 .spell-notes { white-space:pre-line;color:#ffd3a5;max-height:110px;overflow:auto;font-size:11px;margin-bottom:8px }
 .spell[aria-busy] .spell-results { opacity:.6;pointer-events:none }
+.social-fields { display:grid;grid-template-columns:minmax(0,1fr);gap:9px }
+.social-tools .muted,.social-result { overflow-wrap:anywhere;white-space:normal }
+.social-result { text-align:left }
