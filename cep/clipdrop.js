@@ -58,7 +58,7 @@
       }
       add('Paste','Paste an image, image link or text at the playhead (⌘V)');
       add('Replace','Replace one selected image with a copied image or image link');
-      add('Swap','Select one Project image and one timeline image. Click again to toggle.');
+      add('Swap','Select an image or video in Project and one footage layer in the timeline. Click again to toggle.');
       add('Remove BG','Create a foreground PNG with Apple Vision (macOS 14+)');
       add('Restore','Restore the source from before Remove BG');
       GoatFXAutoCaptions.build(parent,ui,call);

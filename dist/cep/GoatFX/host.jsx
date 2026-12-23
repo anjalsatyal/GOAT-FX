@@ -5708,8 +5708,8 @@ function clipContext(a) {
             var selected = p.selection;
             for (i = 0; i < selected.length; i++) {
                 if (selected[i] instanceof FootageItem) {
-                    if (pick) { throw new Error("Select one Project image."); }
-                    pick = clipStill(selected[i]).id;
+                    if (pick) { throw new Error("Select one image or video in the Project panel."); }
+                    pick = clipMedia(selected[i]).id;
                 }
             }
             if (!(p.activeItem instanceof CompItem) && app.activeViewer &&
@@ -5730,7 +5730,7 @@ function clipContext(a) {
         }
         var context = {project:p.file ? p.file.fsName : "", highest:high, comp:comp.id, time:comp.time};
         if (a.action && a.action !== "Paste") {
-            var layer = clipLayer(comp), source = clipStill(layer.source);
+            var layer = clipLayer(comp), source = clipSource(layer.source, a.action);
             if (a.action === "Swap") {
                 if (!p.file && (!p.saveWithDialog() || !p.file)) { return null; }
                 context.project = p.file.fsName;
@@ -5762,7 +5762,7 @@ function clipApply(a) {
         }
         if (a.action !== "Paste") {
             layer = clipLayer(comp);
-            if (layer.id !== c.layer || layer.source.id !== c.source || clipStill(layer.source).file.fsName !== c.path) {
+            if (layer.id !== c.layer || layer.source.id !== c.source || clipSource(layer.source, a.action).file.fsName !== c.path) {
                 throw new Error("Selection changed.");
             }
             return clipChange(a, layer);
@@ -5799,8 +5799,8 @@ function clipScale(comp, width, height, size) {
 
 function clipLayer(comp) {
     var layers = comp.selectedLayers;
-    if (layers.length !== 1 || !layers[0].source) { throw new Error("Select one image layer."); }
-    if (layers[0].locked) { throw new Error("Unlock the image layer."); }
+    if (layers.length !== 1 || !layers[0].source) { throw new Error("Select one footage layer."); }
+    if (layers[0].locked) { throw new Error("Unlock the footage layer."); }
     return layers[0];
 }
 
@@ -5811,14 +5811,15 @@ function clipCanvas(old, image, layer) {
     }
     var comp = layer.containingComp;
     var span = Math.abs(layer.outPoint - layer.startTime) * 100 / Math.abs(layer.stretch || 100);
-    var duration = Math.min(10800, Math.max(comp.duration, span + comp.frameDuration));
+    var duration = Math.min(10800, Math.max(comp.duration, span + comp.frameDuration, image.duration || 0));
     var canvas = app.project.items.addComp("ClipDrop · " + image.name, old.width, old.height,
         old.pixelAspect, duration, comp.frameRate);
     canvas.comment = "ClipDrop canvas";
     var inner = canvas.layers.add(image);
     inner.startTime = 0;
     inner.inPoint = 0;
-    inner.outPoint = canvas.duration;
+    // Fit the frame without stretching playback or extending a movie past its end.
+    inner.outPoint = image.mainSource.isStill ? canvas.duration : Math.min(image.duration, canvas.duration);
     var transform = inner.property("ADBE Transform Group");
     var scale = clipScale(canvas, image.width * image.pixelAspect, image.height, "Fit");
     transform.property("ADBE Scale").setValue([scale, scale]);
@@ -5826,12 +5827,22 @@ function clipCanvas(old, image, layer) {
     return canvas;
 }
 
+function clipSource(item, action) {
+    return action === "Swap" ? clipMedia(item) : clipStill(item);
+}
+
 function clipStill(item) {
+    item = clipMedia(item);
+    if (!item.mainSource.isStill) { throw new Error("Choose a still image."); }
+    return item;
+}
+
+function clipMedia(item) {
     if (item instanceof CompItem && item.comment === "ClipDrop canvas" && item.numLayers === 1) {
         item = item.layer(1).source;
     }
-    if (!(item instanceof FootageItem) || !item.file || !item.mainSource.isStill || !item.hasVideo) {
-        throw new Error("Choose a still image.");
+    if (!(item instanceof FootageItem) || !item.file || !item.hasVideo || item.footageMissing) {
+        throw new Error("Choose an available image or video file.");
     }
     return item;
 }
@@ -5846,7 +5857,7 @@ function clipItem(id, optional) {
 }
 
 function clipChange(a, layer) {
-    var old = layer.source, image = clipStill(old), next, match;
+    var old = layer.source, image = clipSource(old, a.action), next, match;
     if (a.action === "Swap") {
         next = clipSwap(layer, a.context);
     } else if (a.action === "Restore") {
@@ -5883,7 +5894,7 @@ function clipSwap(layer, context) {
         (!pick || pick === pair.left || pick === pair.right)) {
         other = clipItem(old.id === pair.a ? pair.b : pair.a, true);
         if (other) {
-            if (clipStill(other).id !== (old.id === pair.a ? pair.right : pair.left)) {
+            if (clipMedia(other).id !== (old.id === pair.a ? pair.right : pair.left)) {
                 throw new Error("Swap source changed.");
             }
             return other;
@@ -5891,10 +5902,10 @@ function clipSwap(layer, context) {
         // Undo can remove a canvas created by the first swap but leave the preferences.
         if (!pick && old.id === pair.a) { pick = pair.right; }
     }
-    if (!pick || pick === clipStill(old).id) { throw new Error("Select another Project image."); }
-    target = clipStill(clipItem(pick));
+    if (!pick || pick === clipMedia(old).id) { throw new Error("Select another image or video in the Project panel."); }
+    target = clipMedia(clipItem(pick));
     other = clipCanvas(old, target, layer);
-    pair = {path:path, a:old.id, b:other.id, left:clipStill(old).id, right:target.id};
+    pair = {path:path, a:old.id, b:other.id, left:clipMedia(old).id, right:target.id};
     if (!saveSetting(key, JSON.stringify(pair))) { throw new Error("Can't remember Swap."); }
     return other;
 }
@@ -6151,7 +6162,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "be7a57b983502aae",
+        version: "21970da2a4b61fe8",
         dispatch: function (encoded) {
             notices = [];
             try {

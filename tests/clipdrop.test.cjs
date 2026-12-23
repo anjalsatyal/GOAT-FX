@@ -145,3 +145,44 @@ test('unsaved project save prompt runs outside undo and counts renamed footage',
   assert.equal(context.project,'/saved.aep');
   assert.deepEqual(undo,[]);
 });
+
+test('Swap accepts video on either side and reuses fitted video canvases without retiming',()=>{
+  const env=timeline(), {project,h,masked,layer,original,apply,undo}=env;
+  const transform=canvases(env),prefs=new Map();
+  h.app.settings={haveSetting:(s,k)=>prefs.has(k),getSetting:(s,k)=>prefs.get(k),saveSetting:(s,k,v)=>prefs.set(k,v)};
+  masked.mainSource.isStill=false;
+  masked.duration=5;
+  project.selection=[masked];
+  apply('Swap');
+  assert.equal(layer.source,masked);
+  project.selection=[];
+  apply('Swap');
+  assert.equal(layer.source,original);
+  original.mainSource.isStill=false;
+  original.duration=12;
+  masked.height=800;
+  prefs.clear();
+  project.selection=[masked];
+  apply('Swap');
+  const canvas=layer.source;
+  assert.equal(canvas.layer(1).source,masked);
+  assert.equal(canvas.layer(1).outPoint,5);
+  assert.deepEqual(transform['ADBE Scale'],[25,25]);
+  project.selection=[];
+  apply('Swap');
+  assert.equal(layer.source,original);
+  apply('Swap');
+  assert.equal(layer.source,canvas);
+  assert.deepEqual([layer.startTime,layer.inPoint,layer.outPoint],[-2,1,9]);
+  assert.deepEqual(undo,[1,-1,1,-1,1,-1,1,-1,1,-1]);
+});
+test('Swap excludes offline and audio-only sources, other actions still require stills',()=>{
+  const {h,original,project,masked}=timeline();
+  original.mainSource.isStill=false;
+  for(const action of ['Remove BG','Replace','Restore'])assert.throws(()=>h.clipContext({action}),/still image/);
+  project.selection=[masked];
+  masked.hasVideo=false;
+  assert.throws(()=>h.clipContext({action:'Swap'}),/image or video/);
+  masked.hasVideo=true;masked.footageMissing=true;
+  assert.throws(()=>h.clipContext({action:'Swap'}),/image or video/);
+});
