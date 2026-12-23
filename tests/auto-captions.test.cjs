@@ -155,3 +155,20 @@ test('Auto Fix estimates invalid runs, keeps exact words and respects comp end',
   assert.equal(fixed.words.at(-1).end,2);
   assert.throws(()=>repair('0|0|a'),/valid word/);
 });
+
+test('caption creation and updates tolerate a rejected composer setting',()=>{
+  const {comp,apply,e}=host();
+  Object.defineProperty(e.context.ComposerEngine,'UNIVERSAL_TYPE_ENGINE',{
+    get(){throw Error('Unable to set value as it is not associated with a layer.');}
+  });
+  const result=apply('0|1|नमस्ते');
+  assert.equal(result.ok,true);
+  assert.match(result.value.message,/Check shaping/);
+  assert.equal(apply('0|1|hello',{},true).ok,true);
+  assert.equal(doc(comp.layer(1)).text,'hello');
+  assert.equal(comp.numLayers,1);
+  comp.layer(1).sourceRectAtTime=()=>{throw Error('Bounds unavailable');};
+  const failure=apply('0|1|again',{},true);
+  assert.match(failure.notices.join(' '),/Caption 1 · measure/);
+  assert.equal(doc(comp.layer(1)).text,'hello');
+});

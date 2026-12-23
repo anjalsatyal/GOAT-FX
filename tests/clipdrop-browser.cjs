@@ -38,9 +38,9 @@ const {makeEnvironment}=require('./ae-mock.cjs');
   const ac=page.locator('.auto-captions');
   await ac.getByText('Auto Captions',{exact:true}).click();
   const input=ac.locator('textarea');
-  await page.evaluate(()=>{
+  await page.evaluate(compId=>{
     const original=window.GoatFXBridge.call;
-    window.GoatFXBridge.call=(command,...args)=>command==='alignContext'?Promise.resolve({ok:true,value:{compId:1,offset:0}}):original(command,...args);
+    window.GoatFXBridge.call=(command,...args)=>command==='alignContext'?Promise.resolve({ok:true,value:{compId,project:'/project/test.aep',offset:0,duration:10}}):original(command,...args);
     window.CSInterface.prototype.getSystemPath=()=>'/extension';
     window.cep_node={require:()=>({start:(_,text,progress)=>{
       progress({percent:45,stage:'Loading'});
@@ -51,7 +51,7 @@ const {makeEnvironment}=require('./ae-mock.cjs');
       });
       return {done,cancel:stop};
     }})};
-  });
+  },e.project.activeItem.id);
   const align=ac.getByRole('button',{name:'Align Words'});
   await input.fill('नमस्ते hello');
   await align.click();
@@ -74,7 +74,15 @@ const {makeEnvironment}=require('./ae-mock.cjs');
   assert.equal(await input.inputValue(),broken);
   await ac.getByText('Restore transcript').click();
   assert.equal(await input.inputValue(),'नमस्ते hello');
-  await input.fill('bad row');
+  await ac.getByRole('button',{name:'Create captions'}).click();
+  await ac.getByText('Loading · 45%').waitFor({timeout:3000});
+  await page.evaluate(()=>window.finishAlign());
+  await ac.getByText('Created 1 caption',{exact:true}).waitFor({timeout:3000});
+  assert.equal(await ac.locator('progress').evaluate(el=>el.value),100);
+  assert.equal(e.project.activeItem.numLayers,1);
+  e.project.activeItem.layer(1).remove();
+  await ac.getByText('Restore transcript').click();
+  await input.fill('bad | row');
   assert(await input.evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'v',metaKey:true,bubbles:true,cancelable:true}))));
   await ac.getByRole('button',{name:'Create captions'}).click();
   await ac.getByText('Enter a valid transcript.').waitFor({timeout:3000});

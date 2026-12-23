@@ -2981,32 +2981,59 @@ function acBackup(layer) {
 }
 
 function acWrite(layer, cue, number, style, color, font, comp) {
-    // Composer settings require a TextDocument associated with this layer.
-    var props = acProperties(layer), doc = props[0].value;
-    doc.text = cue.text;
-    if (typeof ComposerEngine !== "undefined" && doc.composerEngine !== ComposerEngine.UNIVERSAL_TYPE_ENGINE) {
-        doc.composerEngine = ComposerEngine.UNIVERSAL_TYPE_ENGINE;
+    var step = "source text", nativeComposer = false;
+    try {
+        var props = acProperties(layer), source = props[0], doc = source.value;
+        // Commit replacement text separately. Re-read the composed document before styling.
+        if (doc.text !== cue.text) {
+            doc.text = cue.text;
+            source.setValue(doc);
+            doc = source.value;
+        }
+        if (typeof ComposerEngine !== "undefined") {
+            try {
+                if (doc.composerEngine !== ComposerEngine.UNIVERSAL_TYPE_ENGINE) {
+                    doc.composerEngine = ComposerEngine.UNIVERSAL_TYPE_ENGINE;
+                    source.setValue(doc);
+                    doc = source.value;
+                }
+            } catch (composerError) {
+                // Some AE hosts reject composer changes even on layer-owned documents.
+                nativeComposer = true;
+                doc = source.value;
+            }
+        }
+        step = "font";
+        if (font) { doc.font = font; }
+        doc.fontSize = style.size;
+        step = "paragraph";
+        doc.justification = ParagraphJustification.CENTER_JUSTIFY;
+        step = "color";
+        doc.applyStroke = false;
+        doc.applyFill = true;
+        doc.fillColor = color;
+        step = "apply text";
+        source.setValue(doc);
+        step = "timing";
+        layer.name = "Caption " + (number < 10 ? "00" : number < 100 ? "0" : "") + number;
+        layer.outPoint = comp.duration;
+        layer.inPoint = cue.start;
+        layer.outPoint = cue.end;
+        // Center measured glyphs, including accents and descenders, within title-safe bounds.
+        step = "measure";
+        var b = layer.sourceRectAtTime(cue.start, false);
+        var scale = Math.min(1, comp.width * 0.8 / Math.max(1,b.width), comp.height * 0.8 / Math.max(1,b.height));
+        var margin = comp.height * 0.1 + b.height * scale / 2;
+        var y = style.position === "Top" ? margin : style.position === "Bottom" ? comp.height-margin : comp.height/2;
+        step = "transform";
+        props = acProperties(layer);
+        tasSetValue(props[1], [b.left+b.width/2,b.top+b.height/2,0]);
+        tasSetValue(props[2], [comp.width/2,y,0]);
+        tasSetValue(props[3], [100*scale,100*scale,100]);
+        return nativeComposer;
+    } catch (error) {
+        throw new Error("Caption " + number + " · " + step + " · " + error.toString());
     }
-    if (font) { doc.font = font; }
-    doc.fontSize = style.size;
-    doc.justification = ParagraphJustification.CENTER_JUSTIFY;
-    doc.autoLeading = true;
-    doc.applyStroke = false;
-    doc.applyFill = true;
-    doc.fillColor = color;
-    props[0].setValue(doc);
-    layer.name = "Caption " + (number < 10 ? "00" : number < 100 ? "0" : "") + number;
-    layer.outPoint = comp.duration;
-    layer.inPoint = cue.start;
-    layer.outPoint = cue.end;
-    // Center measured glyphs, including accents and descenders, within title-safe bounds.
-    var b = layer.sourceRectAtTime(cue.start, false);
-    var scale = Math.min(1, comp.width * 0.8 / Math.max(1,b.width), comp.height * 0.8 / Math.max(1,b.height));
-    var margin = comp.height * 0.1 + b.height * scale / 2;
-    var y = style.position === "Top" ? margin : style.position === "Bottom" ? comp.height-margin : comp.height/2;
-    tasSetValue(props[1], [b.left+b.width/2,b.top+b.height/2,0]);
-    tasSetValue(props[2], [comp.width/2,y,0]);
-    tasSetValue(props[3], [100*scale,100*scale,100]);
 }
 
 function acApply(a) {
@@ -3032,7 +3059,7 @@ function acApply(a) {
         if (!cues.length) { return {count:0, skipped:skipped, message:"No captions fit in the comp."}; }
         var color = tasColor(style.color), font = style.font, face = font ? bcPairFont(font) : null;
         if (font && !face) { throw new Error("Choose an installed font."); }
-        var i, j, layer, backup = [], created = [], entry, fallback = false;
+        var i, j, layer, backup = [], created = [], entry, fallback = false, nativeComposer = false;
         for (i = 0; i < cues.length; i++) {
             if (/[\u0900-\u097f]/.test(cues[i].text)) {
                 if (!face || (face.hasGlyphsFor && !face.hasGlyphsFor("क"))) {
@@ -3056,7 +3083,7 @@ function acApply(a) {
                     layer.comment = "[GOAT FX Auto Captions v1] " + (i+1) + " " + offset + " " + (layer.id || 0);
                     applyLabel(layer,"text");
                 }
-                acWrite(layer,cues[i],i+1,style,color,font,comp);
+                if (acWrite(layer,cues[i],i+1,style,color,font,comp)) { nativeComposer = true; }
             }
             // Remove surplus generated layers only after every replacement has succeeded.
             for (i = old.length-1; i >= cues.length; i--) { old[i].layer.remove(); }
@@ -3075,7 +3102,8 @@ function acApply(a) {
             throw error;
         }
         return {count:cues.length, skipped:skipped, message:(a.update ? "Updated " : "Created ") +
-            cues.length + (cues.length === 1 ? " caption" : " captions") + (fallback ? " · " + font : "")};
+            cues.length + (cues.length === 1 ? " caption" : " captions") + (fallback ? " · " + font : "") +
+            (nativeComposer ? " · Using AE composer. Check shaping." : "")};
     });
 }
 
@@ -5949,7 +5977,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "020a48b5d2708b7f",
+        version: "1d1a475f49181dbe",
         dispatch: function (encoded) {
             notices = [];
             try {

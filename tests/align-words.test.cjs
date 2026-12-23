@@ -31,3 +31,20 @@ test('saved comp audio context and alignment origin are stable across playhead c
   e.project.dirty=true;assert(!call('alignContext',{origin:'Comp start'}).ok);
   e.project.file.fsName='/changed.aep';assert(!call('autoCaptions',{...args,update:true}).ok);
 });
+
+test('alignment delivers finished rows even when worker pipes stay open',async()=>{
+  const {PassThrough}=require('node:stream');
+  const child=new (require('node:events').EventEmitter)();
+  child.stdout=new PassThrough();child.stderr=new PassThrough();child.stdin=new PassThrough();
+  const module={exports:{}};
+  vm.runInNewContext(fs.readFileSync('cep/align-words.cjs','utf8'),{
+    module,process,__dirname,setTimeout,clearTimeout,
+    require:name=>name==='child_process'?{spawn:()=>child}:name==='fs'?{
+      existsSync:()=>true,mkdtempSync:()=>'/mock',rmSync:()=>{}
+    }:require(name)
+  });
+  const job=module.exports.start({},'hello',()=>{});
+  child.stdout.write('{"result":{"rows":[{"word":"hello"}]}}\n');
+  assert.equal((await job.done).rows[0].word,'hello');
+  child.emit('close',0);
+});

@@ -31,7 +31,17 @@ function start(context, transcript, progress) {
         try{event=JSON.parse(line);}catch(_){continue;}
         if(event.error)error=event.error;
         if(event.stage&&!canceled)progress(event);
-        if(event.result)result=event.result;
+        if(event.result&&!canceled){
+          // The worker has flushed its final payload. Don't wait for inherited pipes.
+          result=event.result;
+          resolve(result);
+        }
+        if(event.error&&!canceled)reject(Error(event.error));
+      }
+    });
+    child.on('exit',(code,signal)=>{
+      if(!canceled&&!result){
+        timer=setTimeout(()=>reject(Error(error||'Alignment exited ('+(signal||code)+'). Retry a shorter clip.')),2000);
       }
     });
     child.on('close',code=>{
@@ -44,7 +54,9 @@ function start(context, transcript, progress) {
       else resolve(result);
     });
     child.stdin.end(JSON.stringify({context,transcript,home}));
-  }).finally(()=>fs.rmSync(dir,{recursive:true,force:true}));
+   }).finally(()=>{
+    try{fs.rmSync(dir,{recursive:true,force:true});}catch(_){/* Cleanup must not discard completed timings. */}
+  });
   return {done,cancel};
 }
 module.exports={start};

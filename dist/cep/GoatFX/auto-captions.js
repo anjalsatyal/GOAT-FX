@@ -154,6 +154,7 @@
     let job=null, aligned=null, original='', stopping=false;
     function resetAlignment() {
       backup='';fix.hidden=true;
+      progress.hidden=true;
       origin.disabled=false;
       aligned=null;
       original='';
@@ -191,7 +192,8 @@
         });
       }
       backup='';refreshFix();
-      show(rows.length+' words aligned · '+flagged.length+' to review');
+      progress.value=100;
+      show('100% · '+rows.length+' words · '+(fix.hidden?'Ready to create captions':'Use Auto Fix'));
     }
     async function alignWords() {
       const text=input.value;
@@ -211,8 +213,9 @@
         original=text;
         aligned=context;
         displayResult(result);
+        return true;
       } catch(error){show(error.message,[],true);}
-      finally{job=null;lock(false);cancel.hidden=progress.hidden=true;}
+      finally{job=null;lock(false);cancel.hidden=true;progress.hidden=progress.value!==100;}
     }
     window.addEventListener('beforeunload',()=>{stopping=true;if(job)job.cancel();},{once:true});
     importer.title='Import SRT, VTT or UTF-8 timed text';
@@ -232,6 +235,7 @@
     const origin=ui.field(fields,'origin',options,['Comp start','Playhead'],'Timing start');
     const actions=node(panel,'div','actions');
     const create=ui.button(actions,'Create captions',()=>apply(false),true);
+    create.title='Align plain text and create layers, or use the displayed times';
     const update=ui.button(actions,'Update captions',()=>apply(true));
     update.title='Reflow this comp’s Auto Captions at their original start';
     const status=node(panel,'p','muted');
@@ -274,6 +278,11 @@
     });
     input.addEventListener('input',()=>{if(!input.value.includes('|'))resetAlignment();backup='';refreshFix();show('');});
     async function apply(updating) {
+      const plain=input.value.trim();
+      if(!updating && !aligned && plain && !plain.includes('|') && !plain.includes('-->') && !/^WEBVTT\b/.test(plain)){
+        if(!await alignWords())return;
+        if(!fix.hidden)fix.click();
+      }
       if(aligned){
         const rows=input.value.trim().split(/\r?\n/);
         const source=original.trim().split(/\s+/);
