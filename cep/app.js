@@ -75,6 +75,7 @@
   };
   function icon(name) {
     var paths = {
+      spell:'M2 15 7 3l5 12M4 11h6m2 6 3 3 7-9',
       spark:'M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3',
       comps:'M3 5h18v14H3zM3 9h18M7 5v4m5-4v4m5-4v4',
       animate:'m9 5 11 7-11 7V5ZM4 6v12',
@@ -124,7 +125,7 @@
     var path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d',paths[name] || paths.spark); svg.appendChild(path); return svg;
   }
   function decorateShortcut(b) {
-    var name = b.textContent, kind = /Text/.test(name) ? 'text' : /Solid/.test(name) ? 'solid' : /Null/.test(name) ? 'null' : /Adjustment/.test(name) ? 'adjustment' : /Color Corrector/.test(name) ? 'color' : /Stagger/.test(name) ? 'stagger' : /Parent/.test(name) ? 'parent' : /Fade/.test(name) ? 'fade' : /Slide/.test(name) ? 'slide' : /Pop|Zoom/.test(name) ? 'pop' : /Undo/.test(name) ? 'undo' : 'folder';
+    var name = b.textContent, kind = name === 'Spell Check' ? 'spell' : /Text/.test(name) ? 'text' : /Solid/.test(name) ? 'solid' : /Null/.test(name) ? 'null' : /Adjustment/.test(name) ? 'adjustment' : /Color Corrector/.test(name) ? 'color' : /Stagger/.test(name) ? 'stagger' : /Parent/.test(name) ? 'parent' : /Fade/.test(name) ? 'fade' : /Slide/.test(name) ? 'slide' : /Pop|Zoom/.test(name) ? 'pop' : /Undo/.test(name) ? 'undo' : 'folder';
     b.textContent = ''; b.setAttribute('aria-label',name); b.dataset.kind = kind;
     var symbol = el('span','shortcut-icon'); symbol.appendChild(icon(kind)); b.appendChild(symbol);
     b.appendChild(el('span','shortcut-name',name)); b.appendChild(el('span','shortcut-arrow','↗'));
@@ -362,6 +363,7 @@
     button(zoomPanel, 'Apply Zoom Loop', function () {
       run('action', {id:'Zoom Loop', from:zoomConfig.zoomFrom, to:zoomConfig.zoomTo, interval:zoomConfig.zoomInterval});
     }, true).title = 'Add repeating zoom keyframes from the current playhead. Undo once to restore.';
+    GoatFXSpell.attach(parent, grid);
     GoatFXOrganizer.attach(parent, grid);
     grid.querySelectorAll('button').forEach(function (tile) {
       tile.dataset.tileId = tile.textContent;

@@ -15,6 +15,7 @@
     #include "../core/textPresets.jsx"
     #include "../core/workspace.jsx"
     #include "../core/nepali.jsx"
+    #include "../core/spell.jsx"
     #include "../core/captions.jsx"
     #include "../core/autoCaptions.jsx"
     #include "../core/organizer.jsx"
@@ -89,6 +90,10 @@
             runAction("Initialize Auto Save", function () { bcAutoSaveController(); }, {undo: false});
             return state();
         }
+        if (command === "spellDictionary") { return runAction("Spell dictionary",function () { return spellDictionary(a.word); },{undo:false}); }
+        if (command === "spellRead") { return runAction("Scan spelling",function () { return spellRead(a); },{undo:false}); }
+        if (command === "spellJump") { return runAction("Locate spelling",function () { return spellJump(a); },{undo:false}); }
+        if (command === "spellFix") { return runAction("Fix spelling",function () { return spellFix(a); }); }
         if (command === "nepaliSelection") { return bcNepaliLive(a, false); }
         if (command === "nepaliEdit") { return bcNepaliLive(a, true); }
         if (command === "nepaliRead") { return bcNepaliRead(); }

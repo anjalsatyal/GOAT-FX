@@ -175,7 +175,7 @@
 
   var roots = '#view-quick-actions,#iphone-preview';
   var popups = '#goat-fx-dropdown,#goat-fx-motion-tooltip';
-  var frames = '.surface,.shortcut-grid>button,.auto-save-card,.auto-save-shortcut,.organizer-groups,.organizer-group,'
+  var frames = '.surface,.shortcut-grid>button,.auto-save-card,.auto-save-shortcut,.spell-row,.organizer-groups,.organizer-group,'
     + '.iphone-preview-capsule,.iphone-preview-device,.iphone-preview-controls,#iphone-preview-pairing,.dropdown-menu';
 
   function quickRegions() {
