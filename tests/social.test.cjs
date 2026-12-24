@@ -55,3 +55,37 @@ test('guide replacement keeps the old guide on failure and ignores unrelated lay
   host.socialToggle({remove:true});
   assert.deepEqual(items.map(l=>l.id),[1]);
 });
+test('phone profiles map the screenshot video viewport and intersect safe bounds',()=>{
+  const c={width:1080,height:1920};
+  for(const [profile,crop,heart,avatar] of [['pro',49,1127,1708],['max',54,1202,1728],['android',27,1127,1708]]){
+    const p=host.safeReelProfile(profile,c.width,c.height);
+    assert.deepEqual([p.crop,p.actions[0],p.account].map(Math.round),[crop,heart,avatar]);
+    assert.ok(p.stepX<p.rail-p.size/3&&p.bottom<p.account);
+    const r=host.socialBounds(c,{profile});
+    const all=host.socialBounds(c,{profile:'all'});
+    assert.ok(all[0]>=r[0]&&all[1]>=r[1]&&all.slice(2).every((n,i)=>n<=r[i+2]));
+    for(const style of ['Measure','Reel','Phone']){
+      const parts=host.safeGuideParts(1080,1920,r,style,profile);
+      const zone=parts.find(part=>part.name==='Safe area');
+      assert.equal(zone.points[3][0],r[4]);assert.equal(zone.points[3][1],r[5]);
+      if(style!=='Measure')assert.ok(parts.some(part=>part.name==='Save'));
+    }
+  }
+  assert.throws(()=>host.socialBounds({width:1920,height:1080},{profile:'all'}),/9:16/);
+  assert.throws(()=>host.socialBounds(c,{profile:'unknown'}),/supported/);
+});
+test('the real title clears the header while lower controls block the same width',()=>{
+  const r=host.socialBounds({width:1080,height:1920},{profile:'all'});
+  assert.equal(host.socialCrosses([218,258],[918,258],r),false);
+  assert.equal(host.socialCrosses([918,480],[218,480],r),false);
+  assert.equal(host.socialCrosses([918,1300],[218,1300],r),true);
+  assert.equal(host.socialCrosses([990,1050],[880,1200],r),true);
+  assert.equal(host.socialCrosses([100,1700],[200,1700],r),true);
+  const c={id:8,width:1080,height:1920,time:0,duration:2,frameDuration:1,numLayers:1};
+  c.layer=()=>({id:9,name:'Title',enabled:true,inPoint:0,outPoint:2,property:()=>true,
+    sourceRectAtTime:()=>({left:218,top:258,width:700,height:222}),
+    sourcePointToComp:([x,y])=>[x,y+c.time*1000]});
+  host.getActiveComp=()=>c;
+  assert.equal(host.socialCheck({profile:'all'}).rows[0].time,1);
+  assert.equal(c.time,0);
+});

@@ -12,19 +12,22 @@
     if(!r.ok)throw Error(r.error||r.notices.join(' '));
     return r.value;
   }
-  function drawGuide(canvas,style,margins){
+  function drawGuide(canvas,style,{margins,profile}){
     const ctx=canvas.getContext('2d');
     canvas.width=324;canvas.height=576;
     ctx.scale(.3,.3);
-    const [t,r,b,l]=margins,rect=[1080*l/100,1920*t/100,1080*(1-r/100),1920*(1-b/100)];
+    const [t,r,b,l]=margins||[0,0,0,0],rect=[1080*l/100,1920*t/100,1080*(1-r/100),1920*(1-b/100)];
     const bg=ctx.createLinearGradient(0,0,850,1920);
     bg.addColorStop(0,'#222538');bg.addColorStop(.55,'#626785');bg.addColorStop(1,'#28283c');
     ctx.fillStyle=bg;ctx.fillRect(0,0,1080,1920);
-    for(const p of safeGuideParts(1080,1920,rect,style)){
+    for(const p of safeGuideParts(1080,1920,rect,style,profile)){
       ctx.fillStyle=ctx.strokeStyle='rgb('+p.color.map(v=>Math.round(v*255)).join(',')+')';
       ctx.globalAlpha=p.opacity/100;
       ctx.beginPath();
-      if(ctx.roundRect)ctx.roundRect(p.x,p.y,p.w,p.h,p.radius);
+      if(p.points){
+        p.points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+        if(p.closed)ctx.closePath();
+      }else if(ctx.roundRect)ctx.roundRect(p.x,p.y,p.w,p.h,p.radius);
       else ctx.rect(p.x,p.y,p.w,p.h);
       if(p.line){
         ctx.lineWidth=Math.max(12,p.line);
@@ -72,19 +75,24 @@
           const safe=title==='Safe Zones',rows=service.presets();
           if(safe){
             const reference=(name,t,side,b)=>({name,margins:[t/1920*100,side/1080*100,b/1920*100,side/1080*100]});
-            rows.unshift(reference('Portrait · 940 × 1360',140,70,420),reference('Wide · 1010 × 1220',250,35,450),
+            rows.unshift({name:'Reels · All three phones',profile:'all'},
+              {name:'Reels · iPhone 14 Pro',profile:'pro'},
+              {name:'Reels · iPhone 14 Pro Max',profile:'max'},
+              {name:'Reels · Android sample',profile:'android'},
+              reference('Portrait · 940 × 1360',140,70,420),reference('Wide · 1010 × 1220',250,35,450),
               {name:'All platforms',margins:[0,1,2,3].map(i=>Math.max(...rows.map(r=>r.margins[i])))});
           }
-          const select=field(safe?'Safe area':'Platform',rows.map(r=>r.name)),current=()=>rows[select.selectedIndex];
+          const select=field(safe?'Safe area':'Platform',rows.map(r=>safe&&r.name==='Instagram Reels'?'Instagram Reels · Standard margins':r.name)),current=()=>rows[select.selectedIndex];
           const cards=safe?node(fields,'div','','safe-designs'):null;
           const note=node(fields,'div','','muted');
+          const bounds=()=>current().profile?{profile:current().profile}:{margins:current().margins};
           const styles=['Measure','Reel','Phone'];
           let style=localStorage.getItem('goatfx.safe.style');
-          if(!styles.includes(style))style=styles[0];
+          if(!styles.includes(style))style='Reel';
           if(safe){
             styles.forEach((name,i)=>{
               const card=node(cards,'button');
-              card.title=['Pixel rulers and margin badges','Dashed outline with caption and action placeholders','Rounded device with status and home bars'][i];
+              card.title=['Pixel rulers and margin badges','Dashed outline with caption and action placeholders','Device preview with visible crop and interface controls'][i];
               node(card,'canvas').setAttribute('aria-hidden','true');
               node(card,'span',name);
               card.onclick=()=>{
@@ -100,16 +108,23 @@
             if(safe){
               Array.from(cards.children).forEach((button,i)=>{
                 button.setAttribute('aria-pressed',styles[i]===style);
-                drawGuide(button.firstChild,styles[i],p.margins);
+                drawGuide(button.firstChild,styles[i],p);
               });
+              if(p.profile){
+                const q=safeReelProfile(p.profile,1080,1920);
+                note.textContent='Estimated at 1080 × 1920 · collapsed caption';
+                node(note,'div','Top '+Math.round(q.top)+' · Bottom '+Math.round(1920-q.bottom)+' · Sides '+Math.round(q.left)+' px','safe-values');
+                node(note,'div','Below y = '+Math.round(q.stepY)+', keep text left of x = '+Math.round(q.stepX)+' px.');
+                return;
+              }
               const [t,r,b,l]=p.margins.map((v,i)=>Math.round(v*(i%2?1080:1920)/100));
-              note.textContent='At 1080 × 1920 · '+(select.selectedIndex>1?'estimated ':'')+'margins in px';
+              note.textContent='At 1080 × 1920 · '+(select.selectedIndex>5?'estimated ':'')+'margins in px';
               node(note,'div','↑ '+t+'     → '+r+'     ↓ '+b+'     ← '+l,'safe-values');
             }else note.textContent=(p.highMbps?p.mbps+' / '+p.highMbps:(p.mbps||10))+' Mbps target · '+(p.note||'Custom preset');
           };
           select.onchange();
           if(safe){
-            action('Apply guide',async()=>{status.textContent=await call('socialToggle',{name:current().name,margins:current().margins,style});},true).title='Add or replace the locked guide in this composition';
+            action('Apply guide',async()=>{status.textContent=await call('socialToggle',{name:current().name,...bounds(),style});},true).title='Add or replace the locked guide in this composition';
             action('Remove guide',async()=>{status.textContent=await call('socialToggle',{remove:true});});
             let cancel=false;
             const stop=node(controls,'button','Stop');stop.hidden=true;stop.onclick=()=>{cancel=true;};
@@ -118,7 +133,7 @@
               let batch;
               try{
                 do{
-                  batch=await call('socialCheck',{margins:current().margins,token:batch&&batch.token});
+                  batch=await call('socialCheck',{...bounds(),token:batch&&batch.token});
                   status.textContent='Checking layer '+batch.progress;
                   for(const row of batch.rows)action(row.name+' · '+row.time.toFixed(3)+' s',()=>call('socialJump',row),false,list).className='social-result';
                   await new Promise(resolve=>setTimeout(resolve,10));

@@ -2975,9 +2975,52 @@ function spellDictionary(word) {
 
 
 // Source: src/lib/safe-guides.js
+// Screenshot coordinates use only the video viewport. Android starts at screen
+// y=77. The comment composer below each viewport does not cover the source.
+function safeReelProfile(id,w,h){
+    if(!id)return null;
+    var samples=[
+        {id:"pro",width:1179,height:2307,header:282,account:2052,rail:1087,
+            actions:[1354,1564,1707,1854,1995,2202],nav:252,back:112,avatar:48,size:108,caption:2216},
+        {id:"max",width:1290,height:2547,header:282,account:2292,rail:1198,
+            actions:[1595,1804,1948,2094,2237,2442],nav:252,back:112,avatar:48,size:108,caption:2456},
+        {id:"android",width:720,height:1347,header:64,account:1198,rail:669,
+            actions:[791,902,1003,1080,1173,1281],nav:47,back:42,avatar:28,size:60,caption:1293}
+    ];
+    var result=null,i,j,d,k,edge,p,actions;
+    for(i=0;i<samples.length;i++){
+        d=samples[i];
+        if(id!=="all"&&id!==d.id)continue;
+        k=h/d.height;edge=Math.max(0,(w-d.width*k)/2);
+        actions=[];
+        for(j=0;j<d.actions.length;j++)actions.push(d.actions[j]*k);
+        // Pad the observed crop and controls by 16–24 source pixels.
+        p={crop:edge,left:edge+20*w/1080,top:d.header*k+16*h/1920,bottom:d.account*k-24*h/1920,
+            rail:edge+d.rail*k,actions:actions,size:d.size*k,nav:d.nav*k,back:edge+d.back*k,
+            avatar:edge+d.avatar*k,account:d.account*k,caption:d.caption*k,android:d.id==="android"};
+        p.right=w-p.left;
+        p.stepX=p.rail-p.size*0.4-20*w/1080;
+        p.stepY=actions[0]-p.size*0.4-18*h/1920;
+        if(!result)result=p;
+        else{
+            // Intersect all safe bounds. Use the earliest control stack as a visual reference.
+            result.crop=Math.max(result.crop,p.crop);
+            result.left=Math.max(result.left,p.left);
+            result.right=Math.min(result.right,p.right);
+            result.top=Math.max(result.top,p.top);
+            result.bottom=Math.min(result.bottom,p.bottom);
+            result.stepX=Math.min(result.stepX,p.stepX);
+            result.stepY=Math.min(result.stepY,p.stepY);
+        }
+    }
+    if(!result)throw Error("Choose a supported phone layout.");
+    return result;
+}
 // Shared drawing coordinates for the CEP thumbnails and the AE shape layer.
-function safeGuideParts(w,h,r,style) {
+function safeGuideParts(w,h,r,style,profile) {
     var parts=[],s=Math.min(w/1080,h/1920),x=r[0],y=r[1],right=r[2],bottom=r[3];
+    var phone=safeReelProfile(profile,w,h),outline;
+    if(phone){x=phone.left;y=phone.top;right=phone.right;bottom=phone.bottom;}
     var width=right-x,height=bottom-y,cx=x+width/2,cy=y+height/2;
     var ink=[0.04,0.05,0.08],white=[1,1,1],pink=[1,0.19,0.46],mint=[0.43,1,0.85];
     var color=style==="Reel"?pink:style==="Phone"?mint:[1,0.94,0.76],i;
@@ -3010,22 +3053,73 @@ function safeGuideParts(w,h,r,style) {
             }
         }
     }
+    function path(name,points,c,line,closed,dash){
+        parts.push({name:name,points:points,closed:closed,color:c,opacity:96,line:line*s,dash:(dash||0)*s});
+    }
+    function reelOverlay(p){
+        var a=p.rail,u=p.size/108,b=p.back,t=p.nav,v=p.avatar,z=p.account,j;
+        function icon(name,px,py,points,closed){
+            var vertices=[],n;
+            for(n=0;n<points.length;n+=2)vertices.push([px+points[n]*u,py+points[n+1]*u]);
+            path(name,vertices,white,5,closed);
+        }
+        icon("Back",b,t,[13,-26,-13,0,13,26],false);
+        icon("Add",a,t,[-28,0,28,0],false);
+        icon("Add",a,t,[0,-28,0,28],false);
+        if(p.android)bar(b+82*u,t-10*u,94*u/s,20*u/s);
+        else{
+            bar(b+44*u,t*0.35,102*u/s,20*u/s);
+            box("Battery",a-88*u,t*0.35-15*u,68*u,30*u,8,white,88,5);
+            for(j=0;j<4;j++)bar(a-(164-14*j)*u,t*0.35-j*5*u,9*u/s,(12+j*5)*u/s);
+        }
+        icon("Like",a,p.actions[0],[0,31,-30,4,-35,-9,-32,-21,-24,-28,-13,-29,-5,-25,0,-19,5,-25,13,-29,24,-28,32,-21,35,-9,30,4],true);
+        icon("Comment",a,p.actions[1],[0,-31,16,-27,27,-16,31,0,26,15,30,31,13,26,0,30,-15,26,-26,15,-30,0,-26,-15,-15,-26],true);
+        icon("Repost",a,p.actions[2],[-30,6,-30,-16,-24,-22,14,-22,2,-34,14,-22,2,-10],false);
+        icon("Repost",a,p.actions[2],[30,-6,30,16,24,22,-14,22,-2,34,-14,22,-2,10],false);
+        icon("Share",a,p.actions[3],[-32,-25,32,-25,2,30,-7,0],true);
+        icon("Share",a,p.actions[3],[-7,0,32,-25],false);
+        icon("Save",a,p.actions[4],[-25,-30,25,-30,25,30,0,7,-25,30],true);
+        for(j=0;j<2;j++)bar(a-29*u,p.actions[5]+j*21*u,(58-j*18)*u/s,6*u/s);
+        bar(a-20*u,p.actions[0]+77*u,40*u/s,12*u/s);
+        bar(v,z,108*u/s,108*u/s);
+        bar(v+135*u,z+43*u,202*u/s,23*u/s);
+        box("Follow",v+370*u,z+22*u,165*u,64*u,18,white,80,4);
+        bar(v,p.caption-10*u,(a-v-115*u)/s,20*u/s);
+    }
     box("Top",0,0,w,y,0,ink,48);
     box("Bottom",0,bottom,w,h-bottom,0,ink,48);
     box("Left",0,y,x,height,0,ink,48);
     box("Right",right,y,w-right,height,0,ink,48);
-    box("Contrast",x,y,width,height,0,ink,65,8,style==="Reel"?22:0);
-    box("Safe area",x,y,width,height,0,color,100,4,style==="Reel"?22:0);
+    if(phone){
+        box("Controls",phone.stepX,phone.stepY,right-phone.stepX,bottom-phone.stepY,0,ink,48);
+        box("Cropped",0,0,phone.crop,h,0,ink,89);
+        box("Cropped",w-phone.crop,0,phone.crop,h,0,ink,89);
+        outline=[[x,y],[right,y],[right,phone.stepY],[phone.stepX,phone.stepY],[phone.stepX,bottom],[x,bottom]];
+        path("Contrast",outline,ink,9,true,style==="Reel"?22:0);
+        path("Safe area",outline,color,4,true,style==="Reel"?22:0);
+    }else{
+        box("Contrast",x,y,width,height,0,ink,65,8,style==="Reel"?22:0);
+        box("Safe area",x,y,width,height,0,color,100,4,style==="Reel"?22:0);
+    }
     if(style==="Measure"&&width>340*s&&height>340*s){
         ruler(cx,10*s,0,Math.max(0,y-10*s));
         ruler(cx,bottom,0,Math.max(0,h-bottom-10*s));
         ruler(10*s,cy,Math.max(0,x-10*s),0);
         ruler(right,cy,Math.max(0,w-right-10*s),0);
-        ruler(x,bottom-65*s,width,0);
+        ruler(x,phone?y+65*s:bottom-65*s,width,0);
+        if(phone){
+            ruler(x,bottom-65*s,phone.stepX-x,0);
+            badge((x+phone.stepX)/2,bottom-65*s,phone.stepX-x);
+        }
         ruler(x+65*s,y,0,height);
-        badge(cx,bottom-65*s,width);badge(x+65*s,y+height*0.3,height);
+        badge(cx,phone?y+65*s:bottom-65*s,width);badge(x+65*s,y+height*0.3,height);
         badge(cx,Math.max(26*s,y/2),y);badge(cx,Math.min(h-26*s,(bottom+h)/2),h-bottom);
         badge(x+62*s,cy,x);badge(right-62*s,cy,w-right);
+    }else if(phone){
+        reelOverlay(phone);
+        if(style==="Phone"&&!phone.android){
+            box("Sensor",w/2-108*s,36*s,216*s,64*s,32,ink,100);
+        }
     }else if(style==="Reel"){
         bar(52*s,65*s,134,25);
         box("Camera",w-108*s,50*s,58*s,50*s,13,white,92,6);
@@ -3059,6 +3153,22 @@ function socialRect(c,m) {
     }
     return [c.width*m[3]/100,c.height*m[0]/100,c.width*(1-m[1]/100),c.height*(1-m[2]/100)];
 }
+function socialBounds(c,a){
+    if(!a.profile)return socialRect(c,a.margins);
+    if(Math.abs(c.width*(c.pixelAspect||1)-c.height*9/16)>1||Math.abs((c.pixelAspect||1)-1)>0.001){
+        throw Error("Phone layouts need a 9:16 square-pixel comp. Choose a standard margin preset for other sizes.");
+    }
+    var p=safeReelProfile(a.profile,c.width,c.height);
+    return [p.left,p.top,p.right,p.bottom,p.stepX,p.stepY];
+}
+// Test a projected edge against the lower-right cutout, including rotated text.
+function socialCrosses(a,b,r){
+    if(a[0]<r[0]||a[0]>r[2]||a[1]<r[1]||a[1]>r[3])return true;
+    if(r.length<6)return false;
+    if(a[0]>r[4]&&a[1]>r[5])return true;
+    if((a[1]>r[5])===(b[1]>r[5]))return false;
+    return a[0]+(b[0]-a[0])*(r[5]-a[1])/(b[1]-a[1])>r[4];
+}
 function socialDraw(root,parts){
     var i=parts.length-1,p,g,items,rect,paint,dashes;
     // AE paints the first group on top. Batch adjacent fills of the same kind.
@@ -3069,10 +3179,16 @@ function socialDraw(root,parts){
         items=g.property("ADBE Vectors Group");
         do{
             p=parts[i--];
-            rect=items.addProperty("ADBE Vector Shape - Rect");
-            rect.property("ADBE Vector Rect Size").setValue([p.w,p.h]);
-            rect.property("ADBE Vector Rect Position").setValue([p.x+p.w/2,p.y+p.h/2]);
-            rect.property("ADBE Vector Rect Roundness").setValue(p.radius);
+            if(p.points){
+                var shape=new Shape();
+                shape.vertices=p.points;shape.closed=p.closed;
+                items.addProperty("ADBE Vector Shape - Group").property("ADBE Vector Shape").setValue(shape);
+            }else{
+                rect=items.addProperty("ADBE Vector Shape - Rect");
+                rect.property("ADBE Vector Rect Size").setValue([p.w,p.h]);
+                rect.property("ADBE Vector Rect Position").setValue([p.x+p.w/2,p.y+p.h/2]);
+                rect.property("ADBE Vector Rect Roundness").setValue(p.radius);
+            }
         }while(i>=0&&!p.line&&parts[i].name===p.name);
         if(p.line){
             paint=items.addProperty("ADBE Vector Graphic - Stroke");
@@ -3106,7 +3222,7 @@ function socialToggle(a) {
         removeGuide();return "Guide removed.";
     }
     if(style!=="Measure"&&style!=="Reel"&&style!=="Phone"){throw Error("Choose a guide style.");}
-    r=socialRect(c,a.margins);
+    r=socialBounds(c,a);
     l=c.layers.addShape();
     try {
         l.guideLayer=true;
@@ -3115,15 +3231,16 @@ function socialToggle(a) {
         transform=l.property("ADBE Transform Group");
         transform.property("ADBE Anchor Point").setValue([0,0]);
         transform.property("ADBE Position").setValue([0,0]);
-        socialDraw(l.property("ADBE Root Vectors Group"),safeGuideParts(c.width,c.height,r,style));
+        socialDraw(l.property("ADBE Root Vectors Group"),safeGuideParts(c.width,c.height,r,style,a.profile));
         l.startTime=0;l.inPoint=0;l.outPoint=c.duration;l.locked=true;
         if(old){removeGuide();}
     } catch(e){l.locked=false;l.remove();throw e;}
+    if(a.profile)return style+" · "+a.name+" · "+Math.round(r[2]-r[0])+" px upper / "+Math.round(r[4]-r[0])+" px lower width";
     return style+" · "+Math.round(r[2]-r[0])+" × "+Math.round(r[3]-r[1])+" px safe area";
 }
 function socialCheck(a) {
-    var c=getActiveComp(),old=c.time,start=new Date().getTime(),s,l,t,b,x,y,p,hit,rows=[];
-    if(!a.token){socialScan={token:String(Math.random()),comp:c,r:socialRect(c,a.margins),i:1,f:0};}
+    var c=getActiveComp(),old=c.time,start=new Date().getTime(),s,l,t,b,x,hit,rows=[];
+    if(!a.token){socialScan={token:String(Math.random()),comp:c,r:socialBounds(c,a),i:1,f:0};}
     s=socialScan;
     if(!s||s.comp.id!==c.id||(a.token&&a.token!==s.token)){throw Error("Comp changed. Check again.");}
     try {
@@ -3137,10 +3254,13 @@ function socialCheck(a) {
             try {
                 c.time=t;
                 b=l.sourceRectAtTime(t,false);
-                for(x=0;x<2 && b.width;x++){for(y=0;y<2;y++){
-                    p=l.sourcePointToComp([b.left+x*b.width,b.top+y*b.height]);
-                    if(p[0]<s.r[0]||p[0]>s.r[2]||p[1]<s.r[1]||p[1]>s.r[3]){hit=true;}
-                }}
+                var corners=[];
+                for(x=0;x<4&&b.width;x++){
+                    corners.push(l.sourcePointToComp([b.left+((x===1||x===2)?b.width:0),b.top+(x>=2?b.height:0)]));
+                }
+                for(x=0;x<corners.length;x++){
+                    if(socialCrosses(corners[x],corners[(x+1)%4],s.r)){hit=true;break;}
+                }
             }catch(e){hit="Unable to measure · ";}
             if(hit){
                 rows.push({id:l.id,comp:c.id,name:(hit===true?"":hit)+l.name,time:t});
@@ -6361,7 +6481,7 @@ function bcMotionApply(raw,expected){return runAction('Universal Motion',functio
         throw new Error("Unknown panel command.");
     }
     $.global.GoatFXCEP = {
-        version: "d2cd558a7bcc4313",
+        version: "225194e5586646a0",
         dispatch: function (encoded) {
             notices = [];
             try {
