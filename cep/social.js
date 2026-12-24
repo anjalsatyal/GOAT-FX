@@ -12,6 +12,27 @@
     if(!r.ok)throw Error(r.error||r.notices.join(' '));
     return r.value;
   }
+  function drawGuide(canvas,style,margins){
+    const ctx=canvas.getContext('2d');
+    canvas.width=324;canvas.height=576;
+    ctx.scale(.3,.3);
+    const [t,r,b,l]=margins,rect=[1080*l/100,1920*t/100,1080*(1-r/100),1920*(1-b/100)];
+    const bg=ctx.createLinearGradient(0,0,850,1920);
+    bg.addColorStop(0,'#222538');bg.addColorStop(.55,'#626785');bg.addColorStop(1,'#28283c');
+    ctx.fillStyle=bg;ctx.fillRect(0,0,1080,1920);
+    for(const p of safeGuideParts(1080,1920,rect,style)){
+      ctx.fillStyle=ctx.strokeStyle='rgb('+p.color.map(v=>Math.round(v*255)).join(',')+')';
+      ctx.globalAlpha=p.opacity/100;
+      ctx.beginPath();
+      if(ctx.roundRect)ctx.roundRect(p.x,p.y,p.w,p.h,p.radius);
+      else ctx.rect(p.x,p.y,p.w,p.h);
+      if(p.line){
+        ctx.lineWidth=Math.max(12,p.line);
+        ctx.setLineDash(p.dash?[44,30]:[]);
+        ctx.stroke();
+      }else ctx.fill();
+    }
+  }
   function attach(parent,grid){
     for(const title of ['Safe Zones','Social Export']){
       const tile=node(grid,'button',title),panel=node(parent,'section','','surface social-tools');
@@ -33,9 +54,9 @@
         b.onclick=async()=>{
           if(busy)return;
           busy=true;b.disabled=true;
-          fields.querySelectorAll('input,select').forEach(n=>n.disabled=true);
+          fields.querySelectorAll('input,select,button').forEach(n=>n.disabled=true);
           try{await fn();}catch(e){status.textContent=e.message;}
-          finally{busy=false;b.disabled=false;fields.querySelectorAll('input,select').forEach(n=>n.disabled=false);}
+          finally{busy=false;b.disabled=false;fields.querySelectorAll('input,select,button').forEach(n=>n.disabled=false);}
         };
         return b;
       }
@@ -49,18 +70,47 @@
           const load=window.cep_node.require;
           const service=load(new CSInterface().getSystemPath(SystemPath.EXTENSION)+'/social.cjs');
           const safe=title==='Safe Zones',rows=service.presets();
-          if(safe)rows.unshift({name:'All platforms',margins:[0,1,2,3].map(i=>Math.max(...rows.map(r=>r.margins[i])))});
-          const select=field('Platform',rows.map(r=>r.name)),current=()=>rows[select.selectedIndex];
+          if(safe){
+            const reference=(name,t,side,b)=>({name,margins:[t/1920*100,side/1080*100,b/1920*100,side/1080*100]});
+            rows.unshift(reference('Portrait · 940 × 1360',140,70,420),reference('Wide · 1010 × 1220',250,35,450),
+              {name:'All platforms',margins:[0,1,2,3].map(i=>Math.max(...rows.map(r=>r.margins[i])))});
+          }
+          const select=field(safe?'Safe area':'Platform',rows.map(r=>r.name)),current=()=>rows[select.selectedIndex];
+          const cards=safe?node(fields,'div','','safe-designs'):null;
           const note=node(fields,'div','','muted');
+          const styles=['Measure','Reel','Phone'];
+          let style=localStorage.getItem('goatfx.safe.style');
+          if(!styles.includes(style))style=styles[0];
+          if(safe){
+            styles.forEach((name,i)=>{
+              const card=node(cards,'button');
+              card.title=['Pixel rulers and margin badges','Dashed outline with caption and action placeholders','Rounded device with status and home bars'][i];
+              node(card,'canvas').setAttribute('aria-hidden','true');
+              node(card,'span',name);
+              card.onclick=()=>{
+                style=name;
+                localStorage.setItem('goatfx.safe.style',name);
+                select.onchange();
+              };
+            });
+          }
           select.onchange=()=>{
             const p=current();
             list.textContent='';status.textContent='';
-            note.textContent=safe?'Estimated margins · top, right, bottom, left · '+p.margins.join('% / ')+'%':
-              (p.highMbps?p.mbps+' / '+p.highMbps:(p.mbps||10))+' Mbps target · '+(p.note||'Custom preset');
+            if(safe){
+              Array.from(cards.children).forEach((button,i)=>{
+                button.setAttribute('aria-pressed',styles[i]===style);
+                drawGuide(button.firstChild,styles[i],p.margins);
+              });
+              const [t,r,b,l]=p.margins.map((v,i)=>Math.round(v*(i%2?1080:1920)/100));
+              note.textContent='At 1080 × 1920 · '+(select.selectedIndex>1?'estimated ':'')+'margins in px';
+              node(note,'div','↑ '+t+'     → '+r+'     ↓ '+b+'     ← '+l,'safe-values');
+            }else note.textContent=(p.highMbps?p.mbps+' / '+p.highMbps:(p.mbps||10))+' Mbps target · '+(p.note||'Custom preset');
           };
           select.onchange();
           if(safe){
-            action('Toggle guide',async()=>{status.textContent=await call('socialToggle',current());},true);
+            action('Apply guide',async()=>{status.textContent=await call('socialToggle',{name:current().name,margins:current().margins,style});},true).title='Add or replace the locked guide in this composition';
+            action('Remove guide',async()=>{status.textContent=await call('socialToggle',{remove:true});});
             let cancel=false;
             const stop=node(controls,'button','Stop');stop.hidden=true;stop.onclick=()=>{cancel=true;};
             action('Check text',async()=>{

@@ -16,6 +16,7 @@
     #include "../core/workspace.jsx"
     #include "../core/nepali.jsx"
     #include "../core/spell.jsx"
+    #include "../lib/safe-guides.js"
     #include "../core/social.jsx"
     #include "../core/captions.jsx"
     #include "../core/autoCaptions.jsx"

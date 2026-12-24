@@ -21,3 +21,37 @@ test('text crossing checks intervening frames and restores playhead',()=>{
   assert.equal(result.rows[0].time,.75);
   assert.equal(c.time,1.5);
 });
+vm.runInContext(fs.readFileSync('src/lib/safe-guides.js','utf8'),host);
+test('safe designs share the text boundary and scale to double resolution',()=>{
+  const margins=[140/1920*100,70/1080*100,420/1920*100,70/1080*100];
+  for(const scale of [1,2]){
+    const c={width:1080*scale,height:1920*scale};
+    const rect=host.socialRect(c,margins);
+    for(const style of ['Measure','Reel','Phone']){
+      const parts=host.safeGuideParts(c.width,c.height,rect,style);
+      const zone=parts.find(p=>p.name==='Safe area');
+      assert.deepEqual([zone.x,zone.y,zone.w,zone.h].map(v=>Math.round(v/scale)),[70,140,940,1360]);
+      assert.equal(!!zone.dash,style==='Reel');
+      assert.ok(parts.every(p=>p.w>0&&p.h>0&&Number.isFinite(p.x+p.y)));
+    }
+  }
+});
+test('guide replacement keeps the old guide on failure and ignores unrelated layers',()=>{
+  const items=[{id:1,guideLayer:true,locked:true,comment:'other'}];
+  let id=1,fail=false;
+  const prop={property:()=>prop,addProperty:()=>{if(fail)throw Error('draw');return prop;},setValue(){}};
+  host.getActiveComp=()=>({width:1080,height:1920,duration:4,numLayers:items.length,layer:i=>items[i-1],
+    layers:{addShape(){
+      const shape={id:++id,property:()=>prop,remove(){items.splice(items.indexOf(this),1);}};
+      items.unshift(shape);return shape;
+    }}});
+  const args={style:'Measure',margins:[10,5,20,5],name:'Test'};
+  host.socialToggle(args);
+  const original=items[0];
+  fail=true;assert.throws(()=>host.socialToggle(args),/draw/);fail=false;
+  assert.equal(items[0],original);assert.ok(original.locked);
+  host.socialToggle({...args,style:'Reel'});
+  assert.equal(items.length,2);assert.ok(items[0].guideLayer&&items[0].locked);
+  host.socialToggle({remove:true});
+  assert.deepEqual(items.map(l=>l.id),[1]);
+});

@@ -64,6 +64,7 @@ fs.copyFileSync(path.join(root, "src", "lib", "break-data.js"), path.join(cepDir
 fs.copyFileSync(path.join(root, "src", "lib", "transition-data.js"), path.join(cepDir, "transition-data.js"));
 fs.copyFileSync(path.join(root, "src", "lib", "font-pairing-data.js"), path.join(cepDir, "font-pairing-data.js"));
 fs.copyFileSync(path.join(root, "src", "lib", "motion-data.js"), path.join(cepDir, "motion-data.js"));
+fs.copyFileSync(path.join(root, "src", "lib", "safe-guides.js"), path.join(cepDir, "safe-guides.js"));
 // Reuse the existing illustrative renderer through a browser Canvas adapter.
 const previewSource = fs.readFileSync(path.join(root, "src", "ui", "preview.jsx"), "utf8");
 const advance = previewSource.slice(0, previewSource.indexOf("// Illustrative ScriptUI"));

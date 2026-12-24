@@ -1,29 +1,72 @@
 var socialScan;
 function socialRect(c,m) {
     if (!m || m.length!==4 || m[0]+m[2]>=100 || m[1]+m[3]>=100) { throw Error("Invalid margins."); }
+    for(var i=0;i<4;i++){
+        if(typeof m[i]!=="number"||!isFinite(m[i])||m[i]<0){throw Error("Invalid margins.");}
+    }
     return [c.width*m[3]/100,c.height*m[0]/100,c.width*(1-m[1]/100),c.height*(1-m[2]/100)];
 }
+function socialDraw(root,parts){
+    var i=parts.length-1,p,g,items,rect,paint,dashes;
+    // AE paints the first group on top. Batch adjacent fills of the same kind.
+    while(i>=0){
+        p=parts[i];
+        g=root.addProperty("ADBE Vector Group");
+        g.name=p.name;
+        items=g.property("ADBE Vectors Group");
+        do{
+            p=parts[i--];
+            rect=items.addProperty("ADBE Vector Shape - Rect");
+            rect.property("ADBE Vector Rect Size").setValue([p.w,p.h]);
+            rect.property("ADBE Vector Rect Position").setValue([p.x+p.w/2,p.y+p.h/2]);
+            rect.property("ADBE Vector Rect Roundness").setValue(p.radius);
+        }while(i>=0&&!p.line&&parts[i].name===p.name);
+        if(p.line){
+            paint=items.addProperty("ADBE Vector Graphic - Stroke");
+            paint.property("ADBE Vector Stroke Color").setValue(p.color);
+            paint.property("ADBE Vector Stroke Width").setValue(p.line);
+            paint.property("ADBE Vector Stroke Opacity").setValue(p.opacity);
+            if(p.dash){
+                dashes=paint.property("ADBE Vector Stroke Dashes");
+                dashes.addProperty("ADBE Vector Stroke Dash 1").setValue(p.dash);
+                dashes.addProperty("ADBE Vector Stroke Gap 1").setValue(p.dash*0.65);
+            }
+        }else{
+            paint=items.addProperty("ADBE Vector Graphic - Fill");
+            paint.property("ADBE Vector Fill Color").setValue(p.color);
+            paint.property("ADBE Vector Fill Opacity").setValue(p.opacity);
+        }
+    }
+}
 function socialToggle(a) {
-    var c=getActiveComp(), tag="com.goatfx.safe.v1/", i,l,r=socialRect(c,a.margins),group,rect,stroke;
+    var c=getActiveComp(),tag="com.goatfx.safe.v1/",i,l,old,r,transform,style=a.style||"Measure";
     for(i=1;i<=c.numLayers;i++){
         l=c.layer(i);
-        if(l.guideLayer && l.comment===tag+l.id){l.locked=false;l.remove();return "Guide removed.";}
+        if(l.guideLayer && l.comment===tag+l.id){old=l;break;}
     }
+    function removeGuide(){
+        old.locked=false;
+        try{old.remove();}catch(e){old.locked=true;throw e;}
+    }
+    if(a.remove||(!a.style&&old)){
+        if(!old){return "No guide in this comp.";}
+        removeGuide();return "Guide removed.";
+    }
+    if(style!=="Measure"&&style!=="Reel"&&style!=="Phone"){throw Error("Choose a guide style.");}
+    r=socialRect(c,a.margins);
     l=c.layers.addShape();
     try {
         l.guideLayer=true;
         l.comment=tag+l.id;
-        l.name="GOAT FX · "+a.name;
-        l.property("ADBE Transform Group").property("ADBE Position").setValue([(r[0]+r[2])/2,(r[1]+r[3])/2]);
-        group=l.property("ADBE Root Vectors Group");
-        rect=group.addProperty("ADBE Vector Shape - Rect");
-        rect.property("ADBE Vector Rect Size").setValue([r[2]-r[0],r[3]-r[1]]);
-        stroke=group.addProperty("ADBE Vector Graphic - Stroke");
-        stroke.property("ADBE Vector Stroke Color").setValue([0.1,1,0.65]);
-        stroke.property("ADBE Vector Stroke Width").setValue(4);
-        l.inPoint=0;l.outPoint=c.duration;l.locked=true;
-    } catch(e){l.remove();throw e;}
-    return "Guide on · "+a.name;
+        l.name="GOAT FX · "+style+" · "+a.name;
+        transform=l.property("ADBE Transform Group");
+        transform.property("ADBE Anchor Point").setValue([0,0]);
+        transform.property("ADBE Position").setValue([0,0]);
+        socialDraw(l.property("ADBE Root Vectors Group"),safeGuideParts(c.width,c.height,r,style));
+        l.startTime=0;l.inPoint=0;l.outPoint=c.duration;l.locked=true;
+        if(old){removeGuide();}
+    } catch(e){l.locked=false;l.remove();throw e;}
+    return style+" · "+Math.round(r[2]-r[0])+" × "+Math.round(r[3]-r[1])+" px safe area";
 }
 function socialCheck(a) {
     var c=getActiveComp(),old=c.time,start=new Date().getTime(),s,l,t,b,x,y,p,hit,rows=[];
