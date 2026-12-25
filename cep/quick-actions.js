@@ -17,6 +17,7 @@
     'Pre-compose Selected Layers':['Comps','M2 25l18-9 18 9-18 10z','M2 15l18-9 18 9-18 10z','M11 20l9 5 9-5'],
     'Set Work Area to Selection':['Comps','M6 12h28v16H6z','M4 6h9v4H9v20h4v4H4zM36 6h-9v4h4v20h-4v4h9zM13 18h14v4H13z'],
     'Safe Zones':['Tools','M10 6h20v28H10z','M4 4h10v4H8v6H4zM36 4H26v4h6v6h4zM4 36h10v-4H8v-6H4zM36 36H26v-4h6v-6h4z','M15 13h10v14H15z'],
+    'Phone Preview':['Tools','M12 2h16q4 0 4 4v28q0 4-4 4H12q-4 0-4-4V6q0-4 4-4','M11 6h18v26H11z','M17 7h6M18 35h4M17 14l8 5-8 5z'],
     'Master Export':['Tools','M3 12h34v22H3z','M3 5h34v8H3zM16 17l11 6-11 6z','M12 6l-4 6m14-6-4 6m14-6-4 6'],
     'Social Export':['Tools','M8 10h24v26H8z','M17 26V13l-6 6-4-4L20 2l13 13-4 4-6-6v13z','M17 32h6'],
     'Spell Check':['Tools','M3 30 13 5h6l10 25h-6l-2-6H11l-2 6zM13 19h6l-3-8z','M15 28l4-4 5 5 10-12 4 4-14 16z'],

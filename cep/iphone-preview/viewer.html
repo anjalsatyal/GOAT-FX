@@ -2,21 +2,37 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
 <title>GOAT FX Phone Preview</title>
 <style>
-  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
-  img { display: block; width: 100%; height: 100%; object-fit: contain; }
-  img[hidden], p[hidden] { display: none; }
-  p { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: max-content;
-      max-width: calc(100% - 2rem); box-sizing: border-box; margin: 0; padding: .65rem 1rem;
-      color: #f0f2f6; font: 500 14px/1.4 system-ui, sans-serif; text-align: center;
-      border: 1px solid #ffffff29; border-radius: 999px;
-      background: linear-gradient(110deg, #23252a, #343741);
-      box-shadow: inset 0 1px 1px #ffffff17, 0 5px 20px #0006; }
+  *{box-sizing:border-box}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;color:#f0f2f6;font:14px/1.5 system-ui,sans-serif}
+  [hidden]{display:none!important}
+  #frame{display:block;width:100%;height:100%;object-fit:contain}
+  #waiting{height:100%;display:grid;place-items:center;padding:24px;text-align:center;background:radial-gradient(ellipse at 50% 36%,#20332f 0%,#181a20 55%,#101115)}
+  main{width:min(100%,320px)}
+  svg{display:block;width:82px;height:82px;margin:0 auto 20px}
+  b{color:#a4f2d8;font-size:11px;letter-spacing:.16em}
+  h1{margin:8px 0;font-size:21px;letter-spacing:-.04em;line-height:1.25}
+  p{margin:0;color:#b6bec6;text-wrap:balance}
+  @media(prefers-reduced-motion:no-preference){.signal{animation:pulse 1.8s ease-in-out infinite alternate}}
+  @keyframes pulse{from{opacity:.28}to{opacity:1}}
+  @media(max-height:310px){svg{height:48px;margin-bottom:6px}}
 </style>
 <body>
   <img id="frame" alt="Live After Effects preview" hidden>
-  <p id="status" role="status">Connecting to GOAT FX…</p>
+  <div id="waiting">
+    <main>
+      <svg viewBox="0 0 84 84" aria-hidden="true" fill="none" stroke="#a4f2d8" stroke-width="3" stroke-linecap="round">
+        <g class="signal"><path d="M14 26q-12 16 0 32m56-32q12 16 0 32"/><path d="M20 33q-7 9 0 18m44-18q7 9 0 18"/></g>
+        <rect x="27" y="14" width="30" height="56" rx="7" fill="#a4f2d8"/>
+        <path d="M39 20h6m-7 43h8" stroke="#204d40"/><path d="M38 34v16l12-8z" stroke="none" fill="#204d40"/>
+      </svg>
+      <b>GOAT FX</b>
+      <h1 id="status" role="status">Connecting to GOAT FX…</h1>
+      <p id="hint">Keep this page open on the same Wi-Fi as your Mac.</p>
+    </main>
+  </div>
   <script src="viewer.js" defer></script>
 </body>
 </html>

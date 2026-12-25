@@ -18,7 +18,7 @@
     catch (error) { /* The new order still works in the current session. */ }
   }
   function syncShortcuts(ids, reset) {
-    const fixed = ['Zoom Loop', 'Organize Project', 'Undo Organization', 'Auto Save', 'Social Export', 'Master Export', 'Safe Zones', 'Spell Check'];
+    const fixed = ['Zoom Loop', 'Organize Project', 'Undo Organization', 'Auto Save', 'Social Export', 'Master Export', 'Phone Preview', 'Safe Zones', 'Spell Check'];
     if (reset) { save('shortcuts', []); return; }
     const saved = read('shortcuts'), remaining = ids.slice();
     const next = saved.map(id => fixed.includes(id) ? id : remaining.shift()).filter(Boolean);

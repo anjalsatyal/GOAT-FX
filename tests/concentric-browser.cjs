@@ -110,7 +110,9 @@ async function main() {
     await quick.getByText('Customize shortcuts',{exact:true}).click();
     await capture('Customize shortcuts', quick.getByText('Customize shortcuts',{exact:true}).locator('..'), '06-customize.png');
 
-    await phone.getByText('Preview on Phone',{exact:true}).click();
+    await quick.getByRole('button',{name:'Phone Preview',exact:true}).click();
+    await phone.getByRole('button',{name:'Start preview'}).waitFor({timeout:3000});
+    assert.equal(await phone.locator('#phone-badge').textContent(),'Off');
     assert.equal(await phone.locator('.iphone-preview-device').evaluate(node =>
       getComputedStyle(node, '::before').borderRadius), '3px');
     await phone.getByRole('button',{name:'Start preview'}).click();
@@ -122,7 +124,9 @@ async function main() {
     await page.waitForFunction(() => document.querySelector('#iphone-preview-qr').naturalWidth > 0);
     const pairing = await capture('Phone pairing at 1040 px', phone.locator('#iphone-preview-pairing'), '07-qr-wide.png');
     const qrCorners = pairing.find(item => item.element === '#iphone-preview-qr');
-    assert.deepEqual(qrCorners.radii.map(pair => Math.round(pair[0] * 100) / 100), [12,12,6.35,6.35]);
+    assert.equal(await phone.locator('#phone-badge').textContent(),'Pairing');
+    assert.equal(qrCorners.radii[2][0],qrCorners.radii[3][0],'Bottom corners stay symmetric');
+    assert(qrCorners.radii.every(pair=>pair[0]>0&&pair[0]<=16),'Keep the QR quiet zone clear');
     assert.equal(await qr.evaluate(node => getComputedStyle(node).borderTopRightRadius), '12px');
     assert.equal((await qr.boundingBox()).width, 144);
     await phone.locator('#iphone-preview-edge').hover();

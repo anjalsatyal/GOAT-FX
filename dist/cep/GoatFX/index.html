@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://*.ytimg.com https://*.cdninstagram.com https://*.fbcdn.net https://*.tiktokcdn.com https://*.tiktokcdn-us.com https://*.tiktokcdn-eu.com https://*.tiktokcdn-eu.net https://*.ibytedtos.com https://*.byteoversea.com https://*.muscdn.com; connect-src 'none'">
-<script src="motion-bootstrap.js?v=02364311882b819c"></script><link rel="preload" href="fonts/InterTight-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="preload" href="fonts/BodoniModa-Italic-Variable.ttf" as="font" type="font/ttf" crossorigin><title>GOAT FX</title><link rel="stylesheet" href="styles.css?v=02364311882b819c"></head>
+<script src="motion-bootstrap.js?v=3cac313384db7f8a"></script><link rel="preload" href="fonts/InterTight-Variable.ttf" as="font" type="font/ttf" crossorigin><link rel="preload" href="fonts/BodoniModa-Italic-Variable.ttf" as="font" type="font/ttf" crossorigin><title>GOAT FX</title><link rel="stylesheet" href="styles.css?v=3cac313384db7f8a"></head>
 <body>
 <div class="app-shell">
 <aside class="sidebar" aria-label="GOAT FX studio">
@@ -25,10 +25,12 @@
   <details id="iphone-preview">
     <summary class="iphone-preview-capsule">
       <span class="iphone-preview-device" aria-hidden="true"></span>
-      <span>Preview on Phone</span>
+      <span class="phone-label"><span>Preview on Phone</span><small id="phone-format">1280 px · 70% JPEG</small></span>
+      <span id="phone-badge">Off</span>
       <span class="iphone-preview-chevron" aria-hidden="true"></span>
     </summary>
     <div class="iphone-preview-controls">
+      <p class="phone-help">Connect both devices to the same Wi-Fi. Start the preview, then scan the code with your iPhone.</p>
       <div class="fields">
         <label class="field"><span>Resolution</span>
           <select id="iphone-preview-edge" aria-label="Resolution" title="Maximum long edge. Applies to the next frame After Effects sends.">
@@ -50,7 +52,7 @@
       <div id="iphone-preview-pairing" hidden>
         <img id="iphone-preview-qr" alt="Phone preview pairing QR code">
         <div class="iphone-preview-pairing-content">
-          <p>Scan to connect</p>
+          <p>Scan with your phone camera</p>
           <div class="iphone-preview-link">
             <input id="iphone-preview-url" type="text" readonly aria-label="Phone preview URL" spellcheck="false">
             <button type="button" id="iphone-preview-copy">Copy URL</button>
@@ -63,8 +65,8 @@
 <footer><span class="footer-dot" aria-hidden="true"></span><div class="footer-content"><div id="status" role="status" aria-live="polite">Ready when you are.</div><details id="notice-details" hidden><summary>Details</summary><pre id="notices"></pre></details></div><span class="footer-label" aria-hidden="true">AFTER EFFECTS TOOLKIT</span></footer>
 </div>
 </div>
-<script src="reorder.js?v=02364311882b819c"></script>
-<script src="build-info.js?v=02364311882b819c"></script><script src="frame-clock.js?v=02364311882b819c"></script><script src="motion-style-data.js?v=02364311882b819c"></script><script src="interactions.js?v=02364311882b819c"></script><script src="updates.js?v=02364311882b819c"></script><script src="vendor/CSInterface.js?v=02364311882b819c"></script><script src="bridge.js?v=02364311882b819c"></script><script src="preview-engine.js?v=02364311882b819c"></script><script src="preview.js?v=02364311882b819c"></script><script src="nepali-data.js?v=02364311882b819c"></script><script src="nepali.js?v=02364311882b819c"></script><script src="captions-data.js?v=02364311882b819c"></script><script src="captions.js?v=02364311882b819c"></script><script src="transition-data.js?v=02364311882b819c"></script><script src="transitions.js?v=02364311882b819c"></script><script src="safe-guides.js?v=02364311882b819c"></script><script src="social.js?v=02364311882b819c"></script><script src="spell.js?v=02364311882b819c"></script><script src="organizer.js?v=02364311882b819c"></script><script src="selects.js?v=02364311882b819c"></script><script src="font-pairing-data.js?v=02364311882b819c"></script><script src="font-pairings.js?v=02364311882b819c"></script><script src="youtube-downloader.js?v=02364311882b819c"></script><script src="motion-data.js?v=02364311882b819c"></script><script src="motion-studio.js?v=02364311882b819c"></script><script src="auto-save.js?v=02364311882b819c"></script><script src="ui-slicer.js?v=02364311882b819c"></script><script src="liquid-glass.js?v=02364311882b819c"></script><script src="text-glow.js?v=02364311882b819c"></script><script src="break-data.js?v=02364311882b819c"></script><script src="break.js?v=02364311882b819c"></script><script src="auto-captions.js?v=02364311882b819c"></script><script src="clipdrop.js?v=02364311882b819c"></script><script src="export-plan.js?v=02364311882b819c"></script><script src="master-export.js?v=02364311882b819c"></script><script src="quick-actions.js?v=02364311882b819c"></script><script src="app.js?v=02364311882b819c"></script><script src="runtime-probe.js?v=02364311882b819c"></script>
-<script src="iphone-preview/qrcode.js?v=02364311882b819c"></script><script src="iphone-preview/panel.js?v=02364311882b819c"></script>
-<script src="concentric.js?v=02364311882b819c"></script>
+<script src="reorder.js?v=3cac313384db7f8a"></script>
+<script src="build-info.js?v=3cac313384db7f8a"></script><script src="frame-clock.js?v=3cac313384db7f8a"></script><script src="motion-style-data.js?v=3cac313384db7f8a"></script><script src="interactions.js?v=3cac313384db7f8a"></script><script src="updates.js?v=3cac313384db7f8a"></script><script src="vendor/CSInterface.js?v=3cac313384db7f8a"></script><script src="bridge.js?v=3cac313384db7f8a"></script><script src="preview-engine.js?v=3cac313384db7f8a"></script><script src="preview.js?v=3cac313384db7f8a"></script><script src="nepali-data.js?v=3cac313384db7f8a"></script><script src="nepali.js?v=3cac313384db7f8a"></script><script src="captions-data.js?v=3cac313384db7f8a"></script><script src="captions.js?v=3cac313384db7f8a"></script><script src="transition-data.js?v=3cac313384db7f8a"></script><script src="transitions.js?v=3cac313384db7f8a"></script><script src="safe-guides.js?v=3cac313384db7f8a"></script><script src="social.js?v=3cac313384db7f8a"></script><script src="spell.js?v=3cac313384db7f8a"></script><script src="organizer.js?v=3cac313384db7f8a"></script><script src="selects.js?v=3cac313384db7f8a"></script><script src="font-pairing-data.js?v=3cac313384db7f8a"></script><script src="font-pairings.js?v=3cac313384db7f8a"></script><script src="youtube-downloader.js?v=3cac313384db7f8a"></script><script src="motion-data.js?v=3cac313384db7f8a"></script><script src="motion-studio.js?v=3cac313384db7f8a"></script><script src="auto-save.js?v=3cac313384db7f8a"></script><script src="ui-slicer.js?v=3cac313384db7f8a"></script><script src="liquid-glass.js?v=3cac313384db7f8a"></script><script src="text-glow.js?v=3cac313384db7f8a"></script><script src="break-data.js?v=3cac313384db7f8a"></script><script src="break.js?v=3cac313384db7f8a"></script><script src="auto-captions.js?v=3cac313384db7f8a"></script><script src="clipdrop.js?v=3cac313384db7f8a"></script><script src="export-plan.js?v=3cac313384db7f8a"></script><script src="master-export.js?v=3cac313384db7f8a"></script><script src="quick-actions.js?v=3cac313384db7f8a"></script><script src="app.js?v=3cac313384db7f8a"></script><script src="runtime-probe.js?v=3cac313384db7f8a"></script>
+<script src="iphone-preview/qrcode.js?v=3cac313384db7f8a"></script><script src="iphone-preview/panel.js?v=3cac313384db7f8a"></script>
+<script src="concentric.js?v=3cac313384db7f8a"></script>
 </body></html>

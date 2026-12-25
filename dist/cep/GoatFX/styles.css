@@ -1284,3 +1284,41 @@ input[type=range]:focus-visible::-webkit-slider-thumb{
   #view-quick-actions .shortcut-grid:not([data-tile-editing])>button:enabled:hover svg{transform:scale(1.09)}
   #view-quick-actions .shortcut-grid:not([data-tile-editing])>button:active svg{transform:scale(.92);transition-duration:.1s}
 }
+
+/* Phone preview stays readable while collapsed, including the active session state. */
+#iphone-preview .iphone-preview-capsule{
+  padding:11px 15px;gap:12px;border-radius:18px;
+  background:linear-gradient(105deg,#31524f55,transparent 60%),var(--float-face);
+  border:1px solid #a4f2d81a;font-size:13px;font-weight:650
+}
+#iphone-preview .iphone-preview-device{
+  background:linear-gradient(145deg,#aff6db,#54c4a6);box-shadow:0 3px 12px #61dbb523;border-radius:11px
+}
+#iphone-preview .iphone-preview-device::before{border-color:#174337;border-width:2px}
+#iphone-preview .iphone-preview-device::after{background:#174337;top:9px}
+.phone-label{flex:1;min-width:0;display:grid;gap:3px}
+.phone-label small{font-size:10px;font-weight:450;color:#b1bfc2}
+#phone-badge{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:11px;font-weight:550}
+#phone-badge::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+body:is([data-phone-state=Pairing],[data-phone-state=Waiting],[data-phone-state=Starting]) #phone-badge{color:#ffd69e}
+body[data-phone-state=Error] #phone-badge{color:#ffb4a1}
+body[data-phone-state=Live] #phone-badge{color:#91edce}
+body[data-phone-state=Live] #view-quick-actions [data-tile-id="Phone Preview"]{border-color:#74d4b4}
+body[data-phone-state=Live] #phone-badge::before{box-shadow:0 0 0 4px #91edce1a}
+#iphone-preview .iphone-preview-controls{padding:16px;border-radius:18px}
+.phone-help{margin:0 0 13px;color:#c8ccd4;font-size:12px;line-height:1.55}
+#iphone-preview .iphone-preview-transport{gap:10px 14px}
+#iphone-preview #iphone-preview-toggle{background:#a4f2d8;color:#12382f;border:none;border-radius:13px;font-weight:700;padding:9px 16px}
+#iphone-preview #iphone-preview-toggle:enabled:hover{filter:brightness(1.07)}
+#iphone-preview:has(#iphone-preview-pairing:not([hidden])) #iphone-preview-toggle{color:#ffbbaa;background:#ff93691a}
+#iphone-preview #iphone-preview-pairing{background:linear-gradient(120deg,#233432,#1d2027);gap:16px}
+#iphone-preview .iphone-preview-pairing-content p{font-size:13px;font-weight:650;margin-bottom:10px}
+#iphone-preview .iphone-preview-link input{font:11px var(--mono)}
+#iphone-preview #iphone-preview-copy{border-radius:12px;background:#3a474a;color:#c1f6e6}
+@media(max-width:400px){
+  #iphone-preview .iphone-preview-capsule{padding:9px;gap:7px;font-size:12px}
+  #iphone-preview .iphone-preview-controls{padding:10px}
+  #iphone-preview #iphone-preview-pairing{justify-content:center;text-align:center}
+  #iphone-preview .iphone-preview-link button,#iphone-preview #iphone-preview-toggle{flex:1 1 100%}
+  #phone-badge{font-size:10px}
+}

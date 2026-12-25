@@ -382,6 +382,18 @@
     exportTile.dataset.tileId = 'Master Export';
     exportTile.title = 'Open Master Export settings for the active composition';
     decorateShortcut(exportTile);
+    var phoneTile = button(grid, 'Phone Preview', function () {
+      var panel = $('iphone-preview'), summary = panel.querySelector('summary');
+      if (!panel.open || summary.getAttribute('aria-expanded') === 'false') summary.click();
+      summary.focus({preventScroll:true});
+      Promise.all(panel.getAnimations().map(function (a) { return a.finished.catch(function () {}); })).then(function () {
+        if (panel.open && workspace === 'Quick Actions') panel.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+      });
+    });
+    phoneTile.dataset.tileId = 'Phone Preview';
+    phoneTile.title = 'Open phone pairing and stream settings';
+    phoneTile.setAttribute('aria-controls','iphone-preview');
+    decorateShortcut(phoneTile);
     GoatFXQuick.attach(sectionTitle, grid);
     function syncCustomizeOrder(ids) {
       var shortcuts = data.shortcuts;

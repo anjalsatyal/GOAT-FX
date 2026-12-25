@@ -21,7 +21,12 @@
     }
   } catch (error) { /* The defaults work without local storage. */ }
 
+  function updateFormat(){
+    document.getElementById('phone-format').textContent=edge.value+' px · '+quality.value+'% JPEG';
+  }
+  updateFormat();
   function saveSettings() {
+    updateFormat();
     var encoding = settings();
     if (session) session.setEncoding(encoding);
     try { localStorage.setItem(storageKey, JSON.stringify(encoding)); }
@@ -34,6 +39,13 @@
     if (status.textContent !== message) status.textContent = message;
     var tone = message === 'Connected' ? 'connected' : message.indexOf('Error: ') === 0 ? 'error' : '';
     if (status.dataset.tone !== tone) status.dataset.tone = tone;
+    var label = tone==='connected'?'Live':tone==='error'?'Error':message==='Stopped'?'Off':
+      message==='Waiting for phone'?'Pairing':session?'Waiting':'Starting';
+    var badge=document.getElementById('phone-badge');
+    if(badge.textContent!==label){
+      badge.textContent=label;
+      document.body.dataset.phoneState=label;
+    }
   }
 
   function explain(error) {
@@ -106,7 +118,11 @@
       qr.src = code.createDataURL(5, 20);
       url.value = session.url;
       copy.textContent = 'Copy URL';
-      GoatFXMotion.setVisible(pairing,true,{collapse:true});
+      GoatFXMotion.setVisible(pairing,true,{collapse:true,done:function(){
+        if(session && !leaving && toggle.closest('details').open && document.body.dataset.workspace==='Quick Actions'){
+          pairing.scrollIntoView({block:'nearest'});
+        }
+      }});
       toggle.textContent = 'Stop preview';
       monitor = setInterval(checkSession, 1000);
       await checkSession();

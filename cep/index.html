@@ -25,10 +25,12 @@
   <details id="iphone-preview">
     <summary class="iphone-preview-capsule">
       <span class="iphone-preview-device" aria-hidden="true"></span>
-      <span>Preview on Phone</span>
+      <span class="phone-label"><span>Preview on Phone</span><small id="phone-format">1280 px · 70% JPEG</small></span>
+      <span id="phone-badge">Off</span>
       <span class="iphone-preview-chevron" aria-hidden="true"></span>
     </summary>
     <div class="iphone-preview-controls">
+      <p class="phone-help">Connect both devices to the same Wi-Fi. Start the preview, then scan the code with your iPhone.</p>
       <div class="fields">
         <label class="field"><span>Resolution</span>
           <select id="iphone-preview-edge" aria-label="Resolution" title="Maximum long edge. Applies to the next frame After Effects sends.">
@@ -50,7 +52,7 @@
       <div id="iphone-preview-pairing" hidden>
         <img id="iphone-preview-qr" alt="Phone preview pairing QR code">
         <div class="iphone-preview-pairing-content">
-          <p>Scan to connect</p>
+          <p>Scan with your phone camera</p>
           <div class="iphone-preview-link">
             <input id="iphone-preview-url" type="text" readonly aria-label="Phone preview URL" spellcheck="false">
             <button type="button" id="iphone-preview-copy">Copy URL</button>
