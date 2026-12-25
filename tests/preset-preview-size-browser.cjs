@@ -21,6 +21,12 @@ const {pathToFileURL}=require('node:url'),{makeEnvironment}=require('./ae-mock.c
    await slider.fill('70');const small=await page.locator('.preset-preview').first().boundingBox();
    const first=page.locator('.preset-card').first();
    assert(small.height>=120 && small.height>=(await first.boundingBox()).height-3);
+   const cropped=await page.locator('.preset-library .preset-name').evaluateAll(names=>names.filter(name=>{
+    const style=getComputedStyle(name);
+    return parseFloat(style.borderTopLeftRadius)>0 || name.scrollHeight>name.clientHeight+1 ||
+      name.scrollWidth>name.clientWidth+1;
+   }).map(name=>name.textContent));
+   assert.deepEqual(cropped,[],'All preset names fit at '+width);
    await first.locator('.preset-preview').click();
    assert(Math.abs((await first.boundingBox()).height-small.height-2)<0.1);
    // A previously hovered tile can still be fading out after resizing.

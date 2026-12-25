@@ -467,15 +467,16 @@ footer.has-preview-size[data-idle=true]>.footer-content{display:none}
   .preset-library .preset-card :is(.preset-title,.preset-edges){transition:none!important;transform:none;filter:none}
 }
 .preset-library .preset-title{
-  top:0;padding:8px 12px 10px;align-items:flex-start;
+  top:0;padding:11px 10px 10px 15px;gap:2px;align-items:flex-start;
   background:linear-gradient(#171a23ed,transparent)
 }
 .preset-library .preset-name,.preset-library .favorite{
   min-height:23px;pointer-events:auto;box-shadow:none;text-shadow:0 1px 3px #0008
 }
 .preset-library .preset-name{
-  font-size:11px;line-height:1.25;overflow-wrap:anywhere;
-  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2
+  /* A rounded overflow clip on the name itself cuts off the first and last letters. */
+  border-radius:0;padding:2px 0;font-size:11px;line-height:14px;overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3
 }
 .preset-library .favorite{width:22px;font-size:16px}
 .preset-library .favorite[aria-pressed=true]{color:var(--accent)}
