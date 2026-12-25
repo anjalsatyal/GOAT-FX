@@ -1318,6 +1318,56 @@ body[data-workspace="Quick Actions"] #scroll-area{padding:10px;background:#04040
 #view-quick-actions .quick-body .shortcut-grid .auto-save-card{position:relative}
 #view-quick-actions .quick-body .auto-save-settings{margin-top:2px}
 #view-quick-actions .quick-body .shortcut-grid .auto-save-card .auto-save-shortcut{gap:10px}
+/* Fit the glass panel to the actual dock. Only the action list scrolls in short docks. */
+#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) #view-quick-actions{
+  --key-size:clamp(38px,calc((var(--quick-available) - 274px) / 3),52px);
+  --row-gap:clamp(7px,calc(var(--quick-available) / 48),14px)
+}
+#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) #view-quick-actions .quick-glass{
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;
+  height:clamp(295px,var(--quick-available),535px);padding:10px;gap:9px;border-radius:26px
+}
+#scroll-area[data-quick-layout=wide] #view-quick-actions .quick-glass{
+  grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;
+  height:clamp(250px,var(--quick-available),460px)
+}
+#scroll-area[data-quick-layout=wide] .quick-status{justify-content:flex-start}
+#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) .quick-glass .quick-status button{
+  height:26px;font-size:11px;padding-inline:11px
+}
+#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) .quick-glass .quick-filters button{
+  height:32px;flex-basis:88px;font-size:12px
+}
+#scroll-area[data-quick-layout=wide] .quick-filters button{min-width:82px}
+#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) .quick-glass .quick-body{
+  grid-column:1/-1;height:auto;min-height:0;padding:10px 12px;border-radius:19px
+}
+#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) .quick-glass input.quick-search{
+  height:33px;margin-bottom:11px;padding-inline:14px;font-size:12px
+}
+#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) .quick-glass button.quick-new{
+  grid-column:1/-1;height:36px;font-size:13px
+}
+#scroll-area[data-quick-layout=wide] .quick-body .shortcut-grid:not(.quick-compact){
+  grid-template-columns:repeat(7,minmax(0,1fr))
+}
+#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) .quick-body .shortcut-grid:not(.quick-compact){
+  row-gap:var(--row-gap)
+}
+#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) .quick-body .shortcut-grid:not(.quick-compact) button[data-kind]{
+  gap:5px
+}
+#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) .quick-body .shortcut-grid:not(.quick-compact) [data-tile-id] .shortcut-icon{
+  width:var(--key-size);height:var(--key-size)
+}
+#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) .quick-body .shortcut-grid:not(.quick-compact) .shortcut-icon svg{
+  width:21px;height:21px
+}
+#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) .shortcut-grid .shortcut-name{
+  font-size:11px;line-height:14px
+}
+#scroll-area[data-quick-layout=short] #view-quick-actions .quick-glass{--key-size:46px}
+#scroll-area[data-quick-layout=short] .quick-body .quick-all:not(.quick-compact)>[data-tile-id]:nth-child(15){grid-column:auto}
 /* Phone preview stays readable while collapsed, including the active session state. */
 #iphone-preview .iphone-preview-capsule{
   padding:11px 15px;gap:12px;border-radius:18px;

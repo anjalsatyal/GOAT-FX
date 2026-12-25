@@ -48,7 +48,10 @@
   // Keep the footer action in reach as the dock or the global toolbar changes size.
   const scrollArea=document.getElementById('scroll-area');
   new ResizeObserver(entries=>{
-    scrollArea.style.setProperty('--quick-available',Math.floor(entries[0].contentRect.height)+'px');
+    const {width,height}=entries[0].contentRect;
+    scrollArea.style.setProperty('--quick-available',Math.floor(height)+'px');
+    // Measure the usable workspace after navigation and the status bar take their space.
+    scrollArea.dataset.quickLayout=width>=525?'wide':height<640?'short':'tall';
   }).observe(scrollArea);
   function attach(shell,grid,actions,defaults){
     const tiles=Array.from(grid.querySelectorAll(':scope > [data-tile-id]'));

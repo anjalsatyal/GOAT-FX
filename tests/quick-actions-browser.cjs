@@ -20,11 +20,17 @@ const {autoSaveEnvironment}=require('./auto-save-mock.cjs');
   const ids=()=>grid.locator(':scope>[data-tile-id]').evaluateAll(nodes=>nodes.map(n=>n.dataset.tileId));
   const order=await ids();
   assert.equal(await grid.locator(':scope>[data-family]').count(),order.length);
-  for(const width of [440,1100,420,240,320,360,800]){
-    await page.setViewportSize({width,height:width===440?1050:850});
+  for(const width of [1027,440,1100,420,240,320,360,800]){
+    const dock=width===1027;
+    await page.setViewportSize({width,height:dock?454:width===440?1050:850});
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     await quick.locator(".quick-glass").screenshot({path:'/private/tmp/qa-'+width+'.png',animations:'disabled'});
-    assert(await grid.locator('.shortcut-icon:visible').evaluateAll(nodes=>nodes.every(n=>n.offsetWidth===62&&n.offsetHeight===62)));
+    assert(await grid.locator('.shortcut-icon:visible').evaluateAll(nodes=>nodes.every(n=>n.offsetWidth>=38&&n.offsetWidth<=62&&n.offsetWidth===n.offsetHeight)));
+    if(dock){
+      await page.screenshot({path:'/private/tmp/qa-dock.png',animations:'disabled'});
+      assert(await quick.locator('.quick-body').evaluate(n=>n.scrollHeight<=n.clientHeight+1),'All rows fit at 1027 × 454');
+      assert(await quick.locator('.quick-new').evaluate(n=>n.getBoundingClientRect().bottom<=document.getElementById('scroll-area').getBoundingClientRect().bottom));
+    }
     if(width===440)assert.equal(await grid.evaluate(n=>getComputedStyle(n).gridTemplateColumns.split(' ').length),4);
     assert(await quick.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'Overflow at '+width);
   }
@@ -54,6 +60,6 @@ const {autoSaveEnvironment}=require('./auto-save-mock.cjs');
   await quick.getByRole('button',{name:'Master Export',exact:true}).click();
   await page.locator('#view-master-export').waitFor();
   assert.equal(e.begins,0);assert.deepEqual(errors,[]);
-  console.log('Quick Actions checked at seven widths, all filters, reorder mode and compact persistence.');
+  console.log('Quick Actions checked at eight widths, all filters, reorder mode and compact persistence.');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
