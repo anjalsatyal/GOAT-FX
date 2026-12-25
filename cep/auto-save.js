@@ -1,6 +1,7 @@
 /* The browser displays state; After Effects owns the selected save interval. */
 (function(){
   'use strict';
+  var statusButton;
   var card=null,button=null,label=null,detail=null,notice=null,intervalInput=null,pause=null,state=null,pending=false,refreshing=false;
   function paint(){
     if(!button)return;button.disabled=pending;if(!state)return;
@@ -9,6 +10,13 @@
     button.title=state.waitingForFirstSave?state.message:'Save the current project now and keep saving at the selected interval.';
     if(intervalInput){intervalInput.disabled=pending;if(document.activeElement!==intervalInput)intervalInput.value=state.interval;}
     if(pause){pause.textContent=state.restartRequired?'Restart AE to resume':state.enabled?'Pause Auto Save':'Resume Auto Save';pause.disabled=pending||!!state.restartRequired;}
+    if(statusButton){
+      statusButton.disabled=pause.disabled;
+      statusButton.setAttribute('aria-pressed',String(state.enabled));
+      statusButton.textContent=state.restartRequired?'Restart AE':state.error?'Save needs attention':
+        state.waitingForFirstSave?'Save project first':state.enabled?'Auto save every '+state.interval+'s':'Auto save off';
+      statusButton.title=state.message;
+    }
     var statusText=state.message;if(state.lastSaved)statusText+=' Last saved '+new Date(state.lastSaved).toLocaleTimeString()+'.';
     if(notice.textContent!==statusText)notice.textContent=statusText;notice.title=state.path||'';notice.classList.toggle('caption-error',!!state.error);
   }
@@ -53,5 +61,12 @@
     paint();refresh();
   }
   setInterval(refresh,3000);window.addEventListener('focus',refresh);
-  window.GoatFXAutoSave={attach:attach,refresh:refresh};
+  function bindStatus(node){
+    statusButton=node;
+    node.disabled=true;
+    node.setAttribute('aria-label','Toggle auto save');
+    node.onclick=function(){pause.click();};
+    paint();
+  }
+  window.GoatFXAutoSave={attach:attach,refresh:refresh,bindStatus:bindStatus};
 }());

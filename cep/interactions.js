@@ -71,7 +71,7 @@
     signatures.set(root,signature);var units=[],orders=new WeakMap();
     function walk(node){
       if(!visible(node)||node.matches('.nav-selection,.segment-selection,.motion-departure'))return;
-      if(node.matches('#workspace,.workspace-view,#scroll-area,.library')||(node.tagName==='DIV'&&!node.className)){signatures.set(node,[node.firstElementChild,node.lastElementChild,node.childElementCount]);Array.prototype.forEach.call(node.children,walk);}
+      if(node.matches('#workspace,.workspace-view,#scroll-area,.library,.quick-glass,.quick-body')||(node.tagName==='DIV'&&!node.className)){signatures.set(node,[node.firstElementChild,node.lastElementChild,node.childElementCount]);Array.prototype.forEach.call(node.children,walk);}
       else if(node.matches(groups)){signatures.set(node,[node.firstElementChild,node.lastElementChild,node.childElementCount]);Array.prototype.forEach.call(node.children,function(child,index){if(visible(child)){orders.set(child,index);units.push(child);}});}
       else units.push(node);
     }

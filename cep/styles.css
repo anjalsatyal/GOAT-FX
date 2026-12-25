@@ -1210,86 +1210,114 @@ input[type=range]:focus-visible::-webkit-slider-thumb{
 .mx-visible{background:linear-gradient(135deg,#9cbcff55,#9cbcff20)}
 @media(max-width:410px){.mx-frame{float:none;margin:0 auto 10px}}
 
-/* Keep the command face separate from its readable action caption. */
-body[data-workspace="Quick Actions"] #scroll-area{background:#000}
-#view-quick-actions,#iphone-preview{
-  --float-face:#202024;--float-active:#2c2d31;--accent:#dadade;--muted:#99999f;--text:#ceced2;color:var(--text);
-  --qa-well:inset 0 1px 3px #0009,inset 1px 0 #ffffff15,0 1px #ffffff26;
-  --qa-face:radial-gradient(120% 110% at 82% 12%,#404145,#303135 53%,#19191e);
-  --qa-rim:linear-gradient(145deg,#929298,#414247 38%,#202024 67%,#73737b)
+/* Glass.dc: the phone-size design fits four columns at its native 411px width. */
+@font-face{font-family:QuickInter;src:url('fonts/quick-inter.woff2') format('woff2');font-weight:400 600;font-display:swap}
+body[data-workspace="Quick Actions"] #scroll-area{padding:10px;background:#040405}
+#view-quick-actions{--float-face:#1f1f1f;--float-active:#303030;--accent:white}
+#view-quick-actions .quick-glass{
+  font:400 14px QuickInter,-apple-system,system-ui,sans-serif;color:white;background:#111;
+  border:1px solid #ffffff24;border-radius:44px;padding:14px;display:flex;flex-direction:column;gap:14px;
+  box-shadow:inset 0 1px 1px #ffffff3d,inset 0 -1px 1px #ffffff14
 }
-.quick-section-title{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin:0 0 21px}
-.quick-section-title h2{font-size:clamp(17px,2.3vw,23px);letter-spacing:-.045em;font-weight:560;margin-right:auto}
-.quick-filters,.quick-modes{display:flex;align-items:center;gap:2px}
-.quick-filters{border-radius:15px;background:linear-gradient(150deg,#111114,#1d1d20);box-shadow:var(--qa-well);padding:4px}
-#view-quick-actions .quick-section-title button:not([data-tile-id]){
-  display:grid;place-items:center;min-height:29px;padding:4px 11px;border:1px solid transparent;border-radius:11px;
-  font-size:11px;line-height:1.2;color:#a1a1a7;background:transparent;box-shadow:none
+#view-quick-actions .quick-glass button{
+  font:inherit;cursor:pointer;transition:filter .18s,transform .18s
 }
-#view-quick-actions .quick-filters button:not([aria-pressed=true]):hover{color:#e2e2e6;background:#ffffff0d}
-#view-quick-actions .quick-section-title button[aria-pressed=true],
-#view-quick-actions .quick-modes button:not([data-tile-id]){
-  color:#d2d2d6;background:var(--qa-face) padding-box,var(--qa-rim) border-box;
-  box-shadow:0 2px 4px #0008
+#view-quick-actions .quick-glass button:disabled{cursor:default}
+#view-quick-actions .quick-glass button:enabled:hover{filter:brightness(1.15)}
+#view-quick-actions .quick-glass button:enabled:active{transform:scale(.96)}
+#view-quick-actions .quick-glass :is(button,input):focus-visible{outline:2px solid white;outline-offset:2px}
+.quick-status,.quick-filters,.quick-modes{display:flex;align-items:center;justify-content:center;gap:8px}
+#view-quick-actions .quick-glass :is(.quick-status,.quick-filters) button,
+#view-quick-actions .quick-glass button.quick-new{
+  min-height:0;margin:0;border:0;padding:0;box-shadow:none;border-radius:28px
 }
-.quick-modes{gap:8px}
-#view-quick-actions .quick-modes button:not([data-tile-id]){padding:6px;width:34px;height:34px;border-radius:10px;color:#aaaab0}
-#view-quick-actions .quick-modes button:is(:hover,[aria-pressed=true]){color:#eeeef1;filter:brightness(1.25)}
-.quick-modes svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:square}
-#view-quick-actions .shortcut-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,100px),1fr));gap:10px 14px}
-#view-quick-actions .shortcut-grid>[data-tile-id],
-#view-quick-actions .shortcut-grid:not([data-tile-editing])>[data-tile-id]:not(:disabled):is(:hover,:focus-within){
-  padding:0;min-height:0;border:0;border-radius:24px;background:none;box-shadow:none;transform:none
+.quick-status{flex-wrap:wrap}
+#view-quick-actions .quick-glass .quick-status button{
+  height:30px;padding:0 14px;color:#f2f2f4;background:#ffffff17;font-size:12px;
+  display:flex;align-items:center;gap:8px
 }
-#view-quick-actions .shortcut-grid>button[data-tile-id],
-#view-quick-actions .shortcut-grid .auto-save-shortcut{
-  display:flex;flex-direction:column;gap:7px;padding:0;align-items:center;justify-content:start;text-align:center
+.quick-status button:first-child::before{content:'';width:7px;height:7px;border-radius:50%;background:#88888d}
+.quick-status button[aria-pressed=true]::before{background:#7fd6a4}
+#view-quick-actions .quick-glass .quick-filters button{
+  flex:0 1 112px;min-width:0;height:48px;background:#ffffff14;color:white;font:700 14px Helvetica,sans-serif
 }
+#view-quick-actions .quick-glass .quick-filters button[aria-pressed=true],
+#view-quick-actions .quick-glass .quick-status button:last-child,
+#view-quick-actions .quick-glass button.quick-new{background:white;color:#111;font-weight:600}
+#view-quick-actions .quick-glass .quick-filters button[aria-pressed=true]{font-weight:700}
+#view-quick-actions .quick-glass button.quick-new{height:56px;font-size:15px}
+.quick-body{
+  padding:16px;border-radius:32px;border:1px solid #ffffff1a;background:#1f1f1f;
+  box-shadow:inset 0 1px 1px #ffffff47,0 18px 40px #00000047;
+  height:clamp(236px,calc(var(--quick-available,710px) - 206px),504px);overflow:auto;overflow-anchor:none;scrollbar-width:none
+}
+.quick-body::-webkit-scrollbar{width:0}
+#view-quick-actions .quick-glass input.quick-search{
+  height:48px;padding:0 20px;border-radius:24px;border:0;background:#0000008c;color:white;
+  font:400 14px QuickInter,system-ui,sans-serif;margin-bottom:20px;box-shadow:none
+}
+.quick-search::placeholder{color:#a9a9ae}
+.quick-empty{margin:0;text-align:center;font-size:13px;color:#b4b4b9}
+#view-quick-actions .quick-body .shortcut-grid{
+  grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 0;margin:0
+}
+#view-quick-actions .quick-body .shortcut-grid>[data-tile-id],
+#view-quick-actions .quick-body .shortcut-grid:not([data-tile-editing])>[data-tile-id]:not(:disabled):is(:hover,:focus-within),
+#view-quick-actions .quick-body .shortcut-grid .auto-save-shortcut{
+  border:0;padding:0;min-height:0;border-radius:18px;background:none;box-shadow:none;transform:none;
+  color:#e9e9ec;align-self:start
+}
+#view-quick-actions .quick-body .shortcut-grid>button[data-tile-id],
+#view-quick-actions .quick-body .shortcut-grid .auto-save-shortcut{
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;text-align:center
+}
+#view-quick-actions .quick-body .shortcut-grid [data-tile-id] .shortcut-icon{
+  display:flex;align-items:center;justify-content:center;flex:none;width:62px;height:62px;
+  border:0;border-radius:50%;background:#ffffff12;color:white;box-shadow:inset 0 1px 1px #ffffff47
+}
+#view-quick-actions .quick-body .shortcut-grid [aria-expanded=true] .shortcut-icon{background:white;color:#111}
+#view-quick-actions .quick-body .shortcut-grid .shortcut-icon svg{height:26px;width:26px}
 #view-quick-actions .shortcut-grid .shortcut-name{
-  display:block;flex:none;min-width:0;width:100%;height:40px;
-  font-size:11px;line-height:14px;font-weight:500;letter-spacing:.02px;overflow-wrap:anywhere;text-wrap:balance;
-  padding:0 2px;color:#bdbdc2
+  font:400 11.5px/14px Helvetica,sans-serif;max-width:100%;text-align:center;overflow-wrap:anywhere;flex:none
 }
-#view-quick-actions .shortcut-grid [data-tile-id] .shortcut-icon{
-  display:block;flex:none;width:min(100%,112px);height:auto;aspect-ratio:1;min-height:0;
-  border:0;background:none;box-shadow:none;color:#6d6d71
-}
-#view-quick-actions .shortcut-icon svg{display:block;width:100%;height:100%;overflow:visible}
-#view-quick-actions .quick-mark{filter:drop-shadow(-.23px -.22px .15px #b3b3b8)}
 #view-quick-actions .shortcut-grid .shortcut-arrow{display:none}
-#view-quick-actions .shortcut-grid>button:disabled{opacity:.45}
-#view-quick-actions .shortcut-grid .auto-save-shortcut{min-height:0}
-#view-quick-actions .auto-save-shortcut .shortcut-name{height:25px}
-#view-quick-actions .auto-save-shortcut small{margin:0;font-size:9px;line-height:11px;max-width:100%;color:#97979e}
-#view-quick-actions .auto-save-settings{padding-inline:4px;border:0}
-#view-quick-actions .auto-save-settings summary{text-align:center;padding:0;line-height:15px}
-#view-quick-actions .shortcut-grid.quick-compact{grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:8px}
-#view-quick-actions .shortcut-grid.quick-compact>button[data-tile-id],
-#view-quick-actions .quick-compact .auto-save-shortcut{
-  flex-direction:row;justify-content:flex-start;gap:10px;padding:3px;text-align:left
+#view-quick-actions .quick-body .auto-save-settings{padding:0;border:0}
+#view-quick-actions .quick-body .auto-save-settings summary{padding:4px 0;text-align:center}
+#view-quick-actions .quick-body .auto-save-card:has(details[open]){grid-column:1/-1}
+#view-quick-actions .quick-body .shortcut-grid.quick-compact{grid-template-columns:repeat(auto-fill,minmax(min(145px,100%),1fr));gap:10px}
+#view-quick-actions .quick-body .shortcut-grid.quick-compact>button[data-tile-id],
+#view-quick-actions .quick-body .quick-compact .auto-save-shortcut{flex-direction:row}
+#view-quick-actions .quick-body .quick-compact [data-tile-id] .shortcut-icon{width:40px;height:40px}
+#view-quick-actions .quick-body .quick-compact .shortcut-icon svg{width:21px;height:21px}
+.quick-modes{margin:14px 0}
+#view-quick-actions .quick-modes button{font-size:11px;min-height:32px;border:0;background:#1f1f1f;color:#eee}
+#view-quick-actions .quick-modes button[aria-pressed=true]{background:white;color:#111}
+@media(min-width:510px){
+  #view-quick-actions .quick-body .shortcut-grid:not(.quick-compact){grid-template-columns:repeat(auto-fill,minmax(85px,1fr))}
 }
-#view-quick-actions .quick-compact .shortcut-name{height:auto;flex:1}
-#view-quick-actions .quick-compact [data-tile-id] .shortcut-icon{width:52px;height:52px}
-#view-quick-actions .shortcut-grid:not([data-tile-editing]) [data-tile-id]:not(:disabled):is(:hover,:focus-within,[aria-expanded=true]) .shortcut-icon{
-  color:#bcbcc2;filter:brightness(1.17)
+@media(max-width:398px){
+  #view-quick-actions .quick-glass{padding:10px;gap:10px;border-radius:32px}
+  #view-quick-actions .quick-body{padding:12px;border-radius:24px}
+  #view-quick-actions .quick-body .shortcut-grid:not(.quick-compact){grid-template-columns:repeat(3,minmax(0,1fr))}
+  #view-quick-actions .quick-glass .quick-filters button{height:40px;font-size:12px}
 }
-#view-quick-actions .shortcut-grid [data-tile-id]:not(:disabled):is(:hover,:focus-within) .shortcut-name{color:#e6e6ea}
-#view-quick-actions .shortcut-grid:not([data-tile-editing]) button:enabled:active .shortcut-icon{filter:brightness(.88);transform:scale(.97)}
-#view-quick-actions .shortcut-grid [data-tile-id] .shortcut-icon{transition:color .18s,filter .18s,transform .15s}
-#view-quick-actions>details,#iphone-preview .iphone-preview-capsule{
-  background:var(--qa-face) padding-box,var(--qa-rim) border-box;border:1px solid transparent
-}
-@media(max-width:670px),(min-width:760px) and (max-width:920px){
-  .quick-filters{order:3;width:100%}
-  #view-quick-actions .quick-filters button:not([data-tile-id]){padding:4px 1px;flex:1 1 auto}
-}
-@media(max-width:355px){
-  #view-quick-actions .shortcut-grid:not(.quick-compact){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  #view-quick-actions .shortcut-grid .shortcut-name{font-size:10.5px}
-  #view-quick-actions .quick-filters button:not([data-tile-id]){font-size:10px}
-  .quick-section-title{gap:7px;margin-bottom:12px}
+@media(max-width:301px){
+  #view-quick-actions .quick-body .shortcut-grid:not(.quick-compact){grid-template-columns:repeat(2,minmax(0,1fr))}
+  #view-quick-actions .quick-glass .quick-filters button{font-size:11px}
+  .quick-filters{gap:4px}
+  .quick-modes{flex-wrap:wrap}
 }
 
+@media(min-width:399px) and (max-width:509px){
+  #view-quick-actions .quick-body .quick-all:not(.quick-compact)>[data-tile-id]:nth-child(15){grid-column:1}
+}
+#view-quick-actions .quick-body .shortcut-grid:has(.auto-save-settings[open]) .auto-save-card{grid-column:1/-1}
+#view-quick-actions .quick-body .shortcut-grid .auto-save-card .shortcut-name{height:14px}
+#view-quick-actions .quick-body .shortcut-grid .auto-save-shortcut small{display:none}
+#view-quick-actions .quick-body .auto-save-settings summary{padding:0;font-size:10px}
+#view-quick-actions .quick-body .shortcut-grid .auto-save-card{position:relative}
+#view-quick-actions .quick-body .auto-save-settings{margin-top:2px}
+#view-quick-actions .quick-body .shortcut-grid .auto-save-card .auto-save-shortcut{gap:10px}
 /* Phone preview stays readable while collapsed, including the active session state. */
 #iphone-preview .iphone-preview-capsule{
   padding:11px 15px;gap:12px;border-radius:18px;

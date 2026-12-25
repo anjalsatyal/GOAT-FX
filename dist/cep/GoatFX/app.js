@@ -344,7 +344,7 @@
   function motionPreviewId() { return {'Fade In':'fadeIn','Fade Out':'fadeOut','Slide In':'slide','Pop Scale':'pop'}[config.motion]; }
   var buildClipDrop = GoatFXClipDrop({heading:heading, surface:surface, field:field, button:button, feedback:feedback});
   function buildQuick(parent) {
-    var sectionTitle = el('div','quick-section-title'); sectionTitle.appendChild(el('h2','','Quick Actions')); parent.appendChild(sectionTitle);
+    var shell = el('div','quick-glass'); parent.appendChild(shell);
     var grid = el('div', 'shortcut-grid'); parent.appendChild(grid);
     data.shortcuts.forEach(function (id) {
       var shortcut = button(grid, id, function () { action(id); });
@@ -394,7 +394,8 @@
     phoneTile.title = 'Open phone pairing and stream settings';
     phoneTile.setAttribute('aria-controls','iphone-preview');
     decorateShortcut(phoneTile);
-    GoatFXQuick.attach(sectionTitle, grid);
+    GoatFXQuick.attach(shell, grid, function () { action('New Composition'); },
+      data.shortcuts.join('|') === data.actions.join('|'));
     function syncCustomizeOrder(ids) {
       var shortcuts = data.shortcuts;
       data.shortcuts = ids.filter(function (id) { return shortcuts.includes(id); });

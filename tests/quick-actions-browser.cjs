@@ -20,29 +20,40 @@ const {autoSaveEnvironment}=require('./auto-save-mock.cjs');
   const ids=()=>grid.locator(':scope>[data-tile-id]').evaluateAll(nodes=>nodes.map(n=>n.dataset.tileId));
   const order=await ids();
   assert.equal(await grid.locator(':scope>[data-family]').count(),order.length);
-  for(const width of [1100,420,240,320,360,800]){
-    await page.setViewportSize({width,height:850});
-    await quick.screenshot({path:'/private/tmp/qa-'+width+'.png',animations:'disabled'});
-    const sizes=await grid.locator(':scope>[data-tile-id]').evaluateAll(tiles=>tiles.map(tile=>tile.offsetHeight));
-    assert.equal(new Set(sizes).size,1,'Even key heights at '+width+'px '+sizes);
+  for(const width of [440,1100,420,240,320,360,800]){
+    await page.setViewportSize({width,height:width===440?1050:850});
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    await quick.locator(".quick-glass").screenshot({path:'/private/tmp/qa-'+width+'.png',animations:'disabled'});
+    assert(await grid.locator('.shortcut-icon:visible').evaluateAll(nodes=>nodes.every(n=>n.offsetWidth===62&&n.offsetHeight===62)));
+    if(width===440)assert.equal(await grid.evaluate(n=>getComputedStyle(n).gridTemplateColumns.split(' ').length),4);
     assert(await quick.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'Overflow at '+width);
   }
-  for(const name of ['Layers','Motion','Comps','Tools']){
+  for(const name of ['Create','Animate']){
     await quick.getByRole('button',{name:'Show '+name.toLowerCase()+' shortcuts'}).click();
     const active=await grid.locator(':scope>[data-tile-id]:visible').evaluateAll(nodes=>nodes.map(n=>n.dataset.family));
     assert(active.length&&active.every(x=>x===name));
   }
+  const search=quick.getByLabel('Search actions');
+  await search.fill('adjust');
+  assert.equal(await grid.locator('[data-tile-id]:visible').count(),1);
+  await search.fill('zzz');
+  assert(await quick.locator('.quick-empty').isVisible());
+  const toggle=quick.getByLabel('Toggle auto save');
+  await toggle.click();
+  await page.waitForFunction(()=>document.querySelector('.quick-status button').getAttribute('aria-pressed')==='false');
+  await toggle.click();
+  await page.waitForFunction(()=>document.querySelector('.quick-status button').getAttribute('aria-pressed')==='true');
   await quick.getByRole('button',{name:'Rearrange shortcuts'}).click();
   await quick.getByRole('button',{name:'Done'}).click();
   assert.deepEqual(await ids(),order);
   await quick.getByRole('button',{name:'Compact view'}).click();
   await page.reload();
   await quick.locator('.quick-compact').waitFor();
-  await quick.screenshot({path:'/private/tmp/qa-compact.png',animations:'disabled'});
+  await quick.locator(".quick-glass").screenshot({path:'/private/tmp/qa-compact.png',animations:'disabled'});
   assert.deepEqual(await ids(),order);
   await quick.getByRole('button',{name:'Master Export',exact:true}).click();
   await page.locator('#view-master-export').waitFor();
   assert.equal(e.begins,0);assert.deepEqual(errors,[]);
-  console.log('Quick Actions checked at six widths, all filters, reorder mode and compact persistence.');
+  console.log('Quick Actions checked at seven widths, all filters, reorder mode and compact persistence.');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

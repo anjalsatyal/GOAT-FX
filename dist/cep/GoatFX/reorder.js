@@ -129,7 +129,7 @@
       const tile = hold.tile;
       stopMovement(tile);
       const bounds = slot(tile,grid.getBoundingClientRect());
-      const scroll = grid.closest('#scroll-area') || grid.closest('.sidebar');
+      const scroll = grid.closest('.quick-body') || grid.closest('#scroll-area') || grid.closest('.sidebar');
       drag = {tile, id:hold.id, mouse:hold.mouse, x:hold.x, y:hold.y, offsetX:hold.x-bounds.left,
         offsetY:hold.y-bounds.top, original:items(), scroll};
       tile.dataset.tileDragging = '';
