@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  const {plan,formats}=window.GoatFXExportPlan;
+  const {plan,formats,folderPath}=window.GoatFXExportPlan;
   const defaults={codec:'h264',size:'Same as comp',width:1920,height:1080,lock:true,scale:'Fit',alpha:false,matte:'Straight',
     rate:'Same as comp',fps:24,bitrate:'Auto',mbps:15,depth:'8',audio:true,hz:'48000',channels:'2',kbps:'192',
     range:'Full comp',start:0,end:0,folder:'',pattern:'{comp}',after:'Reveal',template:'High Quality',alphaTemplate:'GOAT Straight',renderTemplate:'Best Settings'};
@@ -176,8 +176,12 @@
     node(advanced,'div','mx-note','Use {comp}, {size}, {codec} or {date}. Existing names get a version number.');
     const row=node(advanced,'div','mx-row');
     button(row,'Choose folder',()=>{
-      const result=window.cep.fs.showOpenDialog(false,true,'Export folder',s.folder,[]);
-      if(result.data&&result.data[0]){s.folder=result.data[0];persist();draw();}
+      let initial='';
+      try{initial=folderPath(s.folder);}catch(e){/* Allow replacing an invalid saved path. */}
+      try{
+        const result=window.cep.fs.showOpenDialog(false,true,'Export folder',initial,[]);
+        if(result.data&&result.data[0]){s.folder=folderPath(result.data[0]);status='';persist();draw();}
+      }catch(e){report(e.message);}
     });
     if(s.folder)button(row,'Use project folder',()=>{s.folder='';persist();draw();});
     section('AE templates');
@@ -195,8 +199,9 @@
       if(window.confirm('Delete “'+preset+'”?')){delete saved[preset];preset=Object.keys(factory)[0];s={...defaults,folder:s.folder};persist();draw();}
     });
     const output=node(card,'div','mx-output');
-    const go=button(card,'Export',start,'primary mx-export');
     const message=node(card,'div','mx-status',status);message.setAttribute('role','status');
+    const go=button(card,'Export',start,'primary mx-export');
+    if(status)message.scrollIntoView({block:'nearest'});
     if(last)button(card,'Reveal last export',()=>service.after('Reveal',last).catch(e=>report(e.message)));
     // Draw both rectangles to scale, including the part lost to a center crop.
     function framing(p){
@@ -220,7 +225,9 @@
         if(pixel)framing(p);
         node(output,'strong','',p.label+(pixel?'  ·  '+p.w+' × '+p.h+'  ·  '+Number(p.rate.toFixed(3))+' fps':''));
         node(output,'div','',s.range+'  ·  '+p.duration.toFixed(2)+' s'+(p.mp4?'  ·  '+p.mbps+' Mbps  ·  ≈ '+p.estimate+' MB':'')+(p.audio?'  ·  Audio':''));
-        node(output,'div','mx-path',(s.folder||c.project.slice(0,c.project.lastIndexOf('/')))+'/'+p.file+(p.sequence?'/frame_000001.'+p.ext:''));
+        const folder=folderPath(s.folder)||c.project.slice(0,c.project.lastIndexOf('/'));
+        if(s.folder!==''&&s.folder!==folder){s.folder=folder;persist();}
+        node(output,'div','mx-path',folder.replace(/\/$/,'')+'/'+p.file+(p.sequence?'/frame_000001.'+p.ext:''));
         if(s.alpha)node(output,'div','mx-note','Requires AE output module “'+s.alphaTemplate+'” · QuickTime ProRes 4444, RGB + Alpha, Straight.');
         p.warnings.forEach(w=>node(output,'div','mx-warn',w));
         if(c.issue)throw Error(c.issue);

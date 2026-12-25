@@ -16,6 +16,20 @@
   ['422 Proxy','422 LT','422','422 HQ','4444','4444 XQ'].forEach((label,i)=>{
     formats['pro'+i]=['MOV · ProRes '+label,'mov','prores_ks',i<4?'yuv422p10le':'yuv444p10le',i>=4?'yuva444p10le':null,i];
   });
+  // CEP's macOS picker can return file URLs. Never decode literal % in native paths.
+  function folderPath(value){
+    if(!value)return '';
+    let folder=value;
+    if(/^file:/i.test(value)){
+      try{
+        const url=new URL(value);
+        if(url.host||url.search||url.hash||/%2f/i.test(url.pathname))throw Error();
+        folder=decodeURIComponent(url.pathname);
+      }catch(e){throw Error('Invalid folder URL. Choose the export folder again.');}
+    }
+    if(!folder.startsWith('/')||folder.includes('\0'))throw Error('Choose a local export folder.');
+    return folder.replace(/\/+$/,'')||'/';
+  }
   function plan(c,s) {
     const [label,ext,encoder,pixel,rgba,profile]=formats[s.codec];
     const movie=ext==='mov'||ext==='mp4', mp4=ext==='mp4', sequence=!!pixel&&!movie;
@@ -46,6 +60,6 @@
     const estimate=mp4?(duration*(mbps+(audio?s.kbps/1000:0))/8).toFixed(1):null;
     return {label,ext,encoder,pixel,rgba,profile,movie,mp4,sequence,audio,w,h,start,end,duration,rate,mbps,warnings,estimate,file:name+(sequence?'':'.'+ext)};
   }
-  if(typeof window!=='undefined') window.GoatFXExportPlan={formats,plan};
-  if(typeof module!=='undefined' && module.exports) module.exports={formats,plan};
+  if(typeof window!=='undefined') window.GoatFXExportPlan={formats,plan,folderPath};
+  if(typeof module!=='undefined' && module.exports) module.exports={formats,plan,folderPath};
 }());

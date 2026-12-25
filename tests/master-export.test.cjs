@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cp=require('node:child_process');
-const {formats,plan}=require('../cep/export-plan.js');
+const {formats,plan,folderPath}=require('../cep/export-plan.js');
 const {launch,capabilities}=require('../cep/master-export.cjs');
 const c={name:'Sample',width:96,height:64,par:1,fps:24,frames:6,base:12,start:1,end:4,audio:true};
 const s={size:'128×128',scale:'Fit',range:'Full comp',rate:'Same as comp',bitrate:'Auto',pattern:'{comp} {size}',codec:'h264',audio:true,hz:'48000',channels:'2',kbps:'192',template:'High Quality',alphaTemplate:'GOAT Straight',renderTemplate:'Best Settings'};
@@ -18,7 +18,7 @@ test('Export codecs and exclusive destinations with simulated AE render',{skip:!
     let pngSeen=false;
     for(const codec of [...Object.keys(formats),'h264','png']){
       const f=formats[codec];assert(available.includes(f[2]),codec);
-      const opts={...s,codec,folder,alpha:!!f[4],matte:codec==='png'&&pngSeen?'Premultiplied':'Straight',depth:'16'};
+      const opts={...s,codec,folder:require('node:url').pathToFileURL(folder+'/').href,alpha:!!f[4],matte:codec==='png'&&pngSeen?'Premultiplied':'Straight',depth:'16'};
       const p=plan(c,opts);
       const dest=await launch({...c,project,renderer},opts,()=>{}).done;
       const file=p.sequence?path.join(dest,'frame_000001.'+p.ext):dest;
@@ -57,4 +57,13 @@ test('Source inspection is read-only and guards unsafe queue entries',()=>{
   assert.match(inspect().value.issue,/multiple queued/);
   project.activeItem=null;
   assert.equal(inspect().ok,false);assert.equal(e.begins,0);
+});
+
+test('CEP external drive URLs and saved native folders are normalized once',()=>{
+  const native="/Volumes/Editor's T7/Client Work/हिमाल #1/100%20";
+  const url=require('node:url').pathToFileURL(native+'/').href;
+  assert.equal(folderPath(url),native);
+  assert.equal(folderPath(native),native);
+  assert.equal(folderPath(''),'');
+  assert.throws(()=>folderPath('file://otherhost/path'));
 });

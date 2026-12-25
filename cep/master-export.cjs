@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('fs'), path=require('path'), cp=require('child_process');
-const {plan}=require('./export-plan.js');
+const {plan,folderPath}=require('./export-plan.js');
 const bin=['/opt/homebrew/bin','/usr/local/bin'].find(d=>['ffmpeg','ffprobe'].every(f=>fs.existsSync(path.join(d,f))));
 function capabilities(){
   if(!bin) throw Error('Install FFmpeg with ffprobe, or use the AE Render Queue.');
@@ -52,8 +52,11 @@ function launch(c,s,report){
   const p=plan(c,s);
   if(c.issue) throw Error(c.issue);
   if(!bin||!capabilities().includes(p.encoder)) throw Error('Missing FFmpeg encoder for '+p.label);
-  const folder=s.folder||path.dirname(c.project);
-  if(!path.isAbsolute(folder)||!fs.statSync(folder).isDirectory()) throw Error('Choose an existing output folder.');
+  const folder=folderPath(s.folder)||path.dirname(c.project);
+  try{
+    if(!path.isAbsolute(folder)||!fs.statSync(folder).isDirectory())throw Error();
+    fs.accessSync(folder,fs.constants.W_OK);
+  }catch(e){throw Error('Cannot write to '+folder+'. Check the drive and folder permissions or choose another folder.');}
   fs.accessSync(c.renderer,fs.constants.X_OK);
   const temp=fs.mkdtempSync(path.join(folder,'.goat-export-'));
   const input=path.join(temp,'source.mov'), stage=path.join(temp,p.sequence?'frames':'delivery.'+p.ext);
