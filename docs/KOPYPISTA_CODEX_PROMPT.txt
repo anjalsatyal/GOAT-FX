@@ -1,0 +1,83 @@
+Implement the complete GOAT FX text animation and font pairing libraries in my existing KopyPista plugin for DaVinci Resolve Studio on macOS. Work in the KopyPista project. Inspect the current code, implement the changes, run the checks, and build the distributable. Preserve my working edits.
+
+Target and source
+
+- Target: "/Users/anjal/CODE/KAPYPISTA For Davinci". The product name in the app is KopyPista.
+- Read-only reference: "/Users/anjal/CODE/AE PLUGIN". For motion, read src/core/textCatalog.jsx, textPresets.jsx, textAnimation.jsx, textStudio.jsx, and docs/TEXT_STUDIO.md and PRESET_AUDIT.md. The current catalog is authoritative. The older docs enumerate 20 presets and omit Word Current, Word Focus Reveal, and Letter Focus Reveal.
+- For typography, use src/lib/font-pairing-data.js, src/core/fontPairings.jsx, and cep/font-pairings.js. The similarly named pair-data.js defines two-layer transitions.
+- In KopyPista, start with KopyPista/text/{catalog.js,motion.js,plan.js,renderer.js,host.js,bridge.py,apply.lua}, KopyPista/{index.html,styles.css,glass-select.js,app-main.js,preload.js}, tests/text.test.js, scripts/text-fixtures.js, scripts/text-smoke*.py, and docs/fusion-inputs-resolve21.txt. Use the installed Resolve Developer SDK and the input dump to verify tooling, input IDs, enum values, font names, and behavior against the running host. The checked-in baseline targets Resolve Studio 21.0.4.
+
+1. Complete the existing Motion Presets workflow
+
+KopyPista already has the catalog, browser preview, JS planner, and Python/Lua Fusion bridge for 23 motion presets. Keep the existing IDs and saved settings compatible. Compare each preset with the GOAT FX catalog, renderer, and audit, and repair concrete mismatches through the current pipeline. Every preset needs its own recognizable motion in Fusion, with editable Text+ and native nodes, modifiers or curves.
+
+Cover all 23 entries:
+
+- Clean Typography: Word Current (wordCurrent), Word Focus Reveal (wordFocus), Letter Focus Reveal (letterFocus), Typewriter Reveal (typewriter), Decoder / Digital Scramble (decoder), Tracking Expansion (tracking), Mask Reveal / Peek Up (mask), Split Title Reveal (split).
+- Bold Motion: Elastic Pop / Bounce (bounce), Cascade 3D Rotation (cascade), Slot Machine / Rolling Glyphs (slot), Hand-Drawn Wiggle (wiggle), Ransom Note / Collage (ransom).
+- Digital Effects: Glitch / RGB Split (glitch), Traveling Text Wave (wave), Neon Glow / Flicker (neon), Light Wipe / Grid Reveal (wipe), Glyph Scatter / Reassemble (scatter).
+- Cinematic: Spherical Distortion / Twist (sphere), Organic Ink Reveal (ink), Aurora / Gradient Morph (aurora), Evaporate / Motion Blur Exit (evaporate).
+- Creative Loops: Conveyor / Marquee (marquee).
+
+Map phases (In, Out, Both, Loop), grouping, directions, easing, stagger, intensity, seed, motion blur, and preset-specific controls to supported Fusion behavior. Preserve manually edited common controls only where valid for the new preset. Restore that preset's own defaults for style controls. Fix any control that claims a behavior the graph does not implement. Disable unavailable options with a short reason. The selected Fusion Composition at the playhead is the existing target workflow. Keep its clip-relative timing and clarify in the UI that the playhead identifies the clip and In/Out are placed within its render range. Handle inclusive frames, fractional rates, start/end offsets, Both with a fully settled hold, short clips, continuous loops, and trimmed clips explicitly. Preserve exact final wording, punctuation, whitespace and grapheme boundaries. Use verified editable fallbacks for effects that differ across hosts and describe the actual result. Existing examples include colored text echoes for RGB, a 2D glyph twist for Sphere, a procedural mask for Ink and per-character color flow for Aurora.
+
+Review these specific issues in the current port and cover the repairs with targeted tests:
+
+- Typewriter cursor should appear at the typing frontier, retain typed text, blink where supported, and leave no cursor at rest. Verify soft reveal, reverse, and exact completion.
+- Tracking must interpolate from trackingFrom to trackingTo, including a nonzero ending value. Split must alternate sections along the selected axis. Check every exposed direction and keep preview and host behavior aligned.
+- Loop presets should fit a short clip without failing due to unused entrance duration. Verify Marquee direction, speed, spacing, multiline rejection, and seamless tile coverage in both axes.
+- Check wipe/grid/ink mask coverage at first, middle, and last frames. Check settled transforms, color and alpha and verify that transient RGB echoes disappear at rest for a settling preset.
+- Inspect scrub/render behavior for long scramble/slot text and closely spaced glyphs. Keep the existing branch, copy and sample limits or equivalent bounds. Show an actionable error before touching the comp when a valid-looking request exceeds resource limits.
+
+2. Add all 15 Font Pairing presets
+
+Port the GOAT FX font-pairing data into a single KopyPista catalog shared by preview and apply. Preserve IDs, labels, sample lines, exact intended faces, size ratios, tracking, color and layout, with baseline/leading distinctions and a consistent 1920×1080 reference. Include:
+
+- compressed — Compressed Contrast
+- headliner — Headline Authority
+- editorial — Editorial Classic
+- poster — Poster Precision
+- modern-serif — Modern Serif
+- literary — Literary Contrast
+- geometric — Geometric Signal
+- studio — Studio Display
+- bubble-trouble — Bubble Trouble
+- disco-doodle — Disco Doodle
+- sugar-rush — Sugar Rush
+- comic-voltage — Comic Voltage
+- storm-signal — Storm Signal
+- pixel-romance — Pixel Romance
+- future-funk — Future Funk
+
+A card shows the two-line typography sample, recipe name, and both face labels. Selecting it populates an editor with two independently editable lines. Initialize them from the recipe, preserve the current wording when auditioning other recipes after an edit, and offer a Reset sample action. Add a visible Create pairing action with the sample or custom wording. Create a transparent, centrally fitted, editable title over the active Fusion Composition, on the existing overlay path. Preserve the line order, type hierarchy, spacing, and alignment in landscape, portrait and non-HD timelines. Measure the real Fusion bounds and fit proportionally. Keep both lines independently editable in the resulting Fusion graph and document how to edit them.
+
+Prefer a single Text+ with independently styled runs if the installed SDK and a scratch-comp test verify scripted creation, persistence, readback, and text edits. If that path cannot be verified, build a named, coherent two-Text+ composite overlay with a clearly named node per line. Use available Fusion Text+ inputs and check actual size, tracking and color mapping. Blackmagic's public reference explains Character Level Styling in the UI. Verify scripting separately. Reference: https://documents.blackmagicdesign.com/UserManuals/DaVinci-Resolve-18-Fusion-Visual-Effects.pdf#page=184
+
+Resolve each source face to a verified Fusion family/style pair. Inspect Fusion's installed font list, cache availability for the gallery, allow refresh, and revalidate immediately before applying. Distinguish exact face available, checking, connection unavailable, and missing faces. Show the names of missing faces, disable Create for that recipe, and keep browsing and editing usable. Verify the chosen fonts after assignment and roll back if Fusion substitutes a face. For the preview, render exact typography only when the renderer can confirm both faces. Otherwise show a clear availability message or label an illustrative sample to avoid silent substitutions. Distribute recipe metadata and only fonts with verified redistribution rights and their required notices. Leave other fonts user-installed. Avoid automatically downloading fonts or installing/activating them.
+
+3. Make both libraries feel native to KopyPista
+
+Keep Text Studio in the existing Images / Text Studio / Video Downloader workspace switcher. Add a compact Motion Presets / Font Pairings switch inside Text Studio. Reuse the charcoal/glass surfaces, green accents, existing typography, radius, borders, .text-toolbar, .text-editor, card grid, and sticky status/preview-size footer as applicable. Use the existing glass select component where it fits and keep its keyboard behavior. Preserve the existing Motion layout and In/Out/Both/Loop card actions. Pairings use the same visual language with a typography sample and an explicit Create pairing action. Avoid a separate window or duplicated banner.
+
+Provide responsive cards with native vertical scrolling, clear selected/favorite/focus/disabled states, Escape and keyboard navigation as applicable, a search empty state, and a concise live status region for applying, success, missing-font and host errors. Make search match preset name/category/tags or pair name/font labels as appropriate. Preserve each view's selection, search and draft on navigation. Keep favorite IDs and saved settings scoped to the relevant library. Preserve existing Motion settings storage and continue excluding user wording from saved settings. Render only visible motion previews while Text Studio's Motion view is active, honor reduced motion, and keep card controls focusable through status changes. Label browser samples as illustrative wherever they differ from Fusion output. Keep both views usable at narrow widths and make all controls reachable above or around the sticky footer.
+
+Match the GOAT FX browsing and preview workflow using KopyPista's styling and Resolve semantics. Inspect GOAT FX cep/app.js, cep/preview.js, cep/frame-clock.js, cep/index.html and docs/CEP.md alongside the KopyPista renderer. Deliver the following:
+
+- Animated thumbnails for all 23 presets with a readable settled frame, recognizable motion for each preset, and clear selected/favorite states. Single-click the card sample or name, or activate it with the keyboard, to select it and start its illustrative preview. Keep KopyPista's explicit In, Out, Both and Loop actions for graph edits. Selecting, previewing, scrubbing, and favoriting make no timeline changes.
+- A collapsible, larger Preview Studio for the selected motion preset with Play, Pause, Replay, a keyboard-accessible scrubber, Reset Preview, and a preview-only multiline sample that starts with KopyPista. Keep the sample separate from the title being applied. Show the current preset and preview phase, draw changes to timing and applicable style controls, and hold the final frame briefly before looping. Scrubbing pauses playback. Reduced-motion mode uses a static preview until the user starts playback. Stop playback work when the view or window is hidden. Retain KopyPista's 70–150% preview-size control and persist the chosen size.
+- Category and behavior filters for Motion, including applicable In, Out and Loop tags, Favorites and saved settings. Make the categories easy to reach on narrow and wide windows. Keep the title editor, preset details, and style/typography settings compact with progressive disclosure. Show text counts and actionable input feedback. Put Reset settings and Save settings with the selected preset's controls. Match GOAT FX interaction details where the host supports them and use explicit KopyPista actions for Resolve clip creation and editing.
+- Static two-face previews for all 15 pairings, with a larger selected-pair specimen that updates as either line changes. Keep browsing available when exact fonts are missing and put the missing-face details next to the affected specimen. When exact preview faces are available, preserve both recipe colors, tracking, size contrast and relative line positions. Keep the browser specimen and the title creation inputs in sync.
+- Preview in Fusion and Close Preview, equivalent to GOAT FX's exact host preview. Test the installed Studio scripting path with an isolated, temporary Fusion composition or another verified disposable host surface. Use the same native graph builder as Apply, with the current wording, settings and clip format. Keep the working timeline, saved project and existing Fusion graph intact. Re-preview replaces the previous session preview, Close Preview releases only the preview resources and restores the previous view when supported, and failures clean up operation-owned resources. The same isolated path can show the selected font pairing with the user's wording. If the installed host cannot isolate or cleanly close the exact preview, make its availability explicit and keep the full illustrative browser preview available. Document the verified host behavior and report any unimplemented exact-preview path as outstanding.
+
+4. Reuse the native integration and protect edits
+
+Extend the existing context-isolated preload and app-main IPC with narrowly scoped actions and allowlisted, validated data. Keep sandboxing, nodeIntegration disabled and user text out of executable code. Serialize/escape text at the JS, Python and Lua boundaries. Reuse the host context and shared busy gate. Keep Apply single-flight across text, pairings, images and video. Preflight project, timeline, exact clip/comp identity, render range, frame rate, size, MediaOut, lock state, fonts, and needed inputs before mutating the graph. Revalidate mutable state at commit. Group output as one Fusion undo step. Preserve pre-existing tools and MediaOut input by merging the new overlay. Tag resources by operation, restore original connections and remove only operation-owned nodes on failures, and expose any failed cleanup. If the bridge times out after dispatch, tell the user how to identify the pending or applied operation before retrying. Preserve current Workspace launcher, app packaging, existing settings, Images, and Video Downloader behavior. Keep external scripting Local setup guidance and the existing Python integration.
+
+5. Verify and deliver
+
+- Extend the existing tests with exact catalog ID parity, font resolution/missing-face cases, layout math, payload/Unicode validation, real control-to-plan regressions, frame boundaries and host failure/rollback coverage. A changing plan hash alone does not prove that a feature rendered.
+- Add Text Studio coverage to npm run test:ui. Use the existing Playwright/Chrome harness. Exercise both views, all 23 animated cards and 15 pairing cards, search/category/tag filters, favorites and settings migration, the isolated preview sample, Play/Pause/Replay/scrub/reset, preview-size persistence, pairing specimen edits, font status, busy states, keyboard access, reduced motion, narrow and wide layouts, and workspace switching. Verify preview transport does not call Apply. Save representative captures through the test harness and review them.
+- Run npm test and npm run test:ui. Reuse/extend scripts/text-fixtures.js and scripts/text-smoke*.py to check all 23 animation graphs and the 15 pairing recipes on an available Resolve Studio setup in scratch compositions. Use representative first/middle/end renders and inspect outputs. Validate exact face readback and missing-face preflight and test real undo/redo, overlay preservation, landscape/portrait, one short or trimmed clip, and at least one fractional frame rate. Review the packaged app path too. When the host or particular fonts are unavailable, report exactly what remains unverified and provide the scratch-project steps with clicks and expected results.
+- On a running host, confirm the exact preview visually matches Apply with the same inputs. Preview twice, close it, and confirm the working timeline and original graph are intact. Test missing fonts, failed preview generation, and return to the original editing context.
+- Update the target README with usage, missing-font behavior, how to edit a generated pair, and any Fusion-specific differences. Run npm run package and npm run build:app where possible, verify the artifacts include both libraries and all required runtime files, and report the artifact paths. Leave replacing the installed app/plugin to a separate installation request.
+- Finish with a concise summary of implementation, the 23/15 coverage, checks actually run, host differences and remaining manual checks. Deliver working changes in the existing project, not a standalone prototype.
