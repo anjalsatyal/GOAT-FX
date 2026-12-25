@@ -18,7 +18,7 @@
     catch (error) { /* The new order still works in the current session. */ }
   }
   function syncShortcuts(ids, reset) {
-    const fixed = ['Zoom Loop', 'Organize Project', 'Undo Organization', 'Auto Save'];
+    const fixed = ['Zoom Loop', 'Organize Project', 'Undo Organization', 'Auto Save', 'Social Export', 'Master Export', 'Safe Zones', 'Spell Check'];
     if (reset) { save('shortcuts', []); return; }
     const saved = read('shortcuts'), remaining = ids.slice();
     const next = saved.map(id => fixed.includes(id) ? id : remaining.shift()).filter(Boolean);
@@ -123,6 +123,7 @@
       document.addEventListener('pointerdown', outside, true);
       window.addEventListener('blur', leave);
     }
+    if (key === 'shortcuts') grid.addEventListener('quick-reorder', startMode);
     function startDrag(hold) {
       startMode();
       const tile = hold.tile;
@@ -162,6 +163,7 @@
       const centerX = x-offsetX+tile.offsetWidth/2, centerY = y-offsetY+tile.offsetHeight/2;
       let target = tile, distance = Infinity, currentDistance = Infinity;
       items().forEach(node => {
+        if (node.hidden) return;
         const position = slot(node,current);
         const delta = Math.hypot(centerX-position.left-node.offsetWidth/2, centerY-position.top-node.offsetHeight/2);
         if (node === tile) currentDistance = delta;
@@ -210,7 +212,7 @@
       if (!grid.contains(event.target) && !bar.contains(event.target)) finish(true);
     }
     done.addEventListener('click', () => {
-      const focused = grid.querySelector('[aria-current=page]') || grid.querySelector('[data-tile-id]:not(:disabled)');
+      const focused = grid.querySelector('[aria-current=page]') || grid.querySelector('[data-tile-id]:not([hidden]):not(:disabled)');
       finish(true);
       if (focused) focused.focus({preventScroll:true});
     });
@@ -280,7 +282,7 @@
         event.preventDefault(); event.stopImmediatePropagation();
         if (event.key === 'Escape' || event.key === 'Enter') { finish(!drag); return; }
         if (event.key === ' ') return;
-        const nodes = items(), old = nodes.indexOf(tile);
+        const nodes = items().filter(node => !node.hidden), old = nodes.indexOf(tile);
         const next = old + (/Right|Down/.test(event.key) ? 1 : -1);
         if (next >= 0 && next < nodes.length) {
           move(tile,nodes[next]);event.target.focus({preventScroll:true});commit();

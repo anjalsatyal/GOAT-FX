@@ -1209,3 +1209,78 @@ input[type=range]:focus-visible::-webkit-slider-thumb{
 .mx-target{outline:1px solid var(--accent);background:#101115}
 .mx-visible{background:linear-gradient(135deg,#9cbcff55,#9cbcff20)}
 @media(max-width:410px){.mx-frame{float:none;margin:0 auto 10px}}
+
+/* Quick Actions — a compact toolbar above a single reorderable grid. */
+.quick-section-title{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 18px}
+.quick-section-title h2{font-size:clamp(17px,2.3vw,24px);letter-spacing:-.045em;font-weight:680;margin-right:auto}
+.quick-filters,.quick-modes{display:flex;align-items:center;gap:2px}
+.quick-filters{border-radius:14px;background:#0e10165c;box-shadow:inset 0 1px 3px #0003,0 1px #ffffff0c;padding:3px}
+#view-quick-actions .quick-section-title button{
+  display:grid;place-items:center;min-height:29px;padding:5px 12px;border:0;border-radius:11px;
+  font-size:11px;line-height:1.2;color:#b6bac6;background:transparent;box-shadow:none
+}
+#view-quick-actions .quick-section-title button:hover{color:white;background:#ffffff09}
+#view-quick-actions .quick-section-title button[aria-pressed=true]{
+  color:white;background:linear-gradient(#424651,#343844);box-shadow:inset 0 1px #ffffff18,0 2px 4px #0003
+}
+#view-quick-actions .quick-modes button{padding:6px;width:32px;height:32px}
+.quick-modes svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#view-quick-actions .shortcut-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,135px),1fr));gap:10px}
+.shortcut-grid [data-family=Layers]{--qa-light:#b8d4ff;--qa-shade:#608be0;--qa-dark:#344c84;--qa-glow:117,167,255}
+.shortcut-grid [data-family=Motion]{--qa-light:#d8bbff;--qa-shade:#9966e6;--qa-dark:#6136ae;--qa-glow:181,128,255}
+.shortcut-grid [data-family=Comps]{--qa-light:#ffd69e;--qa-shade:#e79352;--qa-dark:#975326;--qa-glow:255,171,92}
+.shortcut-grid [data-family=Tools]{--qa-light:#a4f2d8;--qa-shade:#44b699;--qa-dark:#217263;--qa-glow:86,214,180}
+#view-quick-actions .shortcut-grid>[data-tile-id]{
+  --qa-bloom:.12;--qa-face:#22242c;
+  min-height:84px;padding:0;border-radius:18px;border:1px solid #ffffff0c;
+  background:radial-gradient(ellipse at 50% 0%,rgba(var(--qa-glow),var(--qa-bloom)),transparent 78%),linear-gradient(175deg,#ffffff05,transparent 60%),var(--qa-face);
+  box-shadow:inset 0 1px #ffffff0c,0 2px 2px #0002,0 5px 10px -5px #0005
+}
+#view-quick-actions .shortcut-grid>button[data-tile-id],
+#view-quick-actions .shortcut-grid .auto-save-shortcut{
+  display:flex;flex-direction:column;gap:5px;padding:10px 7px 7px;align-items:center;justify-content:center;text-align:center
+}
+#view-quick-actions .shortcut-grid .shortcut-name{
+  display:grid;place-items:center;flex:none;min-width:0;max-width:100%;min-height:28px;
+  font-size:11.5px;line-height:14px;font-weight:580;letter-spacing:-.1px;overflow-wrap:anywhere;text-wrap:balance
+}
+#view-quick-actions .shortcut-grid [data-tile-id] .shortcut-icon{
+  flex:none;width:32px;height:32px;border:0;background:none;box-shadow:none;
+  filter:drop-shadow(0 3px 3px #0003)
+}
+#view-quick-actions .shortcut-icon svg{width:100%;height:100%;overflow:visible;isolation:isolate}
+#view-quick-actions .shortcut-grid .shortcut-arrow{display:none}
+#view-quick-actions .shortcut-grid:not([data-tile-editing])>[data-tile-id]:not(:disabled):is(:hover,:focus-within,[aria-expanded=true]){
+  --qa-bloom:.24;--qa-face:#292c35;border-color:rgba(var(--qa-glow),.38)
+}
+#view-quick-actions .shortcut-grid>.auto-save-card[data-enabled=true]{border-color:#74d4b4}
+#view-quick-actions .shortcut-grid>.auto-save-card[data-failed=true]{border-color:#ffb4a1}
+#view-quick-actions .shortcut-grid .auto-save-shortcut{min-height:60px;gap:0;padding:0 5px}
+#view-quick-actions .auto-save-shortcut small{margin:0;font-size:9px}
+#view-quick-actions .auto-save-settings{padding-inline:8px}
+#view-quick-actions .auto-save-settings summary{text-align:center;padding:3px 0}
+#view-quick-actions .shortcut-grid.quick-compact{grid-template-columns:repeat(auto-fill,minmax(min(100%,174px),1fr));gap:6px}
+#view-quick-actions .shortcut-grid.quick-compact>[data-tile-id]{min-height:54px;border-radius:16px}
+#view-quick-actions .shortcut-grid.quick-compact>button[data-tile-id],
+#view-quick-actions .quick-compact .auto-save-shortcut{
+  flex-direction:row;justify-content:flex-start;gap:10px;padding:8px 12px;text-align:left;min-height:54px
+}
+#view-quick-actions .quick-compact .shortcut-name{flex:1;justify-items:start}
+#view-quick-actions .quick-compact [data-tile-id] .shortcut-icon{width:26px;height:26px}
+@media(max-width:670px),(min-width:760px) and (max-width:920px){
+  .quick-filters{order:3;width:100%}
+  #view-quick-actions .quick-filters button{padding:4px 1px;flex:1 1 auto}
+  #view-quick-actions .shortcut-grid:not(.quick-compact){grid-template-columns:repeat(auto-fill,minmax(min(100%,113px),1fr))}
+}
+@media(max-width:355px){
+  #view-quick-actions .shortcut-grid:not(.quick-compact){grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  #view-quick-actions .shortcut-grid .shortcut-name{font-size:10.5px}
+  #view-quick-actions .shortcut-grid:not(.quick-compact)>button[data-tile-id]{min-height:98px}
+  #view-quick-actions .quick-filters button{font-size:10px}
+  .quick-section-title{gap:7px;margin-bottom:11px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #view-quick-actions .shortcut-icon svg{transition:transform .32s cubic-bezier(.2,1.6,.35,1)}
+  #view-quick-actions .shortcut-grid:not([data-tile-editing])>button:enabled:hover svg{transform:scale(1.09)}
+  #view-quick-actions .shortcut-grid:not([data-tile-editing])>button:active svg{transform:scale(.92);transition-duration:.1s}
+}

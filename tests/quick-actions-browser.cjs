@@ -1,0 +1,46 @@
+// Visual and interaction verification of the CEP interface; AE itself is mocked.
+const {chromium}=require('playwright-core');
+const assert=require('node:assert/strict'),path=require('node:path'),vm=require('node:vm');
+const {pathToFileURL}=require('node:url');
+const {autoSaveEnvironment}=require('./auto-save-mock.cjs');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.GOAT_FX_CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+ try{
+  const e=autoSaveEnvironment();
+  const page=await browser.newPage({viewport:{width:1100,height:850},deviceScaleFactor:1}),errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.exposeFunction('__host',script=>vm.runInContext(script,e.context));
+  await page.addInitScript(()=>{window.__adobe_cep__={getHostEnvironment:()=>JSON.stringify({appId:'AEFT'}),evalScript:(script,callback)=>window.__host(script).then(callback)};});
+  await page.goto(pathToFileURL(path.resolve('dist/cep/GoatFX/index.html')).href);
+  await page.getByRole('button',{name:'Organize Project',exact:true}).waitFor();
+  await page.evaluate(()=>document.fonts.ready);
+  page.setDefaultTimeout(5000);
+  const quick=page.locator('#view-quick-actions'),grid=quick.locator('.shortcut-grid');
+  await page.waitForFunction(()=>!document.querySelector('.shortcut-grid [data-motion-enter]'));
+  const ids=()=>grid.locator(':scope>[data-tile-id]').evaluateAll(nodes=>nodes.map(n=>n.dataset.tileId));
+  const order=await ids();
+  assert.equal(await grid.locator(':scope>[data-family]').count(),order.length);
+  for(const width of [1100,420,240,800]){
+    await page.setViewportSize({width,height:850});
+    await quick.screenshot({path:'/private/tmp/qa-'+width+'.png',animations:'disabled'});
+    assert(await quick.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'Overflow at '+width);
+  }
+  for(const name of ['Layers','Motion','Comps','Tools']){
+    await quick.getByRole('button',{name:'Show '+name.toLowerCase()+' shortcuts'}).click();
+    const active=await grid.locator(':scope>[data-tile-id]:visible').evaluateAll(nodes=>nodes.map(n=>n.dataset.family));
+    assert(active.length&&active.every(x=>x===name));
+  }
+  await quick.getByRole('button',{name:'Rearrange shortcuts'}).click();
+  await quick.getByRole('button',{name:'Done'}).click();
+  assert.deepEqual(await ids(),order);
+  await quick.getByRole('button',{name:'Compact view'}).click();
+  await page.reload();
+  await quick.locator('.quick-compact').waitFor();
+  await quick.screenshot({path:'/private/tmp/qa-compact.png',animations:'disabled'});
+  assert.deepEqual(await ids(),order);
+  await quick.getByRole('button',{name:'Master Export',exact:true}).click();
+  await page.locator('#view-master-export').waitFor();
+  assert.equal(e.begins,0);assert.deepEqual(errors,[]);
+  console.log('Quick Actions checked at four widths, all filters, reorder mode and compact persistence.');
+ }finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});
