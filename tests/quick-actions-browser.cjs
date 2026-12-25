@@ -20,9 +20,11 @@ const {autoSaveEnvironment}=require('./auto-save-mock.cjs');
   const ids=()=>grid.locator(':scope>[data-tile-id]').evaluateAll(nodes=>nodes.map(n=>n.dataset.tileId));
   const order=await ids();
   assert.equal(await grid.locator(':scope>[data-family]').count(),order.length);
-  for(const width of [1100,420,240,800]){
+  for(const width of [1100,420,240,320,360,800]){
     await page.setViewportSize({width,height:850});
     await quick.screenshot({path:'/private/tmp/qa-'+width+'.png',animations:'disabled'});
+    const sizes=await grid.locator(':scope>[data-tile-id]').evaluateAll(tiles=>tiles.map(tile=>tile.offsetHeight));
+    assert.equal(new Set(sizes).size,1,'Even key heights at '+width+'px '+sizes);
     assert(await quick.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'Overflow at '+width);
   }
   for(const name of ['Layers','Motion','Comps','Tools']){
@@ -41,6 +43,6 @@ const {autoSaveEnvironment}=require('./auto-save-mock.cjs');
   await quick.getByRole('button',{name:'Master Export',exact:true}).click();
   await page.locator('#view-master-export').waitFor();
   assert.equal(e.begins,0);assert.deepEqual(errors,[]);
-  console.log('Quick Actions checked at four widths, all filters, reorder mode and compact persistence.');
+  console.log('Quick Actions checked at six widths, all filters, reorder mode and compact persistence.');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

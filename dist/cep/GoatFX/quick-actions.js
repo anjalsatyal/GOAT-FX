@@ -1,50 +1,97 @@
 // The original buttons own all host actions. Filtering keeps their state and saved order.
 (function(){
   'use strict';
-  // Back plate, foreground and inset detail in a common 40-unit view box.
+  // Draw the relief in a 48-unit square. Paint order runs from back to front.
   const art={
-    'Add Text Layer':['Layers','M7 6h26v11H7z','M5 5h30v10h-4l-2-5h-6v20l5 1v4H12v-4l5-1V10h-6l-2 5H5z'],
-    'Add Solid':['Layers','M6 11l24-5 5 24-24 5z','M10 7h19q4 0 4 4v18q0 4-4 4H10q-4 0-4-4V11q0-4 4-4','M10 11h19L10 29z'],
-    'Add Null':['Layers','M7 7h26v26H7z','M3 3h8v8H3zM29 3h8v8h-8zM3 29h8v8H3zM29 29h8v8h-8zM18 13h4v5h5v4h-5v5h-4v-5h-5v-4h5z','M10 7h20M33 10v20M30 33H10M7 30V10'],
-    'Add Adjustment Layer':['Layers','M4 20a16 16 0 1 0 32 0 16 16 0 1 0-32 0','M20 4a16 16 0 0 0 0 32zM20 11a9 9 0 0 1 0 18z'],
-    'Color Corrector':['Layers','M7 16a10 10 0 1 0 20 0 10 10 0 1 0-20 0','M4 25a10 10 0 1 0 20 0 10 10 0 1 0-20 0','M16 25a10 10 0 1 0 20 0 10 10 0 1 0-20 0'],
-    'Fade In':['Motion','M4 17h5v15H4zM13 13h5v19h-5z','M22 8h5v24h-5zM31 4h5v28h-5z'],
-    'Fade Out':['Motion','M31 17h5v15h-5zM22 13h5v19h-5z','M13 8h5v24h-5zM4 4h5v28H4z'],
-    'Slide In':['Motion','M2 10h14v4H2zM7 18h12v4H7zM2 26h14v4H2z','M14 17h12l-7-7 4-4 14 14-14 14-4-4 7-7H14z'],
-    'Pop Scale':['Motion','M20 2l5 11 12-1-7 10 5 11-12-3-9 8-1-12-11-5 10-6z','M21 6q0 13 14 14-14 1-14 14-1-13-14-14 13-1 14-14'],
-    'Zoom Loop':['Motion','M3 20a17 17 0 1 0 34 0 17 17 0 1 0-34 0','M6 16A15 15 0 0 1 30 9l4-4v12H22l4-4A10 10 0 0 0 11 17zM34 24a15 15 0 0 1-24 7l-4 4V23h12l-4 4a10 10 0 0 0 15-4z'],
-    'New Composition':['Comps','M3 8h34v25H3z','M3 5h34v8H3zM18 16h4v5h5v4h-5v5h-4v-5h-5v-4h5z','M12 6l-4 6m14-6-4 6m14-6-4 6'],
-    'Pre-compose Selected Layers':['Comps','M2 25l18-9 18 9-18 10z','M2 15l18-9 18 9-18 10z','M11 20l9 5 9-5'],
-    'Set Work Area to Selection':['Comps','M6 12h28v16H6z','M4 6h9v4H9v20h4v4H4zM36 6h-9v4h4v20h-4v4h9zM13 18h14v4H13z'],
-    'Safe Zones':['Tools','M10 6h20v28H10z','M4 4h10v4H8v6H4zM36 4H26v4h6v6h4zM4 36h10v-4H8v-6H4zM36 36H26v-4h6v-6h4z','M15 13h10v14H15z'],
-    'Phone Preview':['Tools','M12 2h16q4 0 4 4v28q0 4-4 4H12q-4 0-4-4V6q0-4 4-4','M11 6h18v26H11z','M17 7h6M18 35h4M17 14l8 5-8 5z'],
-    'Master Export':['Tools','M3 12h34v22H3z','M3 5h34v8H3zM16 17l11 6-11 6z','M12 6l-4 6m14-6-4 6m14-6-4 6'],
-    'Social Export':['Tools','M8 10h24v26H8z','M17 26V13l-6 6-4-4L20 2l13 13-4 4-6-6v13z','M17 32h6'],
-    'Spell Check':['Tools','M3 30 13 5h6l10 25h-6l-2-6H11l-2 6zM13 19h6l-3-8z','M15 28l4-4 5 5 10-12 4 4-14 16z'],
-    'Organize Project':['Tools','M3 8q0-3 3-3h10l4 5h14q3 0 3 3v17H3z','M2 15h36l-3 16q0 3-4 3H9q-4 0-4-3z','M10 21h11'],
-    'Undo Organization':['Tools','M9 14h15q13 0 13 12t-13 11h-8v-5h8q7 0 7-6t-7-6H9z','M3 17 17 3v11h7v6h-7v11z'],
-    'Auto Save':['Tools','M5 5h23l7 7v23H5z','M11 5h15v10H11zM11 22h18v13H11z','M21 8v4M15 27h10M15 31h6']
+    'Add Text Layer':['Layers',
+      ['M7 7H41V18H38Q37 11 32 11H28V35Q28 39 34 39V42H14V39Q20 39 20 35V11H16Q11 11 10 18H7Z','ivory']],
+    'Add Solid':['Layers',
+      ['M8 9H40Q42 9 42 12V38Q42 41 39 41H9Q6 41 6 38V12Q6 9 8 9','steel'],
+      ['M9 6H39Q42 6 42 9V35Q42 38 39 38H9Q6 38 6 35V9Q6 6 9 6','pearl']],
+    'Add Null':['Layers',
+      ['M9 9H39V39H9Z','line',2],['M5 5H13V13H5ZM35 5H43V13H35ZM5 35H13V43H5ZM35 35H43V43H35Z','pearl'],
+      ['M24 17V31M17 24H31','line',2.6]],
+    'Add Adjustment Layer':['Layers',
+      ['M24 4A20 20 0 1 1 23.99 4Z','steel'],['M24 4A20 20 0 0 0 24 44Z','ivory'],
+      ['M24 13A11 11 0 0 0 24 35Z','steel'],['M24 13A11 11 0 0 1 24 35Z','pearl']],
+    'Color Corrector':['Layers',
+      ['M24 4A13 13 0 1 1 23.99 4Z','ivory'],['M16 17A13 13 0 1 1 15.99 17Z','pearl'],
+      ['M32 17A13 13 0 1 1 31.99 17Z','steel'],['M24 20Q34 30 24 40Q14 30 24 20','glass']],
+    'Fade In':['Motion',
+      ['M7 26V38M18 20V38','muted',6],['M29 14V38M40 8V38','line',6]],
+    'Fade Out':['Motion',
+      ['M41 26V38M30 20V38','muted',6],['M19 14V38M8 8V38','line',6]],
+    'Slide In':['Motion',
+      ['M5 15H17M9 24H20M5 33H17','muted',4],['M17 21H32L23 12L27 8L43 24L27 40L23 36L32 27H17Z','pearl']],
+    'Pop Scale':['Motion',
+      ['M22 4Q24 4 24 8Q26 20 39 22Q44 23 39 25Q26 27 24 40Q22 46 20 40Q18 27 5 25Q0 23 5 22Q18 20 20 8Q20 4 22 4','ivory'],
+      ['M37 3Q38 10 45 11Q38 12 37 19Q36 12 29 11Q36 10 37 3','pearl']],
+    'Zoom Loop':['Motion',
+      ['M7 20A18 18 0 0 1 37 12L42 7V21H28L33 16A12 12 0 0 0 13 21Z','pearl'],
+      ['M41 28A18 18 0 0 1 11 36L6 41V27H20L15 32A12 12 0 0 0 35 27Z','steel']],
+    'New Composition':['Comps',
+      ['M5 14H43V37Q43 41 39 41H9Q5 41 5 37Z','steel'],['M5 7H43V16H5Z','pearl'],
+      ['M15 7L10 16M27 7L22 16M39 7L34 16','ink',3],['M24 21V35M17 28H31','line',3.4]],
+    'Pre-compose Selected Layers':['Comps',
+      ['M3 31L24 21L45 31L24 42Z','steel'],['M3 23L24 13L45 23L24 34Z','glass'],['M3 15L24 5L45 15L24 26Z','pearl']],
+    'Set Work Area to Selection':['Comps',
+      ['M7 14H41V34H7Z','steel'],['M15 8H7V40H15M33 8H41V40H33','line',4],['M16 24H32','line',3]],
+    'Safe Zones':['Tools',
+      ['M13 5H35V43H13Z','steel'],['M15 5H7V14M33 5H41V14M7 34V43H15M41 34V43H33','line',3],['M18 14H30V34H18Z','line',1.8]],
+    'Phone Preview':['Tools',
+      ['M15 3H33Q38 3 38 8V40Q38 45 33 45H15Q10 45 10 40V8Q10 3 15 3','pearl'],
+      ['M16 6H32Q35 6 35 9V39Q35 42 32 42H16Q13 42 13 39V9Q13 6 16 6','steel'],
+      ['M20 17L31 24L20 31Z','ivory'],['M21 9H27','ink',2],['M21 39H27','line',1.4]],
+    'Master Export':['Tools',
+      ['M5 15H43V37Q43 41 39 41H9Q5 41 5 37Z','steel'],['M4 9L41 4L42 12L5 17Z','pearl'],
+      ['M15 8L11 16M26 6L22 14M37 5L33 13','ink',3],['M20 21L32 28L20 35Z','ivory']],
+    'Social Export':['Tools',
+      ['M7 24V35Q7 41 13 41H35Q41 41 41 35V24','muted',5],
+      ['M21 31V15L14 22L10 18L24 4L38 18L34 22L27 15V31Z','pearl']],
+    'Spell Check':['Tools',
+      ['M4 33L14 6H21L31 33H25L23 27H12L10 33ZM14 22H21L17.5 12Z','pearl'],
+      ['M21 35L27 41L43 23','line',5]],
+    'Organize Project':['Tools',
+      ['M4 12Q4 7 9 7H39Q44 7 44 12V36H4Z','steel'],
+      ['M19 8L40 12Q43 13 42 16L38 36L14 32Z','pearl'],
+      ['M7 10Q6 7 9 6L27 2Q30 1 31 4L38 31L13 37Z','paper'],
+      ['M11 11L27 7M13 15L29 11M14 19L27 16','muted',1.5],
+      ['M2 20Q1 15 6 15H19Q22 15 24 18L26 21H42Q47 21 46 26L44 38Q43 42 39 42H9Q4 42 4 38Z','glass']],
+    'Undo Organization':['Tools',
+      ['M14 16H31Q44 16 44 29Q44 41 30 41H20V35H30Q38 35 38 29Q38 22 31 22H14Z','steel'],
+      ['M4 19L21 4V34Z','pearl']],
+    'Auto Save':['Tools',
+      ['M9 5H33L43 15V40Q43 43 40 43H8Q5 43 5 40V9Q5 5 9 5','steel'],
+      ['M12 5H31V17H12ZM12 43V26H36V43Z','pearl'],['M26 8V14M17 31H31M17 36H27','ink',2]]
   };
-  function draw(tile,group,paths){
-    const svg=tile.querySelector('.shortcut-icon svg');
-    svg.setAttribute('viewBox','0 0 40 40');
+  const finishes={
+    ivory:['#fff5e3','#e7d9c8','#a59b92'],pearl:['#faf9f7','#d6d6db','#8c8d98'],
+    steel:['#aaaab3','#656671','#303039'],glass:['#b9b8cf','#797886','#302f3a'],
+    paper:['#ffffff','#eceaf7','#c3c0d5']
+  };
+  let serial=0;
+  function draw(tile,group,layers){
+    const svg=tile.querySelector('.shortcut-icon svg'),id='qa-metal-'+serial+++'-';
+    function add(parent,tag,attrs){
+      const node=document.createElementNS(svg.namespaceURI,tag);
+      Object.keys(attrs).forEach(key=>node.setAttribute(key,attrs[key]));
+      parent.appendChild(node);
+      return node;
+    }
+    svg.setAttribute('viewBox','0 0 48 48');
     svg.textContent='';
-    paths.forEach((d,i)=>{
-      const p=document.createElementNS(svg.namespaceURI,'path');
-      p.setAttribute('d',d);p.setAttribute('fill-rule','evenodd');
-      p.setAttribute('stroke','none');
-      p.setAttribute('fill',i===0?'var(--qa-shade)':'var(--qa-light)');
-      if(i===2){
-        p.setAttribute('stroke','var(--qa-dark)');p.setAttribute('stroke-width','2');
-        p.setAttribute('fill','none');
-      }
-      if(tile.dataset.tileId==='Color Corrector'){
-        p.setAttribute('fill',['#ff859d','#6bb6ff','#ffda7e'][i]);
-        p.style.mixBlendMode='screen';
-      }
-      svg.appendChild(p);
-    });
     tile.dataset.family=group;
+    const defs=add(svg,'defs',{}),paints={line:'#e3e1df',muted:'#888894',ink:'#393941'};
+    layers.forEach(([d,finish,width])=>{
+      if(!paints[finish]){
+        const gradient=add(defs,'linearGradient',{id:id+finish,x1:'82%',y1:'0%',x2:'22%',y2:'100%'});
+        finishes[finish].forEach((color,i)=>add(gradient,'stop',{offset:[0,.52,1][i],'stop-color':color}));
+        paints[finish]='url(#'+id+finish+')';
+      }
+      const path=add(svg,'path',{d,fill:width?'none':paints[finish],stroke:width?paints[finish]:'#ffffff',
+        'stroke-width':width||.6,'stroke-opacity':width?1:.33,'fill-rule':'evenodd'});
+      if(finish==='glass')path.setAttribute('opacity','.91');
+    });
   }
   function attach(header,grid){
     const tiles=Array.from(grid.querySelectorAll(':scope > [data-tile-id]'));
@@ -86,7 +133,21 @@
     }
     const density=tool('Compact view','M4 5h3m4 0h9M4 12h3m4 0h9M4 19h3m4 0h9');
     const key='goat-fx.quick.compact';
-    function compact(on){grid.classList.toggle('quick-compact',on);density.setAttribute('aria-pressed',String(on));}
+    const shortNames={
+      'Add Adjustment Layer':'Adjustment Layer',
+      'Pre-compose Selected Layers':'Pre-compose',
+      'Set Work Area to Selection':'Set Work Area'
+    };
+    function compact(on){
+      grid.classList.toggle('quick-compact',on);
+      density.setAttribute('aria-pressed',String(on));
+      tiles.forEach(tile=>{
+        const name=tile.dataset.tileId;
+        if(!shortNames[name])return;
+        tile.title=name;
+        tile.querySelector('.shortcut-name').textContent=on?name:shortNames[name];
+      });
+    }
     try{compact(localStorage.getItem(key)==='1');}catch(e){compact(false);}
     density.onclick=()=>{
       const on=!grid.classList.contains('quick-compact');compact(on);
