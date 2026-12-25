@@ -181,7 +181,7 @@ const {makeEnvironment}=require('./ae-mock.cjs');
    const card=page.locator('.preset-card[data-id="'+preset.id+'"]');
    await card.locator('.preset-preview').click();assert.equal(text.comment,'','Preview click changed the layer');
    for(const label of ['In','Out','Both'])assert(await card.getByRole('button',{name:label,exact:true}).isVisible());
-   assert.equal(await page.locator('.preset-card:not(.selected) .preset-edges button:visible').count(),0,'Only the active card exposes edge actions');
+   assert.equal(await page.locator('.preset-card:not(.selected):not(:hover) .preset-edges button').evaluateAll(nodes=>nodes.filter(b=>getComputedStyle(b).pointerEvents!=="none").length),0,'Inactive cards cannot intercept edge clicks');
    await card.locator('.preset-preview').dblclick();
    await page.waitForFunction(()=>document.getElementById('status').textContent.includes('Applied directly')&&!document.body.hasAttribute('aria-busy'));
    assert(text.comment.endsWith(' '+preset.id),preset.id+' applied the wrong preset');

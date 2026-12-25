@@ -23,6 +23,8 @@ const {pathToFileURL}=require('node:url'),{makeEnvironment}=require('./ae-mock.c
    assert(small.height>=120 && small.height>=(await first.boundingBox()).height-3);
    await first.locator('.preset-preview').click();
    assert(Math.abs((await first.boundingBox()).height-small.height-2)<0.1);
+   // A previously hovered tile can still be fading out after resizing.
+   await page.locator('.preset-card:not(.selected) .favorite:visible').first().waitFor({state:'hidden',timeout:2000});
    assert.equal(await page.locator('.preset-card .favorite:visible').count(),1);
    assert(await first.evaluate(card=>Array.from(card.querySelectorAll('.preset-edges button')).every(b=>b.scrollWidth<=b.clientWidth+1)));
    if(width===1100)await page.locator('.preset-grid').first().screenshot({path:'/private/tmp/goat-text-grid.png'});

@@ -806,6 +806,18 @@
         preview.addEventListener('dblclick', function () { selectPreset(item, true); applyAtLayerEdge('in'); });
         var title = el('div', 'preset-title'); card.appendChild(title);
         var name = button(title, item.name, function () { selectPreset(item, true); }); name.className = 'preset-name'; name.title = item.name; name.addEventListener('dblclick', function () { selectPreset(item, true); applyAtLayerEdge('in'); });
+        var settingsButton = button(title, '', function () {
+          if (selectedId !== item.id || !card.classList.contains('selected')) selectPreset(item, false);
+          var panel = settings.querySelector('details');
+          panel.open = true;
+          panel.querySelector('summary').focus({preventScroll:true});
+          settings.scrollIntoView({block:'start'});
+        });
+        settingsButton.className = 'preset-options';
+        settingsButton.title = 'Settings for ' + item.name;
+        settingsButton.setAttribute('aria-label', settingsButton.title);
+        settingsButton.setAttribute('aria-controls', 'preset-settings');
+        settingsButton.appendChild(icon('color'));
         var star = button(title, item.favorite ? '★' : '☆', async function () {
           if (!await run('favorite', {id:item.id}, 'Favorite updated.')) return;
           item.favorite = !item.favorite;

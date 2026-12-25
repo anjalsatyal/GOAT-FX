@@ -439,9 +439,32 @@ footer.has-preview-size[data-idle=true]>.footer-content{display:none}
 .ms-card .ms-card-title{padding-bottom:10px}
 
 /* The preview owns the entire tile. Revealing controls never moves the grid. */
-.preset-library .preset-card:not(.selected) :is(.preset-title,.preset-edges){display:none}
+.preset-library .preset-card{
+  --tools-visible:hidden;--tools-opacity:0;--tools-blur:4px;--tools-pointer:none;
+  --tools-duration:140ms;--tools-hide:140ms;--tools-rise:1;
+}
+.preset-library .preset-card:is(:hover,:focus-within,.selected){
+  --tools-visible:visible;--tools-opacity:1;--tools-blur:0px;--tools-pointer:auto;
+  --tools-duration:240ms;--tools-hide:0ms;--tools-rise:0;
+}
 .preset-library .preset-title,.preset-library .preset-edges{
-  position:absolute;inset-inline:0;z-index:2;pointer-events:none
+  position:absolute;inset-inline:0;z-index:2;pointer-events:none;
+  visibility:var(--tools-visible);opacity:var(--tools-opacity);
+  transform:translateY(calc(var(--tools-rise) * var(--travel,7px)));
+  filter:blur(var(--tools-blur));
+  transition:visibility 0s linear var(--tools-hide),opacity var(--tools-duration) ease,
+    filter var(--tools-duration) ease,transform var(--tools-duration) cubic-bezier(.2,.75,.25,1)
+}
+.preset-library .preset-card :is(.preset-title,.preset-edges) button{pointer-events:var(--tools-pointer)}
+.preset-library .preset-edges{--travel:14px}
+.preset-library .preset-title .preset-options{
+  display:grid;place-items:center;flex:none;width:23px;min-height:23px;padding:0;
+  color:var(--text);background:transparent;border-color:transparent;box-shadow:none
+}
+.preset-library .preset-options svg{width:15px;height:15px}
+.preset-library .preset-options:hover{background:#ffffff20}
+@media(prefers-reduced-motion:reduce){
+  .preset-library .preset-card :is(.preset-title,.preset-edges){transition:none!important;transform:none;filter:none}
 }
 .preset-library .preset-title{
   top:0;padding:8px 12px 10px;align-items:flex-start;
