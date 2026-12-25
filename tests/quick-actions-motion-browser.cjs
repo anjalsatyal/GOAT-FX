@@ -52,7 +52,7 @@ const {makeEnvironment}=require('./ae-mock.cjs');
         const results=[];
         for (const icon of document.querySelectorAll('.shortcut-icon svg')) {
           const r=icon.getBoundingClientRect();
-          if (r.bottom>innerHeight || r.top<0) continue;
+          if (!r.width || !r.height || r.bottom>innerHeight || r.top<0) continue;
           const [a,b]=images.map(image=>{
             ctx.drawImage(image,0,0);
             return ctx.getImageData(r.left,r.top,r.width,r.height).data;

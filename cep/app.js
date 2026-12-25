@@ -356,7 +356,12 @@
       var open = zoomButton.getAttribute('aria-expanded') !== 'true';
       GoatFXMotion.setVisible(zoomPanel, open, {collapse:true, trigger:zoomButton});
       zoomButton.setAttribute('aria-expanded', String(open));
-      if (open) { zoomPanel.querySelector('input').focus({preventScroll:true}); }
+      if (open) {
+        zoomPanel.querySelector('input').focus({preventScroll:true});
+        Promise.all(zoomPanel.getAnimations().map(function (a) { return a.finished.catch(function () {}); })).then(function () {
+          if (zoomButton.getAttribute('aria-expanded') === 'true' && workspace === 'Quick Actions') zoomPanel.scrollIntoView({block:'nearest'});
+        });
+      }
     });
     zoomButton.title = 'Repeat Scale keyframes on selected layers from the playhead to the composition end';
     zoomButton.setAttribute('aria-expanded', 'false');
@@ -411,6 +416,7 @@
       updateShortcutRows();
     }));
     var edit = details(parent, 'Customize shortcuts');
+    GoatFXQuick.bindEditor(grid, edit);
     function updateShortcutRows() {
       edit.querySelectorAll('.custom-row').forEach(function (row) {
         var index = data.shortcuts.indexOf(row.dataset.shortcutId);
@@ -427,7 +433,7 @@
     if (missing.length) { var select = el('select'); missing.forEach(function (id) { select.appendChild(el('option', '', id)); }); edit.appendChild(select); button(edit, 'Add shortcut', function () { saveShortcuts(data.shortcuts.concat(select.value)); }).dataset.shortcutAdd = ''; }
     button(edit, 'Restore defaults', function () { saveShortcuts(data.actions.slice(), true); }).dataset.shortcutReset = '';
   }
-  async function saveShortcuts(ids, reset) { var saved = await run('shortcuts', {ids:ids}, 'Quick Actions saved.'); if (saved) { GoatFXReorder.syncShortcuts(saved, reset); data.shortcuts = saved; renderWorkspace(); $('workspace').querySelector('details').open = true; } }
+  async function saveShortcuts(ids, reset) { var saved = await run('shortcuts', {ids:ids}, 'Quick Actions saved.'); if (saved) { GoatFXReorder.syncShortcuts(saved, reset); data.shortcuts = saved; renderWorkspace(); $('view-quick-actions').querySelector('.quick-editor').open = true; } }
   function cardOptions(id) {
     var item = libraryItem(id), o = copy(data.defaults); if (!item) { return o; }
     if (item.id === selectedId) { return normalize(copy(options)); }

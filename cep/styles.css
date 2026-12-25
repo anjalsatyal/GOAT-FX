@@ -511,7 +511,7 @@ footer.has-preview-size[data-idle=true]>.footer-content{display:none}
 .shortcut-grid>button{align-self:start}
 /* Keep fractional SVG positions on the same pixel grid when the entrance ends. */
 @media(prefers-reduced-motion:no-preference){
-  #view-quick-actions .shortcut-grid>[data-tile-id]{will-change:transform,opacity}
+  #view-quick-actions .shortcut-grid>:is([data-tile-id],.quick-customize){will-change:transform,opacity}
 }
 .auto-save-card{align-self:start;min-width:0;min-height:80px;border:1px solid var(--glass-edge);border-radius:var(--radius-card);background:linear-gradient(140deg,#ffffff05,transparent 70%),var(--glass-fill);box-shadow:var(--glass-highlight)}
 .auto-save-card[data-enabled=true]{border-color:var(--accent)}
@@ -1210,164 +1210,127 @@ input[type=range]:focus-visible::-webkit-slider-thumb{
 .mx-visible{background:linear-gradient(135deg,#9cbcff55,#9cbcff20)}
 @media(max-width:410px){.mx-frame{float:none;margin:0 auto 10px}}
 
-/* Glass.dc: the phone-size design fits four columns at its native 411px width. */
+/* Quick Actions – a single canvas with a compact command bar. */
 @font-face{font-family:QuickInter;src:url('fonts/quick-inter.woff2') format('woff2');font-weight:400 600;font-display:swap}
-body[data-workspace="Quick Actions"] #scroll-area{padding:10px;background:#040405}
-#view-quick-actions{--float-face:#1f1f1f;--float-active:#303030;--accent:white}
-#view-quick-actions .quick-glass{
-  font:400 14px QuickInter,-apple-system,system-ui,sans-serif;color:white;background:#111;
-  border:1px solid #ffffff24;border-radius:44px;padding:14px;display:flex;flex-direction:column;gap:14px;
-  box-shadow:inset 0 1px 1px #ffffff3d,inset 0 -1px 1px #ffffff14
+body[data-workspace="Quick Actions"] #scroll-area{padding:0;background:#17181c}
+#view-quick-actions{
+  --accent:#ebdfc9;--float-face:#1e2025;--float-active:#25272d;--rule:#ffffff16;
+  --float-depth:none;--float-raised:none;--float-sheen:none;--float-control:none;
+  font:400 12px/1.45 QuickInter,-apple-system,system-ui,sans-serif;color:#efefef;
+  padding:24px clamp(16px,3vw,44px);margin:auto;max-width:1060px
 }
+.quick-heading,.quick-status,.quick-rail,.quick-filters,.quick-find,.quick-modes{display:flex;align-items:center}
+.quick-heading{gap:18px;flex-wrap:wrap}
+#view-quick-actions .quick-heading .quick-title{margin:0;color:#f5f4f0;font:600 21px/1.25 QuickInter,system-ui,sans-serif;letter-spacing:-.8px}
+.quick-status{gap:6px}
 #view-quick-actions .quick-glass button{
-  font:inherit;cursor:pointer;transition:filter .18s,transform .18s
+  font:inherit;cursor:pointer;transition:background-color .16s,color .16s,transform .16s
 }
 #view-quick-actions .quick-glass button:disabled{cursor:default}
-#view-quick-actions .quick-glass button:enabled:hover{filter:brightness(1.15)}
-#view-quick-actions .quick-glass button:enabled:active{transform:scale(.96)}
-#view-quick-actions .quick-glass :is(button,input):focus-visible{outline:2px solid white;outline-offset:2px}
-.quick-status,.quick-filters,.quick-modes{display:flex;align-items:center;justify-content:center;gap:8px}
-#view-quick-actions .quick-glass :is(.quick-status,.quick-filters) button,
-#view-quick-actions .quick-glass button.quick-new{
-  min-height:0;margin:0;border:0;padding:0;box-shadow:none;border-radius:28px
+#view-quick-actions .quick-glass :is(button,summary):focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#view-quick-actions .quick-glass :is(.quick-heading,.quick-rail) button{
+  display:flex;align-items:center;justify-content:center;gap:7px;background:none;
+  border:0;padding:0;margin:0;min-height:30px;box-shadow:none;color:#a7aab3;transform:none
 }
-.quick-status{flex-wrap:wrap}
-#view-quick-actions .quick-glass .quick-status button{
-  height:30px;padding:0 14px;color:#f2f2f4;background:#ffffff17;font-size:12px;
-  display:flex;align-items:center;gap:8px
+.quick-glass :is(.quick-new,.quick-rail,.shortcut-icon) svg{
+  width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:1.65;
+  stroke-linejoin:round;stroke-linecap:round
 }
-.quick-status button:first-child::before{content:'';width:7px;height:7px;border-radius:50%;background:#88888d}
-.quick-status button[aria-pressed=true]::before{background:#7fd6a4}
-#view-quick-actions .quick-glass .quick-filters button{
-  flex:0 1 112px;min-width:0;height:48px;background:#ffffff14;color:white;font:700 14px Helvetica,sans-serif
+#view-quick-actions .quick-heading .quick-status button{font-size:11px}
+.quick-status button:first-child::before{content:'';width:6px;height:6px;border-radius:50%;background:#91919a}
+.quick-status button[aria-pressed=true]::before{background:#8dc7a3}
+#view-quick-actions .quick-glass .quick-heading button.quick-new{
+  border-radius:9px;background:#eeeae1;color:#1b1b1c;font-weight:600;margin-left:auto;padding:0 14px;height:34px
 }
-#view-quick-actions .quick-glass .quick-filters button[aria-pressed=true],
-#view-quick-actions .quick-glass .quick-status button:last-child,
-#view-quick-actions .quick-glass button.quick-new{background:white;color:#111;font-weight:600}
-#view-quick-actions .quick-glass .quick-filters button[aria-pressed=true]{font-weight:700}
-#view-quick-actions .quick-glass button.quick-new{height:56px;font-size:15px}
-.quick-body{
-  padding:16px;border-radius:32px;border:1px solid #ffffff1a;background:#1f1f1f;
-  box-shadow:inset 0 1px 1px #ffffff47,0 18px 40px #00000047;
-  height:clamp(236px,calc(var(--quick-available,710px) - 206px),504px);overflow:auto;overflow-anchor:none;scrollbar-width:none
+#view-quick-actions .quick-glass .quick-heading button.quick-new:hover{background:white;color:black}
+.quick-rail{margin:17px 0 15px;gap:12px;border-bottom:1px solid var(--rule)}
+.quick-filters{gap:24px}
+#view-quick-actions .quick-glass .quick-filters button{height:44px;border-radius:0;position:relative;font-weight:500}
+#view-quick-actions .quick-glass .quick-filters button[aria-pressed=true]{color:var(--accent)}
+.quick-filters button[aria-pressed=true]::after{content:'';position:absolute;inset:auto 0 -1px;height:2px;background:currentColor}
+.quick-find{gap:7px;margin-left:auto;color:#999ca6;width:clamp(145px,18vw,224px);min-width:0}
+#view-quick-actions .quick-glass .quick-find input.quick-search{
+  padding:0 2px;min-width:0;height:32px;font:inherit;background:none;border:0;border-radius:0;
+  box-shadow:none;outline:0;color:white
 }
-.quick-body::-webkit-scrollbar{width:0}
-#view-quick-actions .quick-glass input.quick-search{
-  height:48px;padding:0 20px;border-radius:24px;border:0;background:#0000008c;color:white;
-  font:400 14px QuickInter,system-ui,sans-serif;margin-bottom:20px;box-shadow:none
-}
-.quick-search::placeholder{color:#a9a9ae}
-.quick-empty{margin:0;text-align:center;font-size:13px;color:#b4b4b9}
+.quick-find:focus-within{color:var(--accent);box-shadow:0 1px var(--accent)}
+.quick-search::placeholder{color:#9699a3}
+.quick-modes{gap:2px;position:relative;padding-left:10px}
+.quick-modes::before{content:'';position:absolute;left:0;height:16px;width:1px;background:var(--rule)}
+#view-quick-actions .quick-glass .quick-modes button{width:31px;border-radius:7px}
+#view-quick-actions .quick-glass .quick-modes button:is(:hover,[aria-pressed=true]){background:#ffffff0d;color:var(--accent)}
+#view-quick-actions .quick-glass :is(.quick-status,.quick-filters) button:hover{color:white}
+.quick-empty{text-align:center;padding:40px 0;color:#acafb7}
 #view-quick-actions .quick-body .shortcut-grid{
-  grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 0;margin:0
+  grid-template-columns:repeat(var(--quick-columns,4),minmax(0,1fr));
+  gap:clamp(6px,calc((var(--quick-available,450px) - 375px) / 4),26px) 0;margin:0 0 18px
 }
-#view-quick-actions .quick-body .shortcut-grid>[data-tile-id],
-#view-quick-actions .quick-body .shortcut-grid:not([data-tile-editing])>[data-tile-id]:not(:disabled):is(:hover,:focus-within),
+#view-quick-actions .quick-body .shortcut-grid>:is([data-tile-id],.quick-customize),
 #view-quick-actions .quick-body .shortcut-grid .auto-save-shortcut{
-  border:0;padding:0;min-height:0;border-radius:18px;background:none;box-shadow:none;transform:none;
-  color:#e9e9ec;align-self:start
+  border:0;min-height:0;padding:0;align-self:start;border-radius:16px;background:none;box-shadow:none;transform:none;
+  color:#c4c6cd;position:relative
 }
-#view-quick-actions .quick-body .shortcut-grid>button[data-tile-id],
+#view-quick-actions .quick-body .shortcut-grid>button:is([data-tile-id],.quick-customize),
 #view-quick-actions .quick-body .shortcut-grid .auto-save-shortcut{
-  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;text-align:center
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:7px 1px;gap:4px
 }
-#view-quick-actions .quick-body .shortcut-grid [data-tile-id] .shortcut-icon{
-  display:flex;align-items:center;justify-content:center;flex:none;width:62px;height:62px;
-  border:0;border-radius:50%;background:#ffffff12;color:white;box-shadow:inset 0 1px 1px #ffffff47
+#view-quick-actions .quick-body .shortcut-grid :is([data-tile-id],.quick-customize) .shortcut-icon{
+  width:38px;height:38px;background:none;color:#edece9;border:none
 }
-#view-quick-actions .quick-body .shortcut-grid [aria-expanded=true] .shortcut-icon{background:white;color:#111}
-#view-quick-actions .quick-body .shortcut-grid .shortcut-icon svg{height:26px;width:26px}
-#view-quick-actions .shortcut-grid .shortcut-name{
-  font:400 11.5px/14px Helvetica,sans-serif;max-width:100%;text-align:center;overflow-wrap:anywhere;flex:none
+#view-quick-actions .quick-body .shortcut-icon svg{width:26px;height:26px;stroke-width:1.45}
+#view-quick-actions .quick-body .shortcut-name{
+  font:400 11.5px/16px QuickInter,system-ui,sans-serif;letter-spacing:-.15px;max-width:100%;flex:none;overflow-wrap:anywhere
 }
-#view-quick-actions .shortcut-grid .shortcut-arrow{display:none}
+#view-quick-actions .shortcut-arrow,#view-quick-actions .auto-save-shortcut small{display:none}
+#view-quick-actions .quick-body .shortcut-grid:not([data-tile-editing])>:is([data-tile-id],.quick-customize):not(:disabled):is(:hover,:focus-within,[aria-expanded=true]){
+  transform:none;background:#ffffff09;box-shadow:none;color:white
+}
+#view-quick-actions .quick-body .shortcut-grid [data-tile-id]:enabled:is(:hover,[aria-expanded=true]) .shortcut-icon{color:var(--accent)}
+#view-quick-actions .quick-body .shortcut-grid[data-tile-editing]>[data-tile-id]{background:var(--float-active);outline:1px dashed #ffffff35;outline-offset:-3px}
+#view-quick-actions .quick-body .shortcut-grid>[data-tile-dragging]{box-shadow:0 0 0 1px var(--accent)}
 #view-quick-actions .quick-body .auto-save-settings{padding:0;border:0}
-#view-quick-actions .quick-body .auto-save-settings summary{padding:4px 0;text-align:center}
-#view-quick-actions .quick-body .auto-save-card:has(details[open]){grid-column:1/-1}
-#view-quick-actions .quick-body .shortcut-grid.quick-compact{grid-template-columns:repeat(auto-fill,minmax(min(145px,100%),1fr));gap:10px}
+#view-quick-actions .auto-save-settings>summary{list-style:none;font-size:11px;text-align:center;padding:4px}
+#view-quick-actions .auto-save-settings:not([open])>summary{
+  position:absolute;top:14px;right:2px;width:22px;height:23px;font-size:0;border-radius:6px
+}
+.auto-save-settings:not([open])>summary::before{
+  content:'';display:block;margin:2px auto;width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)
+}
+#view-quick-actions .auto-save-settings>summary:hover{background:#ffffff0d;color:white}
+#view-quick-actions .quick-body .shortcut-grid .auto-save-card:has(details[open]){grid-column:1/-1;background:var(--float-face);padding:12px}
+#view-quick-actions .auto-save-settings[open]>summary{color:var(--accent);border-bottom:1px solid var(--rule);padding-bottom:10px}
+#view-quick-actions .quick-body .shortcut-grid.quick-compact{grid-template-columns:repeat(auto-fill,minmax(min(154px,100%),1fr));gap:6px}
 #view-quick-actions .quick-body .shortcut-grid.quick-compact>button[data-tile-id],
-#view-quick-actions .quick-body .quick-compact .auto-save-shortcut{flex-direction:row}
-#view-quick-actions .quick-body .quick-compact [data-tile-id] .shortcut-icon{width:40px;height:40px}
-#view-quick-actions .quick-body .quick-compact .shortcut-icon svg{width:21px;height:21px}
-.quick-modes{margin:14px 0}
-#view-quick-actions .quick-modes button{font-size:11px;min-height:32px;border:0;background:#1f1f1f;color:#eee}
-#view-quick-actions .quick-modes button[aria-pressed=true]{background:white;color:#111}
-@media(min-width:510px){
-  #view-quick-actions .quick-body .shortcut-grid:not(.quick-compact){grid-template-columns:repeat(auto-fill,minmax(85px,1fr))}
+#view-quick-actions .quick-body .quick-compact .auto-save-shortcut{flex-direction:row;justify-content:flex-start;padding:3px 7px;gap:6px;text-align:left}
+#view-quick-actions .quick-body .quick-compact .shortcut-icon svg{width:20px;height:20px}
+#view-quick-actions .quick-compact .auto-save-settings:not([open])>summary{top:10px}
+#view-quick-actions>.surface,#view-quick-actions>details{
+  border:1px solid var(--rule);background:var(--float-face);padding-inline:18px;margin:12px 0;box-shadow:none
 }
-@media(max-width:398px){
-  #view-quick-actions .quick-glass{padding:10px;gap:10px;border-radius:32px}
-  #view-quick-actions .quick-body{padding:12px;border-radius:24px}
-  #view-quick-actions .quick-body .shortcut-grid:not(.quick-compact){grid-template-columns:repeat(3,minmax(0,1fr))}
-  #view-quick-actions .quick-glass .quick-filters button{height:40px;font-size:12px}
-}
-@media(max-width:301px){
-  #view-quick-actions .quick-body .shortcut-grid:not(.quick-compact){grid-template-columns:repeat(2,minmax(0,1fr))}
-  #view-quick-actions .quick-glass .quick-filters button{font-size:11px}
-  .quick-filters{gap:4px}
-  .quick-modes{flex-wrap:wrap}
-}
+#view-quick-actions>details>summary{font-size:12px;font-weight:500;color:#c4c6cd}
+#view-quick-actions .custom-row{padding:9px 0;border-color:var(--rule)}
+#view-quick-actions .custom-row button{background:transparent;color:#c4c6cd;border:0;min-width:30px;font-size:15px}
+#view-quick-actions .custom-row button:enabled:hover{background:#ffffff10;color:white}
+#view-quick-actions :is(.surface,.auto-save-controls,details) :is(input:not([type=checkbox]),select){background:#16171b;border:1px solid var(--rule)}
+#view-quick-actions :is(.surface,.auto-save-controls,details) button:not(.primary):enabled{background-color:#ffffff09;border-color:var(--rule)}
+#scroll-area:not([data-quick-layout=wide]) .quick-heading{display:grid;grid-template-columns:1fr auto;gap:0 6px}
+#scroll-area:not([data-quick-layout=wide]) .quick-status{grid-row:2;grid-column:1/-1}
+#scroll-area:not([data-quick-layout=wide]) .quick-rail{flex-wrap:wrap;gap:4px;margin:8px 0 12px}
+#scroll-area:not([data-quick-layout=wide]) .quick-filters{order:1;width:100%;justify-content:space-between;gap:6px}
+#scroll-area:not([data-quick-layout=wide]) .quick-find{flex:1}
+#scroll-area[data-quick-layout=small] #view-quick-actions{padding:16px 10px}
+#scroll-area[data-quick-layout=small] .quick-body .shortcut-grid:not(.quick-compact){row-gap:16px}
+#scroll-area[data-quick-layout=small] .quick-heading .quick-title{font-size:16px;letter-spacing:-.5px}
+#scroll-area[data-quick-layout=small] .quick-heading button.quick-new{font-size:11px;padding:0 7px;gap:3px;height:30px}
+#scroll-area[data-quick-layout=small] .quick-filters button{font-size:11px}
 
-@media(min-width:399px) and (max-width:509px){
-  #view-quick-actions .quick-body .quick-all:not(.quick-compact)>[data-tile-id]:nth-child(15){grid-column:1}
-}
-#view-quick-actions .quick-body .shortcut-grid:has(.auto-save-settings[open]) .auto-save-card{grid-column:1/-1}
-#view-quick-actions .quick-body .shortcut-grid .auto-save-card .shortcut-name{height:14px}
-#view-quick-actions .quick-body .shortcut-grid .auto-save-shortcut small{display:none}
-#view-quick-actions .quick-body .auto-save-settings summary{padding:0;font-size:10px}
-#view-quick-actions .quick-body .shortcut-grid .auto-save-card{position:relative}
-#view-quick-actions .quick-body .auto-save-settings{margin-top:2px}
-#view-quick-actions .quick-body .shortcut-grid .auto-save-card .auto-save-shortcut{gap:10px}
-/* Fit the glass panel to the actual dock. Only the action list scrolls in short docks. */
-#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) #view-quick-actions{
-  --key-size:clamp(38px,calc((var(--quick-available) - 274px) / 3),52px);
-  --row-gap:clamp(7px,calc(var(--quick-available) / 48),14px)
-}
-#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) #view-quick-actions .quick-glass{
-  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;
-  height:clamp(295px,var(--quick-available),535px);padding:10px;gap:9px;border-radius:26px
-}
-#scroll-area[data-quick-layout=wide] #view-quick-actions .quick-glass{
-  grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;
-  height:clamp(250px,var(--quick-available),460px)
-}
-#scroll-area[data-quick-layout=wide] .quick-status{justify-content:flex-start}
-#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) .quick-glass .quick-status button{
-  height:26px;font-size:11px;padding-inline:11px
-}
-#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) .quick-glass .quick-filters button{
-  height:32px;flex-basis:88px;font-size:12px
-}
-#scroll-area[data-quick-layout=wide] .quick-filters button{min-width:82px}
-#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) .quick-glass .quick-body{
-  grid-column:1/-1;height:auto;min-height:0;padding:10px 12px;border-radius:19px
-}
-#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) .quick-glass input.quick-search{
-  height:33px;margin-bottom:11px;padding-inline:14px;font-size:12px
-}
-#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) .quick-glass button.quick-new{
-  grid-column:1/-1;height:36px;font-size:13px
-}
-#scroll-area[data-quick-layout=wide] .quick-body .shortcut-grid:not(.quick-compact){
-  grid-template-columns:repeat(7,minmax(0,1fr))
-}
-#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) .quick-body .shortcut-grid:not(.quick-compact){
-  row-gap:var(--row-gap)
-}
-#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) .quick-body .shortcut-grid:not(.quick-compact) button[data-kind]{
-  gap:5px
-}
-#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) .quick-body .shortcut-grid:not(.quick-compact) [data-tile-id] .shortcut-icon{
-  width:var(--key-size);height:var(--key-size)
-}
-#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) .quick-body .shortcut-grid:not(.quick-compact) .shortcut-icon svg{
-  width:21px;height:21px
-}
-#scroll-area:is([data-quick-layout=wide],[data-quick-layout=short]) .shortcut-grid .shortcut-name{
-  font-size:11px;line-height:14px
-}
-#scroll-area[data-quick-layout=short] #view-quick-actions .quick-glass{--key-size:46px}
-#scroll-area[data-quick-layout=short] .quick-body .quick-all:not(.quick-compact)>[data-tile-id]:nth-child(15){grid-column:auto}
+#view-quick-actions .quick-body .shortcut-grid>button.quick-customize{display:none;order:1}
+#scroll-area[data-quick-columns="7"] .quick-body .quick-all:not(.quick-compact,[data-tile-editing])>button.quick-customize{display:flex}
+#scroll-area[data-quick-columns="7"] .quick-body .quick-all:not(.quick-compact){margin-bottom:48px}
+#view-quick-actions .quick-editor{scroll-margin-top:12px}
+#view-quick-actions .quick-editor:not([open]){border:none;background:none;border-top:1px solid var(--rule);border-radius:0;padding-inline:0}
+#view-quick-actions .quick-editor .custom-row button:enabled{background:none}
+#view-quick-actions .quick-editor .custom-row button:enabled:hover{background:#ffffff10}
 /* Phone preview stays readable while collapsed, including the active session state. */
 #iphone-preview .iphone-preview-capsule{
   padding:11px 15px;gap:12px;border-radius:18px;

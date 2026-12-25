@@ -1,62 +1,66 @@
-// Glass reference artwork. The buttons retain their original AE commands and IDs.
+// One 24-unit drawing grid for the launcher and its toolbar.
 (function(){
   'use strict';
   const art={
-    'Add Text Layer':["Create", "Text", "M2.5 18.5L8 5.5l5.5 13M4.8 13.5h6.4M14.5 15a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0 -6.6 0zM21.1 11.5v7", ""],
-    'Add Solid':["Create", "Solid", "M7 4h10a3 3 0 013 3v10a3 3 0 01-3 3H7a3 3 0 01-3-3V7a3 3 0 013-3z", "M7 4h10a3 3 0 013 3v10a3 3 0 01-3 3H7a3 3 0 01-3-3V7a3 3 0 013-3z"],
-    'Add Null':["Create", "Null", "M3 3h4v4H3zM17 3h4v4h-4zM3 17h4v4H3zM17 17h4v4h-4zM7 5h10M7 19h10M5 7v10M19 7v10", "M9.5 12a2.5 2.5 0 1 0 5.0 0a2.5 2.5 0 1 0 -5.0 0z"],
-    'Add Adjustment Layer':["Create", "Adjustment", "M3 8h9M18 8h3M3 16h3M12 16h9M12 8a3 3 0 1 0 6 0a3 3 0 1 0 -6 0zM6 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z", "M12 8a3 3 0 1 0 6 0a3 3 0 1 0 -6 0zM6 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z"],
-    'Color Corrector':["Create", "Color", "M7 8.5a5 5 0 1 0 10 0a5 5 0 1 0 -10 0zM3.5 14.5a5 5 0 1 0 10 0a5 5 0 1 0 -10 0zM10.5 14.5a5 5 0 1 0 10 0a5 5 0 1 0 -10 0z", "M7 8.5a5 5 0 1 0 10 0a5 5 0 1 0 -10 0z"],
-    'Pre-compose Selected Layers':["Create", "Pre-compose", "M12 3l8.5 4.5L12 12 3.5 7.5zM4 12l8 4.2 8-4.2M4 16.5l8 4.2 8-4.2", "M12 3l8.5 4.5L12 12 3.5 7.5z"],
-    'Fade In':["Animate", "Fade In", "M3 19h18V5z", "M3 19h18V5z"],
-    'Fade Out':["Animate", "Fade Out", "M21 19H3V5z", "M21 19H3V5z"],
-    'Slide In':["Animate", "Slide In", "M13 5h7v14h-7zM3 12h7M7 9l3 3-3 3", "M13 5h7v14h-7z"],
-    'Pop Scale':["Animate", "Pop Scale", "M8 8h8v8H8zM3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4", "M8 8h8v8H8z"],
-    'Zoom Loop':["Animate", "Zoom Loop", "", "", "M1.00 13.35C1.00 9.60 3.50 6.93 7.06 6.93C11.34 6.93 13.48 10.67 15.98 13.52C17.40 13.52 18.83 12.21 20.43 12.28C22.04 12.35 23.00 13.17 23.00 13.88C23.00 15.31 20.25 17.27 17.40 17.27C14.91 17.27 12.77 15.49 11.70 15.13C9.91 15.66 8.13 15.84 5.99 15.66C3.14 15.49 1.00 14.77 1.00 13.35ZM3.67 12.63C3.85 11.39 5.10 9.71 7.24 9.60C9.74 9.60 11.70 12.46 13.30 14.42C10.63 14.67 7.77 14.67 5.99 14.31C4.39 13.99 3.60 13.52 3.67 12.63ZM15.98 14.67C17.22 13.88 19.18 13.10 20.54 13.17C21.50 13.24 21.86 13.70 21.61 14.24C21.15 15.13 19.54 15.95 18.12 15.84C17.22 15.66 16.51 15.13 15.98 14.67Z", "M1.00 13.35C1.00 9.60 3.50 6.93 7.06 6.93C11.34 6.93 13.48 10.67 16.33 13.88C17.76 15.49 19.54 16.09 21.15 15.66C20.25 16.73 18.83 17.27 17.40 17.27C14.91 17.27 13.66 14.95 13.30 14.42C11.70 12.46 9.74 9.60 7.24 9.60C5.10 9.71 3.85 11.39 3.67 12.63C3.60 13.52 4.39 13.99 5.99 14.31C3.14 14.52 1.00 14.42 1.00 13.35Z"],
-    'Safe Zones':["Tools", "Safe Zones", "M7 2.5h10a2 2 0 012 2v15a2 2 0 01-2 2H7a2 2 0 01-2-2v-15a2 2 0 012-2zM8 6h8v12H8z", "M8 6h8v12H8z"],
-    'Spell Check':["Tools", "Spell Check", "M3 16L8 5l5 11M5 12h6M13 17l3 3 6-7", "M8 5l3 7H5z"],
-    'Organize Project':["Tools", "Organize", "M3 7a2 2 0 012-2h4l2 2.5h8a2 2 0 012 2V17a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 11h18", "M3 11h18v6a2 2 0 01-2 2H5a2 2 0 01-2-2z"],
-    'Set Work Area to Selection':['Tools','Work Area','M7 4H3V20H7M17 4H21V20H17M7 12H17','M5 9H19V15H5Z'],
-    'Social Export':['Tools','Social Export','M3 14V20H21V14M12 15V3M6 9L12 3L18 9'],
-    'Master Export':['Tools','Master Export','M3 5H21V19H3ZM10 9L15 12L10 15Z','M10 9L15 12L10 15Z'],
-    'Phone Preview':['Tools','Phone Preview','M7 2H17Q19 2 19 4V20Q19 22 17 22H7Q5 22 5 20V4Q5 2 7 2ZM10 18H14','M7 5H17V16H7Z'],
-    'Undo Organization':['Tools','Undo Organize','M9 3L3 9L9 15M3 9H15Q21 9 21 15T15 21H10'],
-    'Auto Save':['Tools','Auto Save','M3 3H17L21 7V21H3ZM8 3V9H16V3M8 21V15H16V21','M8 3H16V9H8Z'],
-    'New Composition':['Create','New Comp','M3 4H21V20H3ZM12 8V16M8 12H16']
+    'Add Text Layer':['Create','Text','M4 8V4h16v4M12 4v16m-4 0h8','M10 5h4v14h-4z'],
+    'Add Solid':['Create','Solid','M6 4h12q2 0 2 2v12q0 2-2 2H6q-2 0-2-2V6q0-2 2-2Z','M5 5h14v14H5z'],
+    'Add Null':['Create','Null','M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5m5-3h6m-3-3v6'],
+    'Add Adjustment Layer':['Create','Adjustment','M3 7h3m6 0h9M3 17h9m6 0h3M6 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0M12 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0','M6 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0'],
+    'Color Corrector':['Create','Color','M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18Zm0 0v18','M12 3a9 9 0 0 1 0 18Z'],
+    'Pre-compose Selected Layers':['Create','Pre-compose','M2.5 8 12 3l9.5 5-9.5 5ZM3 12.5l9 4.7 9-4.7M3 17l9 4.5 9-4.5','M2.5 8 12 3l9.5 5-9.5 5Z'],
+    'Fade In':['Animate','Fade In','M3 19h18V5L3 19Z','M11 19l10-8v8Z'],
+    'Fade Out':['Animate','Fade Out','M21 19H3V5l18 14Z','M13 19 3 11v8Z'],
+    'Slide In':['Animate','Slide In','M10 8V5q0-1 1-1h9v16h-9q-1 0-1-1v-3M2 12h13m-4-4 4 4-4 4','M16 5h3v14h-3z'],
+    'Pop Scale':['Animate','Pop Scale','M4 11v9h9v-9ZM12 4h8v8m0-8-7 7','M4 11v9h9v-9Z'],
+    'Zoom Loop':['Animate','Zoom Loop','M12 12C8 5 2 6 2 12s6 7 10 0 10-6 10 0-6 7-10 0Z'],
+    'Safe Zones':['Tools','Safe Zones','M3 9V5h5m8 0h5v4m0 6v4h-5m-8 0H3v-4M7 9h10v6H7Z','M7 9h10v6H7Z'],
+    'Spell Check':['Tools','Spell Check','M3 16 8 4l5 12m-8-5h6m1 6 3 3 7-8'],
+    'Organize Project':['Tools','Organize','M3 8V6q0-2 2-2h5l3 3h6q2 0 2 2v9q0 2-2 2H5q-2 0-2-2V8ZM3 10h18','M3 10h18v9H3Z'],
+    'Set Work Area to Selection':['Tools','Work Area','M7 4H4v16h3M17 4h3v16h-3M8 12h8','M5 9h14v6H5Z'],
+    'Social Export':['Tools','Social Export','M8 9H6q-2 0-2 2v8q0 2 2 2h12q2 0 2-2v-8q0-2-2-2h-2M12 14V2m-4 4 4-4 4 4'],
+    'Master Export':['Tools','Master Export','M3 6q0-1 1-1h16q1 0 1 1v12q0 1-1 1H4q-1 0-1-1Zm7 3 5 3-5 3z','M10 9l5 3-5 3Z'],
+    'Phone Preview':['Tools','Phone Preview','M8 2.5h8q2 0 2 2v15q0 2-2 2H8q-2 0-2-2v-15q0-2 2-2ZM10.5 18.5h3','M7 4h10v2H7Z'],
+    'Undo Organization':['Tools','Undo Organize','M9 4 3 10l6 6m-6-6h12a5 5 0 0 1 0 10h-3'],
+    'Auto Save':['Tools','Auto Save','M3 10a9 9 0 1 1 1 7M3 5v5h5m4-3v5l3 2','M12 6a6 6 0 0 1 5 9l-5-3Z'],
+    'New Composition':['Create','New Comp','M3 5h18v14H3ZM8 12h8m-4-4v8']
   };
-  function draw(tile,[family,label,stroke,fill,loop,band]){
-    const svg=tile.querySelector('.shortcut-icon svg');
-    svg.textContent='';
-    svg.setAttribute('stroke-width','1.4');
-    function path(d,opacity){
-      if(!d)return;
-      const p=document.createElementNS(svg.namespaceURI,'path');
-      p.setAttribute('d',d);
-      if(opacity){
-        p.setAttribute('stroke','none');p.setAttribute('fill','currentColor');
-        p.setAttribute('fill-opacity',opacity);p.setAttribute('fill-rule','evenodd');
-      }
-      svg.appendChild(p);
+  function glyph(d){
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('aria-hidden','true');
+    const path=document.createElementNS(svg.namespaceURI,'path');
+    path.setAttribute('d',d);svg.appendChild(path);
+    return svg;
+  }
+  function draw(tile,[family,label,stroke,fill]){
+    const svg=glyph(stroke);
+    if(fill){
+      const shade=glyph(fill).firstChild;
+      shade.setAttribute('fill','currentColor');shade.setAttribute('stroke','none');
+      shade.setAttribute('opacity','.34');svg.prepend(shade);
     }
-    path(fill,.26);path(stroke);path(loop,.5);path(band,1);
+    tile.querySelector('.shortcut-icon').replaceChildren(svg);
     tile.dataset.family=family;
     if(tile.tagName==='BUTTON'){
       tile.querySelector('.shortcut-name').textContent=label;
       if(!tile.title&&label!==tile.dataset.tileId)tile.title=tile.dataset.tileId;
     }
   }
-  // Keep the footer action in reach as the dock or the global toolbar changes size.
+  // Use the actual dock dimensions after navigation and the status bar.
   const scrollArea=document.getElementById('scroll-area');
-  new ResizeObserver(entries=>{
-    const {width,height}=entries[0].contentRect;
+  new ResizeObserver(()=>{
+    // Ignore padding from the previous workspace so returning tiles enter in their final rows.
+    const width=scrollArea.clientWidth,height=scrollArea.clientHeight;
     scrollArea.style.setProperty('--quick-available',Math.floor(height)+'px');
-    // Measure the usable workspace after navigation and the status bar take their space.
-    scrollArea.dataset.quickLayout=width>=525?'wide':height<640?'short':'tall';
+    scrollArea.dataset.quickLayout=width>=556?'wide':width>=350?'medium':'small';
+    const columns=Math.min(7,Math.max(2,Math.floor((width-32)/87)));
+    scrollArea.style.setProperty('--quick-columns',columns);
+    scrollArea.dataset.quickColumns=columns;
   }).observe(scrollArea);
   function attach(shell,grid,actions,defaults){
     const tiles=Array.from(grid.querySelectorAll(':scope > [data-tile-id]'));
     tiles.forEach(tile=>draw(tile,art[tile.dataset.tileId]));
-    // Match the reference on first launch. Saved user arrangements take precedence.
+    // Group related commands on first launch. Saved user arrangements take precedence.
     if(defaults){
       const ordered=Object.keys(art);
       tiles.sort((a,b)=>ordered.indexOf(a.dataset.tileId)-ordered.indexOf(b.dataset.tileId));
@@ -70,7 +74,9 @@
     function control(parent,label){
       const b=element(parent,'button','',label);b.type='button';return b;
     }
-    const top=element(shell,'div','quick-status');
+    const header=element(shell,'div','quick-heading');
+    element(header,'h1','quick-title','Quick Actions');
+    const top=element(header,'div','quick-status');
     GoatFXAutoSave.bindStatus(control(top,'Auto save'));
     const restore=grid.querySelector('[data-tile-id="Undo Organization"]');
     const undo=control(top,'Undo');
@@ -80,11 +86,18 @@
     new MutationObserver(syncUndo).observe(restore,{attributes:true,attributeFilter:['disabled']});
     syncUndo();
 
-    const group=element(shell,'div','quick-filters');
+    const create=control(header,'New Comp');
+    create.className='quick-new';create.title='Create a composition with the current Comps settings';
+    create.prepend(glyph('M5 12h14M12 5v14'));
+    create.onclick=actions;
+    const rail=element(shell,'div','quick-rail');
+    const group=element(rail,'div','quick-filters');
     group.setAttribute('role','group');group.setAttribute('aria-label','Filter shortcuts');
     const body=element(shell,'div','quick-body');
-    const search=element(body,'input','quick-search');
-    search.type='search';search.placeholder='Search';search.setAttribute('aria-label','Search actions');
+    const field=element(rail,'label','quick-find');
+    field.appendChild(glyph('M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM15 15l5 5'));
+    const search=element(field,'input','quick-search');
+    search.type='search';search.placeholder='Find an action';search.setAttribute('aria-label','Search actions');
     body.appendChild(grid);
     const empty=element(body,'p','quick-empty','No action matches that search.');
     empty.hidden=true;
@@ -97,24 +110,21 @@
       let count=0;
       tiles.forEach(tile=>{
         const id=tile.dataset.tileId;
-        // The fixed footer already provides New Comp in the default layout.
+        // The header already provides New Comp in the default layout.
         tile.hidden=defaults&&id==='New Composition'&&!query ? true : query?!(id+' '+art[id][1]).toLowerCase().includes(query):name!=='All'&&tile.dataset.family!==name;
         if(!tile.hidden)count++;
       });
       empty.hidden=count!==0;
-      body.scrollTop=0;
+
     }
-    ['All','Create','Animate'].forEach(name=>{
+    ['All','Create','Animate','Tools'].forEach(name=>{
       const b=control(group,name);
       b.setAttribute('aria-label','Show '+name.toLowerCase()+' shortcuts');
       b.onclick=()=>{search.value='';filter(name);GoatFXMotion.enterCollection(grid);};
     });
     search.oninput=()=>filter(current);
     filter('All');
-    const create=control(shell,'New Comp');
-    create.className='quick-new';create.title='Create a composition with the current Comps settings';
-    create.onclick=actions;
-    const modes=element(shell.parentNode,'div','quick-modes');
+    const modes=element(rail,'div','quick-modes');
     const density=control(modes,'Compact view');
     const key='goat-fx.quick.compact';
     function compact(on){
@@ -131,7 +141,35 @@
       search.value='';filter('All');grid.dispatchEvent(new Event('quick-reorder'));
       body.scrollIntoView({block:'nearest'});
     };
-    shell.after(modes);
+    function toolbarIcon(button,d){
+      button.title=button.textContent;
+      button.setAttribute('aria-label',button.title);
+      button.replaceChildren(glyph(d));
+    }
+    toolbarIcon(density,'M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10');
+    toolbarIcon(arrange,'M4 8h16m-4-4 4 4-4 4m4 4H4m4-4-4 4 4 4');
+    search.onkeydown=event=>{
+      if(event.key==='Escape'&&search.value){
+        event.preventDefault();search.value='';filter(current);
+      }
+    };
   }
-  window.GoatFXQuick={attach};
+  // Fill the last slot in a seven-column layout without adding a draggable AE command.
+  function bindEditor(grid,editor){
+    editor.classList.add('quick-editor');
+    if(grid.querySelectorAll(':scope > [data-tile-id]:not([hidden])').length!==20)return;
+    const open=document.createElement('button');
+    open.type='button';open.className='quick-customize';
+    const icon=document.createElement('span'),name=document.createElement('span');
+    icon.className='shortcut-icon';name.className='shortcut-name';name.textContent='Customize';
+    icon.appendChild(glyph('M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM17 14v6m-3-3h6'));
+    open.append(icon,name);
+    open.onclick=()=>{
+      editor.open=true;
+      editor.querySelector('summary').focus({preventScroll:true});
+      editor.scrollIntoView({block:'start'});
+    };
+    grid.appendChild(open);
+  }
+  window.GoatFXQuick={attach,bindEditor};
 })();

@@ -28,13 +28,19 @@ const {autoSaveEnvironment}=require('./auto-save-mock.cjs');
     assert(await grid.locator('.shortcut-icon:visible').evaluateAll(nodes=>nodes.every(n=>n.offsetWidth>=38&&n.offsetWidth<=62&&n.offsetWidth===n.offsetHeight)));
     if(dock){
       await page.screenshot({path:'/private/tmp/qa-dock.png',animations:'disabled'});
-      assert(await quick.locator('.quick-body').evaluate(n=>n.scrollHeight<=n.clientHeight+1),'All rows fit at 1027 × 454');
+      assert(await grid.evaluate(n=>n.getBoundingClientRect().bottom<=document.getElementById('scroll-area').getBoundingClientRect().bottom),'All rows fit at 1027 × 454');
+      const customize=quick.getByRole('button',{name:'Customize',exact:true});
+      await customize.click();
+      assert(await quick.locator('.quick-editor[open]').isVisible());
+      assert(await quick.locator('.quick-editor summary').evaluate(el=>el===document.activeElement));
+      await quick.locator('.quick-editor summary').click();
+      await page.locator('#scroll-area').evaluate(el=>el.scrollTop=0);
       assert(await quick.locator('.quick-new').evaluate(n=>n.getBoundingClientRect().bottom<=document.getElementById('scroll-area').getBoundingClientRect().bottom));
     }
     if(width===440)assert.equal(await grid.evaluate(n=>getComputedStyle(n).gridTemplateColumns.split(' ').length),4);
     assert(await quick.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'Overflow at '+width);
   }
-  for(const name of ['Create','Animate']){
+  for(const name of ['Create','Animate','Tools']){
     await quick.getByRole('button',{name:'Show '+name.toLowerCase()+' shortcuts'}).click();
     const active=await grid.locator(':scope>[data-tile-id]:visible').evaluateAll(nodes=>nodes.map(n=>n.dataset.family));
     assert(active.length&&active.every(x=>x===name));
@@ -44,6 +50,9 @@ const {autoSaveEnvironment}=require('./auto-save-mock.cjs');
   assert.equal(await grid.locator('[data-tile-id]:visible').count(),1);
   await search.fill('zzz');
   assert(await quick.locator('.quick-empty').isVisible());
+  await search.press('Escape');
+  assert.equal(await search.inputValue(),'');
+  assert.equal(await quick.getByLabel('Show tools shortcuts').getAttribute('aria-pressed'),'true');
   const toggle=quick.getByLabel('Toggle auto save');
   await toggle.click();
   await page.waitForFunction(()=>document.querySelector('.quick-status button').getAttribute('aria-pressed')==='false');
