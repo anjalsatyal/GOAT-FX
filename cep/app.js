@@ -23,6 +23,10 @@
       back:'M8 4H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2', backWidth:2.3,
       front:'M9 2h6a1 1 0 0 1 1 1v3H8V3a1 1 0 0 1 1-1ZM12 10v7m-3.5-3.5L12 17l3.5-3.5', frontWidth:2.1
     },
+    navExport: {
+      back:'M3 14v3q0 4 4 4h10q4 0 4-4v-3',backWidth:2.4,
+      front:'M12 16V3M6.5 8.5 12 3l5.5 5.5',frontWidth:2.4
+    },
     navFetch: {
       back:'M3 14v2.5Q3 20 6.5 20h11q3.5 0 3.5-3.5V14', backWidth:2.8,
       front:'M12 3v11.5M7 10l5 5 5-5', frontWidth:2.8
@@ -853,7 +857,7 @@
     if (!parent) { return; }
     GoatFXMotion.beforeUpdate(parent); $('scroll-area').appendChild(live); parent.textContent = '';
     GoatFXMotionStudio.stop();
-    ({'Quick Actions':buildQuick, ClipDrop:buildClipDrop, Comps:buildComps, Animate:buildAnimate, 'Universal Motion':function(p){GoatFXMotionStudio.build(p,function(){openPresetSection('transitions');});}, Presets:buildPresets, 'Type Nepali':GoatFXNepali.build, Captions:GoatFXCaptions.build, 'FETCH Anything':GoatFXYoutube.build})[workspace](parent);
+    ({'Quick Actions':buildQuick, 'Master Export':GoatFXMasterExport.build, ClipDrop:buildClipDrop, Comps:buildComps, Animate:buildAnimate, 'Universal Motion':function(p){GoatFXMotionStudio.build(p,function(){openPresetSection('transitions');});}, Presets:buildPresets, 'Type Nepali':GoatFXNepali.build, Captions:GoatFXCaptions.build, 'FETCH Anything':GoatFXYoutube.build})[workspace](parent);
     placePreview(); updateCapabilities(); GoatFXPreview.refresh();
   }
   function positionSelection(snap) {
@@ -886,7 +890,7 @@
     currentView.id = 'view-' + name.toLowerCase().replace(/ /g,'-'); currentView.setAttribute('role','region'); currentView.setAttribute('aria-label',name);
     currentView.hidden = false; currentView.removeAttribute('aria-hidden'); $('workspace').appendChild(currentView);
     // Modules with their own asynchronous state refresh it on re-entry.
-    if (fresh || /^(Captions|Universal Motion)$/.test(name) || (name === 'Animate' && config.animateMode === 'universal')) { renderWorkspace(); }
+    if (fresh || /^(Captions|Master Export|Universal Motion)$/.test(name) || (name === 'Animate' && config.animateMode === 'universal')) { renderWorkspace(); }
     else {
       if (name === 'Presets' && currentView.querySelector('.preset-collection').dataset.collection !== presetSection) { buildPresetCollection(currentView, false); }
       placePreview(); updateCapabilities(); GoatFXPreview.refresh();
@@ -918,6 +922,7 @@
         captions.scrollIntoView({block:'start'});
       });
     }
+    if ('master export render mp4 mov prores h.264 alpha audio png'.indexOf(q) >= 0) result('Workspace · Master Export', function () { navigate('Master Export'); });
     if ('clipdrop clip drop paste replace swap remove bg restore'.indexOf(q) >= 0) { result('Tool · ClipDrop', function () { navigate('ClipDrop'); }); }
     if ('type nepali type roman unicode preeti pretti'.indexOf(q) >= 0) { result('Tool · Type Nepali', function () { navigate('Type Nepali'); }); }
     data.actions.filter(function (id) { return id.toLowerCase().indexOf(q) >= 0; }).forEach(function (id) { result('Action · ' + id, function () { if (/^(Fade|Slide|Pop)/.test(id)) { config.animateMode = 'layers'; config.motion = id; } navigate(actionTab(id)); }); });
@@ -944,8 +949,8 @@
       // Start each panel session with the chosen composition defaults.
       config.duration = data.keyframeDuration;
       $('connection').textContent = data.status;
-      var navIcons = {'Quick Actions':'navQuick',ClipDrop:'navClipDrop','FETCH Anything':'navFetch',Presets:'navPresets',Comps:'navComps',Animate:'navAnimate','Universal Motion':'navMotion','Type Nepali':'navNepali',Captions:'navCaptions'};
-      ['Quick Actions','ClipDrop','FETCH Anything','Presets','Comps','Animate','Universal Motion','Captions','Type Nepali'].forEach(function (name) { var b = button($('navigation'), '', function () { navigate(name); }); b.dataset.tileId = name === 'Type Nepali' ? 'Nepali Type' : name; b.setAttribute('aria-label',name); b.title = name; b.appendChild(icon(navIcons[name])); b.appendChild(el('span','',name)); });
+      var navIcons = {'Quick Actions':'navQuick','Master Export':'navExport',ClipDrop:'navClipDrop','FETCH Anything':'navFetch',Presets:'navPresets',Comps:'navComps',Animate:'navAnimate','Universal Motion':'navMotion','Type Nepali':'navNepali',Captions:'navCaptions'};
+      ['Quick Actions','ClipDrop','FETCH Anything','Presets','Comps','Animate','Universal Motion','Captions','Type Nepali','Master Export'].forEach(function (name) { var b = button($('navigation'), '', function () { navigate(name); }); b.dataset.tileId = name === 'Type Nepali' ? 'Nepali Type' : name; b.setAttribute('aria-label',name); b.title = name; b.appendChild(icon(navIcons[name])); b.appendChild(el('span','',name)); });
       var selection = el('span','nav-selection'); selection.setAttribute('aria-hidden','true'); $('navigation').appendChild(selection); GoatFXMotion.scene($('navigation'),true);
       GoatFXReorder.attach($('navigation'), 'navigation', function () { positionSelection(true); });
       GoatFXPreview.bind(function () { return {options:previewOptions(),fps:data.fps,main:$('live-canvas'),sample:$('sample').value,timeline:$('progress'),scrub:scrub,progress:pausedProgress,cardOptions:cardOptions}; });

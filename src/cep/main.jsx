@@ -18,6 +18,7 @@
     #include "../core/spell.jsx"
     #include "../lib/safe-guides.js"
     #include "../core/social.jsx"
+    #include "../core/masterExport.jsx"
     #include "../core/captions.jsx"
     #include "../core/autoCaptions.jsx"
     #include "../core/organizer.jsx"
@@ -52,6 +53,7 @@
             solidColor: colorToHex(getLastSolidColor()), status: composition.status, fps: composition.fps};
     }
     function invoke(command, a) {
+        if (command === "masterExportSource") { return masterExportSource(); }
         var result, o, i;
         if (command === "autoSaveNow") { return bcAutoSaveController().saveNow(); }
         if (command === "autoSaveOpenFolder") { return bcAutoSaveController().openFolder(); }
