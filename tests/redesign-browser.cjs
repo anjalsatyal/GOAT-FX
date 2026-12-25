@@ -102,7 +102,7 @@ const {makeEnvironment}=require('./ae-mock.cjs');
   assert(await page.locator('#preset-settings').isHidden());
   assert.equal(await preview.getAttribute('aria-expanded'),'false');
   await first.locator('.preset-edges').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
-  assert.equal((await first.boundingBox()).height,bounds.height);
+  assert(Math.abs((await first.boundingBox()).height-bounds.height)<0.05,'Hover preserves tile height within subpixel rounding');
   await first.locator('.preset-options').click();
   assert(await page.locator('#preset-settings details').first().evaluate(el=>el.open));
   await preview.click();
